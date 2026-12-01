@@ -84,6 +84,16 @@ Schedule::command('backup:run')
     ->onOneServer()
     ->appendOutputTo(storage_path('logs/backup.log'));
 
+// ── Backup: per-company self-service snapshots (daily 2 AM) ──
+// Each company can download or restore these from Company → Backup & Restore.
+if (config('company_backups.scheduled')) {
+    Schedule::command('company:backup --all --type=scheduled')
+        ->dailyAt('02:00')
+        ->withoutOverlapping()
+        ->onOneServer()
+        ->appendOutputTo(storage_path('logs/company-backup.log'));
+}
+
 // ── Backup: cleanup old backups (weekly Sunday 3:30 AM) ──
 Schedule::command('backup:clean')
     ->weeklyOn(0, '03:30')

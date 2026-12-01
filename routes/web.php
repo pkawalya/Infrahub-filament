@@ -144,6 +144,11 @@ Route::middleware(['auth'])->group(function () {
     // Schedule Export Routes
     Route::get('/app/schedule/{record}/export-msp', [\App\Http\Controllers\ScheduleExportController::class, 'exportMsProject'])
         ->name('filament.app.schedule.export-msp');
+
+    // Company self-service backup download (company admins only)
+    Route::get('/app/company-backups/{backup}/download', [\App\Http\Controllers\CompanyBackupController::class, 'download'])
+        ->middleware('throttle:10,1')
+        ->name('company-backups.download');
 });
 
 // ── Mobile PWA ─────────────────────────────────────────────
