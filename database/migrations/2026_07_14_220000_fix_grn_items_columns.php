@@ -13,14 +13,14 @@ return new class extends Migration
     {
         if (Schema::hasTable('grn_items')) {
             Schema::table('grn_items', function (Blueprint $table) {
-                if (!Schema::hasColumn('grn_items', 'purchase_order_item_id')) {
+                if (! Schema::hasColumn('grn_items', 'purchase_order_item_id')) {
                     $table->unsignedBigInteger('purchase_order_item_id')->nullable()->after('goods_received_note_id');
                     $table->foreign('purchase_order_item_id')->references('id')->on('purchase_order_items')->nullOnDelete();
                 }
-                if (!Schema::hasColumn('grn_items', 'quantity_accepted')) {
+                if (! Schema::hasColumn('grn_items', 'quantity_accepted')) {
                     $table->decimal('quantity_accepted', 12, 2)->default(0.00)->after('quantity_received');
                 }
-                if (!Schema::hasColumn('grn_items', 'condition')) {
+                if (! Schema::hasColumn('grn_items', 'condition')) {
                     $table->string('condition', 30)->default('good')->after('quantity_rejected');
                 }
             });

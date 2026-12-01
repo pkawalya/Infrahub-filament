@@ -3,8 +3,8 @@
 namespace App\Filament\App\Resources\CompanyUserResource\Pages;
 
 use App\Filament\App\Resources\CompanyUserResource;
-use Filament\Resources\Pages\EditRecord;
 use Filament\Actions;
+use Filament\Resources\Pages\EditRecord;
 
 class EditCompanyUser extends EditRecord
 {

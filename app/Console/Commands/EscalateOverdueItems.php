@@ -2,11 +2,11 @@
 
 namespace App\Console\Commands;
 
+use App\Models\CdeActivityLog;
 use App\Models\DocumentSubmission;
 use App\Models\Ncr;
 use App\Models\SafetyInspection;
 use App\Models\SnagItem;
-use App\Models\CdeActivityLog;
 use App\Services\ModuleNotificationService;
 use Illuminate\Console\Command;
 

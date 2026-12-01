@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Resources;
 
 use App\Filament\Admin\Resources\EmailTemplateResource\Pages;
 use App\Models\EmailTemplate;
+use BackedEnum;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Infolists;
@@ -12,15 +13,18 @@ use Filament\Schemas;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
-use BackedEnum;
 use UnitEnum;
 
 class EmailTemplateResource extends Resource
 {
     protected static ?string $model = EmailTemplate::class;
+
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-envelope';
+
     protected static string|UnitEnum|null $navigationGroup = 'Platform Management';
+
     protected static ?int $navigationSort = 5;
+
     protected static ?string $navigationLabel = 'Email Templates';
 
     public static function form(Schema $schema): Schema
@@ -42,6 +46,7 @@ class EmailTemplateResource extends Resource
                             if ($record) {
                                 return $rule->where('company_id', $record->company_id);
                             }
+
                             return $rule->whereNull('company_id');
                         })
                         ->helperText('Unique identifier used in code. e.g. welcome-email')
@@ -99,6 +104,7 @@ class EmailTemplateResource extends Resource
                     Forms\Components\CheckboxList::make('available_variables')
                         ->options(function (\Filament\Schemas\Components\Utilities\Get $get) {
                             $category = $get('category') ?? 'general';
+
                             return EmailTemplate::variablesForCategory($category);
                         })
                         ->columns(3)
@@ -131,9 +137,8 @@ class EmailTemplateResource extends Resource
                 Infolists\Components\TextEntry::make('available_variables')
                     ->label('Available Merge Fields')
                     ->getStateUsing(
-                        fn(EmailTemplate $record) =>
-                        $record->available_variables
-                        ? collect($record->available_variables)->map(fn($v) => "{{" . $v . "}}")->join(', ')
+                        fn (EmailTemplate $record) => $record->available_variables
+                        ? collect($record->available_variables)->map(fn ($v) => '{{'.$v.'}}')->join(', ')
                         : 'None'
                     )
                     ->columnSpanFull(),
@@ -155,7 +160,7 @@ class EmailTemplateResource extends Resource
                 Tables\Columns\TextColumn::make('name')
                     ->searchable()
                     ->sortable()
-                    ->description(fn(EmailTemplate $record) => $record->slug),
+                    ->description(fn (EmailTemplate $record) => $record->slug),
                 Tables\Columns\TextColumn::make('subject')
                     ->searchable()
                     ->limit(50),
@@ -167,7 +172,7 @@ class EmailTemplateResource extends Resource
                     ->label('Scope')
                     ->placeholder('Global')
                     ->badge()
-                    ->color(fn(EmailTemplate $record) => $record->isGlobal() ? 'success' : 'warning')
+                    ->color(fn (EmailTemplate $record) => $record->isGlobal() ? 'success' : 'warning')
                     ->sortable(),
                 Tables\Columns\IconColumn::make('is_active')
                     ->boolean()
@@ -188,8 +193,8 @@ class EmailTemplateResource extends Resource
                     ->trueLabel('Global Only')
                     ->falseLabel('Company Only')
                     ->queries(
-                        true: fn($query) => $query->whereNull('company_id'),
-                        false: fn($query) => $query->whereNotNull('company_id'),
+                        true: fn ($query) => $query->whereNull('company_id'),
+                        false: fn ($query) => $query->whereNotNull('company_id'),
                     ),
             ])
             ->actions([
@@ -204,21 +209,21 @@ class EmailTemplateResource extends Resource
                         $emailService = app(\App\Services\EmailService::class);
                         $result = $emailService->preview($record->slug, [], $record->company_id);
 
-                        if (!$result) {
+                        if (! $result) {
                             return new \Illuminate\Support\HtmlString('<p class="text-gray-500">Template could not be rendered.</p>');
                         }
 
                         $html = '<div style="margin-bottom:16px;">'
-                            . '<p style="font-weight:600;color:#374151;">Subject:</p>'
-                            . '<p style="color:#6b7280;margin-top:4px;">' . e($result['subject']) . '</p>'
-                            . '</div>'
-                            . '<div style="border:1px solid #e5e7eb;border-radius:8px;padding:20px;background:#fafafa;">'
-                            . $result['body']
-                            . '</div>'
-                            . '<div style="margin-top:16px;">'
-                            . '<p style="font-size:12px;color:#9ca3af;">Available variables: '
-                            . collect($result['variables_used'])->map(fn($v) => '<code style="background:#f3f4f6;padding:2px 6px;border-radius:4px;font-size:11px;">{{' . $v . '}}</code>')->join(' ')
-                            . '</p></div>';
+                            .'<p style="font-weight:600;color:#374151;">Subject:</p>'
+                            .'<p style="color:#6b7280;margin-top:4px;">'.e($result['subject']).'</p>'
+                            .'</div>'
+                            .'<div style="border:1px solid #e5e7eb;border-radius:8px;padding:20px;background:#fafafa;">'
+                            .$result['body']
+                            .'</div>'
+                            .'<div style="margin-top:16px;">'
+                            .'<p style="font-size:12px;color:#9ca3af;">Available variables: '
+                            .collect($result['variables_used'])->map(fn ($v) => '<code style="background:#f3f4f6;padding:2px 6px;border-radius:4px;font-size:11px;">{{'.$v.'}}</code>')->join(' ')
+                            .'</p></div>';
 
                         return new \Illuminate\Support\HtmlString($html);
                     })
@@ -229,7 +234,7 @@ class EmailTemplateResource extends Resource
                     ->label('Send Test')
                     ->requiresConfirmation()
                     ->modalHeading('Send Test Email')
-                    ->modalDescription(fn(EmailTemplate $record) => "Send a test email for \"{$record->name}\" to your email address (" . auth()->user()?->email . ")?")
+                    ->modalDescription(fn (EmailTemplate $record) => "Send a test email for \"{$record->name}\" to your email address (".auth()->user()?->email.')?')
                     ->action(function (EmailTemplate $record) {
                         $user = auth()->user();
                         $emailService = app(\App\Services\EmailService::class);
@@ -237,7 +242,7 @@ class EmailTemplateResource extends Resource
                             'project_name' => 'Sample Project',
                             'project_code' => 'PROJ-001',
                             'project_status' => 'Active',
-                            'project_url' => config('app.url') . '/app',
+                            'project_url' => config('app.url').'/app',
                             'assigned_by' => 'Admin User',
                             'role_in_project' => 'Project Manager',
                             'task_title' => 'Sample Task',
@@ -245,7 +250,7 @@ class EmailTemplateResource extends Resource
                             'task_status' => 'In Progress',
                             'task_priority' => 'High',
                             'task_due_date' => now()->addDays(7)->format('d M Y'),
-                            'task_url' => config('app.url') . '/app',
+                            'task_url' => config('app.url').'/app',
                             'notification_title' => 'Test Notification',
                             'notification_body' => 'This is a test notification body.',
                             'action_url' => config('app.url'),
@@ -253,13 +258,13 @@ class EmailTemplateResource extends Resource
                             'amount' => '$99.00',
                             'billing_cycle' => 'Monthly',
                             'expiry_date' => now()->addMonth()->format('d M Y'),
-                            'invoice_url' => config('app.url') . '/invoices',
-                            'reset_link' => config('app.url') . '/reset-password/test',
-                            'verification_link' => config('app.url') . '/verify/test',
-                            'login_url' => config('app.url') . '/login',
+                            'invoice_url' => config('app.url').'/invoices',
+                            'reset_link' => config('app.url').'/reset-password/test',
+                            'verification_link' => config('app.url').'/verify/test',
+                            'login_url' => config('app.url').'/login',
                             'report_name' => 'Monthly Summary',
                             'report_period' => now()->format('F Y'),
-                            'report_url' => config('app.url') . '/reports',
+                            'report_url' => config('app.url').'/reports',
                         ], $record->company_id);
 
                         if ($sent) {
@@ -284,8 +289,8 @@ class EmailTemplateResource extends Resource
                     ->modalDescription('This will create a copy of this template.')
                     ->action(function (EmailTemplate $record) {
                         $clone = $record->replicate();
-                        $clone->name = $record->name . ' (Copy)';
-                        $clone->slug = $record->slug . '-copy-' . now()->timestamp;
+                        $clone->name = $record->name.' (Copy)';
+                        $clone->slug = $record->slug.'-copy-'.now()->timestamp;
                         $clone->created_by = auth()->id();
                         $clone->save();
                     }),

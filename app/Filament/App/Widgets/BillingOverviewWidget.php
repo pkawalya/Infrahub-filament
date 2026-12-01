@@ -6,12 +6,13 @@ use App\Models\BillingRecord;
 use App\Models\CdeProject;
 use App\Models\Invoice;
 use Filament\Widgets\Widget;
-use Illuminate\Support\Facades\DB;
 
 class BillingOverviewWidget extends Widget
 {
     protected string $view = 'filament.app.widgets.billing-overview';
+
     protected int|string|array $columnSpan = 'full';
+
     protected static ?int $sort = 99;
 
     public function getData(): array
@@ -19,7 +20,7 @@ class BillingOverviewWidget extends Widget
         $user = auth()->user();
         $companyId = $user?->company_id;
 
-        if (!$companyId) {
+        if (! $companyId) {
             return [
                 'activeProjects' => 0,
                 'currentBill' => null,

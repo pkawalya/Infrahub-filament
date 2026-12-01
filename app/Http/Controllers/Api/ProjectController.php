@@ -44,7 +44,7 @@ class ProjectController extends BaseApiController
             'description' => 'nullable|string',
             'client_id' => 'nullable|exists:clients,id',
             'manager_id' => 'nullable|exists:users,id',
-            'status' => 'nullable|string|in:' . implode(',', array_keys(CdeProject::$statuses)),
+            'status' => 'nullable|string|in:'.implode(',', array_keys(CdeProject::$statuses)),
             'start_date' => 'nullable|date',
             'end_date' => 'nullable|date|after_or_equal:start_date',
             'budget' => 'nullable|numeric|min:0',
@@ -54,9 +54,9 @@ class ProjectController extends BaseApiController
         ]);
 
         $company = $request->user()->company;
-        if ($company && !$company->canAddProject()) {
+        if ($company && ! $company->canAddProject()) {
             return $this->error(
-                'Project limit reached. Your plan allows ' . $company->getEffectiveMaxProjects() . ' projects. Please upgrade.',
+                'Project limit reached. Your plan allows '.$company->getEffectiveMaxProjects().' projects. Please upgrade.',
                 403
             );
         }
@@ -94,7 +94,7 @@ class ProjectController extends BaseApiController
             'description' => 'nullable|string',
             'client_id' => 'nullable|exists:clients,id',
             'manager_id' => 'nullable|exists:users,id',
-            'status' => 'nullable|string|in:' . implode(',', array_keys(CdeProject::$statuses)),
+            'status' => 'nullable|string|in:'.implode(',', array_keys(CdeProject::$statuses)),
             'start_date' => 'nullable|date',
             'end_date' => 'nullable|date',
             'budget' => 'nullable|numeric|min:0',

@@ -4,10 +4,11 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
-        if (!Schema::hasTable('inspection_checklist_items')) {
+        if (! Schema::hasTable('inspection_checklist_items')) {
             Schema::create('inspection_checklist_items', function (Blueprint $table) {
                 $table->id();
                 $table->foreignId('inspection_template_id')->constrained()->cascadeOnDelete();

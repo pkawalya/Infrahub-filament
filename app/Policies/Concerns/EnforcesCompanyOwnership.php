@@ -23,8 +23,7 @@ trait EnforcesCompanyOwnership
      *   (a) the user is a super-admin (can see everything), OR
      *   (b) the record's company_id matches the user's company_id.
      *
-     * @param  AuthUser            $user
-     * @param  object              $record  Any model with a company_id property
+     * @param  object  $record  Any model with a company_id property
      */
     protected function ownedByCompany(AuthUser $user, object $record): bool
     {

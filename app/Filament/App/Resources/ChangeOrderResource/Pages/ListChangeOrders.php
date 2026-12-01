@@ -1,8 +1,9 @@
 <?php
+
 namespace App\Filament\App\Resources\ChangeOrderResource\Pages;
 
-use App\Filament\App\Resources\ChangeOrderResource;
 use App\Filament\App\Concerns\BulkImportsFromCsv;
+use App\Filament\App\Resources\ChangeOrderResource;
 use Filament\Actions;
 use Filament\Resources\Pages\ListRecords;
 
@@ -31,7 +32,7 @@ class ListChangeOrders extends ListRecords
             'estimated_cost',
             'time_impact_days',
             'cde_project_id',
-            'contract_id'
+            'contract_id',
         ];
     }
 

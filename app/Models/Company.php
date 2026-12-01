@@ -2,19 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasHashedRouteKey;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
-use App\Models\Concerns\HasHashedRouteKey;
-use App\Models\TenderStage;
-use App\Models\TenderStageTransition;
-use App\Models\BidStage;
-use App\Models\BidStageTransition;
 
 class Company extends Model
 {
-    use SoftDeletes, HasHashedRouteKey;
+    use HasHashedRouteKey, SoftDeletes;
 
     protected $fillable = [
         'name',
@@ -79,7 +75,7 @@ class Company extends Model
     protected static function boot()
     {
         parent::boot();
-        static::creating(fn($c) => $c->slug = $c->slug ?? Str::slug($c->name));
+        static::creating(fn ($c) => $c->slug = $c->slug ?? Str::slug($c->name));
         static::created(function ($company) {
             $company->seedDefaultWorkflowStages();
         });
@@ -181,6 +177,7 @@ class Company extends Model
         if ($company) {
             return $company->getOptions($key);
         }
+
         return static::$defaultOptions[$key] ?? [];
     }
 
@@ -189,32 +186,39 @@ class Company extends Model
     {
         return $this->belongsTo(Subscription::class);
     }
+
     public function users()
     {
         return $this->hasMany(User::class);
     }
+
     public function allUsers()
     {
         return $this->belongsToMany(User::class, 'company_user')
             ->withPivot(['user_type', 'job_title', 'department', 'phone', 'is_active'])
             ->withTimestamps();
     }
+
     public function moduleAccess()
     {
         return $this->hasMany(CompanyModuleAccess::class);
     }
+
     public function projects()
     {
         return $this->hasMany(CdeProject::class);
     }
+
     public function quotations()
     {
         return $this->hasMany(Quotation::class);
     }
+
     public function billingRecords()
     {
         return $this->hasMany(BillingRecord::class)->orderByDesc('period');
     }
+
     public function activeProjects()
     {
         return $this->projects()->where('billing_status', 'active');
@@ -224,22 +228,24 @@ class Company extends Model
 
     public function getLogoUrl(): ?string
     {
-        if (!$this->logo) {
+        if (! $this->logo) {
             return null;
         }
+
         return \Illuminate\Support\Str::startsWith($this->logo, 'http')
             ? $this->logo
-            : asset('storage/' . $this->logo);
+            : asset('storage/'.$this->logo);
     }
 
     public function getFaviconUrl(): ?string
     {
-        if (!$this->favicon) {
+        if (! $this->favicon) {
             return null;
         }
+
         return \Illuminate\Support\Str::startsWith($this->favicon, 'http')
             ? $this->favicon
-            : asset('storage/' . $this->favicon);
+            : asset('storage/'.$this->favicon);
     }
 
     public function getBrandName(): string
@@ -333,12 +339,16 @@ class Company extends Model
     // ─── Subscription / Billing ──────────────────────────────────
     public function isSubscriptionActive(): bool
     {
-        if (!$this->is_active)
+        if (! $this->is_active) {
             return false;
-        if ($this->billing_cycle === 'unlimited')
+        }
+        if ($this->billing_cycle === 'unlimited') {
             return true;
-        if (!$this->subscription_expires_at)
+        }
+        if (! $this->subscription_expires_at) {
             return true;
+        }
+
         return $this->subscription_expires_at->isFuture();
     }
 
@@ -367,7 +377,7 @@ class Company extends Model
     public function getCachedUserCount(): int
     {
         return (int) Cache::remember("company:{$this->id}:user_count", 60,
-            fn() => $this->allUsers()->count()
+            fn () => $this->allUsers()->count()
         );
     }
 
@@ -375,7 +385,7 @@ class Company extends Model
     public function getCachedProjectCount(): int
     {
         return (int) Cache::remember("company:{$this->id}:project_count", 60,
-            fn() => $this->projects()->count()
+            fn () => $this->projects()->count()
         );
     }
 
@@ -389,22 +399,26 @@ class Company extends Model
     public function canAddUser(): bool
     {
         $limit = $this->getEffectiveMaxUsers();
-        return !$limit || $this->getCachedUserCount() < $limit;
+
+        return ! $limit || $this->getCachedUserCount() < $limit;
     }
 
     public function canAddProject(): bool
     {
         $limit = $this->getEffectiveMaxProjects();
-        return !$limit || $this->getCachedProjectCount() < $limit;
+
+        return ! $limit || $this->getCachedProjectCount() < $limit;
     }
 
     public function canAddStorage(int $additionalBytes = 0): bool
     {
         $limit = $this->getEffectiveMaxStorageGb();
-        if (!$limit)
+        if (! $limit) {
             return true;
+        }
 
         $maxBytes = $limit * 1024 * 1024 * 1024;
+
         return ($this->current_storage_bytes + $additionalBytes) < $maxBytes;
     }
 
@@ -496,6 +510,7 @@ class Company extends Model
                     return $totalBytes;
                 } catch (\Throwable $e) {
                     report($e);
+
                     return (int) ($this->current_storage_bytes ?? 0);
                 }
             }
@@ -522,8 +537,9 @@ class Company extends Model
     public function getStorageUsagePercent(): float
     {
         $maxGb = $this->getEffectiveMaxStorageGb();
-        if ($maxGb <= 0)
+        if ($maxGb <= 0) {
             return 0;
+        }
 
         $maxBytes = $maxGb * 1024 * 1024 * 1024;
         $used = $this->current_storage_bytes ?? 0;
@@ -536,14 +552,15 @@ class Company extends Model
      */
     public static function formatBytes(int $bytes, int $precision = 1): string
     {
-        if ($bytes <= 0)
+        if ($bytes <= 0) {
             return '0 B';
+        }
 
         $units = ['B', 'KB', 'MB', 'GB', 'TB'];
         $pow = floor(log($bytes, 1024));
         $pow = min($pow, count($units) - 1);
 
-        return round($bytes / (1024 ** $pow), $precision) . ' ' . $units[$pow];
+        return round($bytes / (1024 ** $pow), $precision).' '.$units[$pow];
     }
 
     // ─── Currency Formatting ─────────────────────────────────────
@@ -562,8 +579,8 @@ class Company extends Model
         $formatted = number_format($amount, $decimals);
 
         return $position === 'before'
-            ? $symbol . $separator . $formatted
-            : $formatted . $separator . $symbol;
+            ? $symbol.$separator.$formatted
+            : $formatted.$separator.$symbol;
     }
 
     /**
@@ -572,92 +589,92 @@ class Company extends Model
     public function seedDefaultWorkflowStages(): void
     {
         try {
-            if (!\Illuminate\Support\Facades\Schema::hasTable('tender_stages')) {
+            if (! \Illuminate\Support\Facades\Schema::hasTable('tender_stages')) {
                 return;
             }
-        // 1. Seed Tender Stages
-        $tenderStages = [
-            ['name' => 'Draft',      'slug' => 'draft',      'color' => 'gray',    'icon' => 'heroicon-o-pencil-square', 'sort_order' => 1, 'is_default' => true],
-            ['name' => 'Published',  'slug' => 'published',  'color' => 'info',    'icon' => 'heroicon-o-megaphone',     'sort_order' => 2],
-            ['name' => 'Evaluation', 'slug' => 'evaluation', 'color' => 'warning', 'icon' => 'heroicon-o-clipboard-document-check', 'sort_order' => 3],
-            ['name' => 'Awarded',    'slug' => 'awarded',    'color' => 'success', 'icon' => 'heroicon-o-trophy',        'sort_order' => 4, 'is_terminal' => true],
-            ['name' => 'Closed',     'slug' => 'closed',     'color' => 'primary', 'icon' => 'heroicon-o-lock-closed',   'sort_order' => 5, 'is_terminal' => true],
-            ['name' => 'Cancelled',  'slug' => 'cancelled',  'color' => 'danger',  'icon' => 'heroicon-o-x-circle',      'sort_order' => 6, 'is_terminal' => true],
-        ];
+            // 1. Seed Tender Stages
+            $tenderStages = [
+                ['name' => 'Draft',      'slug' => 'draft',      'color' => 'gray',    'icon' => 'heroicon-o-pencil-square', 'sort_order' => 1, 'is_default' => true],
+                ['name' => 'Published',  'slug' => 'published',  'color' => 'info',    'icon' => 'heroicon-o-megaphone',     'sort_order' => 2],
+                ['name' => 'Evaluation', 'slug' => 'evaluation', 'color' => 'warning', 'icon' => 'heroicon-o-clipboard-document-check', 'sort_order' => 3],
+                ['name' => 'Awarded',    'slug' => 'awarded',    'color' => 'success', 'icon' => 'heroicon-o-trophy',        'sort_order' => 4, 'is_terminal' => true],
+                ['name' => 'Closed',     'slug' => 'closed',     'color' => 'primary', 'icon' => 'heroicon-o-lock-closed',   'sort_order' => 5, 'is_terminal' => true],
+                ['name' => 'Cancelled',  'slug' => 'cancelled',  'color' => 'danger',  'icon' => 'heroicon-o-x-circle',      'sort_order' => 6, 'is_terminal' => true],
+            ];
 
-        $createdTender = [];
-        foreach ($tenderStages as $stage) {
-            $createdTender[$stage['slug']] = TenderStage::firstOrCreate(
-                ['company_id' => $this->id, 'slug' => $stage['slug']],
-                array_merge($stage, ['company_id' => $this->id, 'is_active' => true])
-            );
-        }
+            $createdTender = [];
+            foreach ($tenderStages as $stage) {
+                $createdTender[$stage['slug']] = TenderStage::firstOrCreate(
+                    ['company_id' => $this->id, 'slug' => $stage['slug']],
+                    array_merge($stage, ['company_id' => $this->id, 'is_active' => true])
+                );
+            }
 
-        $tenderTransitions = [
-            'draft'      => ['published', 'cancelled'],
-            'published'  => ['evaluation', 'cancelled'],
-            'evaluation' => ['awarded', 'closed', 'cancelled'],
-            'awarded'    => ['closed'],
-            'closed'     => [],
-            'cancelled'  => [],
-        ];
+            $tenderTransitions = [
+                'draft' => ['published', 'cancelled'],
+                'published' => ['evaluation', 'cancelled'],
+                'evaluation' => ['awarded', 'closed', 'cancelled'],
+                'awarded' => ['closed'],
+                'closed' => [],
+                'cancelled' => [],
+            ];
 
-        foreach ($tenderTransitions as $from => $toList) {
-            foreach ($toList as $to) {
-                if (isset($createdTender[$from], $createdTender[$to])) {
-                    TenderStageTransition::firstOrCreate([
-                        'company_id'    => $this->id,
-                        'from_stage_id' => $createdTender[$from]->id,
-                        'to_stage_id'   => $createdTender[$to]->id,
-                    ], [
-                        'company_id'    => $this->id,
-                        'is_active'     => true,
-                    ]);
+            foreach ($tenderTransitions as $from => $toList) {
+                foreach ($toList as $to) {
+                    if (isset($createdTender[$from], $createdTender[$to])) {
+                        TenderStageTransition::firstOrCreate([
+                            'company_id' => $this->id,
+                            'from_stage_id' => $createdTender[$from]->id,
+                            'to_stage_id' => $createdTender[$to]->id,
+                        ], [
+                            'company_id' => $this->id,
+                            'is_active' => true,
+                        ]);
+                    }
                 }
             }
-        }
 
-        // 2. Seed Bid Stages
-        $bidStages = [
-            ['name' => 'Submitted',     'slug' => 'submitted',     'color' => 'info',    'icon' => 'heroicon-o-document-arrow-up', 'sort_order' => 1, 'is_default' => true],
-            ['name' => 'Under Review',  'slug' => 'under_review',  'color' => 'warning', 'icon' => 'heroicon-o-eye',               'sort_order' => 2],
-            ['name' => 'Shortlisted',   'slug' => 'shortlisted',   'color' => 'primary', 'icon' => 'heroicon-o-star',              'sort_order' => 3],
-            ['name' => 'Accepted',      'slug' => 'accepted',      'color' => 'success', 'icon' => 'heroicon-o-check-circle',      'sort_order' => 4, 'is_terminal' => true],
-            ['name' => 'Rejected',      'slug' => 'rejected',      'color' => 'danger',  'icon' => 'heroicon-o-x-circle',          'sort_order' => 5, 'is_terminal' => true],
-            ['name' => 'Disqualified',  'slug' => 'disqualified',  'color' => 'danger',  'icon' => 'heroicon-o-no-symbol',         'sort_order' => 6, 'is_terminal' => true],
-        ];
+            // 2. Seed Bid Stages
+            $bidStages = [
+                ['name' => 'Submitted',     'slug' => 'submitted',     'color' => 'info',    'icon' => 'heroicon-o-document-arrow-up', 'sort_order' => 1, 'is_default' => true],
+                ['name' => 'Under Review',  'slug' => 'under_review',  'color' => 'warning', 'icon' => 'heroicon-o-eye',               'sort_order' => 2],
+                ['name' => 'Shortlisted',   'slug' => 'shortlisted',   'color' => 'primary', 'icon' => 'heroicon-o-star',              'sort_order' => 3],
+                ['name' => 'Accepted',      'slug' => 'accepted',      'color' => 'success', 'icon' => 'heroicon-o-check-circle',      'sort_order' => 4, 'is_terminal' => true],
+                ['name' => 'Rejected',      'slug' => 'rejected',      'color' => 'danger',  'icon' => 'heroicon-o-x-circle',          'sort_order' => 5, 'is_terminal' => true],
+                ['name' => 'Disqualified',  'slug' => 'disqualified',  'color' => 'danger',  'icon' => 'heroicon-o-no-symbol',         'sort_order' => 6, 'is_terminal' => true],
+            ];
 
-        $createdBid = [];
-        foreach ($bidStages as $stage) {
-            $createdBid[$stage['slug']] = BidStage::firstOrCreate(
-                ['company_id' => $this->id, 'slug' => $stage['slug']],
-                array_merge($stage, ['company_id' => $this->id, 'is_active' => true])
-            );
-        }
+            $createdBid = [];
+            foreach ($bidStages as $stage) {
+                $createdBid[$stage['slug']] = BidStage::firstOrCreate(
+                    ['company_id' => $this->id, 'slug' => $stage['slug']],
+                    array_merge($stage, ['company_id' => $this->id, 'is_active' => true])
+                );
+            }
 
-        $bidTransitions = [
-            'submitted'    => ['under_review', 'disqualified'],
-            'under_review' => ['shortlisted', 'rejected', 'disqualified'],
-            'shortlisted'  => ['accepted', 'rejected'],
-            'accepted'     => [],
-            'rejected'     => [],
-            'disqualified' => [],
-        ];
+            $bidTransitions = [
+                'submitted' => ['under_review', 'disqualified'],
+                'under_review' => ['shortlisted', 'rejected', 'disqualified'],
+                'shortlisted' => ['accepted', 'rejected'],
+                'accepted' => [],
+                'rejected' => [],
+                'disqualified' => [],
+            ];
 
-        foreach ($bidTransitions as $from => $toList) {
-            foreach ($toList as $to) {
-                if (isset($createdBid[$from], $createdBid[$to])) {
-                    BidStageTransition::firstOrCreate([
-                        'company_id'    => $this->id,
-                        'from_stage_id' => $createdBid[$from]->id,
-                        'to_stage_id'   => $createdBid[$to]->id,
-                    ], [
-                        'company_id'    => $this->id,
-                        'is_active'     => true,
-                    ]);
+            foreach ($bidTransitions as $from => $toList) {
+                foreach ($toList as $to) {
+                    if (isset($createdBid[$from], $createdBid[$to])) {
+                        BidStageTransition::firstOrCreate([
+                            'company_id' => $this->id,
+                            'from_stage_id' => $createdBid[$from]->id,
+                            'to_stage_id' => $createdBid[$to]->id,
+                        ], [
+                            'company_id' => $this->id,
+                            'is_active' => true,
+                        ]);
+                    }
                 }
             }
-        }
         } catch (\Throwable $e) {
             // Log or ignore if tables do not exist in test env
         }

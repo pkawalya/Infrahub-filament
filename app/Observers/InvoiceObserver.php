@@ -8,14 +8,13 @@ use App\Services\ModuleNotificationService;
 
 class InvoiceObserver
 {
-    public function __construct(protected ModuleNotificationService $notifications)
-    {
-    }
+    public function __construct(protected ModuleNotificationService $notifications) {}
 
     public function updated(Invoice $invoice): void
     {
-        if (!$invoice->isDirty('status'))
+        if (! $invoice->isDirty('status')) {
             return;
+        }
 
         CdeActivityLog::record(
             $invoice,

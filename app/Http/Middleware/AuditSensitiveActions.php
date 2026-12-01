@@ -34,7 +34,7 @@ class AuditSensitiveActions
         $response = $next($request);
 
         // Only audit write operations + matching patterns
-        if (!$this->shouldAudit($request)) {
+        if (! $this->shouldAudit($request)) {
             return $response;
         }
 

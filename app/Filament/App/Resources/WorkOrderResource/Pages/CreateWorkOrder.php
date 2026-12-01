@@ -1,7 +1,10 @@
 <?php
+
 namespace App\Filament\App\Resources\WorkOrderResource\Pages;
+
 use App\Filament\App\Resources\WorkOrderResource;
 use Filament\Resources\Pages\CreateRecord;
+
 class CreateWorkOrder extends CreateRecord
 {
     protected static string $resource = WorkOrderResource::class;
@@ -10,6 +13,7 @@ class CreateWorkOrder extends CreateRecord
     {
         $data['created_by'] = auth()->id();
         $data['status'] ??= 'pending';
+
         return $data;
     }
 }

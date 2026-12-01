@@ -14,7 +14,7 @@ class SubscriptionLimitWarningNotification extends Notification implements Shoul
 
     public function __construct(
         public Company $company,
-        public array   $warnings
+        public array $warnings
     ) {}
 
     public function via(object $notifiable): array
@@ -41,10 +41,10 @@ class SubscriptionLimitWarningNotification extends Notification implements Shoul
     public function toArray(object $notifiable): array
     {
         return [
-            'type'       => 'subscription_limit_warning',
+            'type' => 'subscription_limit_warning',
             'company_id' => $this->company->id,
-            'warnings'   => $this->warnings,
-            'message'    => 'Your subscription has ' . count($this->warnings) . ' limit warning(s). Check your plan.',
+            'warnings' => $this->warnings,
+            'message' => 'Your subscription has '.count($this->warnings).' limit warning(s). Check your plan.',
         ];
     }
 }

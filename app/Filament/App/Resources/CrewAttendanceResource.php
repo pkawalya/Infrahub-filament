@@ -9,8 +9,8 @@ use App\Models\CrewAttendance;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Resources\Resource;
-use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -20,8 +20,11 @@ class CrewAttendanceResource extends Resource
     protected static ?string $model = CrewAttendance::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-clock';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Company';
+
     protected static ?string $navigationLabel = 'Crew Attendance';
+
     protected static ?int $navigationSort = 7;
 
     public static function getEloquentQuery(): Builder
@@ -37,13 +40,13 @@ class CrewAttendanceResource extends Resource
                 ->schema([
                     Forms\Components\Select::make('user_id')
                         ->label('Worker')
-                        ->relationship('worker', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id)->where('is_active', true))
+                        ->relationship('worker', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id)->where('is_active', true))
                         ->searchable()
                         ->preload()
                         ->required(),
                     Forms\Components\Select::make('cde_project_id')
                         ->label('Project / Site')
-                        ->relationship('project', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id))
+                        ->relationship('project', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))
                         ->searchable()
                         ->preload()
                         ->nullable(),
@@ -51,7 +54,7 @@ class CrewAttendanceResource extends Resource
                         ->required()
                         ->default(now()),
                     Forms\Components\Select::make('status')
-                        ->options(fn() => Company::options('attendance_statuses'))
+                        ->options(fn () => Company::options('attendance_statuses'))
                         ->default('present')
                         ->required(),
                 ])->columns(2),
@@ -123,18 +126,18 @@ class CrewAttendanceResource extends Resource
                     ->color('warning'),
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
-                    ->color(fn(string $state) => UIStandards::statusColor($state)),
+                    ->color(fn (string $state) => UIStandards::statusColor($state)),
             ])
             ->defaultSort('attendance_date', 'desc')
             ->filters([
                 Tables\Filters\SelectFilter::make('status')
-                    ->options(fn() => Company::options('attendance_statuses')),
+                    ->options(fn () => Company::options('attendance_statuses')),
                 Tables\Filters\SelectFilter::make('user_id')
                     ->label('Worker')
-                    ->relationship('worker', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id)),
+                    ->relationship('worker', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id)),
                 Tables\Filters\SelectFilter::make('cde_project_id')
                     ->label('Project')
-                    ->relationship('project', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id)),
+                    ->relationship('project', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id)),
             ])
             ->actions([
                 Actions\EditAction::make(),

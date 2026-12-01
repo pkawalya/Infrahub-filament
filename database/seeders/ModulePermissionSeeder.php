@@ -37,7 +37,7 @@ class ModulePermissionSeeder extends Seeder
             ]);
 
             $role->syncPermissions($template['permissions']);
-            $this->command->info("  → {$template['label']} ({$slug}): " . count($template['permissions']) . " permissions");
+            $this->command->info("  → {$template['label']} ({$slug}): ".count($template['permissions']).' permissions');
         }
 
         $this->command->info('✅ Role templates seeded.');

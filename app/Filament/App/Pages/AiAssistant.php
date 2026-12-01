@@ -8,9 +8,13 @@ use Filament\Pages\Page;
 class AiAssistant extends Page
 {
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-sparkles';
+
     protected static ?string $navigationLabel = 'AI Assistant';
+
     protected static ?string $title = 'AI Assistant';
+
     protected static ?int $navigationSort = -1;
+
     protected static string|\UnitEnum|null $navigationGroup = 'AI';
 
     protected string $view = 'filament.app.pages.ai-assistant';
@@ -21,6 +25,7 @@ class AiAssistant extends Page
     public static function canAccess(): bool
     {
         $user = auth()->user();
+
         return $user && ($user->company_id || $user->isSuperAdmin());
     }
 
@@ -29,47 +34,71 @@ class AiAssistant extends Page
 
     // ── Freeform Chat ──
     public string $chatQuestion = '';
+
     public string $chatAnswer = '';
+
     public bool $chatLoading = false;
 
     // ── Document Summariser ──
     public string $docTitle = '';
+
     public string $docDescription = '';
+
     public string $docDiscipline = '';
+
     public string $docResult = '';
+
     public bool $docLoading = false;
 
     // ── Safety Incident Analyser ──
     public string $incidentTitle = '';
+
     public string $incidentDescription = '';
+
     public string $incidentType = '';
+
     public string $incidentSeverity = '';
+
     public array $incidentResult = [];
+
     public bool $incidentLoading = false;
 
     // ── Task Generator ──
     public string $scopeOfWork = '';
+
     public string $projectType = 'construction';
+
     public array $taskResult = [];
+
     public bool $taskLoading = false;
 
     // ── BOQ Expander ──
     public string $boqLabel = '';
+
     public string $boqProjectType = 'building';
+
     public string $boqResult = '';
+
     public bool $boqLoading = false;
 
     // ── Tender Analyser ──
     public string $tenderDescription = '';
+
     public array $tenderResult = [];
+
     public bool $tenderLoading = false;
 
     // ── Daily Diary ──
     public int $diaryCrewCount = 0;
+
     public string $diaryWeather = 'clear';
+
     public string $diaryActivities = '';
+
     public string $diaryIssues = '';
+
     public string $diaryResult = '';
+
     public bool $diaryLoading = false;
 
     // ── History ──
@@ -89,16 +118,19 @@ class AiAssistant extends Page
      */
     public function askChat(): void
     {
-        if (empty(trim($this->chatQuestion))) return;
+        if (empty(trim($this->chatQuestion))) {
+            return;
+        }
 
         $this->chatLoading = true;
         $this->chatAnswer = '';
 
         $ai = app(AiAssistantService::class);
 
-        if (!$ai->isAvailable()) {
+        if (! $ai->isAvailable()) {
             $this->chatAnswer = '⚠️ AI is not configured. Please add GEMINI_API_KEY to your .env file.';
             $this->chatLoading = false;
+
             return;
         }
 
@@ -107,11 +139,11 @@ class AiAssistant extends Page
         $dataContext = $this->gatherCompanyContext($companyId, $this->chatQuestion);
 
         $context = 'You are InfraHub AI, an intelligent assistant embedded in a construction project management platform. '
-            . 'You have access to the user\'s ACTUAL project data shown below. '
-            . 'ALWAYS answer based on this real data first. Only use general knowledge if the data doesn\'t cover the question. '
-            . 'When referencing data, cite specific project names, document titles, task names, or numbers. '
-            . 'Be concise, professional, and actionable. Format responses with clear headings and bullet points where appropriate.'
-            . "\n\n═══ USER'S COMPANY DATA ═══\n" . $dataContext;
+            .'You have access to the user\'s ACTUAL project data shown below. '
+            .'ALWAYS answer based on this real data first. Only use general knowledge if the data doesn\'t cover the question. '
+            .'When referencing data, cite specific project names, document titles, task names, or numbers. '
+            .'Be concise, professional, and actionable. Format responses with clear headings and bullet points where appropriate.'
+            ."\n\n═══ USER'S COMPANY DATA ═══\n".$dataContext;
 
         $this->chatAnswer = $ai->ask($this->chatQuestion, $context, 2048, 0.3);
 
@@ -141,9 +173,8 @@ class AiAssistant extends Page
             ->get();
 
         if ($projects->isNotEmpty()) {
-            $sections[] = "PROJECTS ({$projects->count()}):\n" . $projects->map(fn($p) =>
-                "• [{$p->id}] {$p->name} | Status: {$p->status} | Budget: " . number_format($p->budget ?? 0) .
-                " | Start: " . ($p->start_date ?? 'N/A') . " | End: " . ($p->end_date ?? 'N/A')
+            $sections[] = "PROJECTS ({$projects->count()}):\n".$projects->map(fn ($p) => "• [{$p->id}] {$p->name} | Status: {$p->status} | Budget: ".number_format($p->budget ?? 0).
+                ' | Start: '.($p->start_date ?? 'N/A').' | End: '.($p->end_date ?? 'N/A')
             )->implode("\n");
         }
 
@@ -156,23 +187,21 @@ class AiAssistant extends Page
                 ->get();
 
             if ($docs->isNotEmpty()) {
-                $sections[] = "DOCUMENTS ({$docs->count()} recent):\n" . $docs->map(fn($d) =>
-                    "• [{$d->document_number}] {$d->title} | Discipline: {$d->discipline} | Status: {$d->status} | Rev: {$d->revision} | Type: {$d->file_type}"
+                $sections[] = "DOCUMENTS ({$docs->count()} recent):\n".$docs->map(fn ($d) => "• [{$d->document_number}] {$d->title} | Discipline: {$d->discipline} | Status: {$d->status} | Rev: {$d->revision} | Type: {$d->file_type}"
                 )->implode("\n");
             }
         }
 
         // ── Tasks ──
         if ($this->questionRelatesTo($q, ['task', 'todo', 'progress', 'assign', 'deadline', 'workflow', 'milestone', 'schedule'])) {
-            $tasks = \App\Models\Task::whereHas('project', fn($pq) => $pq->where('company_id', $companyId))
+            $tasks = \App\Models\Task::whereHas('project', fn ($pq) => $pq->where('company_id', $companyId))
                 ->select('id', 'title', 'status', 'priority', 'assignee_id', 'due_date', 'cde_project_id')
                 ->latest()
                 ->limit(30)
                 ->get();
 
             if ($tasks->isNotEmpty()) {
-                $sections[] = "TASKS ({$tasks->count()} recent):\n" . $tasks->map(fn($t) =>
-                    "• {$t->title} | Status: {$t->status} | Priority: {$t->priority} | Due: " . ($t->due_date ?? 'N/A')
+                $sections[] = "TASKS ({$tasks->count()} recent):\n".$tasks->map(fn ($t) => "• {$t->title} | Status: {$t->status} | Priority: {$t->priority} | Due: ".($t->due_date ?? 'N/A')
                 )->implode("\n");
             }
         }
@@ -186,16 +215,15 @@ class AiAssistant extends Page
                 ->get();
 
             if ($tenders->isNotEmpty()) {
-                $sections[] = "TENDERS ({$tenders->count()}):\n" . $tenders->map(fn($t) =>
-                    "• {$t->title} | Status: {$t->status} | Deadline: " . ($t->submission_deadline ?? 'N/A') .
-                    " | Est. Value: " . number_format($t->estimated_value ?? 0)
+                $sections[] = "TENDERS ({$tenders->count()}):\n".$tenders->map(fn ($t) => "• {$t->title} | Status: {$t->status} | Deadline: ".($t->submission_deadline ?? 'N/A').
+                    ' | Est. Value: '.number_format($t->estimated_value ?? 0)
                 )->implode("\n");
             }
         }
 
         // ── BOQ ──
         if ($this->questionRelatesTo($q, ['boq', 'bill of quantities', 'cost', 'budget', 'expense', 'amount', 'payment', 'price'])) {
-            $boqs = \App\Models\Boq::whereHas('project', fn($pq) => $pq->where('company_id', $companyId))
+            $boqs = \App\Models\Boq::whereHas('project', fn ($pq) => $pq->where('company_id', $companyId))
                 ->with('items:id,boq_id,description,quantity,unit,unit_rate')
                 ->latest()
                 ->limit(5)
@@ -206,9 +234,11 @@ class AiAssistant extends Page
                     $itemsSummary = $boq->items->take(10)->map(function ($i) {
                         $rate = number_format($i->unit_rate ?? 0);
                         $total = number_format(($i->quantity ?? 0) * ($i->unit_rate ?? 0));
+
                         return "  - {$i->description} | Qty: {$i->quantity} {$i->unit} × {$rate} = {$total}";
                     })->implode("\n");
                     $projectName = $boq->project->name ?? 'N/A';
+
                     return "• BOQ #{$boq->id} (Project: {$projectName}):\n{$itemsSummary}";
                 })->implode("\n");
 
@@ -225,8 +255,7 @@ class AiAssistant extends Page
                 ->get();
 
             if ($incidents->isNotEmpty()) {
-                $sections[] = "SAFETY INCIDENTS ({$incidents->count()}):\n" . $incidents->map(fn($i) =>
-                    "• {$i->title} | Type: {$i->type} | Severity: {$i->severity} | Status: {$i->status} | Location: " . ($i->location ?? 'N/A')
+                $sections[] = "SAFETY INCIDENTS ({$incidents->count()}):\n".$incidents->map(fn ($i) => "• {$i->title} | Type: {$i->type} | Severity: {$i->severity} | Status: {$i->status} | Location: ".($i->location ?? 'N/A')
                 )->implode("\n");
             }
         }
@@ -240,9 +269,8 @@ class AiAssistant extends Page
                 ->get();
 
             if ($contracts->isNotEmpty()) {
-                $sections[] = "CONTRACTS ({$contracts->count()}):\n" . $contracts->map(fn($c) =>
-                    "• [{$c->contract_number}] {$c->title} | Type: {$c->type}" .
-                    " | Value: " . number_format($c->original_value ?? 0) . " | Status: {$c->status}"
+                $sections[] = "CONTRACTS ({$contracts->count()}):\n".$contracts->map(fn ($c) => "• [{$c->contract_number}] {$c->title} | Type: {$c->type}".
+                    ' | Value: '.number_format($c->original_value ?? 0)." | Status: {$c->status}"
                 )->implode("\n");
             }
         }
@@ -250,16 +278,16 @@ class AiAssistant extends Page
         // ── Fallback: if no specific topic matched, include a broad summary ──
         if (count($sections) <= 1) {
             $docCount = \App\Models\CdeDocument::where('company_id', $companyId)->count();
-            $taskCount = \App\Models\Task::whereHas('project', fn($pq) => $pq->where('company_id', $companyId))->count();
+            $taskCount = \App\Models\Task::whereHas('project', fn ($pq) => $pq->where('company_id', $companyId))->count();
             $tenderCount = \App\Models\Tender::where('company_id', $companyId)->count();
             $incidentCount = \App\Models\SafetyIncident::where('company_id', $companyId)->count();
 
             $sections[] = "SUMMARY STATS:\n"
-                . "• Total Projects: {$projects->count()}\n"
-                . "• Total Documents: {$docCount}\n"
-                . "• Total Tasks: {$taskCount}\n"
-                . "• Total Tenders: {$tenderCount}\n"
-                . "• Total Safety Incidents: {$incidentCount}";
+                ."• Total Projects: {$projects->count()}\n"
+                ."• Total Documents: {$docCount}\n"
+                ."• Total Tasks: {$taskCount}\n"
+                ."• Total Tenders: {$tenderCount}\n"
+                ."• Total Safety Incidents: {$incidentCount}";
 
             // Include recent activity across all types
             $recentDocs = \App\Models\CdeDocument::where('company_id', $companyId)
@@ -267,8 +295,7 @@ class AiAssistant extends Page
                 ->latest()->limit(10)->get();
 
             if ($recentDocs->isNotEmpty()) {
-                $sections[] = "RECENT DOCUMENTS:\n" . $recentDocs->map(fn($d) =>
-                    "• [{$d->document_number}] {$d->title} | {$d->status} | {$d->created_at->diffForHumans()}"
+                $sections[] = "RECENT DOCUMENTS:\n".$recentDocs->map(fn ($d) => "• [{$d->document_number}] {$d->title} | {$d->status} | {$d->created_at->diffForHumans()}"
                 )->implode("\n");
             }
         }
@@ -286,6 +313,7 @@ class AiAssistant extends Page
                 return true;
             }
         }
+
         return false;
     }
 
@@ -294,15 +322,18 @@ class AiAssistant extends Page
      */
     public function summariseDocument(): void
     {
-        if (empty(trim($this->docTitle))) return;
+        if (empty(trim($this->docTitle))) {
+            return;
+        }
 
         $this->docLoading = true;
         $this->docResult = '';
 
         $ai = app(AiAssistantService::class);
-        if (!$ai->isAvailable()) {
+        if (! $ai->isAvailable()) {
             $this->docResult = '⚠️ AI not configured.';
             $this->docLoading = false;
+
             return;
         }
 
@@ -322,15 +353,18 @@ class AiAssistant extends Page
      */
     public function analyseIncident(): void
     {
-        if (empty(trim($this->incidentTitle))) return;
+        if (empty(trim($this->incidentTitle))) {
+            return;
+        }
 
         $this->incidentLoading = true;
         $this->incidentResult = [];
 
         $ai = app(AiAssistantService::class);
-        if (!$ai->isAvailable()) {
+        if (! $ai->isAvailable()) {
             $this->incidentResult = ['error' => '⚠️ AI not configured.'];
             $this->incidentLoading = false;
+
             return;
         }
 
@@ -355,15 +389,18 @@ class AiAssistant extends Page
      */
     public function generateTasks(): void
     {
-        if (empty(trim($this->scopeOfWork))) return;
+        if (empty(trim($this->scopeOfWork))) {
+            return;
+        }
 
         $this->taskLoading = true;
         $this->taskResult = [];
 
         $ai = app(AiAssistantService::class);
-        if (!$ai->isAvailable()) {
+        if (! $ai->isAvailable()) {
             $this->taskResult = [];
             $this->taskLoading = false;
+
             return;
         }
 
@@ -383,15 +420,18 @@ class AiAssistant extends Page
      */
     public function expandBOQ(): void
     {
-        if (empty(trim($this->boqLabel))) return;
+        if (empty(trim($this->boqLabel))) {
+            return;
+        }
 
         $this->boqLoading = true;
         $this->boqResult = '';
 
         $ai = app(AiAssistantService::class);
-        if (!$ai->isAvailable()) {
+        if (! $ai->isAvailable()) {
             $this->boqResult = '⚠️ AI not configured.';
             $this->boqLoading = false;
+
             return;
         }
 
@@ -411,15 +451,18 @@ class AiAssistant extends Page
      */
     public function analyseTender(): void
     {
-        if (empty(trim($this->tenderDescription))) return;
+        if (empty(trim($this->tenderDescription))) {
+            return;
+        }
 
         $this->tenderLoading = true;
         $this->tenderResult = [];
 
         $ai = app(AiAssistantService::class);
-        if (!$ai->isAvailable()) {
+        if (! $ai->isAvailable()) {
             $this->tenderResult = ['error' => '⚠️ AI not configured.'];
             $this->tenderLoading = false;
+
             return;
         }
 
@@ -439,24 +482,27 @@ class AiAssistant extends Page
      */
     public function draftDiary(): void
     {
-        if (empty(trim($this->diaryActivities))) return;
+        if (empty(trim($this->diaryActivities))) {
+            return;
+        }
 
         $this->diaryLoading = true;
         $this->diaryResult = '';
 
         $ai = app(AiAssistantService::class);
-        if (!$ai->isAvailable()) {
+        if (! $ai->isAvailable()) {
             $this->diaryResult = '⚠️ AI not configured.';
             $this->diaryLoading = false;
+
             return;
         }
 
         $this->diaryResult = $ai->draftDiaryEntry([
-            'crew_count'  => $this->diaryCrewCount,
-            'weather'     => $this->diaryWeather,
-            'activities'  => $this->diaryActivities,
-            'issues'      => $this->diaryIssues,
-            'date'        => now()->toDateString(),
+            'crew_count' => $this->diaryCrewCount,
+            'weather' => $this->diaryWeather,
+            'activities' => $this->diaryActivities,
+            'issues' => $this->diaryIssues,
+            'date' => now()->toDateString(),
         ]);
 
         $this->history[] = [

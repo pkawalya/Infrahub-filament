@@ -54,30 +54,37 @@ class ProductTracking extends Model
     {
         return $this->belongsTo(Product::class);
     }
+
     public function project()
     {
         return $this->belongsTo(CdeProject::class, 'cde_project_id');
     }
+
     public function milestone()
     {
         return $this->belongsTo(Milestone::class);
     }
+
     public function task()
     {
         return $this->belongsTo(Task::class);
     }
+
     public function purchaseOrder()
     {
         return $this->belongsTo(PurchaseOrder::class);
     }
+
     public function deliveryNote()
     {
         return $this->belongsTo(DeliveryNote::class);
     }
+
     public function issuance()
     {
         return $this->belongsTo(MaterialIssuance::class, 'material_issuance_id');
     }
+
     public function recorder()
     {
         return $this->belongsTo(User::class, 'recorded_by');

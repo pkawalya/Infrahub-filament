@@ -15,12 +15,15 @@ class TaskController extends BaseApiController
 
         $query = $project->tasks()->with(['assignee:id,name']);
 
-        if ($request->filled('status'))
+        if ($request->filled('status')) {
             $query->where('status', $request->status);
-        if ($request->filled('priority'))
+        }
+        if ($request->filled('priority')) {
             $query->where('priority', $request->priority);
-        if ($request->filled('assigned_to'))
+        }
+        if ($request->filled('assigned_to')) {
             $query->where('assigned_to', $request->assigned_to);
+        }
         if ($request->filled('search')) {
             $query->where('title', 'like', "%{$request->search}%");
         }

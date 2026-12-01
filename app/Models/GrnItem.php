@@ -36,10 +36,12 @@ class GrnItem extends Model
     {
         return $this->belongsTo(GoodsReceivedNote::class);
     }
+
     public function purchaseOrderItem()
     {
         return $this->belongsTo(PurchaseOrderItem::class);
     }
+
     public function product()
     {
         return $this->belongsTo(Product::class);

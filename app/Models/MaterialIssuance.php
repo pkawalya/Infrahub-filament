@@ -53,26 +53,32 @@ class MaterialIssuance extends Model
     {
         return $this->hasMany(MaterialIssuanceItem::class);
     }
+
     public function warehouse()
     {
         return $this->belongsTo(Warehouse::class);
     }
+
     public function issuedTo()
     {
         return $this->belongsTo(User::class, 'issued_to');
     }
+
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
     }
+
     public function approver()
     {
         return $this->belongsTo(User::class, 'approved_by');
     }
+
     public function project()
     {
         return $this->belongsTo(CdeProject::class, 'cde_project_id');
     }
+
     public function requisition()
     {
         return $this->belongsTo(MaterialRequisition::class, 'material_requisition_id');

@@ -13,14 +13,19 @@ use Illuminate\Database\Eloquent\Builder;
 class ClientDocumentResource extends Resource
 {
     protected static ?string $model = CdeDocument::class;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-document-text';
+
     protected static ?string $navigationLabel = 'Documents';
+
     protected static ?string $modelLabel = 'Document';
+
     protected static ?int $navigationSort = 2;
 
     public static function shouldRegisterNavigation(): bool
     {
         $settings = auth()->user()?->company?->settings['client_portal'] ?? [];
+
         return $settings['show_documents'] ?? true;
     }
 
@@ -33,10 +38,12 @@ class ClientDocumentResource extends Resource
     {
         return false;
     }
+
     public static function canEdit($record): bool
     {
         return false;
     }
+
     public static function canDelete($record): bool
     {
         return false;
@@ -51,8 +58,8 @@ class ClientDocumentResource extends Resource
         return parent::getEloquentQuery()
             ->whereHas('project', function (Builder $q) use ($user) {
                 $q->where(function (Builder $sub) use ($user) {
-                    $sub->whereHas('client', fn(Builder $c) => $c->where('user_id', $user?->id))
-                        ->orWhereHas('members', fn(Builder $m) => $m->where('users.id', $user?->id));
+                    $sub->whereHas('client', fn (Builder $c) => $c->where('user_id', $user?->id))
+                        ->orWhereHas('members', fn (Builder $m) => $m->where('users.id', $user?->id));
                 });
             })
             ->whereIn('status', $allowedStatuses);

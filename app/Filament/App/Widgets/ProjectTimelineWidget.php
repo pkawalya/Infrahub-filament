@@ -5,7 +5,6 @@ namespace App\Filament\App\Widgets;
 use App\Models\CdeProject;
 use App\Models\Milestone;
 use Filament\Widgets\Widget;
-use Illuminate\Support\Carbon;
 
 class ProjectTimelineWidget extends Widget
 {
@@ -21,10 +20,10 @@ class ProjectTimelineWidget extends Widget
             $companyId = auth()->user()?->company_id;
 
             $projects = CdeProject::query()
-                ->when($companyId, fn($q) => $q->where('company_id', $companyId))
+                ->when($companyId, fn ($q) => $q->where('company_id', $companyId))
                 ->whereNotNull('start_date')
                 ->whereNotNull('end_date')
-                ->with(['milestones' => fn($q) => $q->whereNotNull('target_date')->orderBy('target_date')])
+                ->with(['milestones' => fn ($q) => $q->whereNotNull('target_date')->orderBy('target_date')])
                 ->orderBy('start_date')
                 ->get();
 
@@ -109,15 +108,15 @@ class ProjectTimelineWidget extends Widget
                     $varianceBg = 'rgba(245, 158, 11, 0.15)';
                     $popoverVarianceLabel = 'On Hold';
                 } elseif ($variance < 0) {
-                    $varianceLabel = abs($variance) . '% Behind';
+                    $varianceLabel = abs($variance).'% Behind';
                     $varianceColor = '#ef4444';
                     $varianceBg = 'rgba(239, 68, 68, 0.15)';
-                    $popoverVarianceLabel = '▼ ' . abs($variance) . '% Behind';
+                    $popoverVarianceLabel = '▼ '.abs($variance).'% Behind';
                 } elseif ($variance > 5) {
-                    $varianceLabel = abs($variance) . '% Ahead';
+                    $varianceLabel = abs($variance).'% Ahead';
                     $varianceColor = '#3b82f6';
                     $varianceBg = 'rgba(59, 130, 246, 0.15)';
-                    $popoverVarianceLabel = '▲ ' . abs($variance) . '% Ahead';
+                    $popoverVarianceLabel = '▲ '.abs($variance).'% Ahead';
                 } else {
                     $varianceLabel = 'On Track';
                     $varianceColor = '#10b981';
@@ -126,8 +125,9 @@ class ProjectTimelineWidget extends Widget
                 }
 
                 // Use eager-loaded milestones (no extra queries) — filter out any with null dates
-                $milestones = $projectMilestones->filter(fn($m) => $m->target_date !== null)->map(function (Milestone $m) use ($timelineStart, $totalDays) {
+                $milestones = $projectMilestones->filter(fn ($m) => $m->target_date !== null)->map(function (Milestone $m) use ($timelineStart, $totalDays) {
                     $pos = round(($timelineStart->diffInDays($m->target_date) / $totalDays) * 100, 2);
+
                     return [
                         'name' => $m->name,
                         'date' => $m->target_date->format('M d, Y'),
@@ -166,7 +166,7 @@ class ProjectTimelineWidget extends Widget
                     'color' => $statusColors[$project->status] ?? '#6366f1',
                     'milestones' => $milestones,
                     'url' => route('filament.app.resources.cde-projects.view', $project),
-                    'budget' => $project->budget ? '$' . number_format($project->budget, 0) : null,
+                    'budget' => $project->budget ? '$'.number_format($project->budget, 0) : null,
                 ];
             });
 
@@ -179,8 +179,8 @@ class ProjectTimelineWidget extends Widget
             // Summary stats for fullscreen view (computed from already-loaded data)
             $totalProjects = $projectData->count();
             $activeProjects = $projectData->where('status', 'active')->count();
-            $behindProjects = $projectData->filter(fn($p) => $p['variance'] < -5)->count();
-            $aheadProjects = $projectData->filter(fn($p) => $p['variance'] > 5)->count();
+            $behindProjects = $projectData->filter(fn ($p) => $p['variance'] < -5)->count();
+            $aheadProjects = $projectData->filter(fn ($p) => $p['variance'] > 5)->count();
             $totalBudget = $projects->sum('budget');
             $avgProgress = $totalProjects > 0 ? round($projectData->avg('progress')) : 0;
 
@@ -193,12 +193,13 @@ class ProjectTimelineWidget extends Widget
                     'activeProjects' => $activeProjects,
                     'behindProjects' => $behindProjects,
                     'aheadProjects' => $aheadProjects,
-                    'totalBudget' => $totalBudget ? '$' . number_format($totalBudget, 0) : '$0',
+                    'totalBudget' => $totalBudget ? '$'.number_format($totalBudget, 0) : '$0',
                     'avgProgress' => $avgProgress,
                 ],
             ];
         } catch (\Throwable $e) {
             report($e);
+
             return [
                 'projects' => collect(),
                 'months' => collect(),

@@ -28,6 +28,7 @@ class Warehouse extends Model
     {
         return $this->belongsTo(User::class, 'manager_id');
     }
+
     public function stockLevels()
     {
         return $this->hasMany(StockLevel::class);

@@ -7,12 +7,12 @@ use App\Filament\Concerns\UIStandards;
 use App\Models\Invoice;
 use App\Support\CurrencyHelper;
 use Filament\Actions;
+use Filament\Forms;
 use Filament\Infolists;
 use Filament\Notifications\Notification;
-use Filament\Schemas;
-use Filament\Forms;
-use Filament\Schemas\Schema;
 use Filament\Resources\Resource;
+use Filament\Schemas;
+use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -20,10 +20,15 @@ use Illuminate\Database\Eloquent\Builder;
 class InvoiceResource extends Resource
 {
     protected static ?string $model = Invoice::class;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-banknotes';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Work Orders';
+
     protected static ?string $navigationLabel = 'Invoices';
+
     protected static ?int $navigationSort = 3;
+
     protected static bool $shouldRegisterNavigation = false;
 
     public static function getEloquentQuery(): Builder
@@ -47,7 +52,7 @@ class InvoiceResource extends Resource
                     ->placeholder('—'),
                 Infolists\Components\TextEntry::make('status')
                     ->badge()
-                    ->color(fn(string $state): string => UIStandards::statusColor($state)),
+                    ->color(fn (string $state): string => UIStandards::statusColor($state)),
                 Infolists\Components\TextEntry::make('issue_date')
                     ->date(UIStandards::DATE_FORMAT)
                     ->icon('heroicon-o-calendar'),
@@ -63,13 +68,16 @@ class InvoiceResource extends Resource
                     Infolists\Components\TextEntry::make('status')
                         ->label('Current Status')
                         ->badge()
-                        ->color(fn(string $state): string => UIStandards::statusColor($state)),
+                        ->color(fn (string $state): string => UIStandards::statusColor($state)),
                     Infolists\Components\TextEntry::make('allowed_transitions')
                         ->label('Allowed Next Steps')
                         ->state(function (Invoice $record): string {
                             $allowed = Invoice::$validTransitions[$record->status] ?? [];
-                            if (empty($allowed)) return '— (terminal state)';
-                            return implode(' → ', array_map(fn($s) => Invoice::$statuses[$s] ?? $s, $allowed));
+                            if (empty($allowed)) {
+                                return '— (terminal state)';
+                            }
+
+                            return implode(' → ', array_map(fn ($s) => Invoice::$statuses[$s] ?? $s, $allowed));
                         })
                         ->badge()
                         ->color('info'),
@@ -77,11 +85,13 @@ class InvoiceResource extends Resource
                         ->label('Full Lifecycle')
                         ->state(function (Invoice $record): string {
                             $all = Invoice::statusFlow();
+
                             return implode(' → ', array_map(function ($s) use ($record) {
                                 $label = Invoice::$statuses[$s] ?? $s;
                                 if ($s === $record->status) {
                                     return "<span class=\"font-semibold text-primary-600 underline\">{$label} (current)</span>";
                                 }
+
                                 return e($label);
                             }, $all));
                         })
@@ -125,13 +135,13 @@ class InvoiceResource extends Resource
         return $schema->schema([
             Schemas\Components\Section::make('Invoice Details')->schema([
                 Forms\Components\TextInput::make('invoice_number')
-                    ->default(fn() => 'INV-' . str_pad(Invoice::where('company_id', auth()->user()?->company_id)->withTrashed()->count() + 1, 5, '0', STR_PAD_LEFT))
+                    ->default(fn () => 'INV-'.str_pad(Invoice::where('company_id', auth()->user()?->company_id)->withTrashed()->count() + 1, 5, '0', STR_PAD_LEFT))
                     ->disabled()->dehydrated(),
                 Forms\Components\Select::make('client_id')
-                    ->relationship('client', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id))
+                    ->relationship('client', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))
                     ->searchable()->preload()->required(),
                 Forms\Components\Select::make('work_order_id')
-                    ->relationship('workOrder', 'wo_number', fn($q) => $q?->where('company_id', auth()->user()?->company_id))
+                    ->relationship('workOrder', 'wo_number', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))
                     ->searchable()->preload(),
                 Forms\Components\Select::make('status')
                     ->options(Invoice::$statuses)->default('draft')
@@ -148,8 +158,8 @@ class InvoiceResource extends Resource
                         Forms\Components\TextInput::make('description')->required()->columnSpan(3),
                         Forms\Components\TextInput::make('quantity')->numeric()->default(1)->minValue(1)->columnSpan(1),
                         Forms\Components\TextInput::make('unit')->placeholder('pcs, hrs…')->maxLength(20)->columnSpan(1),
-                        Forms\Components\TextInput::make('unit_price')->numeric()->prefix(fn() => CurrencyHelper::prefix())->suffix(fn() => CurrencyHelper::suffix())->default(0)->columnSpan(1),
-                        Forms\Components\TextInput::make('amount')->numeric()->prefix(fn() => CurrencyHelper::prefix())->suffix(fn() => CurrencyHelper::suffix())->default(0)->readOnly()->columnSpan(1),
+                        Forms\Components\TextInput::make('unit_price')->numeric()->prefix(fn () => CurrencyHelper::prefix())->suffix(fn () => CurrencyHelper::suffix())->default(0)->columnSpan(1),
+                        Forms\Components\TextInput::make('amount')->numeric()->prefix(fn () => CurrencyHelper::prefix())->suffix(fn () => CurrencyHelper::suffix())->default(0)->readOnly()->columnSpan(1),
                     ])
                     ->columns(7)
                     ->defaultItems(0)
@@ -160,12 +170,12 @@ class InvoiceResource extends Resource
             ])->collapsible(),
 
             Schemas\Components\Section::make('Amounts')->schema([
-                Forms\Components\TextInput::make('subtotal')->numeric()->prefix(fn() => CurrencyHelper::prefix())->suffix(fn() => CurrencyHelper::suffix())->default(0),
+                Forms\Components\TextInput::make('subtotal')->numeric()->prefix(fn () => CurrencyHelper::prefix())->suffix(fn () => CurrencyHelper::suffix())->default(0),
                 Forms\Components\TextInput::make('tax_rate')->numeric()->suffix('%')->default(0),
-                Forms\Components\TextInput::make('tax_amount')->numeric()->prefix(fn() => CurrencyHelper::prefix())->suffix(fn() => CurrencyHelper::suffix())->default(0),
-                Forms\Components\TextInput::make('discount_amount')->numeric()->prefix(fn() => CurrencyHelper::prefix())->suffix(fn() => CurrencyHelper::suffix())->default(0),
-                Forms\Components\TextInput::make('total_amount')->numeric()->prefix(fn() => CurrencyHelper::prefix())->suffix(fn() => CurrencyHelper::suffix())->default(0),
-                Forms\Components\TextInput::make('amount_paid')->numeric()->prefix(fn() => CurrencyHelper::prefix())->suffix(fn() => CurrencyHelper::suffix())->default(0),
+                Forms\Components\TextInput::make('tax_amount')->numeric()->prefix(fn () => CurrencyHelper::prefix())->suffix(fn () => CurrencyHelper::suffix())->default(0),
+                Forms\Components\TextInput::make('discount_amount')->numeric()->prefix(fn () => CurrencyHelper::prefix())->suffix(fn () => CurrencyHelper::suffix())->default(0),
+                Forms\Components\TextInput::make('total_amount')->numeric()->prefix(fn () => CurrencyHelper::prefix())->suffix(fn () => CurrencyHelper::suffix())->default(0),
+                Forms\Components\TextInput::make('amount_paid')->numeric()->prefix(fn () => CurrencyHelper::prefix())->suffix(fn () => CurrencyHelper::suffix())->default(0),
             ])->columns(3),
 
             Schemas\Components\Section::make('Notes & Terms')->schema([
@@ -187,7 +197,7 @@ class InvoiceResource extends Resource
                 Tables\Columns\TextColumn::make('amount_paid')->formatStateUsing(CurrencyHelper::formatter()),
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
-                    ->color(fn(string $state) => UIStandards::statusColor($state)),
+                    ->color(fn (string $state) => UIStandards::statusColor($state)),
                 Tables\Columns\TextColumn::make('issue_date')->date(UIStandards::DATE_FORMAT)->sortable(),
                 Tables\Columns\TextColumn::make('due_date')->date(UIStandards::DATE_FORMAT)->sortable(),
             ])
@@ -208,7 +218,7 @@ class InvoiceResource extends Resource
                         $record->transitionTo('sent');
                         Notification::make()->title('Invoice sent to client')->success()->send();
                     })
-                    ->hidden(fn (Invoice $record) => !$record->canTransitionTo('sent')),
+                    ->hidden(fn (Invoice $record) => ! $record->canTransitionTo('sent')),
 
                 Actions\Action::make('markPaid')
                     ->label('Mark Paid')
@@ -219,7 +229,7 @@ class InvoiceResource extends Resource
                         $record->transitionTo('paid');
                         Notification::make()->title('Invoice marked as paid')->success()->send();
                     })
-                    ->hidden(fn (Invoice $record) => !$record->canTransitionTo('paid')),
+                    ->hidden(fn (Invoice $record) => ! $record->canTransitionTo('paid')),
 
                 Actions\Action::make('markPartiallyPaid')
                     ->label('Partially Paid')
@@ -229,7 +239,7 @@ class InvoiceResource extends Resource
                         $record->transitionTo('partially_paid');
                         Notification::make()->title('Invoice marked as partially paid')->info()->send();
                     })
-                    ->hidden(fn (Invoice $record) => !$record->canTransitionTo('partially_paid')),
+                    ->hidden(fn (Invoice $record) => ! $record->canTransitionTo('partially_paid')),
 
                 Actions\Action::make('cancel')
                     ->label('Cancel Invoice')
@@ -243,11 +253,11 @@ class InvoiceResource extends Resource
                         $record->transitionTo('cancelled');
                         Notification::make()->title('Invoice cancelled')->danger()->send();
                     })
-                    ->hidden(fn (Invoice $record) => !$record->canTransitionTo('cancelled')),
+                    ->hidden(fn (Invoice $record) => ! $record->canTransitionTo('cancelled')),
 
                 Actions\Action::make('print')
                     ->icon('heroicon-o-printer')->color('gray')
-                    ->url(fn(Invoice $record) => route('print.invoice', $record), shouldOpenInNewTab: true),
+                    ->url(fn (Invoice $record) => route('print.invoice', $record), shouldOpenInNewTab: true),
             ])
             ->bulkActions([Actions\DeleteBulkAction::make()])
             ->persistFiltersInSession()

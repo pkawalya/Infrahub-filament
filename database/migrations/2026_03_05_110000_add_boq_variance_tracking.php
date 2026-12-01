@@ -4,28 +4,29 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         // ── Enhance boq_items with product link + variance columns ──
         Schema::table('boq_items', function (Blueprint $t) {
-            if (!Schema::hasColumn('boq_items', 'product_id')) {
+            if (! Schema::hasColumn('boq_items', 'product_id')) {
                 $t->unsignedBigInteger('product_id')->nullable()->after('boq_id');
                 $t->foreign('product_id')->references('id')->on('products')->nullOnDelete();
             }
-            if (!Schema::hasColumn('boq_items', 'actual_quantity')) {
+            if (! Schema::hasColumn('boq_items', 'actual_quantity')) {
                 $t->decimal('actual_quantity', 12, 4)->default(0)->after('quantity_completed');
             }
-            if (!Schema::hasColumn('boq_items', 'actual_cost')) {
+            if (! Schema::hasColumn('boq_items', 'actual_cost')) {
                 $t->decimal('actual_cost', 14, 2)->default(0)->after('actual_quantity');
             }
-            if (!Schema::hasColumn('boq_items', 'variance_amount')) {
+            if (! Schema::hasColumn('boq_items', 'variance_amount')) {
                 $t->decimal('variance_amount', 14, 2)->default(0)->after('actual_cost');
             }
-            if (!Schema::hasColumn('boq_items', 'variance_percent')) {
+            if (! Schema::hasColumn('boq_items', 'variance_percent')) {
                 $t->decimal('variance_percent', 8, 2)->default(0)->after('variance_amount');
             }
-            if (!Schema::hasColumn('boq_items', 'last_synced_at')) {
+            if (! Schema::hasColumn('boq_items', 'last_synced_at')) {
                 $t->timestamp('last_synced_at')->nullable()->after('variance_percent');
             }
         });

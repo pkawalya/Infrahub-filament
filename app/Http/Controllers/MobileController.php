@@ -2,15 +2,12 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-
 class MobileController extends Controller
 {
     /**
      * Mobile PWA Suite Gate Controller
      * Client-side hydrated Blade views for field operations.
      */
-
     public function home()
     {
         return view('mobile.home', ['active' => 'home']);

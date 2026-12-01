@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 
 class AppointmentController extends Controller
 {
@@ -45,7 +45,7 @@ class AppointmentController extends Controller
                 $message->to('info@infrahub.click')
                     ->cc('appcellon@gmail.com')
                     ->replyTo($validated['email'], $validated['name'])
-                    ->subject('New Call Request — ' . $validated['name']);
+                    ->subject('New Call Request — '.$validated['name']);
             });
 
             Log::info('Schedule call request submitted and saved to DB', [
@@ -53,7 +53,7 @@ class AppointmentController extends Controller
                 'email' => $validated['email'],
             ]);
         } catch (\Throwable $e) {
-            Log::error('Failed to process schedule-call submission: ' . $e->getMessage());
+            Log::error('Failed to process schedule-call submission: '.$e->getMessage());
         }
 
         return back()->with('success', 'Your call has been scheduled! We\'ll send a confirmation to your email shortly.');
@@ -83,7 +83,7 @@ class AppointmentController extends Controller
             $detailRows .= $this->emailRow('Company', $company);
         }
         if ($teamSize) {
-            $detailRows .= $this->emailRow('Team Size', $teamSize . ' people');
+            $detailRows .= $this->emailRow('Team Size', $teamSize.' people');
         }
 
         // Schedule details

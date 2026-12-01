@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Models\CdeActivityLog;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Concerns\LogsActivity;
 use Illuminate\Database\Eloquent\Model;
@@ -10,7 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Ncr extends Model
 {
-    use SoftDeletes, BelongsToCompany, LogsActivity;
+    use BelongsToCompany, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -103,11 +102,11 @@ class Ncr extends Model
 
         $allowed = static::$validTransitions[$this->status] ?? [];
 
-        if (!in_array($newStatus, $allowed, true)) {
+        if (! in_array($newStatus, $allowed, true)) {
             return false;
         }
 
-        if (!$checkGuards) {
+        if (! $checkGuards) {
             return true;
         }
 
@@ -116,7 +115,7 @@ class Ncr extends Model
 
     public function transitionTo(string $newStatus): bool
     {
-        if (!$this->canTransitionTo($newStatus, checkGuards: true)) {
+        if (! $this->canTransitionTo($newStatus, checkGuards: true)) {
             $reason = $this->guardFailureReason($newStatus);
             if ($reason) {
                 throw new \InvalidArgumentException(
@@ -125,8 +124,8 @@ class Ncr extends Model
             }
             $allowed = static::$validTransitions[$this->status] ?? [];
             throw new \InvalidArgumentException(
-                "Cannot transition NCR '{$this->ncr_number}' from '{$this->status}' to '{$newStatus}'. " .
-                "Allowed transitions: " . implode(', ', $allowed)
+                "Cannot transition NCR '{$this->ncr_number}' from '{$this->status}' to '{$newStatus}'. ".
+                'Allowed transitions: '.implode(', ', $allowed)
             );
         }
 

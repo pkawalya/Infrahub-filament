@@ -22,6 +22,7 @@ class WorkOrderTask extends Model
     {
         return $this->belongsTo(WorkOrder::class);
     }
+
     public function completedByUser()
     {
         return $this->belongsTo(User::class, 'completed_by');

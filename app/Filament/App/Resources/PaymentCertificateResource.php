@@ -8,8 +8,8 @@ use App\Support\CurrencyHelper;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Resources\Resource;
-use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -17,10 +17,15 @@ use Illuminate\Database\Eloquent\Builder;
 class PaymentCertificateResource extends Resource
 {
     protected static ?string $model = PaymentCertificate::class;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-clipboard-document-check';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Projects';
+
     protected static ?int $navigationSort = 8;
+
     protected static ?string $navigationLabel = 'Payment Certs';
+
     protected static ?string $modelLabel = 'Payment Certificate';
 
     public static function getEloquentQuery(): Builder
@@ -30,20 +35,20 @@ class PaymentCertificateResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
-        $cf = fn() => CurrencyHelper::prefix();
-        $cs = fn() => CurrencyHelper::suffix();
+        $cf = fn () => CurrencyHelper::prefix();
+        $cs = fn () => CurrencyHelper::suffix();
 
         return $schema->schema([
             Section::make('Certificate Details')->schema([
                 Forms\Components\TextInput::make('certificate_number')->required()->unique(ignoreRecord: true)
-                    ->default(fn() => 'IPC-' . str_pad(PaymentCertificate::where('company_id', auth()->user()?->company_id)->count() + 1, 3, '0', STR_PAD_LEFT)),
+                    ->default(fn () => 'IPC-'.str_pad(PaymentCertificate::where('company_id', auth()->user()?->company_id)->count() + 1, 3, '0', STR_PAD_LEFT)),
                 Forms\Components\Select::make('type')->options(PaymentCertificate::$types)->default('interim')->required(),
                 Forms\Components\Select::make('status')->options(PaymentCertificate::$statuses)->default('draft')->required(),
                 Forms\Components\Select::make('cde_project_id')->label('Project')
-                    ->relationship('project', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id))
+                    ->relationship('project', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))
                     ->searchable()->preload()->required(),
                 Forms\Components\Select::make('contract_id')->label('Contract')
-                    ->relationship('contract', 'title', fn($q) => $q?->where('company_id', auth()->user()?->company_id))
+                    ->relationship('contract', 'title', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))
                     ->searchable()->preload(),
                 Forms\Components\DatePicker::make('period_from')->required(),
                 Forms\Components\DatePicker::make('period_to')->required(),
@@ -83,19 +88,19 @@ class PaymentCertificateResource extends Resource
 
             Section::make('Workflow & Approvals')->schema([
                 Forms\Components\Select::make('prepared_by')
-                    ->relationship('preparedByUser', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id))->searchable()->preload()
-                    ->default(fn() => auth()->id()),
+                    ->relationship('preparedByUser', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))->searchable()->preload()
+                    ->default(fn () => auth()->id()),
                 Forms\Components\Select::make('checked_by')
-                    ->relationship('checkedByUser', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id))->searchable()->preload(),
+                    ->relationship('checkedByUser', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))->searchable()->preload(),
                 Forms\Components\Select::make('certified_by')
-                    ->relationship('certifiedByUser', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id))->searchable()->preload(),
+                    ->relationship('certifiedByUser', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))->searchable()->preload(),
                 Forms\Components\DatePicker::make('submitted_date'),
                 Forms\Components\DatePicker::make('certified_date'),
                 Forms\Components\DatePicker::make('paid_date'),
                 Forms\Components\Textarea::make('notes')->rows(2)->columnSpanFull(),
             ])->columns(3)->collapsed(),
 
-            Forms\Components\Hidden::make('company_id')->default(fn() => auth()->user()?->company_id),
+            Forms\Components\Hidden::make('company_id')->default(fn () => auth()->user()?->company_id),
         ]);
     }
 
@@ -105,10 +110,10 @@ class PaymentCertificateResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('certificate_number')->searchable()->sortable()->weight('bold')->color('primary'),
                 Tables\Columns\TextColumn::make('project.name')->label('Project')->limit(20),
-                Tables\Columns\TextColumn::make('type')->badge()->color(fn(string $state) => match ($state) {
+                Tables\Columns\TextColumn::make('type')->badge()->color(fn (string $state) => match ($state) {
                     'interim' => 'info', 'final' => 'success', 'retention_release' => 'warning', 'advance' => 'primary', default => 'gray'
-                })->formatStateUsing(fn(string $state) => PaymentCertificate::$types[$state] ?? $state),
-                Tables\Columns\TextColumn::make('status')->badge()->color(fn(string $state) => match ($state) {
+                })->formatStateUsing(fn (string $state) => PaymentCertificate::$types[$state] ?? $state),
+                Tables\Columns\TextColumn::make('status')->badge()->color(fn (string $state) => match ($state) {
                     'draft' => 'gray', 'submitted' => 'info', 'certified' => 'success', 'paid' => 'primary', 'rejected' => 'danger', default => 'gray'
                 }),
                 Tables\Columns\TextColumn::make('period_from')->date('M d')->label('From'),
@@ -129,18 +134,18 @@ class PaymentCertificateResource extends Resource
                 Actions\EditAction::make(),
                 Actions\Action::make('certify')
                     ->icon('heroicon-o-check-badge')->color('success')->label('Certify')
-                    ->visible(fn(PaymentCertificate $r) => $r->status === 'submitted')
+                    ->visible(fn (PaymentCertificate $r) => $r->status === 'submitted')
                     ->requiresConfirmation()
-                    ->action(fn(PaymentCertificate $record) => $record->update([
+                    ->action(fn (PaymentCertificate $record) => $record->update([
                         'status' => 'certified',
                         'certified_by' => auth()->id(),
                         'certified_date' => now(),
                     ])),
                 Actions\Action::make('markPaid')
                     ->icon('heroicon-o-banknotes')->color('primary')->label('Mark Paid')
-                    ->visible(fn(PaymentCertificate $r) => $r->status === 'certified')
+                    ->visible(fn (PaymentCertificate $r) => $r->status === 'certified')
                     ->requiresConfirmation()
-                    ->action(fn(PaymentCertificate $record) => $record->update([
+                    ->action(fn (PaymentCertificate $record) => $record->update([
                         'status' => 'paid',
                         'paid_date' => now(),
                     ])),
@@ -161,6 +166,7 @@ class PaymentCertificateResource extends Resource
     public static function getNavigationBadge(): ?string
     {
         $count = static::getEloquentQuery()->where('status', 'submitted')->count();
+
         return $count > 0 ? (string) $count : null;
     }
 }

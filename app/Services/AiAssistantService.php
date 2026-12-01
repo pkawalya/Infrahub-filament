@@ -18,13 +18,15 @@ use Illuminate\Support\Facades\Log;
 class AiAssistantService
 {
     protected string $apiKey;
+
     protected string $model;
+
     protected string $baseUrl = 'https://generativelanguage.googleapis.com/v1beta/models';
 
     public function __construct()
     {
         $this->apiKey = config('services.gemini.key', '');
-        $this->model  = config('services.gemini.model', 'gemini-2.5-flash');
+        $this->model = config('services.gemini.model', 'gemini-2.5-flash');
     }
 
     /**
@@ -32,7 +34,7 @@ class AiAssistantService
      */
     public function isAvailable(): bool
     {
-        return !empty($this->apiKey);
+        return ! empty($this->apiKey);
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -61,20 +63,20 @@ class AiAssistantService
     /**
      * Send a prompt to Gemini with automatic model fallback on 429/503 errors.
      *
-     * @param  string  $prompt         The user prompt / question.
+     * @param  string  $prompt  The user prompt / question.
      * @param  string  $systemContext  Optional system-level instruction for the AI role.
-     * @param  int     $maxTokens      Max output tokens (default 1024).
-     * @param  float   $temperature    Creativity 0.0–1.0 (lower = more deterministic).
-     * @param  bool    $jsonMode       Request JSON response mode (Gemini native).
+     * @param  int  $maxTokens  Max output tokens (default 1024).
+     * @param  float  $temperature  Creativity 0.0–1.0 (lower = more deterministic).
+     * @param  bool  $jsonMode  Request JSON response mode (Gemini native).
      */
     public function ask(
         string $prompt,
         string $systemContext = '',
-        int    $maxTokens = 1024,
-        float  $temperature = 0.3,
-        bool   $jsonMode = false
+        int $maxTokens = 1024,
+        float $temperature = 0.3,
+        bool $jsonMode = false
     ): string {
-        if (!$this->isAvailable()) {
+        if (! $this->isAvailable()) {
             return '⚠️ AI is not configured. Add GEMINI_API_KEY to your .env file.';
         }
 
@@ -87,7 +89,7 @@ class AiAssistantService
         $payload = [
             'contents' => [['parts' => $parts]],
             'generationConfig' => [
-                'temperature'     => $temperature,
+                'temperature' => $temperature,
                 'maxOutputTokens' => $maxTokens,
             ],
         ];
@@ -110,17 +112,19 @@ class AiAssistantService
                 // Retryable errors — try next model
                 if (in_array($status, [429, 503, 500, 502, 504])) {
                     Log::warning("Gemini model [{$model}] returned {$status}, trying fallback.");
-                    $lastError = match($status) {
+                    $lastError = match ($status) {
                         429 => '⚠️ AI rate limit reached. Please try again in a moment.',
                         503 => '⚠️ AI service overloaded. Please try again shortly.',
                         default => '⚠️ AI service error. Please try again.',
                     };
+
                     continue;
                 }
 
                 if ($response->failed()) {
                     Log::error('Gemini API error', ['model' => $model, 'status' => $status, 'body' => $response->body()]);
                     $lastError = '⚠️ AI service returned an error. Please try again in a moment.';
+
                     continue;
                 }
 
@@ -260,11 +264,11 @@ PROMPT;
         );
 
         return $this->parseJson($raw) ?? [
-            'root_cause'             => 'Unable to parse AI response. Please analyse manually.',
-            'corrective_actions'     => [],
-            'prevention_tips'        => [],
-            'risk_level'             => 'medium',
-            'regulatory_reference'   => '',
+            'root_cause' => 'Unable to parse AI response. Please analyse manually.',
+            'corrective_actions' => [],
+            'prevention_tips' => [],
+            'risk_level' => 'medium',
+            'regulatory_reference' => '',
         ];
     }
 
@@ -372,7 +376,7 @@ PROMPT;
     public function generateProjectSummary(string $projectName, array $kpis): string
     {
         $kpiText = collect($kpis)
-            ->map(fn($v, $k) => "- " . str_replace('_', ' ', ucfirst($k)) . ": {$v}")
+            ->map(fn ($v, $k) => '- '.str_replace('_', ' ', ucfirst($k)).": {$v}")
             ->implode("\n");
 
         $prompt = <<<PROMPT
@@ -446,11 +450,11 @@ PROMPT;
      */
     public function draftDiaryEntry(array $inputs): string
     {
-        $crewCount   = $inputs['crew_count']   ?? 0;
-        $weather     = $inputs['weather']       ?? 'clear';
-        $activities  = $inputs['activities']    ?? '';
-        $issues      = $inputs['issues']        ?? '';
-        $date        = $inputs['date']          ?? now()->toDateString();
+        $crewCount = $inputs['crew_count'] ?? 0;
+        $weather = $inputs['weather'] ?? 'clear';
+        $activities = $inputs['activities'] ?? '';
+        $issues = $inputs['issues'] ?? '';
+        $date = $inputs['date'] ?? now()->toDateString();
 
         $prompt = <<<PROMPT
 Write a professional Daily Site Diary entry for a construction project.

@@ -5,14 +5,13 @@ namespace App\Filament\Admin\Resources;
 use App\Filament\Admin\Resources\CompanyResource\Pages;
 use App\Models\Company;
 use App\Models\Module;
-use App\Models\Subscription;
 use App\Support\Countries;
 use App\Support\StoragePath;
 use Filament\Actions;
-use Filament\Infolists;
-use Filament\Schemas;
 use Filament\Forms;
+use Filament\Infolists;
 use Filament\Resources\Resource;
+use Filament\Schemas;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -20,8 +19,11 @@ use Filament\Tables\Table;
 class CompanyResource extends Resource
 {
     protected static ?string $model = Company::class;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-building-office';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Platform Management';
+
     protected static ?int $navigationSort = 1;
 
     public static function form(Schema $schema): Schema
@@ -41,9 +43,9 @@ class CompanyResource extends Resource
                                 ->options(Countries::list())
                                 ->searchable()
                                 ->live()
-                                ->afterStateUpdated(fn(\Filament\Schemas\Components\Utilities\Set $set) => $set('city', null)),
+                                ->afterStateUpdated(fn (\Filament\Schemas\Components\Utilities\Set $set) => $set('city', null)),
                             Forms\Components\Select::make('city')
-                                ->options(fn(\Filament\Schemas\Components\Utilities\Get $get): array => Countries::citiesFor($get('country')))
+                                ->options(fn (\Filament\Schemas\Components\Utilities\Get $get): array => Countries::citiesFor($get('country')))
                                 ->searchable()
                                 ->required(false),
                             Forms\Components\TextInput::make('state'),
@@ -76,7 +78,7 @@ class CompanyResource extends Resource
                                 ->maxLength(50),
                         ])
                         ->columns(2)
-                        ->visible(fn(string $operation): bool => $operation === 'create'),
+                        ->visible(fn (string $operation): bool => $operation === 'create'),
                 ]),
 
                 Schemas\Components\Tabs\Tab::make('Subscription')->schema([
@@ -103,7 +105,7 @@ class CompanyResource extends Resource
                             ->default(now()),
                         Forms\Components\DateTimePicker::make('subscription_expires_at')
                             ->default(now()->addMonth())
-                            ->hidden(fn(\Filament\Schemas\Components\Utilities\Get $get): bool => $get('billing_cycle') === 'unlimited'),
+                            ->hidden(fn (\Filament\Schemas\Components\Utilities\Get $get): bool => $get('billing_cycle') === 'unlimited'),
                     ])->columns(2),
 
                     Schemas\Components\Section::make('Limits')->schema([
@@ -117,7 +119,7 @@ class CompanyResource extends Resource
                     Schemas\Components\Section::make('Branding')->schema([
                         Forms\Components\FileUpload::make('logo')
                             ->image()
-                            ->directory(fn($record) => $record ? StoragePath::companyAssets($record->id) . '/logos' : 'companies/logos')
+                            ->directory(fn ($record) => $record ? StoragePath::companyAssets($record->id).'/logos' : 'companies/logos')
                             ->imageResizeMode('contain')
                             ->imageCropAspectRatio('497:228')
                             ->imageResizeTargetWidth('497')
@@ -127,7 +129,7 @@ class CompanyResource extends Resource
                             ->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp']),
                         Forms\Components\FileUpload::make('favicon')
                             ->image()
-                            ->directory(fn($record) => $record ? StoragePath::companyAssets($record->id) . '/favicons' : 'companies/favicons')
+                            ->directory(fn ($record) => $record ? StoragePath::companyAssets($record->id).'/favicons' : 'companies/favicons')
                             ->imageResizeTargetWidth('64')
                             ->imageResizeTargetHeight('64')
                             ->acceptedFileTypes(['image/png', 'image/x-icon', 'image/vnd.microsoft.icon']),
@@ -137,7 +139,7 @@ class CompanyResource extends Resource
 
                     Schemas\Components\Section::make('Locale & Currency')->schema([
                         Forms\Components\Select::make('timezone')->searchable()
-                            ->options(fn() => collect(timezone_identifiers_list())->mapWithKeys(fn($tz) => [$tz => $tz])),
+                            ->options(fn () => collect(timezone_identifiers_list())->mapWithKeys(fn ($tz) => [$tz => $tz])),
                         Forms\Components\Select::make('currency')
                             ->options([
                                 'USD' => 'USD - US Dollar',
@@ -204,12 +206,12 @@ class CompanyResource extends Resource
                                     ->label('Available Modules')
                                     ->options(
                                         collect(Module::$availableModules)
-                                            ->mapWithKeys(fn($def, $code) => [$code => $def['name']])
+                                            ->mapWithKeys(fn ($def, $code) => [$code => $def['name']])
                                             ->toArray()
                                     )
                                     ->descriptions(
                                         collect(Module::$availableModules)
-                                            ->mapWithKeys(fn($def, $code) => [$code => $def['description']])
+                                            ->mapWithKeys(fn ($def, $code) => [$code => $def['description']])
                                             ->toArray()
                                     )
                                     ->columns(2)
@@ -306,7 +308,7 @@ class CompanyResource extends Resource
                     Schemas\Components\Section::make('Current Usage')->schema([
                         Infolists\Components\TextEntry::make('users_count')
                             ->label('Active Users')
-                            ->getStateUsing(fn(Company $record) => $record->users()->count())
+                            ->getStateUsing(fn (Company $record) => $record->users()->count())
                             ->badge()
                             ->color('success'),
                     ])->columns(3),
@@ -345,17 +347,18 @@ class CompanyResource extends Resource
                                 ->label('Active Modules')
                                 ->getStateUsing(function (Company $record) {
                                     $enabled = $record->getEnabledModules();
-                                    if (empty($enabled))
+                                    if (empty($enabled)) {
                                         return 'No modules enabled';
+                                    }
 
                                     return collect($enabled)
-                                        ->map(fn($code) => Module::$availableModules[$code]['name'] ?? $code)
+                                        ->map(fn ($code) => Module::$availableModules[$code]['name'] ?? $code)
                                         ->join(', ');
                                 })
                                 ->columnSpanFull(),
                             Infolists\Components\TextEntry::make('projects_count')
                                 ->label('Projects Using Modules')
-                                ->getStateUsing(fn(Company $record) => $record->projects()->count())
+                                ->getStateUsing(fn (Company $record) => $record->projects()->count())
                                 ->badge()
                                 ->color('primary'),
                         ])->columns(2),
@@ -417,18 +420,18 @@ class CompanyResource extends Resource
                         $bar = '';
                         if ($maxGb > 0) {
                             $bar = '<div style="height:6px;border-radius:3px;background:#e5e7eb;margin-bottom:2px;overflow:hidden;">'
-                                . '<div style="height:100%;width:' . min($pct, 100) . '%;background:' . $barColor . ';border-radius:3px;transition:width 0.3s;"></div>'
-                                . '</div>';
+                                .'<div style="height:100%;width:'.min($pct, 100).'%;background:'.$barColor.';border-radius:3px;transition:width 0.3s;"></div>'
+                                .'</div>';
                         }
 
                         return '<div style="min-width:100px;">'
-                            . $bar
-                            . '<span style="font-size:11px;font-weight:600;color:#374151;">' . $used . '</span>'
-                            . '<span style="font-size:10px;color:#9ca3af;"> / ' . $limit . '</span>'
-                            . ($pct >= 80 ? '<span style="font-size:9px;color:#ef4444;font-weight:600;margin-left:4px;">⚠</span>' : '')
-                            . '</div>';
+                            .$bar
+                            .'<span style="font-size:11px;font-weight:600;color:#374151;">'.$used.'</span>'
+                            .'<span style="font-size:10px;color:#9ca3af;"> / '.$limit.'</span>'
+                            .($pct >= 80 ? '<span style="font-size:9px;color:#ef4444;font-weight:600;margin-left:4px;">⚠</span>' : '')
+                            .'</div>';
                     })
-                    ->tooltip(fn(Company $record) => $record->getFormattedStorageUsage() . ' (' . $record->getStorageUsagePercent() . '%)'),
+                    ->tooltip(fn (Company $record) => $record->getFormattedStorageUsage().' ('.$record->getStorageUsagePercent().'%)'),
                 Tables\Columns\IconColumn::make('is_active')->boolean(),
                 Tables\Columns\IconColumn::make('is_trial')->boolean(),
                 Tables\Columns\TextColumn::make('subscription_expires_at')->dateTime()->label('Expires'),
@@ -455,7 +458,7 @@ class CompanyResource extends Resource
                         $bytes = $record->calculateStorageUsage();
                         \Filament\Notifications\Notification::make()
                             ->title('Storage synced')
-                            ->body(Company::formatBytes($bytes) . ' used by ' . $record->name)
+                            ->body(Company::formatBytes($bytes).' used by '.$record->name)
                             ->success()
                             ->send();
                     }),
@@ -463,14 +466,14 @@ class CompanyResource extends Resource
                     ->icon('heroicon-o-no-symbol')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->visible(fn(Company $record) => $record->is_active)
-                    ->action(fn(Company $record) => $record->suspend('Suspended by admin')),
+                    ->visible(fn (Company $record) => $record->is_active)
+                    ->action(fn (Company $record) => $record->suspend('Suspended by admin')),
                 Actions\Action::make('activate')
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->visible(fn(Company $record) => !$record->is_active)
-                    ->action(fn(Company $record) => $record->activate()),
+                    ->visible(fn (Company $record) => ! $record->is_active)
+                    ->action(fn (Company $record) => $record->activate()),
             ])
             ->bulkActions([
                 Actions\DeleteBulkAction::make(),
@@ -486,7 +489,7 @@ class CompanyResource extends Resource
                             $record->calculateStorageUsage();
                         }
                         \Filament\Notifications\Notification::make()
-                            ->title('Storage synced for ' . $records->count() . ' companies')
+                            ->title('Storage synced for '.$records->count().' companies')
                             ->success()
                             ->send();
                     }),

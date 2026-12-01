@@ -2,41 +2,41 @@
 
 namespace App\Filament\App\Resources\CdeProjectResource\Pages\Modules;
 
+use App\Filament\App\Concerns\ExportsTableCsv;
 use App\Filament\App\Resources\CdeProjectResource\Pages\BaseModulePage;
+use App\Models\Client;
 use App\Models\Expense;
 use App\Models\Invoice;
-use App\Models\InvoiceItem;
 use App\Models\InvoicePayment;
 use App\Models\Quotation;
-use App\Models\QuotationItem;
-use App\Models\Client;
-use App\Models\User;
 use App\Models\WorkOrder;
 use App\Support\CurrencyHelper;
 use Filament\Actions\Action;
 use Filament\Forms;
-use Filament\Forms\Get;
-use Filament\Forms\Set;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
+use Filament\Forms\Get;
+use Filament\Forms\Set;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Section;
 use Filament\Tables;
-use Filament\Tables\Table;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
 use Illuminate\Support\HtmlString;
 
-use App\Filament\App\Concerns\ExportsTableCsv;
-
-class FinancialsPage extends BaseModulePage implements HasTable, HasForms
+class FinancialsPage extends BaseModulePage implements HasForms, HasTable
 {
-    use InteractsWithTable, InteractsWithForms, ExportsTableCsv;
+    use ExportsTableCsv, InteractsWithForms, InteractsWithTable;
 
     protected static string $moduleCode = 'financials';
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-banknotes';
+
     protected static ?string $navigationLabel = 'Financials';
+
     protected static ?string $title = 'Financial Tracking';
+
     protected string $view = 'filament.app.pages.modules.financials';
 
     public string $activeTab = 'invoices';
@@ -45,6 +45,7 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
     {
         return $this->record->id;
     }
+
     private function cid(): int
     {
         return $this->record->company_id;
@@ -81,7 +82,7 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                 'label' => 'Total Invoiced',
                 'value' => CurrencyHelper::formatCompact($invoiced),
                 'full_value' => CurrencyHelper::format($invoiced, 0),
-                'sub' => $overdue > 0 ? $overdue . ' overdue' : 'All on track',
+                'sub' => $overdue > 0 ? $overdue.' overdue' : 'All on track',
                 'sub_type' => $overdue > 0 ? 'danger' : 'success',
                 'icon' => 'heroicon-o-document-text',
                 'icon_color' => '#6366f1',
@@ -91,7 +92,7 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                 'label' => 'Amount Received',
                 'value' => CurrencyHelper::formatCompact($received),
                 'full_value' => CurrencyHelper::format($received, 0),
-                'sub' => 'Collection rate: ' . $collectionRate . '%',
+                'sub' => 'Collection rate: '.$collectionRate.'%',
                 'sub_type' => $collectionRate >= 80 ? 'success' : ($collectionRate >= 50 ? 'warning' : 'danger'),
                 'icon' => 'heroicon-o-banknotes',
                 'icon_color' => '#10b981',
@@ -101,7 +102,7 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                 'label' => 'Total Expenses',
                 'value' => CurrencyHelper::formatCompact($expenses),
                 'full_value' => CurrencyHelper::format($expenses, 0),
-                'sub' => 'Utilisation: ' . $budgetUtil . '% of invoiced',
+                'sub' => 'Utilisation: '.$budgetUtil.'% of invoiced',
                 'sub_type' => $budgetUtil <= 70 ? 'success' : ($budgetUtil <= 90 ? 'warning' : 'danger'),
                 'icon' => 'heroicon-o-arrow-trending-up',
                 'icon_color' => '#ef4444',
@@ -163,7 +164,7 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
             ->groupBy('category')
             ->orderByDesc('total')
             ->get()
-            ->map(fn($r) => [
+            ->map(fn ($r) => [
                 'category' => $r->category,
                 'label' => ucfirst(str_replace('_', ' ', $r->category)),
                 'total' => (float) $r->total,
@@ -216,6 +217,7 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
         }
 
         $total = array_sum($buckets);
+
         return [
             'buckets' => $buckets,
             'counts' => $counts,
@@ -299,6 +301,7 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
     public function getInvoicePipeline(): array
     {
         $base = Invoice::where('cde_project_id', $this->pid());
+
         return [
             ['label' => 'Draft', 'count' => (clone $base)->where('status', 'draft')->count(), 'bg' => '#f1f5f9', 'color' => '#475569'],
             ['label' => 'Sent', 'count' => (clone $base)->where('status', 'sent')->count(), 'bg' => '#dbeafe', 'color' => '#2563eb'],
@@ -309,7 +312,7 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                 'count' => (clone $base)->whereNotIn('status', ['paid', 'cancelled'])
                     ->whereNotNull('due_date')->where('due_date', '<', now())->count(),
                 'bg' => '#fef2f2',
-                'color' => '#ef4444'
+                'color' => '#ef4444',
             ],
         ];
     }
@@ -323,7 +326,7 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                 ->schema([
                     Section::make('Invoice Information')->schema([
                         Forms\Components\TextInput::make('invoice_number')->label('Invoice #')
-                            ->default(fn() => 'INV-' . str_pad((string) (Invoice::where('cde_project_id', $this->pid())->count() + 1), 5, '0', STR_PAD_LEFT))
+                            ->default(fn () => 'INV-'.str_pad((string) (Invoice::where('cde_project_id', $this->pid())->count() + 1), 5, '0', STR_PAD_LEFT))
                             ->required()->maxLength(50),
                         Forms\Components\Select::make('client_id')->label('Client')
                             ->options(Client::where('company_id', $this->cid())->pluck('name', 'id'))
@@ -334,9 +337,9 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                                 Forms\Components\TextInput::make('phone')->maxLength(50),
                                 Forms\Components\TextInput::make('company_name')->label('Company')->maxLength(255),
                             ])
-                            ->createOptionUsing(fn(array $data) => Client::create(array_merge($data, [
+                            ->createOptionUsing(fn (array $data) => Client::create(array_merge($data, [
                                 'company_id' => $this->cid(),
-                                'is_active'  => true,
+                                'is_active' => true,
                             ]))->id),
                         Forms\Components\Select::make('work_order_id')->label('Work Order')
                             ->options(WorkOrder::where('cde_project_id', $this->pid())->pluck('title', 'id'))
@@ -351,13 +354,13 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                                 Forms\Components\TextInput::make('description')->required()->columnSpan(3),
                                 Forms\Components\TextInput::make('quantity')->numeric()->default(1)->minValue(1)->columnSpan(1),
                                 Forms\Components\TextInput::make('unit')->placeholder('pcs, hrs, lot…')->maxLength(20)->columnSpan(1),
-                                Forms\Components\TextInput::make('unit_price')->numeric()->prefix(fn() => CurrencyHelper::prefix())->suffix(fn() => CurrencyHelper::suffix())->default(0)->columnSpan(1)
+                                Forms\Components\TextInput::make('unit_price')->numeric()->prefix(fn () => CurrencyHelper::prefix())->suffix(fn () => CurrencyHelper::suffix())->default(0)->columnSpan(1)
                                     ->reactive()
                                     ->afterStateUpdated(function ($state, Set $set, Get $get) {
                                         $qty = max(1, intval($get('quantity') ?? 1));
                                         $set('amount', number_format($qty * floatval($state), 2, '.', ''));
                                     }),
-                                Forms\Components\TextInput::make('amount')->numeric()->prefix(fn() => CurrencyHelper::prefix())->suffix(fn() => CurrencyHelper::suffix())->default(0)->readOnly()->columnSpan(1),
+                                Forms\Components\TextInput::make('amount')->numeric()->prefix(fn () => CurrencyHelper::prefix())->suffix(fn () => CurrencyHelper::suffix())->default(0)->readOnly()->columnSpan(1),
                             ])
                             ->columns(7)
                             ->defaultItems(1)
@@ -367,10 +370,10 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                             ->columnSpanFull(),
                     ]),
                     Section::make('Totals')->schema([
-                        Forms\Components\TextInput::make('subtotal')->numeric()->prefix(fn() => CurrencyHelper::prefix())->suffix(fn() => CurrencyHelper::suffix())->required()->default(0),
+                        Forms\Components\TextInput::make('subtotal')->numeric()->prefix(fn () => CurrencyHelper::prefix())->suffix(fn () => CurrencyHelper::suffix())->required()->default(0),
                         Forms\Components\TextInput::make('tax_rate')->label('Tax Rate (%)')->numeric()->default(0),
-                        Forms\Components\TextInput::make('tax_amount')->numeric()->prefix(fn() => CurrencyHelper::prefix())->suffix(fn() => CurrencyHelper::suffix())->default(0),
-                        Forms\Components\TextInput::make('total_amount')->numeric()->prefix(fn() => CurrencyHelper::prefix())->suffix(fn() => CurrencyHelper::suffix())->required()->default(0),
+                        Forms\Components\TextInput::make('tax_amount')->numeric()->prefix(fn () => CurrencyHelper::prefix())->suffix(fn () => CurrencyHelper::suffix())->default(0),
+                        Forms\Components\TextInput::make('total_amount')->numeric()->prefix(fn () => CurrencyHelper::prefix())->suffix(fn () => CurrencyHelper::suffix())->required()->default(0),
                     ])->columns(4),
                     Section::make('Additional')->schema([
                         Forms\Components\Textarea::make('notes')->rows(2)->maxLength(500),
@@ -390,7 +393,7 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                         $item['amount'] = ($item['quantity'] ?? 1) * ($item['unit_price'] ?? 0);
                         $invoice->items()->create($item);
                     }
-                    Notification::make()->title('Invoice ' . $invoice->invoice_number . ' created')->success()->send();
+                    Notification::make()->title('Invoice '.$invoice->invoice_number.' created')->success()->send();
                 }),
 
             Action::make('recordExpense')
@@ -399,7 +402,7 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                 ->schema([
                     Section::make('Expense Details')->schema([
                         Forms\Components\TextInput::make('title')->required()->maxLength(255),
-                        Forms\Components\TextInput::make('amount')->numeric()->prefix(fn() => CurrencyHelper::prefix())->suffix(fn() => CurrencyHelper::suffix())->required()->default(0),
+                        Forms\Components\TextInput::make('amount')->numeric()->prefix(fn () => CurrencyHelper::prefix())->suffix(fn () => CurrencyHelper::suffix())->required()->default(0),
                         Forms\Components\DatePicker::make('expense_date')->required()->default(now()),
                         Forms\Components\TextInput::make('reference_number')->label('Receipt / Ref #')->maxLength(50),
                         Forms\Components\Select::make('category')->options([
@@ -430,7 +433,7 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                 ->schema([
                     Section::make('Quotation Information')->schema([
                         Forms\Components\TextInput::make('quotation_number')->label('Quotation #')
-                            ->default(fn() => ($this->record->company->getInvoiceConfig()['quotation_prefix'] ?? 'QTN-') . str_pad((string) (Quotation::where('company_id', $this->cid())->count() + 1), 5, '0', STR_PAD_LEFT))
+                            ->default(fn () => ($this->record->company->getInvoiceConfig()['quotation_prefix'] ?? 'QTN-').str_pad((string) (Quotation::where('company_id', $this->cid())->count() + 1), 5, '0', STR_PAD_LEFT))
                             ->required()->maxLength(50),
                         Forms\Components\TextInput::make('title')->placeholder('e.g. Construction Works - Phase 1')->maxLength(255),
                         Forms\Components\Select::make('client_id')->label('Client')
@@ -442,9 +445,9 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                                 Forms\Components\TextInput::make('phone')->maxLength(50),
                                 Forms\Components\TextInput::make('company_name')->label('Company')->maxLength(255),
                             ])
-                            ->createOptionUsing(fn(array $data) => Client::create(array_merge($data, [
+                            ->createOptionUsing(fn (array $data) => Client::create(array_merge($data, [
                                 'company_id' => $this->cid(),
-                                'is_active'  => true,
+                                'is_active' => true,
                             ]))->id),
                         Forms\Components\Select::make('status')->options(Quotation::$statuses)->required()->default('draft'),
                         Forms\Components\DatePicker::make('issue_date')->required()->default(now()),
@@ -456,20 +459,20 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                             Forms\Components\TextInput::make('description')->required()->columnSpan(3),
                             Forms\Components\TextInput::make('quantity')->numeric()->default(1)->minValue(0.01)->columnSpan(1),
                             Forms\Components\TextInput::make('unit')->placeholder('pcs, hrs…')->maxLength(20)->columnSpan(1),
-                            Forms\Components\TextInput::make('unit_price')->numeric()->prefix(fn() => CurrencyHelper::prefix())->suffix(fn() => CurrencyHelper::suffix())->default(0)->columnSpan(1)
+                            Forms\Components\TextInput::make('unit_price')->numeric()->prefix(fn () => CurrencyHelper::prefix())->suffix(fn () => CurrencyHelper::suffix())->default(0)->columnSpan(1)
                                 ->reactive()
                                 ->afterStateUpdated(function ($state, Set $set, Get $get) {
                                     $qty = max(0.01, floatval($get('quantity') ?? 1));
                                     $set('amount', number_format($qty * floatval($state), 2, '.', ''));
                                 }),
-                            Forms\Components\TextInput::make('amount')->numeric()->prefix(fn() => CurrencyHelper::prefix())->suffix(fn() => CurrencyHelper::suffix())->default(0)->readOnly()->columnSpan(1),
+                            Forms\Components\TextInput::make('amount')->numeric()->prefix(fn () => CurrencyHelper::prefix())->suffix(fn () => CurrencyHelper::suffix())->default(0)->readOnly()->columnSpan(1),
                         ])->columns(7)->defaultItems(1)->addActionLabel('+ Add Line Item')->reorderable()->collapsible()->columnSpanFull(),
                     ]),
                     Section::make('Totals & Terms')->schema([
-                        Forms\Components\TextInput::make('subtotal')->numeric()->prefix(fn() => CurrencyHelper::prefix())->suffix(fn() => CurrencyHelper::suffix())->required()->default(0),
+                        Forms\Components\TextInput::make('subtotal')->numeric()->prefix(fn () => CurrencyHelper::prefix())->suffix(fn () => CurrencyHelper::suffix())->required()->default(0),
                         Forms\Components\TextInput::make('tax_rate')->label('Tax Rate (%)')->numeric()->default($this->record->company->getInvoiceConfig()['default_tax_rate'] ?? 18),
-                        Forms\Components\TextInput::make('discount_amount')->label('Discount')->numeric()->prefix(fn() => CurrencyHelper::prefix())->suffix(fn() => CurrencyHelper::suffix())->default(0),
-                        Forms\Components\TextInput::make('total_amount')->numeric()->prefix(fn() => CurrencyHelper::prefix())->suffix(fn() => CurrencyHelper::suffix())->required()->default(0),
+                        Forms\Components\TextInput::make('discount_amount')->label('Discount')->numeric()->prefix(fn () => CurrencyHelper::prefix())->suffix(fn () => CurrencyHelper::suffix())->default(0),
+                        Forms\Components\TextInput::make('total_amount')->numeric()->prefix(fn () => CurrencyHelper::prefix())->suffix(fn () => CurrencyHelper::suffix())->required()->default(0),
                     ])->columns(4),
                     Section::make('Additional')->schema([
                         Forms\Components\Textarea::make('scope_of_work')->label('Scope of Work')->rows(3),
@@ -486,7 +489,7 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                     $data['created_by'] = auth()->id();
 
                     // Calculate totals
-                    $subtotal = collect($items)->sum(fn($i) => ($i['quantity'] ?? 1) * ($i['unit_price'] ?? 0));
+                    $subtotal = collect($items)->sum(fn ($i) => ($i['quantity'] ?? 1) * ($i['unit_price'] ?? 0));
                     $taxAmount = $subtotal * (floatval($data['tax_rate'] ?? 0) / 100);
                     $data['subtotal'] = $subtotal;
                     $data['tax_amount'] = $taxAmount;
@@ -498,7 +501,7 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                         $item['amount'] = ($item['quantity'] ?? 1) * ($item['unit_price'] ?? 0);
                         $quote->items()->create($item);
                     }
-                    Notification::make()->title('Quotation ' . $quote->quotation_number . ' created')->success()->send();
+                    Notification::make()->title('Quotation '.$quote->quotation_number.' created')->success()->send();
                 }),
 
             Action::make('convertQuotation')
@@ -512,7 +515,7 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                     $quote = Quotation::where('company_id', $this->cid())->find($data['quotation_id']);
                     if ($quote && $quote->canConvert()) {
                         $invoice = $quote->convertToInvoice();
-                        Notification::make()->title('Quotation converted to Invoice ' . $invoice->invoice_number)->success()->send();
+                        Notification::make()->title('Quotation converted to Invoice '.$invoice->invoice_number)->success()->send();
                     } else {
                         Notification::make()->title('Quotation cannot be converted')->danger()->send();
                     }
@@ -552,23 +555,25 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                     ->icon('heroicon-o-document-text')->copyable(),
                 Tables\Columns\TextColumn::make('client.name')->label('Client')->searchable()->placeholder('—')->toggleable(),
                 Tables\Columns\TextColumn::make('status')->badge()->toggleable()
-                    ->color(fn(string $state) => match ($state) { 'paid' => 'success', 'partially_paid' => 'info', 'sent' => 'primary', 'draft' => 'gray', 'overdue' => 'danger', 'cancelled' => 'warning', default => 'gray'})->sortable()
-                    ->formatStateUsing(fn($state) => Invoice::$statuses[$state] ?? $state),
+                    ->color(fn (string $state) => match ($state) {
+                        'paid' => 'success', 'partially_paid' => 'info', 'sent' => 'primary', 'draft' => 'gray', 'overdue' => 'danger', 'cancelled' => 'warning', default => 'gray'
+                    })->sortable()
+                    ->formatStateUsing(fn ($state) => Invoice::$statuses[$state] ?? $state),
                 Tables\Columns\TextColumn::make('items_count')->label('Items')->counts('items')->badge()->color('gray')->toggleable(),
                 Tables\Columns\TextColumn::make('total_amount')->label('Total')->formatStateUsing(CurrencyHelper::formatter(0))->sortable()->toggleable(),
                 Tables\Columns\TextColumn::make('amount_paid')->label('Paid')->formatStateUsing(CurrencyHelper::formatter(0))->sortable()->toggleable()
-                    ->color(fn(Invoice $record) => $record->amount_paid > 0 && $record->amount_paid < $record->total_amount ? 'warning' : null),
+                    ->color(fn (Invoice $record) => $record->amount_paid > 0 && $record->amount_paid < $record->total_amount ? 'warning' : null),
                 Tables\Columns\TextColumn::make('balance_due')->label('Balance')->formatStateUsing(CurrencyHelper::formatter(0))->sortable()->toggleable()
-                    ->color(fn(Invoice $record) => $record->balance_due > 0 ? 'danger' : 'success'),
+                    ->color(fn (Invoice $record) => $record->balance_due > 0 ? 'danger' : 'success'),
                 Tables\Columns\TextColumn::make('issue_date')->date('M d, Y')->sortable()->toggleable(),
                 Tables\Columns\TextColumn::make('due_date')->date('M d, Y')->sortable()->toggleable()
-                    ->color(fn(Invoice $record) => $record->due_date && \Carbon\Carbon::parse($record->due_date)->isPast() && !in_array($record->status, ['paid', 'cancelled']) ? 'danger' : null),
+                    ->color(fn (Invoice $record) => $record->due_date && \Carbon\Carbon::parse($record->due_date)->isPast() && ! in_array($record->status, ['paid', 'cancelled']) ? 'danger' : null),
             ])
             ->defaultSort('created_at', 'desc')
             ->filters([
                 Tables\Filters\SelectFilter::make('status')->options(Invoice::$statuses)->multiple(),
                 Tables\Filters\Filter::make('overdue')->label('Overdue Only')
-                    ->query(fn($q) => $q->where('due_date', '<', now())->whereNotIn('status', ['paid', 'cancelled']))->toggle(),
+                    ->query(fn ($q) => $q->where('due_date', '<', now())->whereNotIn('status', ['paid', 'cancelled']))->toggle(),
             ])
             ->recordAction('viewDetail')
             ->recordActions([
@@ -576,16 +581,16 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                 \Filament\Actions\Action::make('viewDetail')
                     ->label('View')->icon('heroicon-o-eye')->color('gray')
                     ->modalWidth('4xl')
-                    ->modalHeading(fn(Invoice $record) => 'Invoice ' . $record->invoice_number)
-                    ->schema(fn(Invoice $record) => [
+                    ->modalHeading(fn (Invoice $record) => 'Invoice '.$record->invoice_number)
+                    ->schema(fn (Invoice $record) => [
                         Forms\Components\Placeholder::make('info_bar')
-                            ->content(fn() => new HtmlString($this->invoiceInfoBarHtml($record)))
+                            ->content(fn () => new HtmlString($this->invoiceInfoBarHtml($record)))
                             ->columnSpanFull(),
                         Forms\Components\Placeholder::make('financials')
-                            ->content(fn() => new HtmlString($this->invoiceFinancialsHtml($record)))
+                            ->content(fn () => new HtmlString($this->invoiceFinancialsHtml($record)))
                             ->columnSpanFull(),
-                        Forms\Components\Placeholder::make('line_items')->label('Line Items (' . $record->items->count() . ')')
-                            ->content(fn() => $this->invoiceItemsHtml($record))
+                        Forms\Components\Placeholder::make('line_items')->label('Line Items ('.$record->items->count().')')
+                            ->content(fn () => $this->invoiceItemsHtml($record))
                             ->columnSpanFull(),
                         Forms\Components\Placeholder::make('notes_display')->label('Notes')
                             ->content($record->notes ?: '—')->columnSpanFull(),
@@ -595,10 +600,10 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                 \Filament\Actions\ActionGroup::make([
                     \Filament\Actions\Action::make('recordPayment')
                         ->label('Record Payment')->icon('heroicon-o-banknotes')->color('success')
-                        ->visible(fn(Invoice $record) => !in_array($record->status, ['paid', 'cancelled']) && $record->balance_due > 0)
+                        ->visible(fn (Invoice $record) => ! in_array($record->status, ['paid', 'cancelled']) && $record->balance_due > 0)
                         ->schema([
                             Forms\Components\TextInput::make('amount')->label('Amount Received')
-                                ->numeric()->prefix(fn() => CurrencyHelper::prefix())->suffix(fn() => CurrencyHelper::suffix())->required()->default(fn(Invoice $record) => $record->balance_due),
+                                ->numeric()->prefix(fn () => CurrencyHelper::prefix())->suffix(fn () => CurrencyHelper::suffix())->required()->default(fn (Invoice $record) => $record->balance_due),
                             Forms\Components\Select::make('payment_method')->options([
                                 'bank_transfer' => 'Bank Transfer',
                                 'cash' => 'Cash',
@@ -618,16 +623,16 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                             $newPaid = $record->amount_paid + $data['amount'];
                             $newStatus = $newPaid >= $record->total_amount ? 'paid' : 'partially_paid';
                             $record->update(['amount_paid' => $newPaid, 'status' => $newStatus]);
-                            Notification::make()->title('Payment of ' . CurrencyHelper::format($data['amount']) . ' recorded')->success()->send();
+                            Notification::make()->title('Payment of '.CurrencyHelper::format($data['amount']).' recorded')->success()->send();
                         }),
 
                     \Filament\Actions\Action::make('sendReminder')
                         ->label('Send Reminder')->icon('heroicon-o-bell-alert')->color('warning')
-                        ->visible(fn(Invoice $record) => !in_array($record->status, ['paid', 'cancelled', 'draft']) && $record->balance_due > 0)
+                        ->visible(fn (Invoice $record) => ! in_array($record->status, ['paid', 'cancelled', 'draft']) && $record->balance_due > 0)
                         ->requiresConfirmation()
-                        ->modalHeading(fn(Invoice $record) => 'Send Payment Reminder — ' . $record->invoice_number)
-                        ->modalDescription(fn(Invoice $record) => 'Send a payment reminder notification for ' . CurrencyHelper::format($record->balance_due) . ' outstanding.' .
-                            ($record->reminder_count > 0 ? "\n\nPrevious reminders sent: " . $record->reminder_count : ''))
+                        ->modalHeading(fn (Invoice $record) => 'Send Payment Reminder — '.$record->invoice_number)
+                        ->modalDescription(fn (Invoice $record) => 'Send a payment reminder notification for '.CurrencyHelper::format($record->balance_due).' outstanding.'.
+                            ($record->reminder_count > 0 ? "\n\nPrevious reminders sent: ".$record->reminder_count : ''))
                         ->action(function (Invoice $record): void {
                             $record->update([
                                 'reminder_sent_at' => now(),
@@ -637,20 +642,20 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                             \App\Models\Notification::create([
                                 'user_id' => $record->created_by ?? auth()->id(),
                                 'title' => 'Payment Reminder Sent',
-                                'message' => 'Reminder #' . $record->reminder_count . ' sent for Invoice ' . $record->invoice_number . ' — ' . CurrencyHelper::format($record->balance_due) . ' outstanding.',
+                                'message' => 'Reminder #'.$record->reminder_count.' sent for Invoice '.$record->invoice_number.' — '.CurrencyHelper::format($record->balance_due).' outstanding.',
                                 'type' => 'invoice_reminder',
                                 'data' => ['invoice_id' => $record->id, 'project_id' => $this->pid()],
                             ]);
-                            Notification::make()->title('Reminder #' . $record->reminder_count . ' sent for ' . $record->invoice_number)->success()->send();
+                            Notification::make()->title('Reminder #'.$record->reminder_count.' sent for '.$record->invoice_number)->success()->send();
                         }),
 
                     \Filament\Actions\Action::make('printInvoice')
                         ->label('Print')->icon('heroicon-o-printer')->color('gray')
-                        ->url(fn(Invoice $record) => route('print.invoice', $record), shouldOpenInNewTab: true),
+                        ->url(fn (Invoice $record) => route('print.invoice', $record), shouldOpenInNewTab: true),
 
                     \Filament\Actions\Action::make('markOverdue')
                         ->label('Mark Overdue')->icon('heroicon-o-clock')->color('danger')
-                        ->visible(fn(Invoice $record) => $record->due_date && \Carbon\Carbon::parse($record->due_date)->isPast() && !in_array($record->status, ['paid', 'overdue', 'cancelled']))
+                        ->visible(fn (Invoice $record) => $record->due_date && \Carbon\Carbon::parse($record->due_date)->isPast() && ! in_array($record->status, ['paid', 'overdue', 'cancelled']))
                         ->requiresConfirmation()
                         ->action(function (Invoice $record): void {
                             $record->update(['status' => 'overdue']);
@@ -659,15 +664,15 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
 
                     \Filament\Actions\Action::make('edit')
                         ->icon('heroicon-o-pencil')->color('info')
-                        ->url(fn(Invoice $record) => route('filament.app.resources.invoices.edit', $record)),
+                        ->url(fn (Invoice $record) => route('filament.app.resources.invoices.edit', $record)),
 
                     \Filament\Actions\Action::make('delete')
                         ->icon('heroicon-o-trash')->color('danger')->requiresConfirmation()
-                        ->action(fn(Invoice $record) => $record->delete()),
+                        ->action(fn (Invoice $record) => $record->delete()),
                 ]),
             ])
             ->toolbarActions([
-                $this->exportCsvAction('invoices', fn() => Invoice::query()->where('cde_project_id', $this->pid())->with(['client', 'creator']), [
+                $this->exportCsvAction('invoices', fn () => Invoice::query()->where('cde_project_id', $this->pid())->with(['client', 'creator']), [
                     'invoice_number' => 'Invoice #',
                     'client.name' => 'Client',
                     'status' => 'Status',
@@ -685,10 +690,11 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                         ->requiresConfirmation()
                         ->action(function ($records): void {
                             foreach ($records as $r) {
-                                if (!in_array($r->status, ['paid', 'cancelled']))
+                                if (! in_array($r->status, ['paid', 'cancelled'])) {
                                     $r->update(['status' => 'overdue']);
+                                }
                             }
-                            Notification::make()->title($records->count() . ' invoice(s) marked overdue')->warning()->send();
+                            Notification::make()->title($records->count().' invoice(s) marked overdue')->warning()->send();
                         })->deselectRecordsAfterCompletion(),
                     \Filament\Actions\DeleteBulkAction::make(),
                 ]),
@@ -711,12 +717,12 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
             ['By', $record->creator?->name ?? '—'],
         ];
         $cells = collect($fields)->map(
-            fn($c) =>
-            '<div style="display:flex;gap:3px;align-items:baseline;">' .
-            '<span style="font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#9ca3af;">' . $c[0] . '</span>' .
-            '<span style="font-size:11px;font-weight:600;color:#1f2937;">' . e($c[1]) . '</span></div>'
+            fn ($c) => '<div style="display:flex;gap:3px;align-items:baseline;">'.
+            '<span style="font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#9ca3af;">'.$c[0].'</span>'.
+            '<span style="font-size:11px;font-weight:600;color:#1f2937;">'.e($c[1]).'</span></div>'
         )->join('');
-        return '<div style="display:flex;flex-wrap:wrap;gap:8px 16px;padding:6px 10px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;">' . $cells . '</div>';
+
+        return '<div style="display:flex;flex-wrap:wrap;gap:8px 16px;padding:6px 10px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;">'.$cells.'</div>';
     }
 
     /* Helper: Invoice financials HTML */
@@ -732,17 +738,17 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
         ];
         $html = '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.5rem;margin-bottom:0.5rem;">';
         foreach ($cards as $c) {
-            $html .= '<div style="text-align:center;padding:0.5rem;border-radius:0.5rem;border:1px solid #e5e7eb;background:#f9fafb;">' .
-                '<div style="font-size:9px;font-weight:700;text-transform:uppercase;color:#6b7280;">' . $c[0] . '</div>' .
-                '<div style="font-size:1.1rem;font-weight:800;color:' . $c[2] . ';">' . $c[1] . '</div></div>';
+            $html .= '<div style="text-align:center;padding:0.5rem;border-radius:0.5rem;border:1px solid #e5e7eb;background:#f9fafb;">'.
+                '<div style="font-size:9px;font-weight:700;text-transform:uppercase;color:#6b7280;">'.$c[0].'</div>'.
+                '<div style="font-size:1.1rem;font-weight:800;color:'.$c[2].';">'.$c[1].'</div></div>';
         }
         $html .= '</div>';
 
         // Progress bar
-        $html .= '<div style="display:flex;justify-content:space-between;font-size:10px;font-weight:600;color:#6b7280;margin-bottom:3px;">' .
-            '<span>Payment Progress</span><span style="color:' . $barColor . ';">' . $paidPct . '%</span></div>' .
-            '<div style="height:6px;background:#e2e8f0;border-radius:3px;overflow:hidden;">' .
-            '<div style="height:100%;width:' . min($paidPct, 100) . '%;background:' . $barColor . ';border-radius:3px;"></div></div>';
+        $html .= '<div style="display:flex;justify-content:space-between;font-size:10px;font-weight:600;color:#6b7280;margin-bottom:3px;">'.
+            '<span>Payment Progress</span><span style="color:'.$barColor.';">'.$paidPct.'%</span></div>'.
+            '<div style="height:6px;background:#e2e8f0;border-radius:3px;overflow:hidden;">'.
+            '<div style="height:100%;width:'.min($paidPct, 100).'%;background:'.$barColor.';border-radius:3px;"></div></div>';
 
         return $html;
     }
@@ -754,19 +760,18 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
             return new HtmlString('<em style="color:#9ca3af;">No line items</em>');
         }
         $rows = $record->items->map(
-            fn($it) =>
-            '<tr style="border-bottom:1px solid #f3f4f6;">' .
-            '<td style="padding:6px;">' . e($it->description) . '</td>' .
-            '<td style="text-align:center;padding:6px;">' . $it->quantity . '</td>' .
-            '<td style="text-align:center;padding:6px;">' . ($it->unit ?? '—') . '</td>' .
-            '<td style="text-align:right;padding:6px;">' . CurrencyHelper::format($it->unit_price) . '</td>' .
-            '<td style="text-align:right;padding:6px;font-weight:600;">' . CurrencyHelper::format($it->amount) . '</td></tr>'
+            fn ($it) => '<tr style="border-bottom:1px solid #f3f4f6;">'.
+            '<td style="padding:6px;">'.e($it->description).'</td>'.
+            '<td style="text-align:center;padding:6px;">'.$it->quantity.'</td>'.
+            '<td style="text-align:center;padding:6px;">'.($it->unit ?? '—').'</td>'.
+            '<td style="text-align:right;padding:6px;">'.CurrencyHelper::format($it->unit_price).'</td>'.
+            '<td style="text-align:right;padding:6px;font-weight:600;">'.CurrencyHelper::format($it->amount).'</td></tr>'
         )->join('');
 
         return new HtmlString(
-            '<table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="border-bottom:2px solid #e5e7eb;">' .
-            '<th style="text-align:left;padding:6px;">Description</th><th style="text-align:center;padding:6px;">Qty</th><th style="text-align:center;padding:6px;">Unit</th><th style="text-align:right;padding:6px;">Price</th><th style="text-align:right;padding:6px;">Amount</th>' .
-            '</tr></thead><tbody>' . $rows . '</tbody></table>'
+            '<table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="border-bottom:2px solid #e5e7eb;">'.
+            '<th style="text-align:left;padding:6px;">Description</th><th style="text-align:center;padding:6px;">Qty</th><th style="text-align:center;padding:6px;">Unit</th><th style="text-align:right;padding:6px;">Price</th><th style="text-align:right;padding:6px;">Amount</th>'.
+            '</tr></thead><tbody>'.$rows.'</tbody></table>'
         );
     }
 
@@ -782,7 +787,7 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                 Tables\Columns\TextColumn::make('invoice.client.name')->label('Client')->placeholder('—')->toggleable(),
                 Tables\Columns\TextColumn::make('amount')->label('Amount')->formatStateUsing(CurrencyHelper::formatter(0))->sortable()->weight('bold')->color('success')->toggleable(),
                 Tables\Columns\TextColumn::make('payment_method')->label('Method')->badge()->color('info')->toggleable()
-                    ->formatStateUsing(fn($state) => ucwords(str_replace('_', ' ', $state))),
+                    ->formatStateUsing(fn ($state) => ucwords(str_replace('_', ' ', $state))),
                 Tables\Columns\TextColumn::make('reference')->label('Ref #')->searchable()->placeholder('—')->toggleable(),
                 Tables\Columns\TextColumn::make('payment_date')->date('M d, Y')->sortable()->toggleable(),
                 Tables\Columns\TextColumn::make('recorder.name')->label('Recorded By')->placeholder('—')->toggleable(),
@@ -793,12 +798,12 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                 \Filament\Actions\Action::make('viewReceipt')
                     ->label('View')->icon('heroicon-o-eye')->color('gray')
                     ->modalWidth('lg')
-                    ->modalHeading(fn(InvoicePayment $record) => 'Receipt — ' . ($record->invoice?->invoice_number ?? 'Payment'))
-                    ->schema(fn(InvoicePayment $record) => [
+                    ->modalHeading(fn (InvoicePayment $record) => 'Receipt — '.($record->invoice?->invoice_number ?? 'Payment'))
+                    ->schema(fn (InvoicePayment $record) => [
                         Forms\Components\Placeholder::make('date')->label('Payment Date')
                             ->content($record->payment_date?->format('M d, Y') ?? '—'),
                         Forms\Components\Placeholder::make('amt')->label('Amount Paid')
-                            ->content(fn() => new HtmlString('<span style="font-size:20px;font-weight:800;color:#059669;">' . CurrencyHelper::format($record->amount) . '</span>')),
+                            ->content(fn () => new HtmlString('<span style="font-size:20px;font-weight:800;color:#059669;">'.CurrencyHelper::format($record->amount).'</span>')),
                         Forms\Components\Placeholder::make('method')->label('Method')
                             ->content(ucwords(str_replace('_', ' ', $record->payment_method ?? '—'))),
                         Forms\Components\Placeholder::make('ref')->label('Reference')
@@ -813,11 +818,11 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                 \Filament\Actions\ActionGroup::make([
                     \Filament\Actions\Action::make('printReceipt')
                         ->label('Print')->icon('heroicon-o-printer')->color('gray')
-                        ->url(fn(InvoicePayment $record) => route('print.receipt', $record), shouldOpenInNewTab: true),
+                        ->url(fn (InvoicePayment $record) => route('print.receipt', $record), shouldOpenInNewTab: true),
                 ]),
             ])
             ->toolbarActions([
-                $this->exportCsvAction('receipts', fn() => InvoicePayment::query()->where('cde_project_id', $this->pid())->with(['invoice.client', 'recorder']), [
+                $this->exportCsvAction('receipts', fn () => InvoicePayment::query()->where('cde_project_id', $this->pid())->with(['invoice.client', 'recorder']), [
                     'invoice.invoice_number' => 'Invoice #',
                     'invoice.client.name' => 'Client',
                     'amount' => 'Amount',
@@ -841,13 +846,15 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
     {
         return $table
             ->columns([
-                Tables\Columns\TextColumn::make('title')->searchable()->limit(40)->weight('bold')->tooltip(fn(Expense $record) => $record->title)->toggleable(),
+                Tables\Columns\TextColumn::make('title')->searchable()->limit(40)->weight('bold')->tooltip(fn (Expense $record) => $record->title)->toggleable(),
                 Tables\Columns\TextColumn::make('category')->badge()->color('gray')->toggleable()
-                    ->formatStateUsing(fn($state) => ucfirst($state)),
+                    ->formatStateUsing(fn ($state) => ucfirst($state)),
                 Tables\Columns\TextColumn::make('amount')->formatStateUsing(CurrencyHelper::formatter(0))->sortable()->color('danger')->weight('bold')->toggleable(),
                 Tables\Columns\TextColumn::make('status')->badge()->toggleable()
-                    ->color(fn(string $state) => match ($state) { 'paid' => 'success', 'approved' => 'info', 'pending' => 'warning', 'rejected' => 'danger', default => 'gray'})->sortable()
-                    ->formatStateUsing(fn($state) => Expense::$statuses[$state] ?? $state),
+                    ->color(fn (string $state) => match ($state) {
+                        'paid' => 'success', 'approved' => 'info', 'pending' => 'warning', 'rejected' => 'danger', default => 'gray'
+                    })->sortable()
+                    ->formatStateUsing(fn ($state) => Expense::$statuses[$state] ?? $state),
                 Tables\Columns\TextColumn::make('expense_date')->date('M d, Y')->sortable()->toggleable(),
                 Tables\Columns\TextColumn::make('reference_number')->label('Ref #')->searchable()->placeholder('—')->toggleable(),
                 Tables\Columns\TextColumn::make('recorder.name')->label('Recorded By')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
@@ -870,7 +877,7 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                 \Filament\Actions\ActionGroup::make([
                     \Filament\Actions\Action::make('approve')
                         ->icon('heroicon-o-check')->color('success')
-                        ->visible(fn(Expense $record) => $record->status === 'pending')
+                        ->visible(fn (Expense $record) => $record->status === 'pending')
                         ->requiresConfirmation()
                         ->action(function (Expense $record) {
                             $record->update(['status' => 'approved']);
@@ -878,7 +885,7 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                         }),
                     \Filament\Actions\Action::make('reject')
                         ->icon('heroicon-o-x-mark')->color('danger')
-                        ->visible(fn(Expense $record) => $record->status === 'pending')
+                        ->visible(fn (Expense $record) => $record->status === 'pending')
                         ->requiresConfirmation()
                         ->action(function (Expense $record) {
                             $record->update(['status' => 'rejected']);
@@ -886,7 +893,7 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                         }),
                     \Filament\Actions\Action::make('markPaid')
                         ->label('Mark Paid')->icon('heroicon-o-currency-dollar')->color('success')
-                        ->visible(fn(Expense $record) => in_array($record->status, ['pending', 'approved']))
+                        ->visible(fn (Expense $record) => in_array($record->status, ['pending', 'approved']))
                         ->action(function (Expense $record) {
                             $record->update(['status' => 'paid']);
                             Notification::make()->title('Expense marked as paid')->success()->send();
@@ -896,7 +903,7 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                         ->schema([
                             Section::make('Expense Details')->schema([
                                 Forms\Components\TextInput::make('title')->required()->maxLength(255),
-                                Forms\Components\TextInput::make('amount')->numeric()->prefix(fn() => CurrencyHelper::prefix())->suffix(fn() => CurrencyHelper::suffix())->required(),
+                                Forms\Components\TextInput::make('amount')->numeric()->prefix(fn () => CurrencyHelper::prefix())->suffix(fn () => CurrencyHelper::suffix())->required(),
                                 Forms\Components\DatePicker::make('expense_date')->required(),
                                 Forms\Components\TextInput::make('reference_number')->label('Receipt / Ref #')->maxLength(50),
                                 Forms\Components\Select::make('category')->options([
@@ -913,18 +920,18 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                                 Forms\Components\Textarea::make('description')->rows(3)->columnSpanFull(),
                             ])->columns(2),
                         ])
-                        ->fillForm(fn(Expense $record) => $record->toArray())
+                        ->fillForm(fn (Expense $record) => $record->toArray())
                         ->action(function (array $data, Expense $record) {
                             $record->update($data);
                             Notification::make()->title('Expense updated')->success()->send();
                         }),
                     \Filament\Actions\Action::make('delete')
                         ->icon('heroicon-o-trash')->color('danger')->requiresConfirmation()
-                        ->action(fn(Expense $record) => $record->delete()),
+                        ->action(fn (Expense $record) => $record->delete()),
                 ]),
             ])
             ->toolbarActions([
-                $this->exportCsvAction('expenses', fn() => Expense::query()->where('cde_project_id', $this->pid())->with(['recorder']), [
+                $this->exportCsvAction('expenses', fn () => Expense::query()->where('cde_project_id', $this->pid())->with(['recorder']), [
                     'expense_number' => 'Expense #',
                     'category' => 'Category',
                     'description' => 'Description',
@@ -940,10 +947,11 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                         ->requiresConfirmation()
                         ->action(function ($records): void {
                             foreach ($records as $r) {
-                                if ($r->status === 'pending')
+                                if ($r->status === 'pending') {
                                     $r->update(['status' => 'approved']);
+                                }
                             }
-                            Notification::make()->title($records->count() . ' expense(s) approved')->success()->send();
+                            Notification::make()->title($records->count().' expense(s) approved')->success()->send();
                         })->deselectRecordsAfterCompletion(),
                     \Filament\Actions\DeleteBulkAction::make(),
                 ]),
@@ -967,7 +975,7 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                 Tables\Columns\TextColumn::make('client.name')->label('Client')->searchable()->placeholder('—')->toggleable(),
                 Tables\Columns\TextColumn::make('total_amount')->label('Total')->formatStateUsing(CurrencyHelper::formatter(0))->sortable()->weight('bold')->toggleable(),
                 Tables\Columns\TextColumn::make('status')->badge()
-                    ->color(fn(string $state) => match ($state) {
+                    ->color(fn (string $state) => match ($state) {
                         'draft' => 'gray',
                         'sent' => 'info',
                         'viewed' => 'warning',
@@ -978,11 +986,11 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                         'cancelled' => 'danger',
                         default => 'gray',
                     })
-                    ->formatStateUsing(fn($state) => Quotation::$statuses[$state] ?? ucfirst($state))
+                    ->formatStateUsing(fn ($state) => Quotation::$statuses[$state] ?? ucfirst($state))
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('issue_date')->date('M d, Y')->sortable()->toggleable(),
                 Tables\Columns\TextColumn::make('valid_until')->label('Valid Until')->date('M d, Y')->sortable()->toggleable()
-                    ->color(fn($record) => $record->isExpired() ? 'danger' : null),
+                    ->color(fn ($record) => $record->isExpired() ? 'danger' : null),
                 Tables\Columns\TextColumn::make('creator.name')->label('Created By')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
             ])
             ->defaultSort('created_at', 'desc')
@@ -991,36 +999,36 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                 \Filament\Actions\Action::make('viewQuotation')
                     ->label('View')->icon('heroicon-o-eye')->color('gray')
                     ->modalWidth('3xl')
-                    ->modalHeading(fn(Quotation $record) => 'Quotation ' . $record->quotation_number)
-                    ->schema(fn(Quotation $record) => [
+                    ->modalHeading(fn (Quotation $record) => 'Quotation '.$record->quotation_number)
+                    ->schema(fn (Quotation $record) => [
                         Forms\Components\Placeholder::make('client')->label('Client')
                             ->content($record->client?->name ?? '—'),
                         Forms\Components\Placeholder::make('title_ph')->label('Title')
                             ->content($record->title ?? '—'),
                         Forms\Components\Placeholder::make('status_ph')->label('Status')
-                            ->content(new HtmlString('<span style="padding:2px 10px;border-radius:99px;font-size:11px;font-weight:700;background:' . match ($record->status) {
+                            ->content(new HtmlString('<span style="padding:2px 10px;border-radius:99px;font-size:11px;font-weight:700;background:'.match ($record->status) {
                                 'draft' => '#f1f5f9',
                                 'sent' => '#dbeafe',
                                 'accepted' => '#dcfce7',
                                 'rejected' => '#fef2f2',
                                 'invoiced' => '#eff6ff',
                                 default => '#f1f5f9',
-                            } . ';color:' . match ($record->status) {
+                            }.';color:'.match ($record->status) {
                                 'draft' => '#475569',
                                 'sent' => '#2563eb',
                                 'accepted' => '#16a34a',
                                 'rejected' => '#dc2626',
                                 'invoiced' => '#4f46e5',
                                 default => '#475569',
-                            } . ';">' . (Quotation::$statuses[$record->status] ?? $record->status) . '</span>')),
+                            }.';">'.(Quotation::$statuses[$record->status] ?? $record->status).'</span>')),
                         Forms\Components\Placeholder::make('dates')->label('Dates')
-                            ->content('Issued: ' . ($record->issue_date?->format('M d, Y') ?? '—') . ' | Valid Until: ' . ($record->valid_until?->format('M d, Y') ?? '—')),
+                            ->content('Issued: '.($record->issue_date?->format('M d, Y') ?? '—').' | Valid Until: '.($record->valid_until?->format('M d, Y') ?? '—')),
                         Forms\Components\Placeholder::make('items_list')->label('Line Items')
                             ->content(new HtmlString(
-                                '<table style="width:100%;font-size:12px;border-collapse:collapse;">' .
-                                '<tr style="border-bottom:1px solid #e2e8f0;"><th style="text-align:left;padding:4px;">Description</th><th style="text-align:right;padding:4px;">Qty</th><th style="text-align:right;padding:4px;">Unit Price</th><th style="text-align:right;padding:4px;">Amount</th></tr>' .
-                                $record->items->map(fn($i) => '<tr style="border-bottom:1px solid #f8fafc;"><td style="padding:4px;">' . e($i->description) . '</td><td style="text-align:right;padding:4px;">' . $i->quantity . ' ' . ($i->unit ?? '') . '</td><td style="text-align:right;padding:4px;">' . CurrencyHelper::format($i->unit_price) . '</td><td style="text-align:right;padding:4px;font-weight:600;">' . CurrencyHelper::format($i->amount) . '</td></tr>')->implode('') .
-                                '<tr style="border-top:2px solid #e2e8f0;"><td colspan="3" style="text-align:right;padding:4px;font-weight:700;">Total</td><td style="text-align:right;padding:4px;font-weight:700;">' . CurrencyHelper::format($record->total_amount) . '</td></tr>' .
+                                '<table style="width:100%;font-size:12px;border-collapse:collapse;">'.
+                                '<tr style="border-bottom:1px solid #e2e8f0;"><th style="text-align:left;padding:4px;">Description</th><th style="text-align:right;padding:4px;">Qty</th><th style="text-align:right;padding:4px;">Unit Price</th><th style="text-align:right;padding:4px;">Amount</th></tr>'.
+                                $record->items->map(fn ($i) => '<tr style="border-bottom:1px solid #f8fafc;"><td style="padding:4px;">'.e($i->description).'</td><td style="text-align:right;padding:4px;">'.$i->quantity.' '.($i->unit ?? '').'</td><td style="text-align:right;padding:4px;">'.CurrencyHelper::format($i->unit_price).'</td><td style="text-align:right;padding:4px;font-weight:600;">'.CurrencyHelper::format($i->amount).'</td></tr>')->implode('').
+                                '<tr style="border-top:2px solid #e2e8f0;"><td colspan="3" style="text-align:right;padding:4px;font-weight:700;">Total</td><td style="text-align:right;padding:4px;font-weight:700;">'.CurrencyHelper::format($record->total_amount).'</td></tr>'.
                                 '</table>'
                             )),
                         Forms\Components\Placeholder::make('scope')->label('Scope of Work')
@@ -1032,7 +1040,7 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                     ]),
                 \Filament\Actions\Action::make('acceptQuotation')
                     ->label('Accept')->icon('heroicon-o-check-circle')->color('success')
-                    ->visible(fn(Quotation $record) => in_array($record->status, ['sent', 'viewed']))
+                    ->visible(fn (Quotation $record) => in_array($record->status, ['sent', 'viewed']))
                     ->requiresConfirmation()
                     ->action(function (Quotation $record): void {
                         $record->update(['status' => 'accepted', 'accepted_at' => now()]);
@@ -1040,7 +1048,7 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                     }),
                 \Filament\Actions\Action::make('rejectQuotation')
                     ->label('Reject')->icon('heroicon-o-x-circle')->color('danger')
-                    ->visible(fn(Quotation $record) => in_array($record->status, ['sent', 'viewed']))
+                    ->visible(fn (Quotation $record) => in_array($record->status, ['sent', 'viewed']))
                     ->requiresConfirmation()
                     ->action(function (Quotation $record): void {
                         $record->update(['status' => 'rejected']);
@@ -1048,22 +1056,22 @@ class FinancialsPage extends BaseModulePage implements HasTable, HasForms
                     }),
                 \Filament\Actions\Action::make('convertToInvoice')
                     ->label('→ Invoice')->icon('heroicon-o-arrow-path')->color('warning')
-                    ->visible(fn(Quotation $record) => $record->canConvert())
+                    ->visible(fn (Quotation $record) => $record->canConvert())
                     ->requiresConfirmation()
                     ->action(function (Quotation $record): void {
                         $invoice = $record->convertToInvoice();
-                        Notification::make()->title('Converted to ' . $invoice->invoice_number)->success()->send();
+                        Notification::make()->title('Converted to '.$invoice->invoice_number)->success()->send();
                     }),
                 \Filament\Actions\Action::make('printQuotation')
                     ->label('Print')->icon('heroicon-o-printer')->color('gray')
-                    ->url(fn(Quotation $record) => route('print.quotation', $record))
+                    ->url(fn (Quotation $record) => route('print.quotation', $record))
                     ->openUrlInNewTab(),
                 \Filament\Actions\Action::make('delete')
                     ->icon('heroicon-o-trash')->color('danger')->requiresConfirmation()
-                    ->action(fn(Quotation $record) => $record->delete()),
+                    ->action(fn (Quotation $record) => $record->delete()),
             ])
             ->toolbarActions([
-                $this->exportCsvAction('quotations', fn() => Quotation::query()->where('cde_project_id', $this->pid())->with(['client', 'creator']), [
+                $this->exportCsvAction('quotations', fn () => Quotation::query()->where('cde_project_id', $this->pid())->with(['client', 'creator']), [
                     'quotation_number' => 'Quotation #',
                     'title' => 'Title',
                     'client.name' => 'Client',

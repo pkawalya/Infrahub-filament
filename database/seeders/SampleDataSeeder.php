@@ -11,7 +11,6 @@ use App\Models\Contract;
 use App\Models\DailySiteLog;
 use App\Models\Milestone;
 use App\Models\PurchaseOrder;
-use App\Models\PurchaseOrderItem;
 use App\Models\SafetyIncident;
 use App\Models\Supplier;
 use App\Models\Task;
@@ -26,8 +25,9 @@ class SampleDataSeeder extends Seeder
     {
         $company = Company::where('slug', 'acme-field-services')->first();
 
-        if (!$company) {
+        if (! $company) {
             $this->command->error('❌ Demo company not found. Run SaasFoundationSeeder first.');
+
             return;
         }
 
@@ -189,7 +189,7 @@ class SampleDataSeeder extends Seeder
                     'vendor_id' => $vendors[$i % count($vendors)]->id,
                     'start_date' => $projects[$i]->start_date,
                     'end_date' => $projects[$i]->end_date,
-                    'description' => 'Contract for ' . $data['title'],
+                    'description' => 'Contract for '.$data['title'],
                     'created_by' => $admin->id,
                 ])
             );
@@ -199,17 +199,18 @@ class SampleDataSeeder extends Seeder
         $this->command->info('📊 Seeding BOQs...');
 
         foreach ($projects as $i => $project) {
-            if ($i >= 3)
-                continue; // Only active projects
+            if ($i >= 3) {
+                continue;
+            } // Only active projects
 
             $boq = Boq::firstOrCreate(
-                ['boq_number' => 'BOQ-' . $project->code, 'company_id' => $company->id],
+                ['boq_number' => 'BOQ-'.$project->code, 'company_id' => $company->id],
                 [
                     'company_id' => $company->id,
                     'cde_project_id' => $project->id,
                     'contract_id' => $contracts[$i]->id,
-                    'name' => $project->name . ' - Main BOQ',
-                    'description' => 'Bill of Quantities for ' . $project->name,
+                    'name' => $project->name.' - Main BOQ',
+                    'description' => 'Bill of Quantities for '.$project->name,
                     'status' => 'approved',
                     'total_value' => 0,
                     'currency' => 'USD',
@@ -293,7 +294,7 @@ class SampleDataSeeder extends Seeder
                     [
                         'company_id' => $company->id,
                         'cde_project_id' => $project->id,
-                        'description' => 'Milestone: ' . $data['name'],
+                        'description' => 'Milestone: '.$data['name'],
                         'target_date' => now()->addDays($data['days_offset']),
                         'actual_date' => $data['status'] === 'completed' ? now()->addDays($data['days_offset'] + rand(-5, 5)) : null,
                         'status' => $data['status'],
@@ -318,8 +319,9 @@ class SampleDataSeeder extends Seeder
         foreach (array_slice($projects, 0, 3) as $project) {
             for ($d = 14; $d >= 0; $d--) {
                 $logDate = now()->subDays($d);
-                if ($logDate->isWeekend())
+                if ($logDate->isWeekend()) {
                     continue;
+                }
 
                 DailySiteLog::firstOrCreate(
                     ['log_date' => $logDate->format('Y-m-d'), 'cde_project_id' => $project->id, 'company_id' => $company->id],
@@ -361,8 +363,8 @@ class SampleDataSeeder extends Seeder
                 array_merge($data, [
                     'company_id' => $company->id,
                     'cde_project_id' => $projects[$i % 3]->id,
-                    'incident_number' => 'INC-' . str_pad($i + 1, 4, '0', STR_PAD_LEFT),
-                    'description' => $data['title'] . '. ' . ($data['root_cause'] ?? ''),
+                    'incident_number' => 'INC-'.str_pad($i + 1, 4, '0', STR_PAD_LEFT),
+                    'description' => $data['title'].'. '.($data['root_cause'] ?? ''),
                     'incident_date' => now()->subDays(rand(1, 30)),
                     'reported_by' => $technician->id,
                     'investigated_by' => $data['status'] !== 'reported' ? $manager->id : null,
@@ -422,7 +424,7 @@ class SampleDataSeeder extends Seeder
                 array_merge($data, [
                     'company_id' => $company->id,
                     'cde_project_id' => $projects[$i % 3]->id,
-                    'description' => 'Work order for ' . $data['title'],
+                    'description' => 'Work order for '.$data['title'],
                     'assigned_to' => $technician->id,
                     'due_date' => now()->addDays(rand(3, 45)),
                     'started_at' => in_array($data['status'], ['in_progress', 'completed']) ? now()->subDays(rand(5, 20)) : null,
@@ -435,17 +437,17 @@ class SampleDataSeeder extends Seeder
         // ─── Summary ────────────────────────────────────────────
         $this->command->info('');
         $this->command->info('✅ Sample data seeded successfully:');
-        $this->command->info('   • ' . count($clients) . ' clients');
-        $this->command->info('   • ' . count($suppliers) . ' suppliers');
-        $this->command->info('   • ' . count($vendors) . ' vendors');
-        $this->command->info('   • ' . count($projects) . ' projects');
-        $this->command->info('   • ' . count($contracts) . ' contracts');
+        $this->command->info('   • '.count($clients).' clients');
+        $this->command->info('   • '.count($suppliers).' suppliers');
+        $this->command->info('   • '.count($vendors).' vendors');
+        $this->command->info('   • '.count($projects).' projects');
+        $this->command->info('   • '.count($contracts).' contracts');
         $this->command->info('   • 3 BOQs with 8 items each');
-        $this->command->info('   • ' . count($tasksData) . ' tasks');
-        $this->command->info('   • ' . count($milestonesData) * 3 . ' milestones');
+        $this->command->info('   • '.count($tasksData).' tasks');
+        $this->command->info('   • '.count($milestonesData) * 3 .' milestones');
         $this->command->info('   • ~30 daily site logs');
-        $this->command->info('   • ' . count($incidentsData) . ' safety incidents');
-        $this->command->info('   • ' . count($poData) . ' purchase orders');
-        $this->command->info('   • ' . count($workOrdersData) . ' work orders');
+        $this->command->info('   • '.count($incidentsData).' safety incidents');
+        $this->command->info('   • '.count($poData).' purchase orders');
+        $this->command->info('   • '.count($workOrdersData).' work orders');
     }
 }

@@ -53,10 +53,11 @@ class GenerateMonthlyBills extends Command
             $this->table(
                 ['Company', 'Projects', 'Base Fee', 'Project Fees', 'Module Fees', 'Total'],
                 Company::where('is_active', true)
-                    ->when($companyId, fn($q) => $q->where('id', $companyId))
+                    ->when($companyId, fn ($q) => $q->where('id', $companyId))
                     ->get()
                     ->map(function ($company) use ($period) {
                         $record = $company->billingRecords()->where('period', $period)->first();
+
                         return $record ? [
                             $company->name,
                             $record->active_projects_count,

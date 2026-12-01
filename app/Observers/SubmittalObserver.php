@@ -9,19 +9,19 @@ use App\Services\ModuleNotificationService;
 
 class SubmittalObserver
 {
-    public function __construct(protected ModuleNotificationService $notifications)
-    {
-    }
+    public function __construct(protected ModuleNotificationService $notifications) {}
 
     public function created(Submittal $submittal): void
     {
         // Notify reviewer when a new submittal is created
-        if (!$submittal->reviewer_id)
+        if (! $submittal->reviewer_id) {
             return;
+        }
 
         $reviewer = User::find($submittal->reviewer_id);
-        if (!$reviewer)
+        if (! $reviewer) {
             return;
+        }
 
         $this->notifications->notifyUser('submittal-submitted', $reviewer, [
             'submittal_number' => $submittal->submittal_number ?? '',
@@ -34,8 +34,9 @@ class SubmittalObserver
 
     public function updated(Submittal $submittal): void
     {
-        if (!$submittal->isDirty('status'))
+        if (! $submittal->isDirty('status')) {
             return;
+        }
 
         $vars = [
             'submittal_number' => $submittal->submittal_number ?? '',
@@ -58,8 +59,9 @@ class SubmittalObserver
 
         // Notify the submitter of the review outcome
         $submitter = User::find($submittal->submitted_by);
-        if (!$submitter || $submitter->id === auth()->id())
+        if (! $submitter || $submitter->id === auth()->id()) {
             return;
+        }
 
         match ($submittal->status) {
             'approved', 'approved_as_noted' => $this->notifications->notifyUser('submittal-approved', $submitter, $vars, $url),

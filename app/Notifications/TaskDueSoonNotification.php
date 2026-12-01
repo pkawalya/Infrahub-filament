@@ -29,9 +29,9 @@ class TaskDueSoonNotification extends Notification implements ShouldQueue
             ->greeting("Hi {$notifiable->name},")
             ->line("A task assigned to you is due {$when}.")
             ->line("**Task:** {$this->task->title}")
-            ->line("**Project:** " . ($this->task->project?->name ?? '—'))
-            ->line("**Due:** " . $this->task->due_date?->format('M j, Y'))
-            ->line("**Status:** " . ucfirst(str_replace('_', ' ', $this->task->status)))
+            ->line('**Project:** '.($this->task->project?->name ?? '—'))
+            ->line('**Due:** '.$this->task->due_date?->format('M j, Y'))
+            ->line('**Status:** '.ucfirst(str_replace('_', ' ', $this->task->status)))
             ->action('View Task', url("/app/tasks/{$this->task->id}"))
             ->line('Please update the task status when complete.');
     }
@@ -39,12 +39,12 @@ class TaskDueSoonNotification extends Notification implements ShouldQueue
     public function toArray(object $notifiable): array
     {
         return [
-            'type'     => 'task_due_soon',
-            'task_id'  => $this->task->id,
-            'title'    => $this->task->title,
+            'type' => 'task_due_soon',
+            'task_id' => $this->task->id,
+            'title' => $this->task->title,
             'due_date' => $this->task->due_date?->toDateString(),
-            'project'  => $this->task->project?->name,
-            'message'  => "Task \"{$this->task->title}\" is due " . $this->task->due_date?->diffForHumans(),
+            'project' => $this->task->project?->name,
+            'message' => "Task \"{$this->task->title}\" is due ".$this->task->due_date?->diffForHumans(),
         ];
     }
 }

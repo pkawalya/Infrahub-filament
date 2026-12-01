@@ -9,9 +9,7 @@ use App\Services\ModuleNotificationService;
 
 class ContractObserver
 {
-    public function __construct(protected ModuleNotificationService $notifications)
-    {
-    }
+    public function __construct(protected ModuleNotificationService $notifications) {}
 
     public function created(Contract $contract): void
     {
@@ -28,7 +26,7 @@ class ContractObserver
 
     public function updated(Contract $contract): void
     {
-        if (!$contract->isDirty('status')) {
+        if (! $contract->isDirty('status')) {
             return;
         }
 

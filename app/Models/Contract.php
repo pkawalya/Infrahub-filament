@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Contract extends Model
 {
-    use SoftDeletes, BelongsToCompany, LogsActivity;
+    use BelongsToCompany, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -73,11 +73,11 @@ class Contract extends Model
 
     public function transitionTo(string $newStatus): bool
     {
-        if (!$this->canTransitionTo($newStatus)) {
+        if (! $this->canTransitionTo($newStatus)) {
             $allowed = static::$validTransitions[$this->status] ?? [];
             throw new \InvalidArgumentException(
-                "Cannot transition contract '{$this->contract_number}' from '{$this->status}' to '{$newStatus}'. " .
-                "Allowed transitions: " . implode(', ', $allowed)
+                "Cannot transition contract '{$this->contract_number}' from '{$this->status}' to '{$newStatus}'. ".
+                'Allowed transitions: '.implode(', ', $allowed)
             );
         }
 
@@ -114,18 +114,22 @@ class Contract extends Model
     {
         return $this->projects()->oldest('contract_project.id')->first();
     }
+
     public function vendor()
     {
         return $this->belongsTo(Vendor::class);
     }
+
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
     }
+
     public function payments()
     {
         return $this->hasMany(ContractPayment::class)->orderByDesc('payment_date');
     }
+
     public function boqs()
     {
         return $this->hasMany(Boq::class);
@@ -141,18 +145,22 @@ class Contract extends Model
     public function getPaymentProgressAttribute(): int
     {
         $base = (float) ($this->revised_value ?? $this->original_value ?? 0);
+
         return $base > 0 ? (int) round(((float) ($this->amount_paid ?? 0) / $base) * 100) : 0;
     }
 
     /** Days elapsed as percentage of contract duration */
     public function getDurationProgressAttribute(): ?int
     {
-        if (!$this->start_date || !$this->end_date)
+        if (! $this->start_date || ! $this->end_date) {
             return null;
+        }
         $total = $this->start_date->diffInDays($this->end_date);
-        if ($total <= 0)
+        if ($total <= 0) {
             return 100;
+        }
         $elapsed = $this->start_date->diffInDays(now());
+
         return min(100, max(0, (int) round(($elapsed / $total) * 100)));
     }
 }

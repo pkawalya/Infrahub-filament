@@ -62,7 +62,7 @@ trait HasWorkflow
     public function canUserApprove(?\App\Models\User $user = null): bool
     {
         $instance = $this->workflowInstance;
-        if (!$instance) {
+        if (! $instance) {
             return false;
         }
 
@@ -72,7 +72,7 @@ trait HasWorkflow
     public function advanceWorkflowStep(?\App\Models\User $user = null, ?string $comment = null): bool
     {
         $instance = $this->workflowInstance;
-        if (!$instance) {
+        if (! $instance) {
             return false;
         }
 
@@ -82,7 +82,7 @@ trait HasWorkflow
     public function rejectWorkflowStep(?\App\Models\User $user = null, ?string $reason = null): bool
     {
         $instance = $this->workflowInstance;
-        if (!$instance) {
+        if (! $instance) {
             return false;
         }
 
@@ -92,7 +92,7 @@ trait HasWorkflow
     public function getWorkflowTimeline(): array
     {
         $instance = $this->workflowInstance;
-        if (!$instance) {
+        if (! $instance) {
             return [];
         }
 

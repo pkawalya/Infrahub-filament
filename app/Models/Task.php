@@ -7,7 +7,6 @@ use App\Models\Concerns\HasHashedRouteKey;
 use App\Models\Concerns\LogsActivity;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Collection;
 
 /**
  * @property \Carbon\Carbon|null $start_date
@@ -26,7 +25,7 @@ use Illuminate\Support\Collection;
  */
 class Task extends Model
 {
-    use SoftDeletes, BelongsToCompany, HasHashedRouteKey, LogsActivity;
+    use BelongsToCompany, HasHashedRouteKey, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -124,8 +123,8 @@ class Task extends Model
     public static array $constraintTypes = [
         'asap' => 'As Soon As Possible',
         'alap' => 'As Late As Possible',
-        'mso'  => 'Must Start On',
-        'mfo'  => 'Must Finish On',
+        'mso' => 'Must Start On',
+        'mfo' => 'Must Finish On',
         'snet' => 'Start No Earlier Than',
         'snlt' => 'Start No Later Than',
         'fnet' => 'Finish No Earlier Than',
@@ -135,18 +134,18 @@ class Task extends Model
     /** Commissioning phases shared with WorkOrder — includes OHL construction stages */
     public static array $commissioningPhases = [
         // Overhead Line (OHL) / Energy Line construction stages
-        'smoking'             => 'Smoking',
-        'bald_pt'             => 'Bald / Pt (Excavation)',
-        'pole_erection'       => 'Pole (Erection)',
-        'pole_dressing'       => 'Pole (Dressing)',
-        'pole_stringing'      => 'Pole (Stringing)',
+        'smoking' => 'Smoking',
+        'bald_pt' => 'Bald / Pt (Excavation)',
+        'pole_erection' => 'Pole (Erection)',
+        'pole_dressing' => 'Pole (Dressing)',
+        'pole_stringing' => 'Pole (Stringing)',
         'transformer_install' => 'Transformer / Switchgear (Installation)',
-        'pre_commissioning'   => 'Pre-Commissioning',
+        'pre_commissioning' => 'Pre-Commissioning',
         // Generic commissioning stages
         'mechanical_completion' => 'Mechanical Completion',
-        'energization'          => 'Energization',
-        'hot_commissioning'     => 'Hot Commissioning',
-        'performance_test'      => 'Performance Testing',
+        'energization' => 'Energization',
+        'hot_commissioning' => 'Hot Commissioning',
+        'performance_test' => 'Performance Testing',
     ];
 
     // ─── Relationships ────────────────────────────────────────────
@@ -253,14 +252,14 @@ class Task extends Model
 
             // Increment counter at this level
             $key = $parentId ?: 'root';
-            if (!isset($counters[$key])) {
+            if (! isset($counters[$key])) {
                 $counters[$key] = 0;
             }
             $counters[$key]++;
 
             // Build WBS code
             if ($parentId && $parent) {
-                $wbs = $parent->wbs_code . '.' . $counters[$key];
+                $wbs = $parent->wbs_code.'.'.$counters[$key];
             } else {
                 $wbs = (string) $counters[$key];
             }
@@ -279,7 +278,7 @@ class Task extends Model
      */
     public function calculateDuration(): int
     {
-        if (!$this->start_date || !$this->due_date) {
+        if (! $this->start_date || ! $this->due_date) {
             return $this->duration_days ?? 1;
         }
 
@@ -288,7 +287,7 @@ class Task extends Model
         $workingDays = 0;
 
         while ($start->lte($end)) {
-            if (!$start->isWeekend()) {
+            if (! $start->isWeekend()) {
                 $workingDays++;
             }
             $start->addDay();
@@ -307,7 +306,7 @@ class Task extends Model
 
         while ($remaining > 0) {
             $date->addDay();
-            if (!$date->isWeekend()) {
+            if (! $date->isWeekend()) {
                 $remaining--;
             }
         }
@@ -326,8 +325,9 @@ class Task extends Model
 
         foreach ($successors as $link) {
             $successor = $link->task;
-            if (!$successor || !$successor->start_date)
+            if (! $successor || ! $successor->start_date) {
                 continue;
+            }
 
             $pushNeeded = false;
             $newStartDate = \Carbon\Carbon::parse($successor->start_date);
@@ -413,6 +413,7 @@ class Task extends Model
         while ($date->isWeekend()) {
             $date->addDay();
         }
+
         return $date;
     }
 
@@ -425,17 +426,20 @@ class Task extends Model
             $remaining = $lag;
             while ($remaining > 0) {
                 $date->addDay();
-                if (!$date->isWeekend())
+                if (! $date->isWeekend()) {
                     $remaining--;
+                }
             }
         } elseif ($lag < 0) {
             $remaining = abs($lag);
             while ($remaining > 0) {
                 $date->subDay();
-                if (!$date->isWeekend())
+                if (! $date->isWeekend()) {
                     $remaining--;
+                }
             }
         }
+
         return $date;
     }
 
@@ -448,9 +452,11 @@ class Task extends Model
         $remaining = max(0, $durationDays - 1);
         while ($remaining > 0) {
             $start->subDay();
-            if (!$start->isWeekend())
+            if (! $start->isWeekend()) {
                 $remaining--;
+            }
         }
+
         return $start;
     }
 
@@ -459,7 +465,7 @@ class Task extends Model
      */
     public function getPredecessorString(): string
     {
-        if (!$this->relationLoaded('predecessorLinks')) {
+        if (! $this->relationLoaded('predecessorLinks')) {
             $this->load('predecessorLinks');
         }
 
@@ -475,7 +481,7 @@ class Task extends Model
     public function isCritical(): bool
     {
         // A milestone at the end or task with no float
-        if ($this->is_milestone && !$this->successorLinks()->exists()) {
+        if ($this->is_milestone && ! $this->successorLinks()->exists()) {
             return true;
         }
 
@@ -504,9 +510,10 @@ class Task extends Model
      */
     public function getScheduleVariance(): ?int
     {
-        if (!$this->baseline_finish || !$this->due_date) {
+        if (! $this->baseline_finish || ! $this->due_date) {
             return null;
         }
+
         return $this->baseline_finish->diffInDays($this->due_date, absolute: false);
     }
 
@@ -517,12 +524,14 @@ class Task extends Model
      */
     public function rollUpFromChildren(): void
     {
-        if (!$this->is_summary)
+        if (! $this->is_summary) {
             return;
+        }
 
         $children = static::where('parent_id', $this->id)->get();
-        if ($children->isEmpty())
+        if ($children->isEmpty()) {
             return;
+        }
 
         $earliestStart = $children->min('start_date');
         $latestFinish = $children->max('due_date');
@@ -600,7 +609,7 @@ class Task extends Model
             ->get();
 
         return [
-            'tasks' => $tasks->map(fn(Task $t) => [
+            'tasks' => $tasks->map(fn (Task $t) => [
                 'id' => $t->id,
                 'wbs' => $t->wbs_code ?: '',
                 'title' => $t->title,
@@ -629,11 +638,11 @@ class Task extends Model
                 'has_children' => ($t->subtasks_count ?? 0) > 0,
                 'sort_order' => $t->sort_order,
                 'is_critical' => $t->priority === 'urgent'
-                    || ($t->due_date && $t->due_date->isPast() && !in_array($t->status, ['done', 'cancelled']))
-                    || (($t->successor_count ?? 0) === 0 && !$t->is_summary && !$t->is_milestone),
+                    || ($t->due_date && $t->due_date->isPast() && ! in_array($t->status, ['done', 'cancelled']))
+                    || (($t->successor_count ?? 0) === 0 && ! $t->is_summary && ! $t->is_milestone),
             ])->values()->toArray(),
 
-            'dependencies' => $dependencies->map(fn(TaskDependency $d) => [
+            'dependencies' => $dependencies->map(fn (TaskDependency $d) => [
                 'from' => $d->depends_on_id,
                 'to' => $d->task_id,
                 'type' => $d->dependency_type,

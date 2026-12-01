@@ -4,22 +4,27 @@ namespace App\Filament\App\Pages;
 
 use App\Models\Company;
 use Filament\Forms;
-use Filament\Forms\Contracts\HasForms;
 use Filament\Forms\Concerns\InteractsWithForms;
+use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 
 class CompanyConfigOptions extends Page implements HasForms
 {
     use InteractsWithForms;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-adjustments-horizontal';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Settings';
+
     protected static ?string $navigationLabel = 'Dropdown Options';
+
     protected static ?string $title = 'Configurable Options';
+
     protected static ?int $navigationSort = 4;
+
     protected string $view = 'filament.app.pages.company-config-options';
 
     public ?array $data = [];
@@ -126,7 +131,7 @@ class CompanyConfigOptions extends Page implements HasForms
         }
 
         $company->update([
-            'configurable_options' => !empty($options) ? $options : null,
+            'configurable_options' => ! empty($options) ? $options : null,
         ]);
 
         Notification::make()

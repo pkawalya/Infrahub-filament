@@ -67,9 +67,9 @@ class StatsOverview extends BaseWidget
     protected function getUserStats(): array
     {
         $user = auth()->user();
-        
+
         $myProjects = $user->projects()->count();
-        
+
         $myProjectIds = $user->projects()->pluck('projects.id')->toArray();
 
         $projectTickets = Ticket::whereIn('project_id', $myProjectIds)->count();

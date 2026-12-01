@@ -16,7 +16,9 @@ use Filament\Tables\Table;
 class BidsRelationManager extends RelationManager
 {
     protected static string $relationship = 'bids';
+
     protected static ?string $title = 'Bids';
+
     protected static string|\BackedEnum|null $icon = 'heroicon-o-document-arrow-up';
 
     public function form(Schema $schema): Schema
@@ -37,12 +39,13 @@ class BidsRelationManager extends RelationManager
             Forms\Components\TextInput::make('bid_amount')
                 ->label('Bid Amount')
                 ->numeric()
-                ->prefix(fn() => CurrencyHelper::prefix())
-                ->suffix(fn() => CurrencyHelper::suffix()),
+                ->prefix(fn () => CurrencyHelper::prefix())
+                ->suffix(fn () => CurrencyHelper::suffix()),
             Forms\Components\Select::make('bid_stage_id')
                 ->label('Stage')
                 ->options(function () {
                     $companyId = auth()->user()?->company_id;
+
                     return $companyId
                         ? BidStage::where('company_id', $companyId)->where('is_active', true)->orderBy('sort_order')->pluck('name', 'id')
                         : [];
@@ -102,7 +105,7 @@ class BidsRelationManager extends RelationManager
                 Tables\Columns\TextColumn::make('stage.name')
                     ->label('Stage')
                     ->badge()
-                    ->color(fn(TenderBid $r) => $r->stage?->color ?? 'gray')
+                    ->color(fn (TenderBid $r) => $r->stage?->color ?? 'gray')
                     ->placeholder('—'),
                 Tables\Columns\TextColumn::make('technical_score')
                     ->label('Tech')
@@ -119,7 +122,7 @@ class BidsRelationManager extends RelationManager
                     ->suffix('/100')
                     ->placeholder('—')
                     ->weight('bold')
-                    ->color(fn(?float $state) => match (true) {
+                    ->color(fn (?float $state) => match (true) {
                         $state >= 70 => 'success',
                         $state >= 50 => 'warning',
                         $state !== null => 'danger',
@@ -144,6 +147,7 @@ class BidsRelationManager extends RelationManager
                             $data['bid_stage_id'] = $default?->id;
                         }
                         $data['stage_changed_at'] = now();
+
                         return $data;
                     }),
             ])
@@ -156,6 +160,7 @@ class BidsRelationManager extends RelationManager
                     ->form(function (TenderBid $record) {
                         $service = app(StageWorkflowService::class);
                         $nextStages = $service->getNextBidStages($record);
+
                         return [
                             Forms\Components\Select::make('to_stage_id')
                                 ->label('Move to Stage')
@@ -174,7 +179,7 @@ class BidsRelationManager extends RelationManager
                             ->title('Bid stage updated')
                             ->send();
                     })
-                    ->visible(fn(TenderBid $record) => $record->bid_stage_id && !$record->stage?->is_terminal),
+                    ->visible(fn (TenderBid $record) => $record->bid_stage_id && ! $record->stage?->is_terminal),
                 Actions\EditAction::make(),
                 Actions\DeleteAction::make(),
             ])

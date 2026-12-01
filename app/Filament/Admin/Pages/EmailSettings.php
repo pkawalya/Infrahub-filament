@@ -3,18 +3,16 @@
 namespace App\Filament\Admin\Pages;
 
 use App\Models\Setting;
+use BackedEnum;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Toggle;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Mail;
-use BackedEnum;
 use UnitEnum;
 
 class EmailSettings extends Page implements HasForms
@@ -22,9 +20,13 @@ class EmailSettings extends Page implements HasForms
     use InteractsWithForms;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-envelope';
+
     protected static string|UnitEnum|null $navigationGroup = 'Settings';
+
     protected static ?string $title = 'Email Settings';
+
     protected static ?int $navigationSort = 20;
+
     protected string $view = 'filament.admin.pages.email-settings';
 
     public ?array $data = [];

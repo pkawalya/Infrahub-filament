@@ -14,6 +14,7 @@ class CreateProjectSuggestion extends CreateRecord
         $data['company_id'] = auth()->user()?->company_id;
         $data['author_id'] = null; // Always anonymous submission
         $data['is_anonymous'] = true;
+
         return $data;
     }
 }

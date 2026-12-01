@@ -89,7 +89,7 @@ class DocumentController extends BaseApiController
             'description' => 'nullable|string',
             'discipline' => 'nullable|string|max:50',
             'type' => 'nullable|string|max:50',
-            'status' => 'nullable|string|in:' . implode(',', array_keys(CdeDocument::$statuses ?? ['draft' => 'Draft'])),
+            'status' => 'nullable|string|in:'.implode(',', array_keys(CdeDocument::$statuses ?? ['draft' => 'Draft'])),
             'revision' => 'nullable|string|max:10',
             'cde_folder_id' => 'nullable|exists:cde_folders,id',
         ]);
@@ -170,9 +170,9 @@ class DocumentController extends BaseApiController
         $this->authorizeDocument($project, $document);
 
         $allowedFrom = ['wip', 'draft', 'revision'];
-        if (!in_array($document->status, $allowedFrom)) {
+        if (! in_array($document->status, $allowedFrom)) {
             return $this->error(
-                "Cannot submit document with status '{$document->status}'. Allowed statuses: " . implode(', ', $allowedFrom),
+                "Cannot submit document with status '{$document->status}'. Allowed statuses: ".implode(', ', $allowedFrom),
                 422
             );
         }
@@ -220,7 +220,7 @@ class DocumentController extends BaseApiController
         CdeActivityLog::record(
             $document,
             'approved',
-            "Document {$document->document_number} approved" . ($request->comments ? ": {$request->comments}" : ''),
+            "Document {$document->document_number} approved".($request->comments ? ": {$request->comments}" : ''),
             ['status' => ['from' => 'under_review', 'to' => 'approved']],
         );
 

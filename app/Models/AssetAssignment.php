@@ -42,18 +42,22 @@ class AssetAssignment extends Model
     {
         return $this->belongsTo(Asset::class);
     }
+
     public function assignedTo()
     {
         return $this->belongsTo(User::class, 'assigned_to');
     }
+
     public function assignedFrom()
     {
         return $this->belongsTo(User::class, 'assigned_from');
     }
+
     public function performedBy()
     {
         return $this->belongsTo(User::class, 'performed_by');
     }
+
     public function project()
     {
         return $this->belongsTo(CdeProject::class, 'project_id');

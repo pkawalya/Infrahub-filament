@@ -22,6 +22,7 @@ class EstimationItem extends Model
     {
         return $this->belongsTo(Estimation::class);
     }
+
     public function servicePart()
     {
         return $this->belongsTo(ServicePart::class);

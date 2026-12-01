@@ -13,12 +13,12 @@ class MaterialRequisitionItemObserver
 {
     public function updated(MaterialRequisitionItem $item): void
     {
-        if (!$item->wasChanged('quantity_issued')) {
+        if (! $item->wasChanged('quantity_issued')) {
             return;
         }
 
         $requisition = $item->requisition;
-        if (!$requisition || !$requisition->cde_project_id || !$item->product_id) {
+        if (! $requisition || ! $requisition->cde_project_id || ! $item->product_id) {
             return;
         }
 

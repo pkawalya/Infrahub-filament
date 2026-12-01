@@ -54,7 +54,7 @@ class ServerMonitorWidget extends Widget
         return [
             'percent' => max(0, min(100, $cpuPercent)),
             'cores' => $cpuCores,
-            'load_avg' => array_map(fn($v) => round($v, 2), $loadAvg),
+            'load_avg' => array_map(fn ($v) => round($v, 2), $loadAvg),
         ];
     }
 
@@ -109,14 +109,14 @@ class ServerMonitorWidget extends Widget
     {
         $disks = [];
         try {
-            $output = shell_exec("df -B1 --output=source,size,used,avail,pcent,target 2>/dev/null | tail -n +2");
+            $output = shell_exec('df -B1 --output=source,size,used,avail,pcent,target 2>/dev/null | tail -n +2');
             if ($output) {
                 foreach (array_filter(explode("\n", trim($output))) as $line) {
                     $p = preg_split('/\s+/', trim($line));
                     if (count($p) >= 6) {
                         $src = $p[0];
                         $mnt = end($p);
-                        if (str_starts_with($src, '/dev/') && !str_starts_with($mnt, '/snap/') && !str_starts_with($mnt, '/boot/efi')) {
+                        if (str_starts_with($src, '/dev/') && ! str_starts_with($mnt, '/snap/') && ! str_starts_with($mnt, '/boot/efi')) {
                             $t = (int) $p[1];
                             $u = (int) $p[2];
                             $a = (int) $p[3];
@@ -149,11 +149,12 @@ class ServerMonitorWidget extends Widget
                     'percent' => $t > 0 ? round(($u / $t) * 100, 1) : 0,
                     'total_formatted' => $this->formatBytes($t),
                     'used_formatted' => $this->formatBytes($u),
-                    'available_formatted' => $this->formatBytes($f)
+                    'available_formatted' => $this->formatBytes($f),
                 ];
             }
         } catch (\Throwable $e) {
         }
+
         return $disks;
     }
 
@@ -167,8 +168,9 @@ class ServerMonitorWidget extends Widget
                 foreach (array_slice($lines, 2) as $line) {
                     if (preg_match('/^\s*(\w+):\s+(\d+)\s+(\d+)\s+\d+\s+\d+\s+\d+\s+\d+\s+\d+\s+\d+\s+(\d+)\s+(\d+)/', $line, $m)) {
                         $iface = $m[1];
-                        if ($iface === 'lo')
+                        if ($iface === 'lo') {
                             continue;
+                        }
                         $rxBytes = (int) $m[2];
                         $txBytes = (int) $m[4];
                         if ($rxBytes + $txBytes > 0) {
@@ -185,6 +187,7 @@ class ServerMonitorWidget extends Widget
             }
         } catch (\Throwable $e) {
         }
+
         return $interfaces;
     }
 
@@ -218,7 +221,7 @@ class ServerMonitorWidget extends Widget
                 'name' => 'Queue',
                 'icon' => 'queue',
                 'status' => $failed > 0 ? 'warning' : 'running',
-                'detail' => "{$pending} pending" . ($failed > 0 ? ", {$failed} failed" : '')
+                'detail' => "{$pending} pending".($failed > 0 ? ", {$failed} failed" : ''),
             ];
         } catch (\Throwable $e) {
             $services[] = ['name' => 'Queue', 'icon' => 'queue', 'status' => 'unknown', 'detail' => 'N/A'];
@@ -228,10 +231,11 @@ class ServerMonitorWidget extends Widget
         $webserver = 'Unknown';
         try {
             $server = $_SERVER['SERVER_SOFTWARE'] ?? '';
-            if (stripos($server, 'nginx') !== false)
+            if (stripos($server, 'nginx') !== false) {
                 $webserver = 'Nginx';
-            elseif (stripos($server, 'apache') !== false)
+            } elseif (stripos($server, 'apache') !== false) {
                 $webserver = 'Apache';
+            }
             $services[] = ['name' => 'Web Server', 'icon' => 'globe', 'status' => 'running', 'detail' => $webserver];
         } catch (\Throwable $e) {
             $services[] = ['name' => 'Web Server', 'icon' => 'globe', 'status' => 'unknown', 'detail' => 'N/A'];
@@ -261,7 +265,7 @@ class ServerMonitorWidget extends Widget
 
         // DB connection info
         try {
-            $dbSize = \DB::selectOne("SELECT ROUND(SUM(data_length + index_length), 0) as size FROM information_schema.tables WHERE table_schema = ?", [config('database.connections.mysql.database')]);
+            $dbSize = \DB::selectOne('SELECT ROUND(SUM(data_length + index_length), 0) as size FROM information_schema.tables WHERE table_schema = ?', [config('database.connections.mysql.database')]);
             $metrics['db_size'] = $this->formatBytes((int) ($dbSize->size ?? 0));
         } catch (\Throwable $e) {
             $metrics['db_size'] = 'N/A';
@@ -288,15 +292,19 @@ class ServerMonitorWidget extends Widget
                 $h = floor(($up % 86400) / 3600);
                 $m = floor(($up % 3600) / 60);
                 $parts = [];
-                if ($d > 0)
-                    $parts[] = $d . 'd';
-                if ($h > 0)
-                    $parts[] = $h . 'h';
-                $parts[] = $m . 'm';
+                if ($d > 0) {
+                    $parts[] = $d.'d';
+                }
+                if ($h > 0) {
+                    $parts[] = $h.'h';
+                }
+                $parts[] = $m.'m';
+
                 return implode(' ', $parts);
             }
         } catch (\Throwable $e) {
         }
+
         return 'N/A';
     }
 
@@ -310,12 +318,14 @@ class ServerMonitorWidget extends Widget
         try {
             if (is_readable('/etc/os-release')) {
                 $c = file_get_contents('/etc/os-release');
-                if (preg_match('/PRETTY_NAME="(.+)"/', $c, $m))
+                if (preg_match('/PRETTY_NAME="(.+)"/', $c, $m)) {
                     return $m[1];
+                }
             }
         } catch (\Throwable $e) {
         }
-        return php_uname('s') . ' ' . php_uname('r');
+
+        return php_uname('s').' '.php_uname('r');
     }
 
     public function getPhpVersion(): string
@@ -338,7 +348,7 @@ class ServerMonitorWidget extends Widget
     {
         $procs = [];
         try {
-            $out = shell_exec("ps aux --sort=-%cpu 2>/dev/null | head -n 8 | tail -n +2");
+            $out = shell_exec('ps aux --sort=-%cpu 2>/dev/null | head -n 8 | tail -n +2');
             if ($out) {
                 foreach (array_filter(explode("\n", trim($out))) as $line) {
                     $p = preg_split('/\s+/', trim($line), 11);
@@ -349,6 +359,7 @@ class ServerMonitorWidget extends Widget
             }
         } catch (\Throwable $e) {
         }
+
         return $procs;
     }
 
@@ -358,6 +369,7 @@ class ServerMonitorWidget extends Widget
         $parts = preg_split('/\s+/', trim(strtok($content, "\n")));
         $vals = array_map('intval', array_slice($parts, 1, 8));
         $idle = ($vals[3] ?? 0) + ($vals[4] ?? 0);
+
         return ['idle' => $idle, 'total' => array_sum($vals)];
     }
 
@@ -368,6 +380,7 @@ class ServerMonitorWidget extends Widget
         $pow = $bytes > 0 ? floor(log($bytes, 1024)) : 0;
         $pow = min($pow, count($units) - 1);
         $bytes /= (1 << (10 * $pow));
-        return round($bytes, $precision) . ' ' . $units[$pow];
+
+        return round($bytes, $precision).' '.$units[$pow];
     }
 }

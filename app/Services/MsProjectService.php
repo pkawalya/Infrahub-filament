@@ -2,12 +2,12 @@
 
 namespace App\Services;
 
+use App\Models\Milestone;
 use App\Models\Task;
 use App\Models\TaskDependency;
-use App\Models\Milestone;
 use Carbon\Carbon;
-use SimpleXMLElement;
 use Illuminate\Support\Collection;
+use SimpleXMLElement;
 
 /**
  * MS Project XML Importer & Exporter.
@@ -35,9 +35,9 @@ class MsProjectService
     /** Reverse map for export */
     private const DEPENDENCY_EXPORT_MAP = [
         'finish_to_finish' => 0,
-        'finish_to_start'  => 1,
-        'start_to_finish'  => 2,
-        'start_to_start'   => 3,
+        'finish_to_start' => 1,
+        'start_to_finish' => 2,
+        'start_to_start' => 3,
     ];
 
     /** MS Project task type codes */
@@ -55,10 +55,9 @@ class MsProjectService
      * Import an MS Project XML file for a given project.
      *
      * @param  string  $xmlContent  Raw XML string
-     * @param  int     $projectId
-     * @param  int     $companyId
-     * @param  bool    $clearExisting  Delete existing tasks first
-     * @return array   Import summary
+     * @param  bool  $clearExisting  Delete existing tasks first
+     * @return array Import summary
+     *
      * @throws ImportValidationException|\RuntimeException
      */
     public function import(
@@ -69,7 +68,7 @@ class MsProjectService
     ): array {
         // ── 0. Ownership guard — project must belong to the importing company ──
         $project = \App\Models\CdeProject::withoutGlobalScopes()->find($projectId);
-        if (!$project || $project->company_id !== $companyId) {
+        if (! $project || $project->company_id !== $companyId) {
             throw new \RuntimeException('Access denied: project does not belong to your company.');
         }
 
@@ -84,13 +83,13 @@ class MsProjectService
         }
         if (count($rawTasks) > self::MAX_TASKS) {
             throw new \RuntimeException(
-                'File contains ' . count($rawTasks) . ' tasks. Maximum allowed: ' . self::MAX_TASKS . '.'
+                'File contains '.count($rawTasks).' tasks. Maximum allowed: '.self::MAX_TASKS.'.'
             );
         }
 
         // ── 2. Validate tasks ────────────────────────────────────────
         $errors = $this->validateTasks($rawTasks);
-        if (!empty($errors)) {
+        if (! empty($errors)) {
             throw new ImportValidationException($errors);
         }
 
@@ -113,42 +112,42 @@ class MsProjectService
             $skipped = 0;
 
             // Sort by outline level so parents are created before children
-            usort($rawTasks, fn($a, $b) => ($a['outline_level'] ?? 0) <=> ($b['outline_level'] ?? 0));
+            usort($rawTasks, fn ($a, $b) => ($a['outline_level'] ?? 0) <=> ($b['outline_level'] ?? 0));
 
             foreach ($rawTasks as $raw) {
                 // Resolve parent WBS
                 $parentId = null;
-                if (!empty($raw['parent_uid']) && isset($uidToLocalId[$raw['parent_uid']])) {
+                if (! empty($raw['parent_uid']) && isset($uidToLocalId[$raw['parent_uid']])) {
                     $parentId = $uidToLocalId[$raw['parent_uid']];
                 }
 
                 $task = Task::create([
-                    'company_id'       => $companyId,
-                    'cde_project_id'   => $projectId,
-                    'parent_id'        => $parentId,
-                    'title'            => $raw['title'],
-                    'description'      => $raw['notes'] ?? null,
-                    'notes'            => $raw['notes'] ?? null,
-                    'wbs_code'         => $raw['wbs'] ?? null,
-                    'outline_level'    => $raw['outline_level'] ?? 0,
-                    'is_summary'       => (bool) ($raw['is_summary'] ?? false),
-                    'is_milestone'     => (bool) ($raw['is_milestone'] ?? false),
-                    'start_date'       => $raw['start'] ?? null,
-                    'due_date'         => $raw['finish'] ?? null,
-                    'duration_days'    => $raw['duration_days'] ?? null,
-                    'estimated_hours'  => $raw['work_hours'] ?? null,
+                    'company_id' => $companyId,
+                    'cde_project_id' => $projectId,
+                    'parent_id' => $parentId,
+                    'title' => $raw['title'],
+                    'description' => $raw['notes'] ?? null,
+                    'notes' => $raw['notes'] ?? null,
+                    'wbs_code' => $raw['wbs'] ?? null,
+                    'outline_level' => $raw['outline_level'] ?? 0,
+                    'is_summary' => (bool) ($raw['is_summary'] ?? false),
+                    'is_milestone' => (bool) ($raw['is_milestone'] ?? false),
+                    'start_date' => $raw['start'] ?? null,
+                    'due_date' => $raw['finish'] ?? null,
+                    'duration_days' => $raw['duration_days'] ?? null,
+                    'estimated_hours' => $raw['work_hours'] ?? null,
                     'progress_percent' => $raw['percent_complete'] ?? 0,
-                    'priority'         => $this->mapPriority($raw['priority'] ?? 500),
-                    'status'           => $this->mapStatus($raw),
-                    'fixed_cost'       => $raw['fixed_cost'] ?? null,
-                    'resource_names'   => $raw['resource_names'] ?? null,
-                    'baseline_start'   => $raw['baseline_start'] ?? null,
-                    'baseline_finish'  => $raw['baseline_finish'] ?? null,
-                    'baseline_duration'=> $raw['baseline_duration_days'] ?? null,
-                    'constraint_type'  => $raw['constraint_type'] ?? null,
-                    'constraint_date'  => $raw['constraint_date'] ?? null,
-                    'sort_order'       => $raw['id'] ?? $tasksCreated,
-                    'created_by'       => auth()->id(),
+                    'priority' => $this->mapPriority($raw['priority'] ?? 500),
+                    'status' => $this->mapStatus($raw),
+                    'fixed_cost' => $raw['fixed_cost'] ?? null,
+                    'resource_names' => $raw['resource_names'] ?? null,
+                    'baseline_start' => $raw['baseline_start'] ?? null,
+                    'baseline_finish' => $raw['baseline_finish'] ?? null,
+                    'baseline_duration' => $raw['baseline_duration_days'] ?? null,
+                    'constraint_type' => $raw['constraint_type'] ?? null,
+                    'constraint_date' => $raw['constraint_date'] ?? null,
+                    'sort_order' => $raw['id'] ?? $tasksCreated,
+                    'created_by' => auth()->id(),
                 ]);
 
                 $uidToLocalId[$raw['uid']] = $task->id;
@@ -159,17 +158,21 @@ class MsProjectService
             $depsCreated = 0;
             foreach ($rawTasks as $raw) {
                 $localSuccessorId = $uidToLocalId[$raw['uid']] ?? null;
-                if (!$localSuccessorId) continue;
+                if (! $localSuccessorId) {
+                    continue;
+                }
 
                 foreach ($raw['predecessors'] ?? [] as $pred) {
                     $localPredId = $uidToLocalId[$pred['uid']] ?? null;
-                    if (!$localPredId) continue;
+                    if (! $localPredId) {
+                        continue;
+                    }
 
                     TaskDependency::create([
-                        'task_id'         => $localSuccessorId,
-                        'depends_on_id'   => $localPredId,
+                        'task_id' => $localSuccessorId,
+                        'depends_on_id' => $localPredId,
                         'dependency_type' => self::DEPENDENCY_MAP[$pred['type'] ?? 1] ?? 'finish_to_start',
-                        'lag_days'        => $pred['lag_days'] ?? 0,
+                        'lag_days' => $pred['lag_days'] ?? 0,
                     ]);
                     $depsCreated++;
                 }
@@ -178,15 +181,17 @@ class MsProjectService
             // ── Auto-import milestones ───────────────────────────────
             $milestonesCreated = 0;
             foreach ($rawTasks as $raw) {
-                if (!($raw['is_milestone'] ?? false)) continue;
+                if (! ($raw['is_milestone'] ?? false)) {
+                    continue;
+                }
                 Milestone::create([
-                    'company_id'      => $companyId,
-                    'cde_project_id'  => $projectId,
-                    'name'            => $raw['title'],
-                    'description'     => $raw['notes'] ?? null,
-                    'target_date'     => $raw['finish'] ?? $raw['start'] ?? null,
-                    'status'          => ($raw['percent_complete'] ?? 0) >= 100 ? 'completed' : 'pending',
-                    'priority'        => $this->mapPriority($raw['priority'] ?? 500),
+                    'company_id' => $companyId,
+                    'cde_project_id' => $projectId,
+                    'name' => $raw['title'],
+                    'description' => $raw['notes'] ?? null,
+                    'target_date' => $raw['finish'] ?? $raw['start'] ?? null,
+                    'status' => ($raw['percent_complete'] ?? 0) >= 100 ? 'completed' : 'pending',
+                    'priority' => $this->mapPriority($raw['priority'] ?? 500),
                 ]);
                 $milestonesCreated++;
             }
@@ -194,13 +199,13 @@ class MsProjectService
             \DB::commit();
 
             return [
-                'tasks_created'      => $tasksCreated,
-                'tasks_skipped'      => $skipped,
+                'tasks_created' => $tasksCreated,
+                'tasks_skipped' => $skipped,
                 'dependencies_created' => $depsCreated,
                 'milestones_created' => $milestonesCreated,
-                'project_name'       => (string) ($xml->Name ?? ''),
-                'project_start'      => isset($xml->StartDate) ? Carbon::parse((string) $xml->StartDate)->format('M d, Y') : null,
-                'project_finish'     => isset($xml->FinishDate) ? Carbon::parse((string) $xml->FinishDate)->format('M d, Y') : null,
+                'project_name' => (string) ($xml->Name ?? ''),
+                'project_start' => isset($xml->StartDate) ? Carbon::parse((string) $xml->StartDate)->format('M d, Y') : null,
+                'project_finish' => isset($xml->FinishDate) ? Carbon::parse((string) $xml->FinishDate)->format('M d, Y') : null,
             ];
         } catch (\Throwable $e) {
             \DB::rollBack();
@@ -215,10 +220,7 @@ class MsProjectService
     /**
      * Export project tasks as MS Project XML string.
      *
-     * @param  int  $projectId
-     * @param  string  $projectName
-     * @param  string|null  $projectStart
-     * @return string  XML content
+     * @return string XML content
      */
     public function export(int $projectId, string $projectName, ?string $projectStart = null): string
     {
@@ -308,12 +310,13 @@ class MsProjectService
 
         if ($xml === false) {
             $errors = collect(libxml_get_errors())
-                ->map(fn($e) => 'Line ' . $e->line . ': ' . trim($e->message))
+                ->map(fn ($e) => 'Line '.$e->line.': '.trim($e->message))
                 ->implode('; ');
             libxml_clear_errors();
-            throw new \RuntimeException('Invalid XML: ' . $errors);
+            throw new \RuntimeException('Invalid XML: '.$errors);
         }
         libxml_clear_errors();
+
         return $xml;
     }
 
@@ -326,7 +329,7 @@ class MsProjectService
             );
         }
 
-        if (!isset($xml->Tasks)) {
+        if (! isset($xml->Tasks)) {
             throw new \RuntimeException('MS Project XML missing <Tasks> section.');
         }
     }
@@ -335,22 +338,26 @@ class MsProjectService
     {
         $tasks = [];
         foreach ($xml->Tasks->Task ?? [] as $task) {
-            $uid  = (int) ($task->UID ?? 0);
-            $id   = (int) ($task->ID ?? 0);
+            $uid = (int) ($task->UID ?? 0);
+            $id = (int) ($task->ID ?? 0);
 
             // UID=0 is the project summary node — skip
-            if ($uid === 0) continue;
+            if ($uid === 0) {
+                continue;
+            }
 
             $name = (string) ($task->Name ?? '');
-            if ($name === '') continue; // skip blank rows
+            if ($name === '') {
+                continue;
+            } // skip blank rows
 
-            $start  = $this->parseDate((string) ($task->Start ?? ''));
+            $start = $this->parseDate((string) ($task->Start ?? ''));
             $finish = $this->parseDate((string) ($task->Finish ?? ''));
 
             // Duration: MSP stores as ISO 8601 duration e.g. PT8H, P2DT0H etc.
-            $durationDays     = $this->parseDurationToDays((string) ($task->Duration ?? ''));
-            $baselineDurDays  = $this->parseDurationToDays((string) ($task->BaselineDuration ?? ''));
-            $workHours        = $this->parseDurationToHours((string) ($task->Work ?? ''));
+            $durationDays = $this->parseDurationToDays((string) ($task->Duration ?? ''));
+            $baselineDurDays = $this->parseDurationToDays((string) ($task->BaselineDuration ?? ''));
+            $workHours = $this->parseDurationToHours((string) ($task->Work ?? ''));
 
             // Find parent via WBS — MS Project tracks outline via OutlineLevel
             $outlineLevel = (int) ($task->OutlineLevel ?? 0);
@@ -362,8 +369,8 @@ class MsProjectService
                 if ($predUid > 0) {
                     $lagDuration = (string) ($link->LinkLag ?? '0');
                     $predecessors[] = [
-                        'uid'      => $predUid,
-                        'type'     => (int) ($link->Type ?? 1),
+                        'uid' => $predUid,
+                        'type' => (int) ($link->Type ?? 1),
                         'lag_days' => $this->parseLagTodays($lagDuration),
                     ];
                 }
@@ -383,29 +390,29 @@ class MsProjectService
             ];
 
             $tasks[] = [
-                'uid'                  => $uid,
-                'id'                   => $id,
-                'title'                => $name,
-                'wbs'                  => (string) ($task->WBS ?? ''),
-                'outline_level'        => $outlineLevel,
-                'is_summary'           => (bool) (int) ($task->Summary ?? 0),
-                'is_milestone'         => (bool) (int) ($task->Milestone ?? 0),
-                'start'                => $start,
-                'finish'               => $finish,
-                'duration_days'        => $durationDays,
-                'baseline_start'       => $this->parseDate((string) ($task->BaselineStart ?? '')),
-                'baseline_finish'      => $this->parseDate((string) ($task->BaselineFinish ?? '')),
+                'uid' => $uid,
+                'id' => $id,
+                'title' => $name,
+                'wbs' => (string) ($task->WBS ?? ''),
+                'outline_level' => $outlineLevel,
+                'is_summary' => (bool) (int) ($task->Summary ?? 0),
+                'is_milestone' => (bool) (int) ($task->Milestone ?? 0),
+                'start' => $start,
+                'finish' => $finish,
+                'duration_days' => $durationDays,
+                'baseline_start' => $this->parseDate((string) ($task->BaselineStart ?? '')),
+                'baseline_finish' => $this->parseDate((string) ($task->BaselineFinish ?? '')),
                 'baseline_duration_days' => $baselineDurDays,
-                'work_hours'           => $workHours,
-                'percent_complete'     => (int) ($task->PercentComplete ?? 0),
-                'priority'             => (int) ($task->Priority ?? 500),
-                'notes'                => $this->cleanNotes((string) ($task->Notes ?? '')),
-                'fixed_cost'           => (float) ($task->FixedCost ?? 0) ?: null,
-                'resource_names'       => (string) ($task->ResourceNames ?? '') ?: null,
-                'constraint_type'      => $constraintMap[$constraintTypeRaw] ?? null,
-                'constraint_date'      => $this->parseDate((string) ($task->ConstraintDate ?? '')),
-                'predecessors'         => $predecessors,
-                'parent_uid'           => null, // Resolved from WBS in a later pass
+                'work_hours' => $workHours,
+                'percent_complete' => (int) ($task->PercentComplete ?? 0),
+                'priority' => (int) ($task->Priority ?? 500),
+                'notes' => $this->cleanNotes((string) ($task->Notes ?? '')),
+                'fixed_cost' => (float) ($task->FixedCost ?? 0) ?: null,
+                'resource_names' => (string) ($task->ResourceNames ?? '') ?: null,
+                'constraint_type' => $constraintMap[$constraintTypeRaw] ?? null,
+                'constraint_date' => $this->parseDate((string) ($task->ConstraintDate ?? '')),
+                'predecessors' => $predecessors,
+                'parent_uid' => null, // Resolved from WBS in a later pass
             ];
         }
 
@@ -424,10 +431,10 @@ class MsProjectService
         foreach ($tasks as &$task) {
             $level = $task['outline_level'];
             // Pop stack until we find the parent level
-            while (!empty($stack) && end($stack)['level'] >= $level) {
+            while (! empty($stack) && end($stack)['level'] >= $level) {
                 array_pop($stack);
             }
-            $task['parent_uid'] = !empty($stack) ? end($stack)['uid'] : null;
+            $task['parent_uid'] = ! empty($stack) ? end($stack)['uid'] : null;
             $stack[] = ['level' => $level, 'uid' => $task['uid']];
         }
         unset($task);
@@ -443,7 +450,7 @@ class MsProjectService
         $seenTitles = [];
 
         foreach ($tasks as $i => $task) {
-            $row = $task['wbs'] ?: ('#' . ($i + 1));
+            $row = $task['wbs'] ?: ('#'.($i + 1));
 
             // Required title
             if (empty(trim($task['title']))) {
@@ -460,12 +467,12 @@ class MsProjectService
             }
 
             // Non-milestone must have a start date
-            if (!$task['is_milestone'] && !$task['is_summary'] && empty($task['start'])) {
+            if (! $task['is_milestone'] && ! $task['is_summary'] && empty($task['start'])) {
                 $errors[] = "Task {$row} '{$task['title']}': Missing start date.";
             }
 
             // Duplicate names warning (not blocking)
-            if (!empty($task['title'])) {
+            if (! empty($task['title'])) {
                 $key = strtolower(trim($task['title']));
                 if (isset($seenTitles[$key])) {
                     $errors[] = "Warning — Task {$row}: Duplicate task name '{$task['title']}' (also at {$seenTitles[$key]}).";
@@ -485,7 +492,7 @@ class MsProjectService
             }
 
             // Summary tasks should not have predecessors
-            if ($task['is_summary'] && !empty($task['predecessors'])) {
+            if ($task['is_summary'] && ! empty($task['predecessors'])) {
                 $errors[] = "Warning — Task {$row} '{$task['title']}': Summary task has predecessor links, which may cause scheduling conflicts.";
             }
         }
@@ -506,7 +513,7 @@ class MsProjectService
         }
 
         $visited = [];
-        $stack   = [];
+        $stack = [];
 
         $dfs = function (int $node) use (&$dfs, &$adj, &$visited, &$stack): ?array {
             if (isset($stack[$node])) {
@@ -516,7 +523,7 @@ class MsProjectService
                 return null;
             }
             $visited[$node] = true;
-            $stack[$node]   = true;
+            $stack[$node] = true;
 
             foreach ($adj[$node] ?? [] as $neighbour) {
                 $cycle = $dfs($neighbour);
@@ -526,6 +533,7 @@ class MsProjectService
             }
 
             unset($stack[$node]);
+
             return null;
         };
 
@@ -533,8 +541,8 @@ class MsProjectService
             $cycle = $dfs($uid);
             if ($cycle !== null) {
                 throw new \RuntimeException(
-                    'Circular dependency detected in the task schedule. ' .
-                    'Affected task UIDs: ' . implode(' → ', $cycle) . '.'
+                    'Circular dependency detected in the task schedule. '.
+                    'Affected task UIDs: '.implode(' → ', $cycle).'.'
                 );
             }
         }
@@ -578,15 +586,15 @@ class MsProjectService
         $taskEl = $dom->createElement('Task');
         $parent->appendChild($taskEl);
 
-        $start  = $task->start_date  ? $task->start_date->format('Y-m-d\TH:i:s')  : now()->format('Y-m-d\TH:i:s');
-        $finish = $task->due_date    ? $task->due_date->format('Y-m-d\TH:i:s')    : $start;
+        $start = $task->start_date ? $task->start_date->format('Y-m-d\TH:i:s') : now()->format('Y-m-d\TH:i:s');
+        $finish = $task->due_date ? $task->due_date->format('Y-m-d\TH:i:s') : $start;
 
         $durationDays = $task->duration_days ?? max(1, $task->start_date && $task->due_date
             ? $task->start_date->diffInDays($task->due_date)
             : 1);
 
         $durationISO = $this->daysToDurationISO((float) $durationDays);
-        $workISO     = $task->estimated_hours
+        $workISO = $task->estimated_hours
             ? $this->hoursToDurationISO((float) $task->estimated_hours)
             : $durationISO;
 
@@ -652,7 +660,9 @@ class MsProjectService
         // Predecessor links
         foreach ($deps as $dep) {
             $predUid = $idToUid[$dep->depends_on_id] ?? null;
-            if (!$predUid) continue;
+            if (! $predUid) {
+                continue;
+            }
 
             $linkEl = $dom->createElement('PredecessorLink');
             $taskEl->appendChild($linkEl);
@@ -683,30 +693,36 @@ class MsProjectService
      */
     private function parseDurationToDays(string $duration): ?float
     {
-        if (empty($duration) || $duration === 'PT0H0M0S') return null;
+        if (empty($duration) || $duration === 'PT0H0M0S') {
+            return null;
+        }
 
         preg_match('/P(?:(\d+(?:\.\d+)?)Y)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?)?/', $duration, $m);
 
-        $days   = (float) ($m[3] ?? 0);
-        $hours  = (float) ($m[4] ?? 0);
-        $minutes= (float) ($m[5] ?? 0);
+        $days = (float) ($m[3] ?? 0);
+        $hours = (float) ($m[4] ?? 0);
+        $minutes = (float) ($m[5] ?? 0);
 
         $totalHours = ($days * 8) + $hours + ($minutes / 60);
+
         return $totalHours > 0 ? round($totalHours / 8, 2) : null;
     }
 
     /** Parse ISO 8601 duration to total hours. */
     private function parseDurationToHours(string $duration): ?float
     {
-        if (empty($duration) || $duration === 'PT0H0M0S') return null;
+        if (empty($duration) || $duration === 'PT0H0M0S') {
+            return null;
+        }
 
         preg_match('/P(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?)?/', $duration, $m);
 
-        $days  = (float) ($m[1] ?? 0);
+        $days = (float) ($m[1] ?? 0);
         $hours = (float) ($m[2] ?? 0);
-        $mins  = (float) ($m[3] ?? 0);
+        $mins = (float) ($m[3] ?? 0);
 
         $total = ($days * 8) + $hours + ($mins / 60);
+
         return $total > 0 ? round($total, 2) : null;
     }
 
@@ -719,6 +735,7 @@ class MsProjectService
         if (is_numeric($lag)) {
             return round((float) $lag / 480, 2);
         }
+
         return $this->parseDurationToDays($lag) ?? 0;
     }
 
@@ -728,6 +745,7 @@ class MsProjectService
         $totalHours = $days * 8;
         $h = (int) $totalHours;
         $m = (int) round(($totalHours - $h) * 60);
+
         return "PT{$h}H{$m}M0S";
     }
 
@@ -736,6 +754,7 @@ class MsProjectService
     {
         $h = (int) $hours;
         $m = (int) round(($hours - $h) * 60);
+
         return "PT{$h}H{$m}M0S";
     }
 
@@ -745,7 +764,9 @@ class MsProjectService
 
     private function parseDate(string $dateStr): ?string
     {
-        if (empty($dateStr) || $dateStr === 'NA') return null;
+        if (empty($dateStr) || $dateStr === 'NA') {
+            return null;
+        }
         try {
             return Carbon::parse($dateStr)->format('Y-m-d');
         } catch (\Exception) {
@@ -763,7 +784,7 @@ class MsProjectService
             $mspPriority >= 900 => 'urgent',
             $mspPriority >= 700 => 'high',
             $mspPriority >= 400 => 'medium',
-            default             => 'low',
+            default => 'low',
         };
     }
 
@@ -771,24 +792,32 @@ class MsProjectService
     {
         return match ($priority) {
             'urgent' => 900,
-            'high'   => 700,
+            'high' => 700,
             'medium' => 500,
-            'low'    => 300,
-            default  => 500,
+            'low' => 300,
+            default => 500,
         };
     }
 
     private function mapStatus(array $raw): string
     {
-        if ($raw['percent_complete'] >= 100) return 'done';
-        if ($raw['percent_complete'] > 0)   return 'in_progress';
+        if ($raw['percent_complete'] >= 100) {
+            return 'done';
+        }
+        if ($raw['percent_complete'] > 0) {
+            return 'in_progress';
+        }
+
         return 'to_do'; // matches Task::$statuses key ('to_do' not 'todo')
     }
 
     /** Strip HTML tags from MSP notes (MSP uses HTML internally) */
     private function cleanNotes(string $notes): string
     {
-        if (empty($notes)) return '';
+        if (empty($notes)) {
+            return '';
+        }
+
         return trim(strip_tags(html_entity_decode($notes)));
     }
 }

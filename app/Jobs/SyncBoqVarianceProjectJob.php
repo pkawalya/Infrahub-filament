@@ -2,7 +2,6 @@
 
 namespace App\Jobs;
 
-use App\Models\CdeProject;
 use App\Services\BoqVarianceService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -20,6 +19,7 @@ class SyncBoqVarianceProjectJob implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $tries = 2;
+
     public int $timeout = 300; // 5 min max
 
     public function __construct(
@@ -43,10 +43,10 @@ class SyncBoqVarianceProjectJob implements ShouldQueue
     public function failed(\Throwable $e): void
     {
         Log::error('BOQ variance project sync job failed', [
-            'job'        => static::class,
+            'job' => static::class,
             'project_id' => $this->projectId,
-            'error'      => $e->getMessage(),
-            'trace'      => $e->getTraceAsString(),
+            'error' => $e->getMessage(),
+            'trace' => $e->getTraceAsString(),
         ]);
     }
 }

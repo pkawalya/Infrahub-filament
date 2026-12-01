@@ -16,10 +16,12 @@ class RfiController extends BaseApiController
 
         $query = $project->rfis()->with(['raisedBy:id,name', 'assignee:id,name', 'document:id,document_number,title']);
 
-        if ($request->filled('status'))
+        if ($request->filled('status')) {
             $query->where('status', $request->status);
-        if ($request->filled('priority'))
+        }
+        if ($request->filled('priority')) {
             $query->where('priority', $request->priority);
+        }
         if ($request->boolean('overdue')) {
             $query->whereIn('status', ['open', 'under_review'])->where('due_date', '<', now());
         }
@@ -84,7 +86,7 @@ class RfiController extends BaseApiController
         $count = $project->rfis()->count();
         $rfi = Rfi::create([
             ...$data,
-            'rfi_number' => $data['rfi_number'] ?? 'RFI-' . str_pad($count + 1, 4, '0', STR_PAD_LEFT),
+            'rfi_number' => $data['rfi_number'] ?? 'RFI-'.str_pad($count + 1, 4, '0', STR_PAD_LEFT),
             'company_id' => $request->user()->company_id,
             'cde_project_id' => $project->id,
             'raised_by' => $request->user()->id,
@@ -142,7 +144,7 @@ class RfiController extends BaseApiController
         $this->authorizeProject($request, $project);
         $this->authorizeRfi($project, $rfi);
 
-        if (!in_array($rfi->status, ['open', 'under_review'])) {
+        if (! in_array($rfi->status, ['open', 'under_review'])) {
             return $this->error("RFI is already {$rfi->status}", 422);
         }
 

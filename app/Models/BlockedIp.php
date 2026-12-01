@@ -33,7 +33,7 @@ class BlockedIp extends Model
     {
         $config = config('security.ip_blocking');
 
-        if (!($config['enabled'] ?? true)) {
+        if (! ($config['enabled'] ?? true)) {
             return false;
         }
 
@@ -45,12 +45,14 @@ class BlockedIp extends Model
         // Check static blocklist from config/env
         foreach ($config['blocked_ips'] ?? [] as $blocked) {
             $blocked = trim($blocked);
-            if (empty($blocked))
+            if (empty($blocked)) {
                 continue;
+            }
 
             if (str_contains($blocked, '/')) {
-                if (self::ipInCidr($ip, $blocked))
+                if (self::ipInCidr($ip, $blocked)) {
                     return true;
+                }
             } elseif ($ip === $blocked) {
                 return true;
             }
@@ -70,14 +72,14 @@ class BlockedIp extends Model
     protected static function isBlockedInDb(string $ip): bool
     {
         try {
-            if (!Schema::hasTable((new static())->getTable())) {
+            if (! Schema::hasTable((new static)->getTable())) {
                 return false;
             }
         } catch (\Throwable $e) {
             return false;
         }
 
-        $cacheKey = 'blocked_ip:' . md5($ip);
+        $cacheKey = 'blocked_ip:'.md5($ip);
 
         return Cache::remember($cacheKey, 300, function () use ($ip) {
             // Exact IP match
@@ -89,8 +91,9 @@ class BlockedIp extends Model
                 })
                 ->exists();
 
-            if ($exactMatch)
+            if ($exactMatch) {
                 return true;
+            }
 
             // CIDR range match
             $ranges = static::whereNotNull('cidr_range')
@@ -102,8 +105,9 @@ class BlockedIp extends Model
                 ->pluck('cidr_range');
 
             foreach ($ranges as $cidr) {
-                if (self::ipInCidr($ip, $cidr))
+                if (self::ipInCidr($ip, $cidr)) {
                     return true;
+                }
             }
 
             return false;
@@ -115,8 +119,9 @@ class BlockedIp extends Model
      */
     public static function ipInCidr(string $ip, string $cidr): bool
     {
-        if (!str_contains($cidr, '/'))
+        if (! str_contains($cidr, '/')) {
             return $ip === $cidr;
+        }
 
         [$subnet, $bits] = explode('/', $cidr, 2);
         $bits = (int) $bits;
@@ -124,8 +129,9 @@ class BlockedIp extends Model
         $ipLong = ip2long($ip);
         $subnetLong = ip2long($subnet);
 
-        if ($ipLong === false || $subnetLong === false)
+        if ($ipLong === false || $subnetLong === false) {
             return false;
+        }
 
         $mask = -1 << (32 - $bits);
 
@@ -146,7 +152,7 @@ class BlockedIp extends Model
      */
     public static function clearCache(string $ip): void
     {
-        Cache::forget('blocked_ip:' . md5($ip));
+        Cache::forget('blocked_ip:'.md5($ip));
     }
 
     /**
@@ -156,7 +162,7 @@ class BlockedIp extends Model
     {
         // Flush all blocked_ip keys by just clearing all active records' caches
         static::where('is_active', true)->pluck('ip_address')->each(function ($ip) {
-            Cache::forget('blocked_ip:' . md5($ip));
+            Cache::forget('blocked_ip:'.md5($ip));
         });
     }
 

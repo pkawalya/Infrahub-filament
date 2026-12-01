@@ -23,7 +23,7 @@ class TenderWorkflowSeeder extends Seeder
             $this->seedBidStages($company->id);
         }
 
-        $this->command->info('✅ Tender & Bid workflow stages seeded for ' . $companies->count() . ' companies.');
+        $this->command->info('✅ Tender & Bid workflow stages seeded for '.$companies->count().' companies.');
     }
 
     protected function seedTenderStages(int $companyId): void
@@ -47,24 +47,24 @@ class TenderWorkflowSeeder extends Seeder
 
         // Define valid transitions: from → [to1, to2, ...]
         $transitions = [
-            'draft'      => ['published', 'cancelled'],
-            'published'  => ['evaluation', 'cancelled'],
+            'draft' => ['published', 'cancelled'],
+            'published' => ['evaluation', 'cancelled'],
             'evaluation' => ['awarded', 'closed', 'cancelled'],
-            'awarded'    => ['closed'],
-            'closed'     => [],  // Terminal
-            'cancelled'  => [],  // Terminal
+            'awarded' => ['closed'],
+            'closed' => [],  // Terminal
+            'cancelled' => [],  // Terminal
         ];
 
         foreach ($transitions as $from => $toList) {
             foreach ($toList as $to) {
                 if (isset($created[$from], $created[$to])) {
                     TenderStageTransition::firstOrCreate([
-                        'company_id'    => $companyId,
+                        'company_id' => $companyId,
                         'from_stage_id' => $created[$from]->id,
-                        'to_stage_id'   => $created[$to]->id,
+                        'to_stage_id' => $created[$to]->id,
                     ], [
-                        'company_id'    => $companyId,
-                        'is_active'     => true,
+                        'company_id' => $companyId,
+                        'is_active' => true,
                     ]);
                 }
             }
@@ -91,11 +91,11 @@ class TenderWorkflowSeeder extends Seeder
         }
 
         $transitions = [
-            'submitted'    => ['under_review', 'disqualified'],
+            'submitted' => ['under_review', 'disqualified'],
             'under_review' => ['shortlisted', 'rejected', 'disqualified'],
-            'shortlisted'  => ['accepted', 'rejected'],
-            'accepted'     => [],
-            'rejected'     => [],
+            'shortlisted' => ['accepted', 'rejected'],
+            'accepted' => [],
+            'rejected' => [],
             'disqualified' => [],
         ];
 
@@ -103,12 +103,12 @@ class TenderWorkflowSeeder extends Seeder
             foreach ($toList as $to) {
                 if (isset($created[$from], $created[$to])) {
                     BidStageTransition::firstOrCreate([
-                        'company_id'    => $companyId,
+                        'company_id' => $companyId,
                         'from_stage_id' => $created[$from]->id,
-                        'to_stage_id'   => $created[$to]->id,
+                        'to_stage_id' => $created[$to]->id,
                     ], [
-                        'company_id'    => $companyId,
-                        'is_active'     => true,
+                        'company_id' => $companyId,
+                        'is_active' => true,
                     ]);
                 }
             }

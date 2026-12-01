@@ -9,14 +9,13 @@ use App\Services\ModuleNotificationService;
 
 class PurchaseOrderObserver
 {
-    public function __construct(protected ModuleNotificationService $notifications)
-    {
-    }
+    public function __construct(protected ModuleNotificationService $notifications) {}
 
     public function updated(PurchaseOrder $po): void
     {
-        if (!$po->isDirty('status'))
+        if (! $po->isDirty('status')) {
             return;
+        }
 
         CdeActivityLog::record(
             $po,

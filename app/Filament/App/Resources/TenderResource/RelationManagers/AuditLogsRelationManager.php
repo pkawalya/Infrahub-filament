@@ -4,14 +4,15 @@ namespace App\Filament\App\Resources\TenderResource\RelationManagers;
 
 use App\Filament\Concerns\UIStandards;
 use Filament\Resources\RelationManagers\RelationManager;
-use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 
 class AuditLogsRelationManager extends RelationManager
 {
     protected static string $relationship = 'auditLogs';
+
     protected static ?string $title = 'Stage History';
+
     protected static string|\BackedEnum|null $icon = 'heroicon-o-clock';
 
     public function table(Table $table): Table

@@ -22,7 +22,7 @@ class WorkflowUiHelper
                 ->label('Approve Step')
                 ->icon('heroicon-o-check-circle')
                 ->color('success')
-                ->visible(fn($record) => method_exists($record, 'canUserApprove') && $record->canUserApprove())
+                ->visible(fn ($record) => method_exists($record, 'canUserApprove') && $record->canUserApprove())
                 ->form([
                     Forms\Components\Textarea::make('comment')
                         ->label('Approval Note / Comment')
@@ -40,7 +40,7 @@ class WorkflowUiHelper
                 ->label('Reject Step')
                 ->icon('heroicon-o-x-circle')
                 ->color('danger')
-                ->visible(fn($record) => method_exists($record, 'canUserApprove') && $record->canUserApprove())
+                ->visible(fn ($record) => method_exists($record, 'canUserApprove') && $record->canUserApprove())
                 ->form([
                     Forms\Components\Textarea::make('reason')
                         ->label('Rejection Reason')
@@ -67,7 +67,7 @@ class WorkflowUiHelper
                 ->label('Approve Workflow Step')
                 ->icon('heroicon-o-check-circle')
                 ->color('success')
-                ->visible(fn($record) => method_exists($record, 'canUserApprove') && $record->canUserApprove())
+                ->visible(fn ($record) => method_exists($record, 'canUserApprove') && $record->canUserApprove())
                 ->form([
                     Forms\Components\Textarea::make('comment')
                         ->label('Approval Note / Comment')
@@ -85,7 +85,7 @@ class WorkflowUiHelper
                 ->label('Reject Workflow Step')
                 ->icon('heroicon-o-x-circle')
                 ->color('danger')
-                ->visible(fn($record) => method_exists($record, 'canUserApprove') && $record->canUserApprove())
+                ->visible(fn ($record) => method_exists($record, 'canUserApprove') && $record->canUserApprove())
                 ->form([
                     Forms\Components\Textarea::make('reason')
                         ->label('Rejection Reason')
@@ -113,7 +113,7 @@ class WorkflowUiHelper
             ->schema([
                 RepeatableEntry::make('workflow_timeline')
                     ->label('')
-                    ->getStateUsing(fn($record) => method_exists($record, 'getWorkflowTimeline') ? $record->getWorkflowTimeline() : [])
+                    ->getStateUsing(fn ($record) => method_exists($record, 'getWorkflowTimeline') ? $record->getWorkflowTimeline() : [])
                     ->schema([
                         TextEntry::make('sequence')
                             ->label('Step #')
@@ -132,7 +132,7 @@ class WorkflowUiHelper
                         TextEntry::make('status')
                             ->label('Status')
                             ->badge()
-                            ->color(fn(string $state) => match ($state) {
+                            ->color(fn (string $state) => match ($state) {
                                 'approved' => 'success',
                                 'active' => 'warning',
                                 'rejected' => 'danger',

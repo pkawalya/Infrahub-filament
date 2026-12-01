@@ -75,7 +75,7 @@ class BillingRecord extends Model
         return $this->status === 'finalized' && $this->period_end->isPast();
     }
 
-    public function markPaid(string $reference = null): void
+    public function markPaid(?string $reference = null): void
     {
         $this->update([
             'status' => 'paid',

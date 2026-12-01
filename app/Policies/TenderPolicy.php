@@ -11,7 +11,7 @@ use Illuminate\Foundation\Auth\User as AuthUser;
 
 class TenderPolicy
 {
-    use HandlesAuthorization, EnforcesCompanyOwnership;
+    use EnforcesCompanyOwnership, HandlesAuthorization;
 
     public function viewAny(AuthUser $authUser): bool
     {

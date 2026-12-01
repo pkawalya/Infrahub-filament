@@ -2,17 +2,16 @@
 
 namespace App\Providers;
 
-
-use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Facades\Gate;
-use Livewire\Livewire;
+use App\Models\Setting;
 use BezhanSalleh\FilamentShield\Facades\FilamentShield;
+use Filament\Forms\Components\Select;
 use Filament\Pages\BasePage as Page;
 use Filament\Resources\Resource;
 use Filament\Widgets\Widget;
-use Filament\Forms\Components\Select;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
-use App\Models\Setting;
+use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -65,7 +64,7 @@ class AppServiceProvider extends ServiceProvider
             return $transport;
         });
         // ── Make ALL Select dropdowns searchable by default ──
-        Select::configureUsing(fn(Select $select) => $select->searchable());
+        Select::configureUsing(fn (Select $select) => $select->searchable());
 
         // ── Admin bypass: super_admin & company_admin skip all policy checks ──
         Gate::before(function ($user, $ability) {
@@ -128,7 +127,7 @@ class AppServiceProvider extends ServiceProvider
         FilamentShield::buildPermissionKeyUsing(
             function (string $entity, string $affix, string $subject, string $case, string $separator) {
                 return match (true) {
-                    # if `configurePermissionIdentifierUsing()` was used previously, then this needs to be adjusted accordingly
+                    // if `configurePermissionIdentifierUsing()` was used previously, then this needs to be adjusted accordingly
                     is_subclass_of($entity, Resource::class) => Str::of($affix)
                         ->snake()
                         ->append('_')

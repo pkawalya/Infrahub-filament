@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Estimation extends Model
 {
-    use SoftDeletes, BelongsToCompany;
+    use BelongsToCompany, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -30,14 +30,17 @@ class Estimation extends Model
     {
         return $this->belongsTo(Client::class);
     }
+
     public function asset()
     {
         return $this->belongsTo(Asset::class);
     }
+
     public function items()
     {
         return $this->hasMany(EstimationItem::class);
     }
+
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');

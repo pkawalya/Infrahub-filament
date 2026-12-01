@@ -28,7 +28,7 @@ class ViewClient extends ViewRecord
                 ->label('Grant Portal Access')
                 ->icon('heroicon-o-key')
                 ->color('success')
-                ->visible(!$hasPortalAccess && !empty($client->email))
+                ->visible(! $hasPortalAccess && ! empty($client->email))
                 ->requiresConfirmation()
                 ->modalHeading('Create Client Portal Account')
                 ->modalDescription("This will create a login account for {$client->name} ({$client->email}) on the Client Portal.")
@@ -52,6 +52,7 @@ class ViewClient extends ViewRecord
                             ->title('Linked to existing user')
                             ->body("A user with email {$client->email} already exists. Client linked to that account.")
                             ->send();
+
                         return;
                     }
 
@@ -67,7 +68,7 @@ class ViewClient extends ViewRecord
 
                     $client->update(['user_id' => $user->id]);
 
-                    $loginUrl = config('app.url') . '/client/login';
+                    $loginUrl = config('app.url').'/client/login';
 
                     try {
                         // Send welcome email synchronously (contains credentials)

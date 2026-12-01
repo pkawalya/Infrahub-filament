@@ -6,9 +6,9 @@ use Illuminate\Foundation\Configuration\Middleware;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
-        web: __DIR__ . '/../routes/web.php',
-        api: __DIR__ . '/../routes/api.php',
-        commands: __DIR__ . '/../routes/console.php',
+        web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
+        commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
@@ -36,10 +36,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // ── Aliases ────────────────────────────────────────
         $middleware->alias([
             'module' => \App\Http\Middleware\CheckModulePermission::class,
-            'admin'  => \App\Http\Middleware\EnsureAdminAccess::class,
+            'admin' => \App\Http\Middleware\EnsureAdminAccess::class,
         ]);
     })
-    ->withEvents(discover: [__DIR__ . '/../app/Listeners'])
+    ->withEvents(discover: [__DIR__.'/../app/Listeners'])
     ->withExceptions(function (Exceptions $exceptions) {
         // Convert 404 on panel routes to 403 — "not authorized" instead of "not found"
         $exceptions->renderable(function (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException $e, $request) {
@@ -103,4 +103,3 @@ return Application::configure(basePath: dirname(__DIR__))
             return response()->view('errors.500', ['exception' => $e], 500);
         });
     })->create();
-

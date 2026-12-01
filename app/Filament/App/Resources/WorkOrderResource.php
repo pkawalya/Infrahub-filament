@@ -6,13 +6,13 @@ use App\Filament\App\Resources\WorkOrderResource\Pages;
 use App\Filament\Concerns\UIStandards;
 use App\Models\WorkOrder;
 use Filament\Actions;
+use Filament\Forms;
 use Filament\Infolists;
 use Filament\Notifications\Notification;
+use Filament\Resources\Resource;
 use Filament\Schemas;
-use Filament\Forms;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -20,10 +20,15 @@ use Illuminate\Database\Eloquent\Builder;
 class WorkOrderResource extends Resource
 {
     protected static ?string $model = WorkOrder::class;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-wrench-screwdriver';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Work Orders';
+
     protected static ?string $navigationLabel = 'Work Orders';
+
     protected static ?int $navigationSort = 1;
+
     protected static bool $shouldRegisterNavigation = false;
 
     public static function getEloquentQuery(): Builder
@@ -46,10 +51,10 @@ class WorkOrderResource extends Resource
                     ->badge(),
                 Infolists\Components\TextEntry::make('priority')
                     ->badge()
-                    ->color(fn(string $state): string => UIStandards::priorityColor($state)),
+                    ->color(fn (string $state): string => UIStandards::priorityColor($state)),
                 Infolists\Components\TextEntry::make('status')
                     ->badge()
-                    ->color(fn(string $state): string => UIStandards::statusColor($state)),
+                    ->color(fn (string $state): string => UIStandards::statusColor($state)),
                 Infolists\Components\TextEntry::make('client.name')
                     ->label('Client')
                     ->icon('heroicon-o-user')
@@ -71,13 +76,16 @@ class WorkOrderResource extends Resource
                     Infolists\Components\TextEntry::make('status')
                         ->label('Current Status')
                         ->badge()
-                        ->color(fn(string $state): string => UIStandards::statusColor($state)),
+                        ->color(fn (string $state): string => UIStandards::statusColor($state)),
                     Infolists\Components\TextEntry::make('allowed_transitions')
                         ->label('Allowed Next Steps')
                         ->state(function (WorkOrder $record): string {
                             $allowed = WorkOrder::$validTransitions[$record->status] ?? [];
-                            if (empty($allowed)) return '— (terminal state)';
-                            return implode(' → ', array_map(fn($s) => WorkOrder::$statuses[$s] ?? $s, $allowed));
+                            if (empty($allowed)) {
+                                return '— (terminal state)';
+                            }
+
+                            return implode(' → ', array_map(fn ($s) => WorkOrder::$statuses[$s] ?? $s, $allowed));
                         })
                         ->badge()
                         ->color('info'),
@@ -85,11 +93,13 @@ class WorkOrderResource extends Resource
                         ->label('Full Lifecycle')
                         ->state(function (WorkOrder $record): string {
                             $all = WorkOrder::statusFlow();
+
                             return implode(' → ', array_map(function ($s) use ($record) {
                                 $label = WorkOrder::$statuses[$s] ?? $s;
                                 if ($s === $record->status) {
                                     return "<span class=\"font-semibold text-primary-600 dark:text-primary-400 underline decoration-primary-500/50\">{$label} (current)</span>";
                                 }
+
                                 return e($label);
                             }, $all));
                         })
@@ -137,12 +147,12 @@ class WorkOrderResource extends Resource
             Schemas\Components\Section::make('Work Order Details')->schema([
                 Forms\Components\TextInput::make('wo_number')
                     ->label('WO #')
-                    ->default(fn() => 'WO-' . str_pad(WorkOrder::where('company_id', auth()->user()?->company_id)->withTrashed()->count() + 1, 5, '0', STR_PAD_LEFT))
+                    ->default(fn () => 'WO-'.str_pad(WorkOrder::where('company_id', auth()->user()?->company_id)->withTrashed()->count() + 1, 5, '0', STR_PAD_LEFT))
                     ->disabled()
                     ->dehydrated(),
                 Forms\Components\TextInput::make('title')->required()->maxLength(255),
                 Forms\Components\Select::make('work_order_type_id')
-                    ->relationship('type', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id))
+                    ->relationship('type', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))
                     ->preload()
                     ->createOptionForm([
                         Forms\Components\TextInput::make('name')->required(),
@@ -159,15 +169,15 @@ class WorkOrderResource extends Resource
                     ->dehydrated(true)
                     ->helperText('Status changes only through workflow actions.'),
                 Forms\Components\Select::make('client_id')
-                    ->relationship('client', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id))
+                    ->relationship('client', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))
                     ->searchable()
                     ->preload(),
                 Forms\Components\Select::make('asset_id')
-                    ->relationship('asset', 'name', fn($q) => $q->where('company_id', auth()->user()?->company_id))
+                    ->relationship('asset', 'name', fn ($q) => $q->where('company_id', auth()->user()?->company_id))
                     ->searchable()
                     ->preload(),
                 Forms\Components\Select::make('assigned_to')
-                    ->relationship('assignee', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id)->where('is_active', true))
+                    ->relationship('assignee', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id)->where('is_active', true))
                     ->searchable()
                     ->preload(),
                 Forms\Components\DatePicker::make('due_date'),
@@ -208,7 +218,7 @@ class WorkOrderResource extends Resource
                                 ->label('Test Result')
                                 ->options(WorkOrder::$testResults),
                         ])->columns(2)
-                        ->visible(fn($get) => $get('is_inspection')),
+                        ->visible(fn ($get) => $get('is_inspection')),
                 ])->collapsed(),
 
             // ── Commissioning (Energy Projects) ──
@@ -230,7 +240,7 @@ class WorkOrderResource extends Resource
                                 ->label('System / Subsystem Tag')
                                 ->placeholder('e.g. ELEC-MV-02, SOLAR-INV-01'),
                         ])->columns(2)
-                        ->visible(fn($get) => $get('is_commissioning')),
+                        ->visible(fn ($get) => $get('is_commissioning')),
                 ])->collapsed(),
 
             // ── Road Material Testing ──
@@ -269,7 +279,7 @@ class WorkOrderResource extends Resource
                                 ->label('Unit')
                                 ->placeholder('%, MPa, mm, kN'),
                         ])->columns(2)
-                        ->visible(fn($get) => $get('is_road_test')),
+                        ->visible(fn ($get) => $get('is_road_test')),
                 ])->collapsed(),
         ]);
     }
@@ -284,10 +294,10 @@ class WorkOrderResource extends Resource
                 Tables\Columns\TextColumn::make('client.name')->label('Client')->searchable()->limit(UIStandards::LIMIT_NAME),
                 Tables\Columns\TextColumn::make('priority')
                     ->badge()
-                    ->color(fn(string $state): string => UIStandards::priorityColor($state)),
+                    ->color(fn (string $state): string => UIStandards::priorityColor($state)),
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
-                    ->color(fn(string $state): string => UIStandards::statusColor($state)),
+                    ->color(fn (string $state): string => UIStandards::statusColor($state)),
                 Tables\Columns\TextColumn::make('assignee.name')->label('Assigned To')->limit(UIStandards::LIMIT_NAME),
                 Tables\Columns\TextColumn::make('due_date')->date(UIStandards::DATE_FORMAT)->sortable(),
                 Tables\Columns\TextColumn::make('created_at')->dateTime(UIStandards::DATETIME_FORMAT)->sortable(),
@@ -297,9 +307,9 @@ class WorkOrderResource extends Resource
                 Tables\Filters\SelectFilter::make('status')->options(WorkOrder::$statuses),
                 Tables\Filters\SelectFilter::make('priority')->options(WorkOrder::$priorities),
                 Tables\Filters\SelectFilter::make('work_order_type_id')
-                    ->relationship('type', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id))->label('Type'),
+                    ->relationship('type', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))->label('Type'),
                 Tables\Filters\SelectFilter::make('assigned_to')
-                    ->relationship('assignee', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id))
+                    ->relationship('assignee', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))
                     ->label('Assignee'),
             ])
             ->actions([
@@ -314,7 +324,7 @@ class WorkOrderResource extends Resource
                         $record->transitionTo('approved');
                         Notification::make()->title('Work order approved')->success()->send();
                     })
-                    ->hidden(fn (WorkOrder $record) => !$record->canTransitionTo('approved')),
+                    ->hidden(fn (WorkOrder $record) => ! $record->canTransitionTo('approved')),
 
                 Actions\Action::make('start')
                     ->label('Start Work')
@@ -324,7 +334,7 @@ class WorkOrderResource extends Resource
                         $record->transitionTo('in_progress');
                         Notification::make()->title('Work order started')->success()->send();
                     })
-                    ->hidden(fn (WorkOrder $record) => !$record->canTransitionTo('in_progress')),
+                    ->hidden(fn (WorkOrder $record) => ! $record->canTransitionTo('in_progress')),
 
                 Actions\Action::make('complete')
                     ->label('Complete')
@@ -335,7 +345,7 @@ class WorkOrderResource extends Resource
                         $record->transitionTo('completed');
                         Notification::make()->title('Work order completed')->success()->send();
                     })
-                    ->hidden(fn (WorkOrder $record) => !$record->canTransitionTo('completed')),
+                    ->hidden(fn (WorkOrder $record) => ! $record->canTransitionTo('completed')),
 
                 Actions\Action::make('hold')
                     ->label('Place on Hold')
@@ -349,7 +359,7 @@ class WorkOrderResource extends Resource
                         $record->transitionTo('on_hold');
                         Notification::make()->title('Work order placed on hold')->warning()->send();
                     })
-                    ->hidden(fn (WorkOrder $record) => !$record->canTransitionTo('on_hold')),
+                    ->hidden(fn (WorkOrder $record) => ! $record->canTransitionTo('on_hold')),
 
                 Actions\Action::make('cancel')
                     ->label('Cancel')
@@ -363,7 +373,7 @@ class WorkOrderResource extends Resource
                         $record->transitionTo('cancelled');
                         Notification::make()->title('Work order cancelled')->danger()->send();
                     })
-                    ->hidden(fn (WorkOrder $record) => !$record->canTransitionTo('cancelled')),
+                    ->hidden(fn (WorkOrder $record) => ! $record->canTransitionTo('cancelled')),
 
                 Actions\EditAction::make(),
             ])

@@ -6,15 +6,13 @@ use App\Filament\App\Resources\SubcontractorResource\Pages;
 use App\Filament\Concerns\UIStandards;
 use App\Models\Company;
 use App\Models\Subcontractor;
-use App\Support\CurrencyHelper;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Resources\Resource;
-use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
-use Illuminate\Support\HtmlString;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 
@@ -23,8 +21,11 @@ class SubcontractorResource extends Resource
     protected static ?string $model = Subcontractor::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-building-storefront';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Company';
+
     protected static ?string $navigationLabel = 'Subcontractors';
+
     protected static ?int $navigationSort = 5;
 
     public static function getEloquentQuery(): Builder
@@ -45,7 +46,7 @@ class SubcontractorResource extends Resource
                     Forms\Components\TextInput::make('email')->email()->maxLength(255),
                     Forms\Components\TextInput::make('phone')->maxLength(50),
                     Forms\Components\Select::make('specialty')
-                        ->options(fn() => Company::options('subcontractor_specialties'))
+                        ->options(fn () => Company::options('subcontractor_specialties'))
                         ->searchable(),
                     Forms\Components\Select::make('status')
                         ->options(Subcontractor::$statuses)
@@ -93,7 +94,7 @@ class SubcontractorResource extends Resource
                     ->searchable()
                     ->sortable()
                     ->weight('bold')
-                    ->description(fn(Subcontractor $r) => $r->contact_person),
+                    ->description(fn (Subcontractor $r) => $r->contact_person),
                 Tables\Columns\TextColumn::make('specialty')
                     ->badge()
                     ->color('info')
@@ -104,7 +105,7 @@ class SubcontractorResource extends Resource
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('rating')
                     ->label('Rating')
-                    ->formatStateUsing(fn(?int $state) => $state ? str_repeat('⭐', $state) : '—')
+                    ->formatStateUsing(fn (?int $state) => $state ? str_repeat('⭐', $state) : '—')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('packages_count')
                     ->counts('packages')
@@ -112,10 +113,10 @@ class SubcontractorResource extends Resource
                     ->sortable(),
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
-                    ->color(fn(string $state) => UIStandards::statusColor($state)),
+                    ->color(fn (string $state) => UIStandards::statusColor($state)),
                 Tables\Columns\IconColumn::make('compliance')
                     ->label('Compliance')
-                    ->state(fn(Subcontractor $r) => $r->isComplianceCurrent())
+                    ->state(fn (Subcontractor $r) => $r->isComplianceCurrent())
                     ->boolean()
                     ->trueIcon('heroicon-o-shield-check')
                     ->falseIcon('heroicon-o-exclamation-triangle')
@@ -128,7 +129,7 @@ class SubcontractorResource extends Resource
                 Tables\Filters\SelectFilter::make('status')
                     ->options(Subcontractor::$statuses),
                 Tables\Filters\SelectFilter::make('specialty')
-                    ->options(fn() => Company::options('subcontractor_specialties')),
+                    ->options(fn () => Company::options('subcontractor_specialties')),
             ])
             ->actions([
                 Actions\ViewAction::make(),

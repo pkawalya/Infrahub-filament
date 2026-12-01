@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Storage;
 class MigrateStorageToGcs extends Command
 {
     protected $signature = 'storage:migrate-to-gcs {--dry-run : Show what would be copied without actually copying}';
+
     protected $description = 'Migrate all local storage files to Google Cloud Storage';
 
     public function handle(): int
@@ -20,17 +21,18 @@ class MigrateStorageToGcs extends Command
 
         // Migrate public files
         $publicFiles = collect($localPublic->allFiles())
-            ->reject(fn($f) => str_contains($f, '.gitignore') || str_contains($f, 'livewire-tmp'));
+            ->reject(fn ($f) => str_contains($f, '.gitignore') || str_contains($f, 'livewire-tmp'));
 
         // Migrate private files
         $privateFiles = collect($localPrivate->allFiles())
-            ->reject(fn($f) => str_contains($f, '.gitignore') || str_contains($f, 'livewire-tmp'));
+            ->reject(fn ($f) => str_contains($f, '.gitignore') || str_contains($f, 'livewire-tmp'));
 
         $totalFiles = $publicFiles->count() + $privateFiles->count();
         $this->info("📦 Found {$publicFiles->count()} public + {$privateFiles->count()} private = {$totalFiles} files");
 
         if ($totalFiles === 0) {
             $this->info('✅ No files to migrate.');
+
             return self::SUCCESS;
         }
 
@@ -48,6 +50,7 @@ class MigrateStorageToGcs extends Command
                 if ($isDryRun) {
                     $this->line("  [DRY] {$file} ({$size} bytes)");
                     $migrated++;
+
                     continue;
                 }
 
@@ -55,6 +58,7 @@ class MigrateStorageToGcs extends Command
                     if ($gcs->exists($file)) {
                         $this->warn("  ⏭  {$file} (already exists in GCS, skipping)");
                         $skipped++;
+
                         continue;
                     }
                     $gcs->put($file, $localPublic->get($file));
@@ -72,11 +76,12 @@ class MigrateStorageToGcs extends Command
             $this->info('');
             $this->info('── Private files ──');
             foreach ($privateFiles as $file) {
-                $gcsPath = 'private/' . $file;
+                $gcsPath = 'private/'.$file;
                 $size = number_format($localPrivate->size($file));
                 if ($isDryRun) {
                     $this->line("  [DRY] {$file} → {$gcsPath} ({$size} bytes)");
                     $migrated++;
+
                     continue;
                 }
 
@@ -84,6 +89,7 @@ class MigrateStorageToGcs extends Command
                     if ($gcs->exists($gcsPath)) {
                         $this->warn("  ⏭  {$gcsPath} (already exists in GCS, skipping)");
                         $skipped++;
+
                         continue;
                     }
                     $gcs->put($gcsPath, $localPrivate->get($file));

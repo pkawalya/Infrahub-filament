@@ -155,6 +155,7 @@ class UIStandards
     //    Infolists:  ->dateTime()            (full datetime)
 
     public const DATE_FORMAT = 'M d, Y';
+
     public const DATETIME_FORMAT = 'M d, Y H:i';
 
     // ═══════════════════════════════════════════════════════════
@@ -174,8 +175,11 @@ class UIStandards
     //    Description/notes:  ->limit(50)
 
     public const LIMIT_TITLE = 40;
+
     public const LIMIT_PROJECT = 25;
+
     public const LIMIT_NAME = 20;
+
     public const LIMIT_DESCRIPTION = 50;
 
     // ═══════════════════════════════════════════════════════════
@@ -226,8 +230,11 @@ class UIStandards
     //    DateTime:     ->placeholder('Not set')
 
     public const PLACEHOLDER_SHORT = '—';
+
     public const PLACEHOLDER_TEXT = 'No notes added.';
+
     public const PLACEHOLDER_SELECT = 'Select...';
+
     public const PLACEHOLDER_DATE = 'Not set';
 
     // ═══════════════════════════════════════════════════════════
@@ -258,8 +265,8 @@ class UIStandards
      */
     public static function money(string $currency = 'UGX'): \Closure
     {
-        return fn($state) => $state !== null
-            ? $currency . ' ' . number_format((float) $state, 0)
+        return fn ($state) => $state !== null
+            ? $currency.' '.number_format((float) $state, 0)
             : '—';
     }
 
@@ -269,8 +276,8 @@ class UIStandards
      */
     public static function percentage(): \Closure
     {
-        return fn($state) => $state !== null
-            ? number_format((float) $state, 1) . '%'
+        return fn ($state) => $state !== null
+            ? number_format((float) $state, 1).'%'
             : '—';
     }
 }

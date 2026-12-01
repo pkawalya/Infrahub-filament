@@ -16,10 +16,12 @@ class DocumentSubmissionController extends BaseApiController
         $query = DocumentSubmission::where('cde_project_id', $project->id)
             ->with(['submitter:id,name', 'reviewer:id,name', 'document:id,document_number,title']);
 
-        if ($request->filled('status'))
+        if ($request->filled('status')) {
             $query->where('status', $request->status);
-        if ($request->filled('stage'))
+        }
+        if ($request->filled('stage')) {
             $query->where('stage', $request->stage);
+        }
 
         return $this->paginated(
             $query->orderByRaw("FIELD(status, 'rejected','overdue','pending','submitted','approved','waived')")
@@ -93,7 +95,7 @@ class DocumentSubmissionController extends BaseApiController
         $this->authorizeProject($request, $project);
         $this->authorizeSubmission($project, $submission);
 
-        if (!in_array($submission->status, ['pending', 'rejected'])) {
+        if (! in_array($submission->status, ['pending', 'rejected'])) {
             return $this->error("Cannot submit a document with status '{$submission->status}'", 422);
         }
 
@@ -119,7 +121,7 @@ class DocumentSubmissionController extends BaseApiController
         $this->authorizeSubmission($project, $submission);
 
         if ($submission->status !== 'submitted') {
-            return $this->error("Only submitted documents can be approved", 422);
+            return $this->error('Only submitted documents can be approved', 422);
         }
 
         $submission->update([
@@ -142,7 +144,7 @@ class DocumentSubmissionController extends BaseApiController
         $this->authorizeSubmission($project, $submission);
 
         if ($submission->status !== 'submitted') {
-            return $this->error("Only submitted documents can be rejected", 422);
+            return $this->error('Only submitted documents can be rejected', 422);
         }
 
         $data = $request->validate([

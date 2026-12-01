@@ -6,11 +6,11 @@ use App\Filament\App\Resources\TaskResource\Pages;
 use App\Filament\Concerns\UIStandards;
 use App\Models\Task;
 use Filament\Actions;
-use Filament\Infolists;
-use Filament\Schemas;
 use Filament\Forms;
-use Filament\Schemas\Schema;
+use Filament\Infolists;
 use Filament\Resources\Resource;
+use Filament\Schemas;
+use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,10 +18,15 @@ use Illuminate\Database\Eloquent\Builder;
 class TaskResource extends Resource
 {
     protected static ?string $model = Task::class;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-clipboard-document-list';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Task & Workflow';
+
     protected static ?string $navigationLabel = 'Tasks';
+
     protected static ?int $navigationSort = 1;
+
     protected static bool $shouldRegisterNavigation = false;
 
     public static function getEloquentQuery(): Builder
@@ -47,10 +52,10 @@ class TaskResource extends Resource
                     ->placeholder('—'),
                 Infolists\Components\TextEntry::make('priority')
                     ->badge()
-                    ->color(fn(string $state): string => UIStandards::priorityColor($state)),
+                    ->color(fn (string $state): string => UIStandards::priorityColor($state)),
                 Infolists\Components\TextEntry::make('status')
                     ->badge()
-                    ->color(fn(string $state): string => UIStandards::statusColor($state)),
+                    ->color(fn (string $state): string => UIStandards::statusColor($state)),
             ])->columns(2),
 
             Schemas\Components\Section::make('Assignment & Progress')->schema([
@@ -91,16 +96,16 @@ class TaskResource extends Resource
             Schemas\Components\Section::make('Task Details')->schema([
                 Forms\Components\TextInput::make('title')->required(),
                 Forms\Components\Select::make('cde_project_id')
-                    ->relationship('project', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id))
+                    ->relationship('project', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))
                     ->searchable()->preload()->label('Project'),
                 Forms\Components\Select::make('work_order_id')
-                    ->relationship('workOrder', 'wo_number', fn($q) => $q?->where('company_id', auth()->user()?->company_id))
+                    ->relationship('workOrder', 'wo_number', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))
                     ->searchable()->preload()->label('Work Order'),
                 Forms\Components\Select::make('parent_id')
-                    ->relationship('parent', 'title', fn($q) => $q?->where('company_id', auth()->user()?->company_id))
+                    ->relationship('parent', 'title', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))
                     ->searchable()->preload()->label('Parent Task'),
                 Forms\Components\Select::make('assigned_to')
-                    ->relationship('assignee', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id)->where('is_active', true))
+                    ->relationship('assignee', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id)->where('is_active', true))
                     ->searchable()->preload(),
                 Forms\Components\Select::make('priority')
                     ->options(['low' => 'Low', 'medium' => 'Medium', 'high' => 'High', 'urgent' => 'Urgent'])
@@ -123,9 +128,9 @@ class TaskResource extends Resource
                 Tables\Columns\TextColumn::make('project.name')->label('Project')->limit(UIStandards::LIMIT_PROJECT),
                 Tables\Columns\TextColumn::make('assignee.name')->label('Assigned To')->limit(UIStandards::LIMIT_NAME),
                 Tables\Columns\TextColumn::make('priority')->badge()
-                    ->color(fn(string $state) => UIStandards::priorityColor($state)),
+                    ->color(fn (string $state) => UIStandards::priorityColor($state)),
                 Tables\Columns\TextColumn::make('status')->badge()
-                    ->color(fn(string $state) => UIStandards::statusColor($state)),
+                    ->color(fn (string $state) => UIStandards::statusColor($state)),
                 Tables\Columns\TextColumn::make('progress_percent')->suffix('%'),
                 Tables\Columns\TextColumn::make('due_date')->date(UIStandards::DATE_FORMAT)->sortable(),
             ])
@@ -133,7 +138,7 @@ class TaskResource extends Resource
             ->filters([
                 Tables\Filters\SelectFilter::make('status')->options(Task::$statuses),
                 Tables\Filters\SelectFilter::make('assigned_to')
-                    ->relationship('assignee', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id))
+                    ->relationship('assignee', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))
                     ->label('Assignee'),
             ])
             ->actions([Actions\ViewAction::make(), Actions\EditAction::make()])

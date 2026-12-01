@@ -16,7 +16,7 @@ class CheckModulePermission
     {
         $user = $request->user();
 
-        if (!$user) {
+        if (! $user) {
             return response()->json([
                 'success' => false,
                 'message' => 'Unauthenticated',
@@ -28,7 +28,7 @@ class CheckModulePermission
             return $next($request);
         }
 
-        if (!$user->hasModulePermission($permission)) {
+        if (! $user->hasModulePermission($permission)) {
             return response()->json([
                 'success' => false,
                 'message' => "You don't have permission: {$permission}",

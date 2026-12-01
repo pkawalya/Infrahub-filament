@@ -55,7 +55,7 @@ class OnboardingController extends Controller
         // Create company in PENDING state → awaiting admin approval
         $company = Company::create([
             'name' => $validated['company_name'],
-            'slug' => Str::slug($validated['company_name']) . '-' . Str::random(4),
+            'slug' => Str::slug($validated['company_name']).'-'.Str::random(4),
             'email' => $validated['company_email'] ?? null,
             'country' => $validated['company_country'],
             'subscription_id' => $plan->id,
@@ -103,10 +103,10 @@ class OnboardingController extends Controller
                 $message->to('info@infrahub.click')
                     ->cc('appcellon@gmail.com')
                     ->replyTo($validated['email'], $validated['name'])
-                    ->subject('🏗️ New Company Signup — ' . $validated['company_name']);
+                    ->subject('🏗️ New Company Signup — '.$validated['company_name']);
             });
         } catch (\Throwable $e) {
-            Log::error('Failed to send onboarding notification: ' . $e->getMessage());
+            Log::error('Failed to send onboarding notification: '.$e->getMessage());
         }
 
         // Send login details to the company admin
@@ -115,13 +115,13 @@ class OnboardingController extends Controller
                 'user' => $user,
                 'company' => $company,
                 'plan' => $plan,
-                'loginUrl' => config('app.url') . '/app/login',
+                'loginUrl' => config('app.url').'/app/login',
             ], function ($message) use ($user) {
                 $message->to($user->email, $user->name)
                     ->subject('Welcome to InfraHub — Your Login Details');
             });
         } catch (\Throwable $e) {
-            Log::error('Failed to send welcome email to admin: ' . $e->getMessage());
+            Log::error('Failed to send welcome email to admin: '.$e->getMessage());
         }
 
         return redirect()->route('onboarding.success');
@@ -144,20 +144,20 @@ class OnboardingController extends Controller
             '🏗️ NEW COMPANY SIGNUP',
             str_repeat('─', 40),
             '',
-            'Company: ' . $data['company_name'],
-            'Industry: ' . $data['industry'],
-            'Team Size: ' . $data['team_size'],
-            'Country: ' . $data['company_country'],
-            'Plan: ' . $plan->name,
+            'Company: '.$data['company_name'],
+            'Industry: '.$data['industry'],
+            'Team Size: '.$data['team_size'],
+            'Country: '.$data['company_country'],
+            'Plan: '.$plan->name,
             '',
-            'Admin: ' . $data['name'],
-            'Email: ' . $data['email'],
-            'Phone: ' . ($data['phone'] ?? 'N/A'),
-            'Title: ' . ($data['job_title'] ?? 'N/A'),
+            'Admin: '.$data['name'],
+            'Email: '.$data['email'],
+            'Phone: '.($data['phone'] ?? 'N/A'),
+            'Title: '.($data['job_title'] ?? 'N/A'),
             '',
             str_repeat('─', 40),
             'Action Required: Approve this company in the admin panel.',
-            config('app.url') . '/admin/companies',
+            config('app.url').'/admin/companies',
         ]);
     }
 }

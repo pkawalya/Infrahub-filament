@@ -8,9 +8,7 @@ use App\Services\ModuleNotificationService;
 
 class NcrObserver
 {
-    public function __construct(protected ModuleNotificationService $notifications)
-    {
-    }
+    public function __construct(protected ModuleNotificationService $notifications) {}
 
     public function created(Ncr $ncr): void
     {
@@ -30,7 +28,7 @@ class NcrObserver
         }
 
         $reporter = User::find($ncr->reported_by);
-        if ($reporter && (!$ncr->assigned_to || (int) $ncr->assigned_to !== (int) $ncr->reported_by)) {
+        if ($reporter && (! $ncr->assigned_to || (int) $ncr->assigned_to !== (int) $ncr->reported_by)) {
             $this->notifications->notifyUser('ncr-created-reporter', $reporter, [
                 'ncr_number' => $ncr->ncr_number ?? '',
                 'ncr_title' => $ncr->title ?? '',
@@ -41,7 +39,7 @@ class NcrObserver
 
     public function updated(Ncr $ncr): void
     {
-        if (!$ncr->isDirty('status') && !$ncr->isDirty('assigned_to')) {
+        if (! $ncr->isDirty('status') && ! $ncr->isDirty('assigned_to')) {
             return;
         }
 

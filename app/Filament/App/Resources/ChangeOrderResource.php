@@ -4,15 +4,14 @@ namespace App\Filament\App\Resources;
 
 use App\Filament\App\Resources\ChangeOrderResource\Pages;
 use App\Models\ChangeOrder;
-use App\Models\Contract;
 use App\Support\CurrencyHelper;
 use Filament\Actions;
-use Filament\Infolists;
 use Filament\Forms;
+use Filament\Infolists;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
-use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,10 +20,15 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 class ChangeOrderResource extends Resource
 {
     protected static ?string $model = ChangeOrder::class;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-document-plus';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Projects';
+
     protected static ?int $navigationSort = 6;
+
     protected static ?string $navigationLabel = 'Change Orders';
+
     protected static ?string $modelLabel = 'Change Order';
 
     public static function getEloquentQuery(): Builder
@@ -40,13 +44,13 @@ class ChangeOrderResource extends Resource
             Section::make('Change Order Details')->schema([
                 Forms\Components\TextInput::make('co_number')->label('CO Number')
                     ->required()->maxLength(50)->unique(ignoreRecord: true)
-                    ->default(fn() => 'CO-' . str_pad(
+                    ->default(fn () => 'CO-'.str_pad(
                         ChangeOrder::where('company_id', auth()->user()?->company_id)->count() + 1,
                         3, '0', STR_PAD_LEFT
                     )),
                 Forms\Components\TextInput::make('title')->required()->maxLength(255)->columnSpan(2),
                 Forms\Components\Select::make('contract_id')->label('Contract')
-                    ->relationship('contract', 'title', fn($q) => $q?->where('company_id', auth()->user()?->company_id))
+                    ->relationship('contract', 'title', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))
                     ->searchable()->preload()->required(),
                 Forms\Components\Select::make('status')->options(ChangeOrder::$statuses)->default('draft')
                     ->disabled()->dehydrated(true)
@@ -59,22 +63,22 @@ class ChangeOrderResource extends Resource
 
             Section::make('Impact Assessment')->schema([
                 Forms\Components\TextInput::make('amount')->numeric()
-                    ->prefix(fn() => CurrencyHelper::prefix())->suffix(fn() => CurrencyHelper::suffix()),
+                    ->prefix(fn () => CurrencyHelper::prefix())->suffix(fn () => CurrencyHelper::suffix()),
                 Forms\Components\TextInput::make('time_extension_days')->numeric()->suffix('days')
                     ->helperText('Additional days needed'),
             ])->columns(2),
 
             Section::make('People & Approval')->schema([
                 Forms\Components\Select::make('requested_by')
-                    ->relationship('requester', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id))
+                    ->relationship('requester', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))
                     ->searchable()->preload(),
                 Forms\Components\Select::make('approved_by')
-                    ->relationship('approver', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id))
+                    ->relationship('approver', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))
                     ->searchable()->preload(),
                 Forms\Components\DateTimePicker::make('approved_at'),
             ])->columns(3)->collapsed(),
 
-            Forms\Components\Hidden::make('company_id')->default(fn() => auth()->user()?->company_id),
+            Forms\Components\Hidden::make('company_id')->default(fn () => auth()->user()?->company_id),
         ]);
     }
 
@@ -96,17 +100,20 @@ class ChangeOrderResource extends Resource
                     Infolists\Components\TextEntry::make('status')
                         ->label('Current Status')
                         ->badge()
-                        ->color(fn(string $state): string => match ($state) {
+                        ->color(fn (string $state): string => match ($state) {
                             'draft' => 'gray', 'submitted' => 'info', 'under_review' => 'warning',
                             'approved' => 'success', 'rejected' => 'danger', 'implemented' => 'primary', default => 'gray',
                         })
-                        ->formatStateUsing(fn(string $state) => ChangeOrder::$statuses[$state] ?? $state),
+                        ->formatStateUsing(fn (string $state) => ChangeOrder::$statuses[$state] ?? $state),
                     Infolists\Components\TextEntry::make('allowed_transitions')
                         ->label('Allowed Next Steps')
                         ->state(function (ChangeOrder $record): string {
                             $allowed = ChangeOrder::$validTransitions[$record->status] ?? [];
-                            if (empty($allowed)) return '— (terminal state)';
-                            return implode(' → ', array_map(fn($s) => ChangeOrder::$statuses[$s] ?? $s, $allowed));
+                            if (empty($allowed)) {
+                                return '— (terminal state)';
+                            }
+
+                            return implode(' → ', array_map(fn ($s) => ChangeOrder::$statuses[$s] ?? $s, $allowed));
                         })
                         ->badge()
                         ->color('info'),
@@ -114,11 +121,13 @@ class ChangeOrderResource extends Resource
                         ->label('Full Lifecycle')
                         ->state(function (ChangeOrder $record): string {
                             $all = ChangeOrder::statusFlow();
+
                             return implode(' → ', array_map(function ($s) use ($record) {
                                 $label = ChangeOrder::$statuses[$s] ?? $s;
                                 if ($s === $record->status) {
                                     return "<span class=\"font-semibold text-primary-600 underline\">{$label} (current)</span>";
                                 }
+
                                 return e($label);
                             }, $all));
                         })
@@ -141,7 +150,7 @@ class ChangeOrderResource extends Resource
                 Tables\Columns\TextColumn::make('co_number')->label('CO #')->searchable()->sortable()->weight('bold')->color('primary'),
                 Tables\Columns\TextColumn::make('title')->searchable()->limit(40),
                 Tables\Columns\TextColumn::make('contract.title')->label('Contract')->limit(20),
-                Tables\Columns\TextColumn::make('status')->badge()->color(fn(string $state) => match ($state) {
+                Tables\Columns\TextColumn::make('status')->badge()->color(fn (string $state) => match ($state) {
                     'draft' => 'gray', 'submitted' => 'info', 'under_review' => 'warning',
                     'approved' => 'success', 'rejected' => 'danger', 'implemented' => 'primary', default => 'gray'
                 }),
@@ -170,7 +179,7 @@ class ChangeOrderResource extends Resource
                         $record->transitionTo('submitted');
                         Notification::make()->title('Change order submitted')->success()->send();
                     })
-                    ->hidden(fn (ChangeOrder $record) => !$record->canTransitionTo('submitted')),
+                    ->hidden(fn (ChangeOrder $record) => ! $record->canTransitionTo('submitted')),
 
                 Actions\Action::make('approve')
                     ->label('Approve')
@@ -179,7 +188,7 @@ class ChangeOrderResource extends Resource
                     ->form(fn (ChangeOrder $record) => [
                         Forms\Components\TextInput::make('approved_cost')
                             ->numeric()
-                            ->prefix(fn() => CurrencyHelper::prefix())
+                            ->prefix(fn () => CurrencyHelper::prefix())
                             ->default($record->amount),
                         Forms\Components\Textarea::make('approval_notes')->rows(2),
                     ])
@@ -191,7 +200,7 @@ class ChangeOrderResource extends Resource
                         ]);
                         Notification::make()->title('Change order approved')->success()->send();
                     })
-                    ->hidden(fn (ChangeOrder $record) => !$record->canTransitionTo('approved')),
+                    ->hidden(fn (ChangeOrder $record) => ! $record->canTransitionTo('approved')),
 
                 Actions\Action::make('reject')
                     ->label('Reject')
@@ -205,7 +214,7 @@ class ChangeOrderResource extends Resource
                         $record->transitionTo('rejected');
                         Notification::make()->title('Change order rejected')->danger()->send();
                     })
-                    ->hidden(fn (ChangeOrder $record) => !$record->canTransitionTo('rejected')),
+                    ->hidden(fn (ChangeOrder $record) => ! $record->canTransitionTo('rejected')),
 
                 Actions\Action::make('implement')
                     ->label('Implement')
@@ -219,7 +228,7 @@ class ChangeOrderResource extends Resource
                         $record->transitionTo('implemented');
                         Notification::make()->title('Change order implemented')->success()->send();
                     })
-                    ->hidden(fn (ChangeOrder $record) => !$record->canTransitionTo('implemented')),
+                    ->hidden(fn (ChangeOrder $record) => ! $record->canTransitionTo('implemented')),
 
                 Actions\Action::make('sendBackForReview')
                     ->label('Send Back for Review')
@@ -233,7 +242,7 @@ class ChangeOrderResource extends Resource
                         $record->transitionTo('under_review');
                         Notification::make()->title('Change order returned to review')->warning()->send();
                     })
-                    ->hidden(fn (ChangeOrder $record) => !$record->canTransitionTo('under_review')),
+                    ->hidden(fn (ChangeOrder $record) => ! $record->canTransitionTo('under_review')),
 
                 Actions\Action::make('revise')
                     ->label('Revise')
@@ -247,7 +256,7 @@ class ChangeOrderResource extends Resource
                         $record->transitionTo('draft');
                         Notification::make()->title('Change order returned to draft')->info()->send();
                     })
-                    ->hidden(fn (ChangeOrder $record) => !$record->canTransitionTo('draft')),
+                    ->hidden(fn (ChangeOrder $record) => ! $record->canTransitionTo('draft')),
 
                 Actions\DeleteAction::make(),
                 Actions\ForceDeleteAction::make(),

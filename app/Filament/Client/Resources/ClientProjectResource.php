@@ -7,8 +7,8 @@ use App\Models\CdeProject;
 use Filament\Actions;
 use Filament\Infolists;
 use Filament\Resources\Resource;
-use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,14 +16,19 @@ use Illuminate\Database\Eloquent\Builder;
 class ClientProjectResource extends Resource
 {
     protected static ?string $model = CdeProject::class;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-building-office';
+
     protected static ?string $navigationLabel = 'Projects';
+
     protected static ?string $modelLabel = 'Project';
+
     protected static ?int $navigationSort = 1;
 
     public static function shouldRegisterNavigation(): bool
     {
         $settings = auth()->user()?->company?->settings['client_portal'] ?? [];
+
         return $settings['show_projects'] ?? true;
     }
 
@@ -54,9 +59,9 @@ class ClientProjectResource extends Resource
         return parent::getEloquentQuery()
             ->where(function (Builder $query) use ($user) {
                 // Projects where the user is the assigned client
-                $query->whereHas('client', fn(Builder $q) => $q->where('user_id', $user?->id))
+                $query->whereHas('client', fn (Builder $q) => $q->where('user_id', $user?->id))
                     // OR projects where the user is an invited member
-                    ->orWhereHas('members', fn(Builder $q) => $q->where('users.id', $user?->id));
+                    ->orWhereHas('members', fn (Builder $q) => $q->where('users.id', $user?->id));
             });
     }
 
@@ -66,7 +71,7 @@ class ClientProjectResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('name')->searchable()->sortable()->weight('bold'),
                 Tables\Columns\TextColumn::make('project_code')->badge()->color('primary'),
-                Tables\Columns\TextColumn::make('status')->badge()->color(fn(string $state) => match ($state) {
+                Tables\Columns\TextColumn::make('status')->badge()->color(fn (string $state) => match ($state) {
                     'active' => 'success', 'completed' => 'info', 'on_hold' => 'warning', default => 'gray'
                 }),
                 Tables\Columns\TextColumn::make('start_date')->date('M d, Y'),
@@ -86,7 +91,7 @@ class ClientProjectResource extends Resource
         $fields = [
             Infolists\Components\TextEntry::make('name'),
             Infolists\Components\TextEntry::make('code')->label('Project Code')->badge(),
-            Infolists\Components\TextEntry::make('status')->badge()->color(fn(string $state) => match ($state) {
+            Infolists\Components\TextEntry::make('status')->badge()->color(fn (string $state) => match ($state) {
                 'active' => 'success', 'completed' => 'info', 'on_hold' => 'warning', default => 'gray'
             }),
             Infolists\Components\TextEntry::make('description')->columnSpanFull(),
@@ -99,14 +104,14 @@ class ClientProjectResource extends Resource
 
         if ($showBudget) {
             $fields[] = Infolists\Components\TextEntry::make('budget')
-                ->formatStateUsing(fn($record) => $record->formatCurrency($record->budget));
+                ->formatStateUsing(fn ($record) => $record->formatCurrency($record->budget));
         }
 
         if ($showTeam) {
             $fields[] = Infolists\Components\TextEntry::make('manager.name')->label('Project Manager');
             $fields[] = Infolists\Components\TextEntry::make('members_count')
                 ->label('Team Size')
-                ->getStateUsing(fn($record) => $record->members()->count() . ' members');
+                ->getStateUsing(fn ($record) => $record->members()->count().' members');
         }
 
         return $schema->schema([

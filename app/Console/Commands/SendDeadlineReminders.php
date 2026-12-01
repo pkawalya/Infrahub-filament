@@ -5,16 +5,16 @@ namespace App\Console\Commands;
 use App\Models\Company;
 use App\Models\Task;
 use App\Models\WorkOrder;
-use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Notification;
+use App\Notifications\SubscriptionLimitWarningNotification;
 use App\Notifications\TaskDueSoonNotification;
 use App\Notifications\WorkOrderDueSoonNotification;
-use App\Notifications\SubscriptionLimitWarningNotification;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
 
 class SendDeadlineReminders extends Command
 {
-    protected $signature   = 'infrahub:deadline-reminders';
+    protected $signature = 'infrahub:deadline-reminders';
+
     protected $description = 'Send upcoming task/work-order deadline reminders and subscription limit warnings.';
 
     public function handle(): int
@@ -32,12 +32,14 @@ class SendDeadlineReminders extends Command
             ->get();
 
         foreach ($dueSoon as $task) {
-            if (!$task->assignee) continue;
+            if (! $task->assignee) {
+                continue;
+            }
             try {
                 $task->assignee->notify(new TaskDueSoonNotification($task));
                 $sent++;
             } catch (\Throwable $e) {
-                Log::warning("Deadline reminder failed for task #{$task->id}: " . $e->getMessage());
+                Log::warning("Deadline reminder failed for task #{$task->id}: ".$e->getMessage());
             }
         }
         $this->line("  Tasks: {$dueSoon->count()} reminders queued.");
@@ -51,18 +53,20 @@ class SendDeadlineReminders extends Command
             ->get();
 
         foreach ($wosDue as $wo) {
-            if (!$wo->assignee) continue;
+            if (! $wo->assignee) {
+                continue;
+            }
             try {
                 $wo->assignee->notify(new WorkOrderDueSoonNotification($wo));
                 $sent++;
             } catch (\Throwable $e) {
-                Log::warning("Deadline reminder failed for WO #{$wo->id}: " . $e->getMessage());
+                Log::warning("Deadline reminder failed for WO #{$wo->id}: ".$e->getMessage());
             }
         }
         $this->line("  Work Orders: {$wosDue->count()} reminders queued.");
 
         // ── Subscription limit warnings ───────────────────────────────
-        $companies = Company::with(['users' => fn($q) => $q->where('is_company_admin', true)])
+        $companies = Company::with(['users' => fn ($q) => $q->where('is_company_admin', true)])
             ->where('is_active', true)
             ->get();
 
@@ -70,11 +74,12 @@ class SendDeadlineReminders extends Command
             try {
                 $this->checkAndWarnLimits($company);
             } catch (\Throwable $e) {
-                Log::warning("Subscription limit check failed for company #{$company->id}: " . $e->getMessage());
+                Log::warning("Subscription limit check failed for company #{$company->id}: ".$e->getMessage());
             }
         }
 
         $this->info("Done. Total notifications sent: {$sent}");
+
         return self::SUCCESS;
     }
 
@@ -82,10 +87,12 @@ class SendDeadlineReminders extends Command
     {
         $admin = $company->users()
             ->where('is_active', true)
-            ->where(fn($q) => $q->where('is_company_admin', true)->orWhere('is_super_admin', true))
+            ->where(fn ($q) => $q->where('is_company_admin', true)->orWhere('is_super_admin', true))
             ->first();
 
-        if (!$admin) return;
+        if (! $admin) {
+            return;
+        }
 
         $warnings = [];
 
@@ -121,25 +128,29 @@ class SendDeadlineReminders extends Command
         if ($company->is_trial && $company->trial_ends_at?->isFuture()) {
             $days = (int) now()->diffInDays($company->trial_ends_at);
             if ($days <= 7) {
-                $warnings[] = "Trial expires in {$days} " . \Illuminate\Support\Str::plural('day', $days);
+                $warnings[] = "Trial expires in {$days} ".\Illuminate\Support\Str::plural('day', $days);
             }
         }
 
         // Subscription expiry (≤14 days)
         if ($company->subscription_expires_at && $company->billing_cycle !== 'unlimited') {
-            if (!$company->subscription_expires_at->isFuture()) {
+            if (! $company->subscription_expires_at->isFuture()) {
                 $warnings[] = "Subscription expired on {$company->subscription_expires_at->format('M j, Y')}";
             } elseif (now()->diffInDays($company->subscription_expires_at) <= 14) {
                 $days = (int) now()->diffInDays($company->subscription_expires_at);
-                $warnings[] = "Subscription renews in {$days} " . \Illuminate\Support\Str::plural('day', $days);
+                $warnings[] = "Subscription renews in {$days} ".\Illuminate\Support\Str::plural('day', $days);
             }
         }
 
-        if (empty($warnings)) return;
+        if (empty($warnings)) {
+            return;
+        }
 
         // Only send once per day (deduplicate via cache)
-        $cacheKey = "limit_warning_sent:{$company->id}:" . now()->toDateString();
-        if (\Illuminate\Support\Facades\Cache::has($cacheKey)) return;
+        $cacheKey = "limit_warning_sent:{$company->id}:".now()->toDateString();
+        if (\Illuminate\Support\Facades\Cache::has($cacheKey)) {
+            return;
+        }
 
         $admin->notify(new SubscriptionLimitWarningNotification($company, $warnings));
         \Illuminate\Support\Facades\Cache::put($cacheKey, true, now()->endOfDay());

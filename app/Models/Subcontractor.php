@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Subcontractor extends Model
 {
-    use SoftDeletes, BelongsToCompany, HasHashedRouteKey;
+    use BelongsToCompany, HasHashedRouteKey, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -76,8 +76,9 @@ class Subcontractor extends Model
 
     public function isComplianceCurrent(): bool
     {
-        $insOk = !$this->insurance_expiry || $this->insurance_expiry->isFuture();
-        $licOk = !$this->license_expiry || $this->license_expiry->isFuture();
+        $insOk = ! $this->insurance_expiry || $this->insurance_expiry->isFuture();
+        $licOk = ! $this->license_expiry || $this->license_expiry->isFuture();
+
         return $insOk && $licOk;
     }
 }

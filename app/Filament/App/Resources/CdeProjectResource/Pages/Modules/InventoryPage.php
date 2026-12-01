@@ -2,18 +2,16 @@
 
 namespace App\Filament\App\Resources\CdeProjectResource\Pages\Modules;
 
+use App\Filament\App\Concerns\ExportsTableCsv;
 use App\Filament\App\Resources\CdeProjectResource\Pages\BaseModulePage;
 use App\Models\Asset;
 use App\Models\AssetAssignment;
 use App\Models\AssetMaintenanceLog;
 use App\Models\DeliveryNote;
-use App\Models\DeliveryNoteItem;
 use App\Models\GoodsReceivedNote;
-use App\Models\GrnItem;
 use App\Models\MaterialIssuance;
 use App\Models\MaterialIssuanceItem;
 use App\Models\MaterialRequisition;
-use App\Models\MaterialRequisitionItem;
 use App\Models\Milestone;
 use App\Models\Product;
 use App\Models\ProductTracking;
@@ -22,34 +20,34 @@ use App\Models\PurchaseOrderItem;
 use App\Models\StockAdjustment;
 use App\Models\StockLevel;
 use App\Models\StockTransfer;
-use App\Models\StockTransferItem;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\InventoryNotificationService;
 use App\Support\CurrencyHelper;
 use Filament\Actions\Action;
 use Filament\Forms;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
-use Filament\Schemas\Components\Section;
 use Filament\Tables;
-use Filament\Tables\Table;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
-
-use App\Filament\App\Concerns\ExportsTableCsv;
-use App\Services\InventoryNotificationService;
+use Filament\Tables\Table;
 use Livewire\Attributes\Url;
 
-class InventoryPage extends BaseModulePage implements HasTable, HasForms
+class InventoryPage extends BaseModulePage implements HasForms, HasTable
 {
-    use InteractsWithTable, InteractsWithForms, ExportsTableCsv;
+    use ExportsTableCsv, InteractsWithForms, InteractsWithTable;
 
     protected static string $moduleCode = 'inventory';
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-cube';
+
     protected static ?string $navigationLabel = 'Inventory';
+
     protected static ?string $title = 'Inventory & Store Management';
+
     protected string $view = 'filament.app.pages.modules.inventory';
 
     // ─── Tab state ──────────────────────────────────────────
@@ -58,19 +56,30 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
 
     // ─── Modal state ────────────────────────────────────────
     public bool $showProductModal = false;
+
     public bool $showStoreModal = false;
+
     public bool $showIssuanceModal = false;
+
     public bool $showAssetModal = false;
+
     public bool $showCheckoutModal = false;
+
     public bool $showMaintenanceModal = false;
+
     public ?int $editingProductId = null;
+
     public ?int $editingStoreId = null;
+
     public ?int $activeAssetId = null;
 
     // ─── Asset tab state ────────────────────────────────────
     public string $assetSearch = '';
+
     public string $assetStatusFilter = 'all';
+
     public string $assetViewMode = 'table';
+
     public int $assetPage = 1;
 
     public array $productForm = [
@@ -148,7 +157,9 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
 
     // ─── PO Builder (invoice-style) ─────────────────────────
     public bool $showPOModal = false;
+
     public ?int $editingPOId = null;
+
     public array $poHeader = [
         'po_number' => '',
         'supplier_id' => '',
@@ -159,10 +170,12 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
         'shipping_cost' => 0,
         'notes' => '',
     ];
+
     public array $poItems = [];
 
     // ─── Delivery Note Builder ───────────────────────────────
     public bool $showDNModal = false;
+
     public array $dnHeader = [
         'destination' => '',
         'destination_contact' => '',
@@ -176,15 +189,19 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
         'dispatch_date' => '',
         'notes' => '',
     ];
+
     public array $dnItems = [];
 
     // ─── Stock Monitor ──────────────────────────────────────
     public bool $showStockMonitorModal = false;
+
     public ?int $stockMonitorStoreId = null;
 
     // ─── Material Requisitions ──────────────────────────────
     public bool $showRequisitionModal = false;
+
     public ?int $editingRequisitionId = null;
+
     public array $reqHeader = [
         'warehouse_id' => '',
         'priority' => 'normal',
@@ -192,6 +209,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
         'required_date' => '',
         'notes' => '',
     ];
+
     public array $reqItems = [];
 
     public function initNewPO(): void
@@ -199,7 +217,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
         $this->editingPOId = null;
         $next = PurchaseOrder::where('cde_project_id', $this->pid())->count() + 1;
         $this->poHeader = [
-            'po_number' => 'PO-' . str_pad((string) $next, 5, '0', STR_PAD_LEFT),
+            'po_number' => 'PO-'.str_pad((string) $next, 5, '0', STR_PAD_LEFT),
             'supplier_id' => '',
             'status' => 'draft',
             'order_date' => now()->format('Y-m-d'),
@@ -215,8 +233,9 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
     public function editPO(int $id): void
     {
         $po = PurchaseOrder::with('items')->find($id);
-        if (!$po)
+        if (! $po) {
             return;
+        }
         $this->editingPOId = $id;
         $this->poHeader = [
             'po_number' => $po->po_number,
@@ -228,7 +247,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
             'shipping_cost' => $po->shipping_cost ?? 0,
             'notes' => $po->notes ?? '',
         ];
-        $this->poItems = $po->items->map(fn($i) => [
+        $this->poItems = $po->items->map(fn ($i) => [
             'product_id' => $i->product_id ?? '',
             'description' => $i->notes ?? '',
             'quantity' => $i->quantity_ordered,
@@ -255,7 +274,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
 
     public function getPOSubtotal(): float
     {
-        return collect($this->poItems)->sum(fn($i) => ((float) ($i['quantity'] ?? 0)) * ((float) ($i['unit_price'] ?? 0)));
+        return collect($this->poItems)->sum(fn ($i) => ((float) ($i['quantity'] ?? 0)) * ((float) ($i['unit_price'] ?? 0)));
     }
 
     public function getPOTotal(): float
@@ -269,6 +288,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
     }
 
     public bool $showQuickSupplierModal = false;
+
     public array $quickSupplierForm = ['name' => '', 'email' => '', 'phone' => '', 'contact_person' => ''];
 
     public function openQuickSupplier(): void
@@ -290,6 +310,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
 
     // ── Quick-Add Product ──────────────────────────────
     public bool $showQuickProductModal = false;
+
     public array $quickProductForm = ['name' => '', 'sku' => '', 'unit_of_measure' => 'each', 'cost_price' => 0];
 
     public function openQuickProduct(): void
@@ -339,8 +360,9 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
             $po = PurchaseOrder::create($poData);
         }
         foreach ($this->poItems as $item) {
-            if (empty($item['description']) && empty($item['product_id']))
+            if (empty($item['description']) && empty($item['product_id'])) {
                 continue;
+            }
             $lineTotal = round(((float) ($item['quantity'] ?? 0)) * ((float) ($item['unit_price'] ?? 0)), 2);
             $po->items()->create([
                 'product_id' => $item['product_id'] ?: null,
@@ -351,7 +373,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
                 'total_price' => $lineTotal,
             ]);
             // Track product lifecycle
-            if ($item['product_id'] && !$this->editingPOId) {
+            if ($item['product_id'] && ! $this->editingPOId) {
                 ProductTracking::create([
                     'company_id' => $this->cid(),
                     'cde_project_id' => $this->pid(),
@@ -359,7 +381,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
                     'stage' => 'ordered',
                     'purchase_order_id' => $po->id,
                     'quantity' => $item['quantity'],
-                    'notes' => 'Ordered via PO ' . $this->poHeader['po_number'],
+                    'notes' => 'Ordered via PO '.$this->poHeader['po_number'],
                     'recorded_by' => auth()->id(),
                 ]);
             }
@@ -369,7 +391,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
         Notification::make()->title("PO {$this->poHeader['po_number']} {$label}")->success()->send();
 
         // ── Stakeholder notifications ──────────────────────────────────────────
-        if (!$this->editingPOId) {
+        if (! $this->editingPOId) {
             try {
                 $po->load(['supplier', 'creator']);
                 app(InventoryNotificationService::class)->poCreated($po, auth()->user());
@@ -381,6 +403,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
 
     // ─── GRN Builder ─────────────────────────────────────────
     public bool $showGRNModal = false;
+
     public array $grnHeader = [
         'purchase_order_id' => '',
         'warehouse_id' => '',
@@ -388,6 +411,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
         'received_date' => '',
         'notes' => '',
     ];
+
     public array $grnItems = [];
 
     public function initNewGRN(?int $poId = null): void
@@ -404,7 +428,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
         if ($poId) {
             $po = PurchaseOrder::with('items.product')->find($poId);
             $this->grnHeader['warehouse_id'] = $po->warehouse_id ?? '';
-            $this->grnItems = $po->items->map(fn($i) => [
+            $this->grnItems = $po->items->map(fn ($i) => [
                 'po_item_id' => $i->id,
                 'product_id' => $i->product_id ?? '',
                 'description' => $i->notes ?? ($i->product?->name ?? ''),
@@ -413,7 +437,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
                 'qty_rejected' => 0,
                 'condition' => 'good',
                 'rejection_reason' => '',
-            ])->filter(fn($i) => $i['qty_expected'] > 0)->values()->toArray();
+            ])->filter(fn ($i) => $i['qty_expected'] > 0)->values()->toArray();
         }
         if (empty($this->grnItems)) {
             $this->grnItems = [['po_item_id' => '', 'product_id' => '', 'description' => '', 'qty_expected' => 0, 'qty_received' => 0, 'qty_rejected' => 0, 'condition' => 'good', 'rejection_reason' => '']];
@@ -440,7 +464,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
         $grn = GoodsReceivedNote::create([
             'company_id' => $this->cid(),
             'cde_project_id' => $this->pid(),
-            'grn_number' => 'GRN-' . str_pad((string) $next, 5, '0', STR_PAD_LEFT),
+            'grn_number' => 'GRN-'.str_pad((string) $next, 5, '0', STR_PAD_LEFT),
             'purchase_order_id' => $this->grnHeader['purchase_order_id'] ?: null,
             'supplier_id' => $this->grnHeader['purchase_order_id'] ? PurchaseOrder::find($this->grnHeader['purchase_order_id'])?->supplier_id : null,
             'warehouse_id' => $this->grnHeader['warehouse_id'] ?: null,
@@ -489,7 +513,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
                     'purchase_order_id' => $this->grnHeader['purchase_order_id'] ?: null,
                     'quantity' => $qtyAccepted,
                     'location' => Warehouse::find($this->grnHeader['warehouse_id'])?->name,
-                    'notes' => 'Received via GRN ' . $grn->grn_number,
+                    'notes' => 'Received via GRN '.$grn->grn_number,
                     'recorded_by' => auth()->id(),
                 ]);
             }
@@ -498,8 +522,8 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
         if ($this->grnHeader['purchase_order_id']) {
             $po = PurchaseOrder::with('items')->find($this->grnHeader['purchase_order_id']);
             if ($po) {
-                $allReceived = $po->items->every(fn($i) => $i->quantity_received >= $i->quantity_ordered);
-                $anyReceived = $po->items->contains(fn($i) => $i->quantity_received > 0);
+                $allReceived = $po->items->every(fn ($i) => $i->quantity_received >= $i->quantity_ordered);
+                $anyReceived = $po->items->contains(fn ($i) => $i->quantity_received > 0);
                 $po->update(['status' => $allReceived ? 'received' : ($anyReceived ? 'partially_received' : $po->status)]);
             }
         }
@@ -517,6 +541,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
 
     // ─── Stock Transfer Builder ──────────────────────────────
     public bool $showTransferModal = false;
+
     public array $transferHeader = [
         'from_warehouse_id' => '',
         'to_warehouse_id' => '',
@@ -524,6 +549,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
         'reason' => '',
         'notes' => '',
     ];
+
     public array $transferItems = [];
 
     public function initNewTransfer(): void
@@ -554,32 +580,33 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
             'transferItems' => 'required|array|min:1',
         ]);
         $next = StockTransfer::where('company_id', $this->cid())->count() + 1;
-        $tNumber = 'TRF-' . str_pad((string) $next, 5, '0', STR_PAD_LEFT);
+        $tNumber = 'TRF-'.str_pad((string) $next, 5, '0', STR_PAD_LEFT);
 
         $transfer = StockTransfer::create([
-            'company_id'        => $this->cid(),
-            'cde_project_id'    => $this->pid(),
-            'transfer_number'   => $tNumber,
+            'company_id' => $this->cid(),
+            'cde_project_id' => $this->pid(),
+            'transfer_number' => $tNumber,
             'from_warehouse_id' => $this->transferHeader['from_warehouse_id'],
-            'to_warehouse_id'   => $this->transferHeader['to_warehouse_id'],
-            'status'            => 'in_transit',
-            'priority'          => $this->transferHeader['priority'],
-            'transfer_date'     => now(),
-            'requested_date'    => now(),
-            'reason'            => $this->transferHeader['reason'] ?: null,
-            'notes'             => $this->transferHeader['notes'] ?: null,
-            'created_by'        => auth()->id(),
-            'requested_by'      => auth()->id(),
+            'to_warehouse_id' => $this->transferHeader['to_warehouse_id'],
+            'status' => 'in_transit',
+            'priority' => $this->transferHeader['priority'],
+            'transfer_date' => now(),
+            'requested_date' => now(),
+            'reason' => $this->transferHeader['reason'] ?: null,
+            'notes' => $this->transferHeader['notes'] ?: null,
+            'created_by' => auth()->id(),
+            'requested_by' => auth()->id(),
         ]);
         foreach ($this->transferItems as $item) {
-            if (empty($item['product_id']))
+            if (empty($item['product_id'])) {
                 continue;
+            }
             $qty = (float) ($item['quantity'] ?? 0);
             $transfer->items()->create([
-                'product_id'         => $item['product_id'],
+                'product_id' => $item['product_id'],
                 'quantity_requested' => $qty,
-                'quantity_shipped'   => $qty,
-                'quantity_received'  => 0,
+                'quantity_shipped' => $qty,
+                'quantity_received' => 0,
             ]);
         }
 
@@ -607,33 +634,33 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
     public function generateDNForTransfer(StockTransfer $transfer): void
     {
         $dnCount = DeliveryNote::where('company_id', $this->cid())->count() + 1;
-        $dnNumber = 'DN-' . str_pad((string) $dnCount, 5, '0', STR_PAD_LEFT);
+        $dnNumber = 'DN-'.str_pad((string) $dnCount, 5, '0', STR_PAD_LEFT);
 
         $dn = DeliveryNote::create([
-            'company_id'        => $this->cid(),
-            'cde_project_id'    => $this->pid(),
-            'dn_number'         => $dnNumber,
+            'company_id' => $this->cid(),
+            'cde_project_id' => $this->pid(),
+            'dn_number' => $dnNumber,
             'stock_transfer_id' => $transfer->id,
             'from_warehouse_id' => $transfer->from_warehouse_id,
-            'to_warehouse_id'   => $transfer->to_warehouse_id,
-            'warehouse_id'      => $transfer->from_warehouse_id,   // issuing store
-            'destination'       => $transfer->toWarehouse?->name ?? 'Destination Store',
+            'to_warehouse_id' => $transfer->to_warehouse_id,
+            'warehouse_id' => $transfer->from_warehouse_id,   // issuing store
+            'destination' => $transfer->toWarehouse?->name ?? 'Destination Store',
             'destination_contact' => null,
-            'dispatch_date'     => now()->format('Y-m-d'),
-            'status'            => 'dispatched',
-            'notes'             => "Auto-generated DN for Transfer {$transfer->transfer_number}" . ($transfer->reason ? " — {$transfer->reason}" : ''),
-            'dispatched_by'     => auth()->id(),
+            'dispatch_date' => now()->format('Y-m-d'),
+            'status' => 'dispatched',
+            'notes' => "Auto-generated DN for Transfer {$transfer->transfer_number}".($transfer->reason ? " — {$transfer->reason}" : ''),
+            'dispatched_by' => auth()->id(),
         ]);
 
         // Mirror transfer items into DN items
         foreach ($transfer->items as $item) {
             $dn->items()->create([
-                'product_id'          => $item->product_id,
-                'description'         => $item->product?->name ?? 'Item',
-                'unit'                => $item->product?->unit_of_measure ?? 'each',
+                'product_id' => $item->product_id,
+                'description' => $item->product?->name ?? 'Item',
+                'unit' => $item->product?->unit_of_measure ?? 'each',
                 'quantity_dispatched' => $item->quantity_shipped,
-                'quantity_received'   => 0,
-                'condition'           => 'good',
+                'quantity_received' => 0,
+                'condition' => 'good',
             ]);
         }
 
@@ -647,19 +674,21 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
     public function generateDNForExistingTransfer(int $transferId): void
     {
         $transfer = StockTransfer::with('items.product', 'fromWarehouse', 'toWarehouse')->find($transferId);
-        if (!$transfer) return;
+        if (! $transfer) {
+            return;
+        }
         if ($transfer->delivery_note_number) {
             Notification::make()->title("DN {$transfer->delivery_note_number} already exists")->warning()->send();
+
             return;
         }
         $this->generateDNForTransfer($transfer);
         Notification::make()->title("Delivery Note {$transfer->delivery_note_number} generated")->success()->send();
     }
 
-
-
     // ─── Stock Adjustment ────────────────────────────────────
     public bool $showAdjustmentModal = false;
+
     public array $adjustmentForm = [
         'warehouse_id' => '',
         'product_id' => '',
@@ -694,7 +723,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
         StockAdjustment::create([
             'company_id' => $this->cid(),
             'cde_project_id' => $this->pid(),
-            'adjustment_number' => 'ADJ-' . str_pad((string) $next, 5, '0', STR_PAD_LEFT),
+            'adjustment_number' => 'ADJ-'.str_pad((string) $next, 5, '0', STR_PAD_LEFT),
             'warehouse_id' => $this->adjustmentForm['warehouse_id'],
             'product_id' => $this->adjustmentForm['product_id'],
             'type' => $this->adjustmentForm['type'],
@@ -749,7 +778,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
     {
         return Product::where('company_id', $this->cid())
             ->where('is_active', true)
-            ->whereHas('stockLevels', fn($q) => $q->whereColumn('quantity_on_hand', '<=', 'products.reorder_level'))
+            ->whereHas('stockLevels', fn ($q) => $q->whereColumn('quantity_on_hand', '<=', 'products.reorder_level'))
             ->with('stockLevels')
             ->get();
     }
@@ -757,6 +786,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
     public function getPOPipeline(): array
     {
         $base = PurchaseOrder::where('cde_project_id', $this->pid());
+
         return [
             ['label' => 'Draft', 'count' => (clone $base)->where('status', 'draft')->count(), 'bg' => '#f1f5f9', 'color' => '#475569'],
             ['label' => 'Sent', 'count' => (clone $base)->where('status', 'sent')->count(), 'bg' => '#dbeafe', 'color' => '#2563eb'],
@@ -813,7 +843,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
         $dn = DeliveryNote::create([
             'company_id' => $this->cid(),
             'cde_project_id' => $this->pid(),
-            'dn_number' => 'DN-' . str_pad((string) $next, 5, '0', STR_PAD_LEFT),
+            'dn_number' => 'DN-'.str_pad((string) $next, 5, '0', STR_PAD_LEFT),
             'destination' => $this->dnHeader['destination'] ?: null,
             'destination_contact' => $this->dnHeader['destination_contact'] ?: null,
             'destination_phone' => $this->dnHeader['destination_phone'] ?: null,
@@ -830,8 +860,9 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
         ]);
 
         foreach ($this->dnItems as $item) {
-            if (empty($item['description']) && empty($item['product_id']))
+            if (empty($item['description']) && empty($item['product_id'])) {
                 continue;
+            }
             $dn->items()->create([
                 'product_id' => $item['product_id'] ?: null,
                 'description' => $item['description'] ?: (Product::find($item['product_id'])?->name ?? ''),
@@ -863,8 +894,9 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
     public function markDNDelivered(int $id): void
     {
         $dn = DeliveryNote::with('items')->find($id);
-        if (!$dn)
+        if (! $dn) {
             return;
+        }
 
         foreach ($dn->items as $item) {
             $item->update(['quantity_received' => $item->quantity_dispatched, 'condition' => 'good']);
@@ -920,7 +952,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
             ->where('company_id', $this->cid())
             ->whereIn('status', ['approved', 'partially_issued'])
             ->get()
-            ->mapWithKeys(fn($r) => [$r->id => $r->requisition_number . ' — ' . ($r->requester?->name ?? 'Unknown') . ' (' . ucfirst(str_replace('_', ' ', $r->status)) . ')'])
+            ->mapWithKeys(fn ($r) => [$r->id => $r->requisition_number.' — '.($r->requester?->name ?? 'Unknown').' ('.ucfirst(str_replace('_', ' ', $r->status)).')'])
             ->toArray();
     }
 
@@ -933,12 +965,14 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
 
     public function getStockMonitorData(): array
     {
-        if (!$this->stockMonitorStoreId)
+        if (! $this->stockMonitorStoreId) {
             return [];
+        }
 
         $warehouse = Warehouse::find($this->stockMonitorStoreId);
-        if (!$warehouse)
+        if (! $warehouse) {
             return [];
+        }
 
         $levels = StockLevel::where('warehouse_id', $this->stockMonitorStoreId)
             ->with('product')
@@ -948,14 +982,13 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
         $totalOnHand = $levels->sum('quantity_on_hand');
         $totalReserved = $levels->sum('quantity_reserved');
         $totalAvailable = $levels->sum('quantity_available');
-        $totalValue = $levels->sum(fn($sl) => $sl->quantity_on_hand * ($sl->product->cost_price ?? 0));
+        $totalValue = $levels->sum(fn ($sl) => $sl->quantity_on_hand * ($sl->product->cost_price ?? 0));
 
         $lowStock = $levels->filter(
-            fn($sl) =>
-            $sl->product && $sl->product->reorder_level > 0 && $sl->quantity_on_hand <= $sl->product->reorder_level
+            fn ($sl) => $sl->product && $sl->product->reorder_level > 0 && $sl->quantity_on_hand <= $sl->product->reorder_level
         );
 
-        $outOfStock = $levels->filter(fn($sl) => $sl->quantity_on_hand <= 0);
+        $outOfStock = $levels->filter(fn ($sl) => $sl->quantity_on_hand <= 0);
 
         return [
             'warehouse' => $warehouse,
@@ -968,7 +1001,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
                 'low_stock_count' => $lowStock->count(),
                 'out_of_stock_count' => $outOfStock->count(),
             ],
-            'items' => $levels->map(fn($sl) => [
+            'items' => $levels->map(fn ($sl) => [
                 'id' => $sl->id,
                 'product_id' => $sl->product_id,
                 'product_name' => $sl->product->name ?? '—',
@@ -984,7 +1017,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
                 'is_low' => $sl->product && $sl->product->reorder_level > 0 && $sl->quantity_on_hand <= $sl->product->reorder_level,
                 'is_out' => $sl->quantity_on_hand <= 0,
             ])->sortBy('product_name')->values()->toArray(),
-            'low_stock' => $lowStock->map(fn($sl) => [
+            'low_stock' => $lowStock->map(fn ($sl) => [
                 'product_name' => $sl->product->name ?? '—',
                 'on_hand' => $sl->quantity_on_hand,
                 'reorder_level' => $sl->product->reorder_level ?? 0,
@@ -1000,18 +1033,17 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
             ->with(['stockLevels.product'])
             ->get();
 
-        return $warehouses->map(fn($wh) => [
+        return $warehouses->map(fn ($wh) => [
             'id' => $wh->id,
             'name' => $wh->name,
             'code' => $wh->code,
             'total_products' => $wh->stockLevels->count(),
             'total_quantity' => $wh->stockLevels->sum('quantity_on_hand'),
-            'total_value' => $wh->stockLevels->sum(fn($sl) => $sl->quantity_on_hand * ($sl->product->cost_price ?? 0)),
+            'total_value' => $wh->stockLevels->sum(fn ($sl) => $sl->quantity_on_hand * ($sl->product->cost_price ?? 0)),
             'low_stock' => $wh->stockLevels->filter(
-                fn($sl) =>
-                $sl->product && $sl->product->reorder_level > 0 && $sl->quantity_on_hand <= $sl->product->reorder_level
+                fn ($sl) => $sl->product && $sl->product->reorder_level > 0 && $sl->quantity_on_hand <= $sl->product->reorder_level
             )->count(),
-            'out_of_stock' => $wh->stockLevels->filter(fn($sl) => $sl->quantity_on_hand <= 0)->count(),
+            'out_of_stock' => $wh->stockLevels->filter(fn ($sl) => $sl->quantity_on_hand <= 0)->count(),
         ])->toArray();
     }
 
@@ -1023,7 +1055,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
             ->with(['milestone', 'task', 'purchaseOrder', 'deliveryNote', 'issuance', 'recorder'])
             ->orderByDesc('created_at')
             ->get()
-            ->map(fn($t) => [
+            ->map(fn ($t) => [
                 'id' => $t->id,
                 'stage' => $t->stage,
                 'stage_label' => ProductTracking::$stages[$t->stage] ?? $t->stage,
@@ -1044,11 +1076,11 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
     public function getProductTrackingSummary(): array
     {
         $products = Product::where('company_id', $this->cid())
-            ->whereHas('tracking', fn($q) => $q->where('cde_project_id', $this->pid()))
-            ->with(['tracking' => fn($q) => $q->where('cde_project_id', $this->pid())->latest()])
+            ->whereHas('tracking', fn ($q) => $q->where('cde_project_id', $this->pid()))
+            ->with(['tracking' => fn ($q) => $q->where('cde_project_id', $this->pid())->latest()])
             ->get();
 
-        return $products->map(fn($p) => [
+        return $products->map(fn ($p) => [
             'id' => $p->id,
             'name' => $p->name,
             'sku' => $p->sku,
@@ -1066,6 +1098,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
     {
         return $this->record->id;
     }
+
     private function cid(): int
     {
         return $this->record->company_id;
@@ -1076,7 +1109,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
         $cid = $this->cid();
         $totalProducts = Product::where('company_id', $cid)->count();
         $lowStock = Product::where('company_id', $cid)
-            ->whereHas('stockLevels', fn($q) => $q->whereColumn('quantity_on_hand', '<=', 'products.reorder_level'))
+            ->whereHas('stockLevels', fn ($q) => $q->whereColumn('quantity_on_hand', '<=', 'products.reorder_level'))
             ->count();
         $totalStores = Warehouse::where('company_id', $cid)->where('is_active', true)->count();
         $totalAssets = Asset::where('company_id', $cid)->count();
@@ -1086,7 +1119,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
             [
                 'label' => 'Products',
                 'value' => $totalProducts,
-                'sub' => $lowStock . ' low stock',
+                'sub' => $lowStock.' low stock',
                 'sub_type' => $lowStock > 0 ? 'warning' : 'success',
                 'primary' => true,
                 'icon_svg' => '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:1.125rem;height:1.125rem;color:white;"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" /></svg>',
@@ -1094,7 +1127,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
             [
                 'label' => 'Assets',
                 'value' => $totalAssets,
-                'sub' => $assignedAssets . ' assigned',
+                'sub' => $assignedAssets.' assigned',
                 'sub_type' => 'info',
                 'icon_svg' => '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#7c3aed" style="width:1.125rem;height:1.125rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" /><path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" /></svg>',
                 'icon_bg' => '#f5f3ff',
@@ -1138,12 +1171,12 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
 
         // Search
         if ($this->assetSearch) {
-            $s = '%' . $this->assetSearch . '%';
+            $s = '%'.$this->assetSearch.'%';
             $query->where(function ($q) use ($s) {
                 $q->where('display_name', 'like', $s)
                     ->orWhere('asset_tag', 'like', $s)
                     ->orWhere('serial_number', 'like', $s)
-                    ->orWhereHas('product', fn($pq) => $pq->where('name', 'like', $s));
+                    ->orWhereHas('product', fn ($pq) => $pq->where('name', 'like', $s));
             });
         }
 
@@ -1158,11 +1191,12 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
     public function getAssetStats(): array
     {
         $counts = Asset::where('company_id', $this->cid())
-            ->selectRaw("status, COUNT(*) as cnt")
+            ->selectRaw('status, COUNT(*) as cnt')
             ->groupBy('status')
             ->pluck('cnt', 'status')
             ->toArray();
         $counts['all'] = array_sum($counts);
+
         return $counts;
     }
 
@@ -1170,10 +1204,12 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
     {
         $this->assetPage = 1;
     }
+
     public function updatedAssetStatusFilter(): void
     {
         $this->assetPage = 1;
     }
+
     public function gotoAssetPage(int $page): void
     {
         $this->assetPage = $page;
@@ -1200,6 +1236,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
     }
 
     public bool $showQuickWarehouseModal = false;
+
     public array $quickWarehouseForm = ['name' => '', 'code' => '', 'city' => '', 'address' => ''];
 
     public function openQuickWarehouse(): void
@@ -1223,8 +1260,9 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
     public function openEditProductModal(int $id): void
     {
         $p = Product::find($id);
-        if (!$p)
+        if (! $p) {
             return;
+        }
         $this->editingProductId = $id;
         $this->productForm = [
             'name' => $p->name,
@@ -1256,7 +1294,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
             Notification::make()->title('Product updated')->success()->send();
         } else {
             if (empty($data['sku'])) {
-                $data['sku'] = 'PRD-' . str_pad((string) (Product::where('company_id', $this->cid())->count() + 1), 5, '0', STR_PAD_LEFT);
+                $data['sku'] = 'PRD-'.str_pad((string) (Product::where('company_id', $this->cid())->count() + 1), 5, '0', STR_PAD_LEFT);
             }
             Product::create($data);
             Notification::make()->title('Product added')->success()->send();
@@ -1271,14 +1309,13 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
     public function openEditStoreModal(int $id): void
     {
         $s = Warehouse::find($id);
-        if (!$s)
+        if (! $s) {
             return;
+        }
         $this->editingStoreId = $id;
         $this->storeForm = ['name' => $s->name, 'code' => $s->code, 'city' => $s->city, 'address' => $s->address];
         $this->showStoreModal = true;
     }
-
-
 
     public function submitStore(): void
     {
@@ -1316,21 +1353,23 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
 
         // ── Validate requisition is approved ──
         $req = MaterialRequisition::with('items')->find($data['requisition_id']);
-        if (!$req || !in_array($req->status, ['approved', 'partially_issued'])) {
+        if (! $req || ! in_array($req->status, ['approved', 'partially_issued'])) {
             Notification::make()
                 ->title('Invalid Requisition')
                 ->body('Materials can only be issued against requisitions with status "Approved" or "Partially Issued".')
                 ->danger()->send();
+
             return;
         }
 
         // ── Validate quantity does not exceed remaining ──
         $reqItem = $req->items()->where('product_id', $data['product_id'])->first();
-        if (!$reqItem) {
+        if (! $reqItem) {
             Notification::make()
                 ->title('Product Not on Requisition')
                 ->body('The selected product is not part of the chosen requisition.')
                 ->danger()->send();
+
             return;
         }
 
@@ -1341,10 +1380,11 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
                 ->title('Quantity Exceeds Remaining')
                 ->body("Only {$remaining} remaining on this requisition item (approved: {$target}, already issued: {$reqItem->quantity_issued}).")
                 ->danger()->send();
+
             return;
         }
 
-        $number = 'ISS-' . str_pad((string) (MaterialIssuance::where('company_id', $this->cid())->count() + 1), 5, '0', STR_PAD_LEFT);
+        $number = 'ISS-'.str_pad((string) (MaterialIssuance::where('company_id', $this->cid())->count() + 1), 5, '0', STR_PAD_LEFT);
 
         $issuance = MaterialIssuance::create([
             'company_id' => $this->cid(),
@@ -1384,6 +1424,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
                 ->title('Insufficient Stock')
                 ->body("Only {$stock->quantity_available} units available in this warehouse (requested: {$data['quantity']}).")
                 ->danger()->send();
+
             return;
         }
 
@@ -1400,7 +1441,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
             'material_issuance_id' => $issuance->id,
             'quantity' => $data['quantity'],
             'location' => Warehouse::find($data['warehouse_id'])?->name,
-            'notes' => 'Issued via ' . $number . ' against ' . $req->requisition_number,
+            'notes' => 'Issued via '.$number.' against '.$req->requisition_number,
             'recorded_by' => auth()->id(),
         ]);
 
@@ -1454,7 +1495,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
     {
         $this->validate(['assetForm.name' => 'required|string|max:255']);
         $data = $this->assetForm;
-        $tag = 'AST-' . str_pad((string) (Asset::where('company_id', $this->cid())->count() + 1), 5, '0', STR_PAD_LEFT);
+        $tag = 'AST-'.str_pad((string) (Asset::where('company_id', $this->cid())->count() + 1), 5, '0', STR_PAD_LEFT);
 
         Asset::create([
             'company_id' => $this->cid(),
@@ -1490,8 +1531,9 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
     public function submitCheckout(): void
     {
         $asset = Asset::find($this->activeAssetId);
-        if (!$asset)
+        if (! $asset) {
             return;
+        }
 
         $data = $this->checkoutForm;
 
@@ -1532,8 +1574,9 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
     public function checkinAsset(int $id): void
     {
         $asset = Asset::find($id);
-        if (!$asset)
+        if (! $asset) {
             return;
+        }
 
         AssetAssignment::create([
             'asset_id' => $asset->id,
@@ -1559,8 +1602,9 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
     public function openMaintenanceModal(int $id): void
     {
         $asset = Asset::find($id);
-        if (!$asset)
+        if (! $asset) {
             return;
+        }
         $this->activeAssetId = $id;
         $this->maintenanceForm = [
             'type' => 'inspection',
@@ -1583,8 +1627,9 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
     {
         $this->validate(['maintenanceForm.title' => 'required|string|max:255']);
         $asset = Asset::find($this->activeAssetId);
-        if (!$asset)
+        if (! $asset) {
             return;
+        }
 
         $f = $this->maintenanceForm;
 
@@ -1634,7 +1679,9 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
 
     // ── Asset Detail / Timeline ────────────────────────────
     public bool $showAssetDetailModal = false;
+
     public ?array $assetDetail = null;
+
     public array $assetTimeline = [];
 
     public function openAssetDetail(int $id): void
@@ -1646,10 +1693,11 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
             'creator',
             'assignments.assignedTo',
             'assignments.performedBy',
-            'maintenanceLogs.performer'
+            'maintenanceLogs.performer',
         ])->find($id);
-        if (!$asset)
+        if (! $asset) {
             return;
+        }
 
         $this->assetDetail = $asset->toArray();
         $this->assetDetail['_display_name'] = $asset->display_name;
@@ -1692,13 +1740,14 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
             ];
         }
         // Sort by date descending
-        usort($timeline, fn($a, $b) => strtotime($b['date'] ?? '1970-01-01') - strtotime($a['date'] ?? '1970-01-01'));
+        usort($timeline, fn ($a, $b) => strtotime($b['date'] ?? '1970-01-01') - strtotime($a['date'] ?? '1970-01-01'));
         $this->assetTimeline = $timeline;
         $this->showAssetDetailModal = true;
     }
 
     // ── Transfer Asset ──────────────────────────────────────
     public bool $showTransferAssetModal = false;
+
     public array $transferAssetForm = ['warehouse_id' => '', 'location' => '', 'notes' => ''];
 
     public function openTransferAssetModal(int $id): void
@@ -1711,8 +1760,9 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
     public function submitTransferAsset(): void
     {
         $asset = Asset::find($this->activeAssetId);
-        if (!$asset)
+        if (! $asset) {
             return;
+        }
 
         $data = $this->transferAssetForm;
         $wh = $data['warehouse_id'] ? Warehouse::find($data['warehouse_id']) : null;
@@ -1735,11 +1785,12 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
         ]);
 
         $this->showTransferAssetModal = false;
-        Notification::make()->title('Asset transferred to ' . ($wh?->name ?? $data['location']))->success()->send();
+        Notification::make()->title('Asset transferred to '.($wh?->name ?? $data['location']))->success()->send();
     }
 
     // ── Dispose / Retire Asset ──────────────────────────────
     public bool $showDisposeAssetModal = false;
+
     public array $disposeAssetForm = ['action' => 'retire', 'reason' => '', 'disposal_method' => '', 'notes' => ''];
 
     public static array $disposalMethods = [
@@ -1761,8 +1812,9 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
     {
         $this->validate(['disposeAssetForm.reason' => 'required|string|max:500']);
         $asset = Asset::find($this->activeAssetId);
-        if (!$asset)
+        if (! $asset) {
             return;
+        }
 
         $data = $this->disposeAssetForm;
         $action = $data['action']; // 'retire', 'dispose', 'lost'
@@ -1772,7 +1824,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
             'action' => $action === 'dispose' ? 'retire' : $action,
             'condition_before' => $asset->condition,
             'checkout_date' => now()->format('Y-m-d'),
-            'notes' => trim(($data['reason'] ?? '') . ($data['disposal_method'] ? ' | Method: ' . (self::$disposalMethods[$data['disposal_method']] ?? $data['disposal_method']) : '') . ($data['notes'] ? ' | ' . $data['notes'] : '')),
+            'notes' => trim(($data['reason'] ?? '').($data['disposal_method'] ? ' | Method: '.(self::$disposalMethods[$data['disposal_method']] ?? $data['disposal_method']) : '').($data['notes'] ? ' | '.$data['notes'] : '')),
             'performed_by' => auth()->id(),
         ]);
 
@@ -1790,7 +1842,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
 
         $this->showDisposeAssetModal = false;
         $labels = ['retire' => 'retired', 'dispose' => 'disposed', 'lost' => 'marked as lost'];
-        Notification::make()->title('Asset ' . ($labels[$action] ?? 'updated'))->success()->send();
+        Notification::make()->title('Asset '.($labels[$action] ?? 'updated'))->success()->send();
 
         // ── Stakeholder notification
         try {
@@ -1802,13 +1854,15 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
 
     // ── Update Condition ────────────────────────────────────
     public bool $showConditionModal = false;
+
     public array $conditionForm = ['condition' => '', 'meter_reading' => '', 'notes' => ''];
 
     public function openConditionModal(int $id): void
     {
         $asset = Asset::find($id);
-        if (!$asset)
+        if (! $asset) {
             return;
+        }
         $this->activeAssetId = $id;
         $this->conditionForm = [
             'condition' => $asset->condition,
@@ -1821,8 +1875,9 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
     public function submitConditionUpdate(): void
     {
         $asset = Asset::find($this->activeAssetId);
-        if (!$asset)
+        if (! $asset) {
             return;
+        }
 
         $oldCondition = $asset->condition;
         $newCondition = $this->conditionForm['condition'];
@@ -1836,31 +1891,34 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
                 'condition_after' => $newCondition,
                 'meter_reading' => $meterReading,
                 'checkout_date' => now()->format('Y-m-d'),
-                'notes' => 'Condition updated: ' . (Asset::$conditions[$oldCondition] ?? $oldCondition) . ' → ' . (Asset::$conditions[$newCondition] ?? $newCondition)
-                    . ($meterReading ? ' | Meter: ' . $meterReading : '')
-                    . ($this->conditionForm['notes'] ? '. ' . $this->conditionForm['notes'] : ''),
+                'notes' => 'Condition updated: '.(Asset::$conditions[$oldCondition] ?? $oldCondition).' → '.(Asset::$conditions[$newCondition] ?? $newCondition)
+                    .($meterReading ? ' | Meter: '.$meterReading : '')
+                    .($this->conditionForm['notes'] ? '. '.$this->conditionForm['notes'] : ''),
                 'performed_by' => auth()->id(),
             ]);
 
             $updates = ['condition' => $newCondition];
-            if ($meterReading)
+            if ($meterReading) {
                 $updates['meter_reading'] = $meterReading;
+            }
             $asset->update($updates);
         }
 
         $this->showConditionModal = false;
-        Notification::make()->title('Condition updated to ' . (Asset::$conditions[$newCondition] ?? $newCondition))->success()->send();
+        Notification::make()->title('Condition updated to '.(Asset::$conditions[$newCondition] ?? $newCondition))->success()->send();
     }
 
     // ── Edit Asset ──────────────────────────────────────────
     public bool $showEditAssetModal = false;
+
     public array $editAssetForm = [];
 
     public function openEditAssetModal(int $id): void
     {
         $asset = Asset::find($id);
-        if (!$asset)
+        if (! $asset) {
             return;
+        }
         $this->activeAssetId = $id;
         $this->editAssetForm = [
             'name' => $asset->name ?? '',
@@ -1880,16 +1938,18 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
     public function submitEditAsset(): void
     {
         $asset = Asset::find($this->activeAssetId);
-        if (!$asset)
+        if (! $asset) {
             return;
+        }
 
-        $asset->update(array_filter($this->editAssetForm, fn($v) => $v !== '' && $v !== null));
+        $asset->update(array_filter($this->editAssetForm, fn ($v) => $v !== '' && $v !== null));
         $this->showEditAssetModal = false;
         Notification::make()->title('Asset updated')->success()->send();
     }
 
     // ── Replace Asset ────────────────────────────────────────
     public bool $showReplaceAssetModal = false;
+
     public array $replaceAssetForm = [
         'reason' => '',
         'new_asset_name' => '',
@@ -1904,12 +1964,13 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
     public function openReplaceAssetModal(int $id): void
     {
         $asset = Asset::find($id);
-        if (!$asset)
+        if (! $asset) {
             return;
+        }
         $this->activeAssetId = $id;
         $this->replaceAssetForm = [
             'reason' => '',
-            'new_asset_name' => $asset->display_name . ' (Replacement)',
+            'new_asset_name' => $asset->display_name.' (Replacement)',
             'new_serial_number' => '',
             'new_purchase_cost' => 0,
             'new_purchase_date' => now()->format('Y-m-d'),
@@ -1928,15 +1989,16 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
         ]);
 
         $oldAsset = Asset::find($this->activeAssetId);
-        if (!$oldAsset)
+        if (! $oldAsset) {
             return;
+        }
 
         $f = $this->replaceAssetForm;
         $projectId = $this->pid();
 
         // Generate tag for new asset
         $nextNum = Asset::where('cde_project_id', $projectId)->count() + 1;
-        $newTag = 'AST-' . str_pad((string) $nextNum, 5, '0', STR_PAD_LEFT);
+        $newTag = 'AST-'.str_pad((string) $nextNum, 5, '0', STR_PAD_LEFT);
 
         // Create the replacement asset
         $newAsset = Asset::create([
@@ -1974,13 +2036,13 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
             'action' => 'retire',
             'condition_before' => $oldAsset->condition,
             'checkout_date' => now()->format('Y-m-d'),
-            'notes' => 'Replaced by ' . $newTag . '. Reason: ' . $f['reason'] . ($f['notes'] ? ' | ' . $f['notes'] : ''),
+            'notes' => 'Replaced by '.$newTag.'. Reason: '.$f['reason'].($f['notes'] ? ' | '.$f['notes'] : ''),
             'performed_by' => auth()->id(),
         ]);
 
         $this->showReplaceAssetModal = false;
         Notification::make()
-            ->title('Asset replaced — new asset ' . $newTag . ' created')
+            ->title('Asset replaced — new asset '.$newTag.' created')
             ->success()
             ->send();
     }
@@ -2038,7 +2100,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
         $req = MaterialRequisition::create([
             'company_id' => $this->cid(),
             'cde_project_id' => $this->pid(),
-            'requisition_number' => 'REQ-' . str_pad((string) $next, 5, '0', STR_PAD_LEFT),
+            'requisition_number' => 'REQ-'.str_pad((string) $next, 5, '0', STR_PAD_LEFT),
             'requester_id' => auth()->id(),
             'warehouse_id' => $this->reqHeader['warehouse_id'] ?: null,
             'status' => 'pending',
@@ -2093,7 +2155,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
     public function promptIssueRequisition(int $id): void
     {
         $req = MaterialRequisition::with('items')->find($id);
-        if (!$req || !in_array($req->status, ['approved', 'partially_issued'])) {
+        if (! $req || ! in_array($req->status, ['approved', 'partially_issued'])) {
             return;
         }
 
@@ -2126,6 +2188,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
         if ($this->activeInventoryTab === 'products') {
             return $this->productsTable($table);
         }
+
         return $this->poTable($table);
     }
 
@@ -2142,12 +2205,14 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
                 Tables\Columns\TextColumn::make('unit_of_measure')->label('Unit')->toggleable(),
                 Tables\Columns\TextColumn::make('total_stock')->label('In Stock')->sortable()
                     ->badge()
-                    ->color(fn($record) => $record->total_stock <= 0 ? 'danger' : ($record->total_stock <= $record->reorder_level ? 'warning' : 'success'))
+                    ->color(fn ($record) => $record->total_stock <= 0 ? 'danger' : ($record->total_stock <= $record->reorder_level ? 'warning' : 'success'))
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('cost_price')->label('Cost')->formatStateUsing(CurrencyHelper::formatter(0))->sortable()->toggleable(),
                 Tables\Columns\TextColumn::make('selling_price')->label('Sell')->formatStateUsing(CurrencyHelper::formatter(0))->sortable()->toggleable(),
                 Tables\Columns\TextColumn::make('condition')
-                    ->badge()->color(fn(string $state) => match ($state) { 'new' => 'success', 'good' => 'primary', 'fair' => 'warning', 'poor' => 'danger', 'damaged' => 'danger', default => 'gray'})
+                    ->badge()->color(fn (string $state) => match ($state) {
+                        'new' => 'success', 'good' => 'primary', 'fair' => 'warning', 'poor' => 'danger', 'damaged' => 'danger', default => 'gray'
+                    })
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('location')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
             ])
@@ -2155,19 +2220,19 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
             ->filters([
                 Tables\Filters\SelectFilter::make('condition')->options(Product::$conditions),
                 Tables\Filters\Filter::make('low_stock')->label('Low Stock')
-                    ->query(fn(\Illuminate\Database\Eloquent\Builder $query) => $query->whereHas('stockLevels', fn($q) => $q->whereColumn('quantity_on_hand', '<=', 'products.reorder_level')))->toggle(),
+                    ->query(fn (\Illuminate\Database\Eloquent\Builder $query) => $query->whereHas('stockLevels', fn ($q) => $q->whereColumn('quantity_on_hand', '<=', 'products.reorder_level')))->toggle(),
             ])
             ->recordActions([
                 \Filament\Actions\ActionGroup::make([
                     \Filament\Actions\Action::make('edit')
                         ->icon('heroicon-o-pencil')->color('primary')
-                        ->action(fn(Product $record) => $this->openEditProductModal($record->id)),
+                        ->action(fn (Product $record) => $this->openEditProductModal($record->id)),
                     \Filament\Actions\Action::make('qrCode')
                         ->label('QR Code')->icon('heroicon-o-qr-code')->color('info')
-                        ->url(fn(Product $record) => $record->qr_code_url, shouldOpenInNewTab: true),
+                        ->url(fn (Product $record) => $record->qr_code_url, shouldOpenInNewTab: true),
                     \Filament\Actions\Action::make('delete')
                         ->icon('heroicon-o-trash')->color('danger')->requiresConfirmation()
-                        ->action(fn(Product $record) => $record->delete()),
+                        ->action(fn (Product $record) => $record->delete()),
                 ]),
             ])
             ->emptyStateHeading('No Products')
@@ -2185,37 +2250,39 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
                     ->icon('heroicon-o-shopping-cart')->copyable(),
                 Tables\Columns\TextColumn::make('supplier.name')->label('Supplier')->searchable()->sortable()->placeholder('—')->toggleable(),
                 Tables\Columns\TextColumn::make('status')->badge()->toggleable()
-                    ->color(fn(string $state) => match ($state) { 'received' => 'success', 'ordered' => 'info', 'approved' => 'primary', 'partially_received' => 'warning', 'submitted' => 'info', 'rejected' => 'danger', 'cancelled' => 'danger', default => 'gray'})->sortable(),
+                    ->color(fn (string $state) => match ($state) {
+                        'received' => 'success', 'ordered' => 'info', 'approved' => 'primary', 'partially_received' => 'warning', 'submitted' => 'info', 'rejected' => 'danger', 'cancelled' => 'danger', default => 'gray'
+                    })->sortable(),
                 Tables\Columns\TextColumn::make('order_date')->date()->sortable()->toggleable(),
                 Tables\Columns\TextColumn::make('expected_date')->label('Expected')->date()->sortable()->toggleable()
-                    ->color(fn($record) => $record->expected_date?->isPast() && !in_array($record->status, ['received', 'cancelled']) ? 'danger' : null),
+                    ->color(fn ($record) => $record->expected_date?->isPast() && ! in_array($record->status, ['received', 'cancelled']) ? 'danger' : null),
                 Tables\Columns\TextColumn::make('items_count')->label('Items')->counts('items')->sortable()->toggleable(),
                 Tables\Columns\TextColumn::make('total_amount')->label('Total')->formatStateUsing(CurrencyHelper::formatter(0))->sortable()->toggleable(),
                 Tables\Columns\TextColumn::make('approver.name')->label('Approved By')->placeholder('—')->toggleable()
-                    ->description(fn($record) => $record->approved_at?->format('M d, Y')),
+                    ->description(fn ($record) => $record->approved_at?->format('M d, Y')),
                 Tables\Columns\TextColumn::make('creator.name')->label('Created By')->toggleable(isToggledHiddenByDefault: true),
             ])
             ->defaultSort('created_at', 'desc')
             ->filters([
                 Tables\Filters\SelectFilter::make('status')->options(PurchaseOrder::$statuses)->multiple(),
                 Tables\Filters\SelectFilter::make('supplier_id')->label('Supplier')
-                    ->options(fn() => Supplier::where('company_id', $this->cid())->pluck('name', 'id')),
+                    ->options(fn () => Supplier::where('company_id', $this->cid())->pluck('name', 'id')),
             ])
             ->recordActions([
                 \Filament\Actions\ActionGroup::make([
                     // ── Edit (only draft/rejected) ──
                     \Filament\Actions\Action::make('editPO')
                         ->label('Edit PO')->icon('heroicon-o-pencil-square')->color('primary')
-                        ->visible(fn(PurchaseOrder $record) => $record->canBeSubmitted())
-                        ->action(fn(PurchaseOrder $record) => $this->editPO($record->id)),
+                        ->visible(fn (PurchaseOrder $record) => $record->canBeSubmitted())
+                        ->action(fn (PurchaseOrder $record) => $this->editPO($record->id)),
 
                     // ── Submit for Approval ──
                     \Filament\Actions\Action::make('submitForApproval')
                         ->label('Submit for Approval')->icon('heroicon-o-paper-airplane')->color('info')
-                        ->visible(fn(PurchaseOrder $record) => $record->canBeSubmitted())
+                        ->visible(fn (PurchaseOrder $record) => $record->canBeSubmitted())
                         ->requiresConfirmation()
                         ->modalHeading('Submit PO for Approval')
-                        ->modalDescription(fn(PurchaseOrder $record) => "Submit {$record->po_number} for approval? It will be locked for editing until approved or rejected.")
+                        ->modalDescription(fn (PurchaseOrder $record) => "Submit {$record->po_number} for approval? It will be locked for editing until approved or rejected.")
                         ->action(function (PurchaseOrder $record): void {
                             $record->update(['status' => 'submitted', 'submitted_at' => now(), 'rejection_reason' => null]);
                             Notification::make()->title("PO {$record->po_number} submitted for approval")->success()->send();
@@ -2230,10 +2297,10 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
                     // ── Approve ──
                     \Filament\Actions\Action::make('approvePO')
                         ->label('Approve')->icon('heroicon-o-check-circle')->color('success')
-                        ->visible(fn(PurchaseOrder $record) => $record->canBeApproved())
+                        ->visible(fn (PurchaseOrder $record) => $record->canBeApproved())
                         ->requiresConfirmation()
                         ->modalHeading('Approve Purchase Order')
-                        ->modalDescription(fn(PurchaseOrder $record) => "Approve {$record->po_number} ({$record->supplier?->name}) for " . number_format((float) $record->total_amount, 2) . "?")
+                        ->modalDescription(fn (PurchaseOrder $record) => "Approve {$record->po_number} ({$record->supplier?->name}) for ".number_format((float) $record->total_amount, 2).'?')
                         ->action(function (PurchaseOrder $record): void {
                             $record->update([
                                 'status' => 'approved',
@@ -2252,7 +2319,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
                     // ── Reject ──
                     \Filament\Actions\Action::make('rejectPO')
                         ->label('Reject')->icon('heroicon-o-x-circle')->color('danger')
-                        ->visible(fn(PurchaseOrder $record) => $record->canBeRejected())
+                        ->visible(fn (PurchaseOrder $record) => $record->canBeRejected())
                         ->schema([
                             Forms\Components\Textarea::make('rejection_reason')
                                 ->label('Reason for Rejection')
@@ -2279,13 +2346,13 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
                     // ── Receive GRN ──
                     \Filament\Actions\Action::make('receiveGRN')
                         ->label('Receive (GRN)')->icon('heroicon-o-inbox-arrow-down')->color('success')
-                        ->visible(fn(PurchaseOrder $record) => in_array($record->status, ['approved', 'ordered', 'partially_received']))
-                        ->action(fn(PurchaseOrder $record) => $this->initNewGRN($record->id)),
+                        ->visible(fn (PurchaseOrder $record) => in_array($record->status, ['approved', 'ordered', 'partially_received']))
+                        ->action(fn (PurchaseOrder $record) => $this->initNewGRN($record->id)),
 
                     // ── Mark as Ordered ──
                     \Filament\Actions\Action::make('markOrdered')
                         ->label('Mark Ordered')->icon('heroicon-o-truck')->color('info')
-                        ->visible(fn(PurchaseOrder $record) => $record->status === 'approved')
+                        ->visible(fn (PurchaseOrder $record) => $record->status === 'approved')
                         ->requiresConfirmation()
                         ->action(function (PurchaseOrder $record): void {
                             $record->update(['status' => 'ordered', 'order_date' => $record->order_date ?? now()]);
@@ -2301,7 +2368,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
                     // ── Cancel ──
                     \Filament\Actions\Action::make('cancelPO')
                         ->label('Cancel')->icon('heroicon-o-x-mark')->color('danger')
-                        ->visible(fn(PurchaseOrder $record) => !in_array($record->status, ['received', 'cancelled']))
+                        ->visible(fn (PurchaseOrder $record) => ! in_array($record->status, ['received', 'cancelled']))
                         ->requiresConfirmation()
                         ->modalHeading('Cancel Purchase Order')
                         ->action(function (PurchaseOrder $record): void {
@@ -2312,12 +2379,12 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
                     // ── Delete (draft only) ──
                     \Filament\Actions\Action::make('delete')
                         ->icon('heroicon-o-trash')->color('danger')->requiresConfirmation()
-                        ->visible(fn(PurchaseOrder $record) => $record->status === 'draft')
-                        ->action(fn(PurchaseOrder $record) => $record->delete()),
+                        ->visible(fn (PurchaseOrder $record) => $record->status === 'draft')
+                        ->action(fn (PurchaseOrder $record) => $record->delete()),
                 ]),
             ])
             ->toolbarActions([
-                $this->exportCsvAction('purchase_orders', fn() => PurchaseOrder::query()->where('cde_project_id', $this->pid())->with(['supplier', 'creator']), [
+                $this->exportCsvAction('purchase_orders', fn () => PurchaseOrder::query()->where('cde_project_id', $this->pid())->with(['supplier', 'creator']), [
                     'po_number' => 'PO #',
                     'supplier.name' => 'Supplier',
                     'status' => 'Status',
@@ -2384,23 +2451,23 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
     /** CSV export – delegates to ReportingPage */
     public function exportReport(string $reportType): \Symfony\Component\HttpFoundation\StreamedResponse
     {
-        $svc      = $this->reportService();
-        $cid      = $this->cid();
-        $pid      = $this->pid();
-        $from     = now()->startOfYear();
-        $to       = now();
-        $filename = ($this->record->name ?? 'project') . '_' . $reportType . '_' . now()->format('Y-m-d') . '.csv';
+        $svc = $this->reportService();
+        $cid = $this->cid();
+        $pid = $this->pid();
+        $from = now()->startOfYear();
+        $to = now();
+        $filename = ($this->record->name ?? 'project').'_'.$reportType.'_'.now()->format('Y-m-d').'.csv';
 
         return response()->streamDownload(function () use ($reportType, $svc, $cid, $pid, $from, $to) {
             $handle = fopen('php://output', 'w');
 
             match ($reportType) {
                 'stock_valuation' => $this->exportStockValuationCsv($handle, $svc->stockValuation($cid)),
-                'slow_moving'     => $this->exportSlowMovingCsv($handle, $svc->slowMoving($cid)),
-                'expiry'          => $this->exportExpiryCsv($handle, $svc->expiryTracking($cid)),
+                'slow_moving' => $this->exportSlowMovingCsv($handle, $svc->slowMoving($cid)),
+                'expiry' => $this->exportExpiryCsv($handle, $svc->expiryTracking($cid)),
                 'inventory_audit' => $this->exportInventoryAuditCsv($handle, $svc->auditTrail($cid, $from, $to, 5000)),
-                'procurement'     => $this->exportProcurementCsv($handle, $svc->procurement($cid, $pid, $from, $to)),
-                default           => fputcsv($handle, ['Unknown report type']),
+                'procurement' => $this->exportProcurementCsv($handle, $svc->procurement($cid, $pid, $from, $to)),
+                default => fputcsv($handle, ['Unknown report type']),
             };
 
             fclose($handle);
@@ -2409,7 +2476,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
 
     private function exportStockValuationCsv($handle, array $rep): void
     {
-        fputcsv($handle, ['Stock Valuation Report', 'Generated: ' . now()->format('Y-m-d H:i'), 'UGX']);
+        fputcsv($handle, ['Stock Valuation Report', 'Generated: '.now()->format('Y-m-d H:i'), 'UGX']);
         fputcsv($handle, []);
         fputcsv($handle, ['Product', 'SKU', 'Category', 'Unit', 'Unit Cost (UGX)', 'Total Units', 'Total Value (UGX)', 'Min Level', 'Max Level', 'Status']);
         foreach ($rep['by_product'] as $item) {
@@ -2417,24 +2484,24 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
             fputcsv($handle, [$item['product_name'], $item['sku'], $item['category'], $item['unit'], number_format($item['unit_cost'], 0), $item['total_units'], number_format($item['total_value'], 0), $item['reorder_level'], $item['max_level'], $status]);
         }
         fputcsv($handle, []);
-        fputcsv($handle, ['TOTAL', '', '', '', '', number_format($rep['summary']['total_units'], 0), 'UGX ' . number_format($rep['summary']['total_value'], 0)]);
+        fputcsv($handle, ['TOTAL', '', '', '', '', number_format($rep['summary']['total_units'], 0), 'UGX '.number_format($rep['summary']['total_value'], 0)]);
     }
 
     private function exportSlowMovingCsv($handle, array $rep): void
     {
-        fputcsv($handle, ['Slow-Moving Items Report', 'Threshold: ' . $rep['days_threshold'] . ' days', 'Generated: ' . now()->format('Y-m-d')]);
+        fputcsv($handle, ['Slow-Moving Items Report', 'Threshold: '.$rep['days_threshold'].' days', 'Generated: '.now()->format('Y-m-d')]);
         fputcsv($handle, []);
         fputcsv($handle, ['Product', 'SKU', 'Stock', 'Unit Cost (UGX)', 'Locked Value (UGX)', 'Last Movement', 'Days Static']);
         foreach ($rep['items'] as $item) {
             fputcsv($handle, [$item['name'], $item['sku'], $item['stock'], number_format($item['cost_price'], 0), number_format($item['stock_value'], 0), $item['last_movement'], $item['days_static'] ?? 'N/A']);
         }
         fputcsv($handle, []);
-        fputcsv($handle, ['TOTAL LOCKED VALUE', 'UGX ' . number_format($rep['locked_value'], 0)]);
+        fputcsv($handle, ['TOTAL LOCKED VALUE', 'UGX '.number_format($rep['locked_value'], 0)]);
     }
 
     private function exportExpiryCsv($handle, array $rep): void
     {
-        fputcsv($handle, ['Expiry Tracking Report', 'Generated: ' . now()->format('Y-m-d')]);
+        fputcsv($handle, ['Expiry Tracking Report', 'Generated: '.now()->format('Y-m-d')]);
         fputcsv($handle, []);
         foreach (['expired' => 'EXPIRED', 'expiring_soon' => 'EXPIRING SOON (30 days)', 'safe' => 'SAFE'] as $key => $label) {
             fputcsv($handle, [$label]);
@@ -2448,7 +2515,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
 
     private function exportInventoryAuditCsv($handle, array $rep): void
     {
-        fputcsv($handle, ['Inventory Audit Trail', 'URA COMPLIANCE EXPORT', 'Generated: ' . now()->format('Y-m-d H:i')]);
+        fputcsv($handle, ['Inventory Audit Trail', 'URA COMPLIANCE EXPORT', 'Generated: '.now()->format('Y-m-d H:i')]);
         fputcsv($handle, []);
         fputcsv($handle, ['Date/Time', 'Event Type', 'Reference', 'Product', 'Location/Warehouse', 'Qty Before', 'Qty Change', 'Qty After', 'Unit Cost (UGX)', 'Total Value (UGX)', 'Description', 'Performed By', 'IP Address']);
         foreach ($rep['events'] as $e) {
@@ -2458,7 +2525,7 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
 
     private function exportProcurementCsv($handle, array $rep): void
     {
-        fputcsv($handle, ['Procurement Report', 'Generated: ' . now()->format('Y-m-d')]);
+        fputcsv($handle, ['Procurement Report', 'Generated: '.now()->format('Y-m-d')]);
         fputcsv($handle, []);
         fputcsv($handle, ['PO #', 'Supplier', 'Status', 'Order Date', 'Expected Delivery', 'Total (UGX)', 'Items', 'Created By', 'Quarter']);
         foreach ($rep['pos'] as $po) {
@@ -2466,5 +2533,3 @@ class InventoryPage extends BaseModulePage implements HasTable, HasForms
         }
     }
 }
-
-

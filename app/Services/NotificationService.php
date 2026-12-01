@@ -2,14 +2,13 @@
 
 namespace App\Services;
 
-use Exception;
 use App\Mail\ProjectAssignmentNotification;
 use App\Models\Notification;
 use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\TicketComment;
 use App\Models\User;
-use App\Services\EmailService;
+use Exception;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -92,6 +91,7 @@ class NotificationService
 
         if ($notification) {
             $notification->markAsRead();
+
             return true;
         }
 
@@ -122,7 +122,7 @@ class NotificationService
                 ],
             ]);
         } catch (Exception $e) {
-            Log::error('Failed to create in-app notification: ' . $e->getMessage(), [
+            Log::error('Failed to create in-app notification: '.$e->getMessage(), [
                 'project_id' => $project->id,
                 'user_id' => $assignedUser->id,
             ]);
@@ -136,17 +136,17 @@ class NotificationService
                 'project_code' => $project->code ?? '',
                 'project_status' => $project->status ?? 'active',
                 'assigned_by' => $assignedBy->name,
-                'project_url' => config('app.url') . '/app',
+                'project_url' => config('app.url').'/app',
                 'role_in_project' => 'Team Member',
             ]);
 
             // Fall back to hardcoded Mailable if no template found
-            if (!$sent) {
+            if (! $sent) {
                 $mail = new ProjectAssignmentNotification($project, $assignedUser, $assignedBy);
                 Mail::to($assignedUser->email)->send($mail);
             }
         } catch (Exception $e) {
-            Log::error('Failed to send project assignment email: ' . $e->getMessage(), [
+            Log::error('Failed to send project assignment email: '.$e->getMessage(), [
                 'project_id' => $project->id,
                 'user_id' => $assignedUser->id,
                 'assigned_by_id' => $assignedBy->id,

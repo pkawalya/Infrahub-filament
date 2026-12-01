@@ -22,11 +22,17 @@ class ProjectSuggestionResource extends Resource
     use ExportsTableCsv;
 
     protected static ?string $model = ProjectSuggestion::class;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-light-bulb';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Company';
+
     protected static ?int $navigationSort = 6;
+
     protected static ?string $navigationLabel = 'Suggestion Box';
+
     protected static ?string $modelLabel = 'Suggestion';
+
     protected static ?string $pluralModelLabel = 'Suggestions';
 
     public static function getEloquentQuery(): Builder
@@ -43,7 +49,7 @@ class ProjectSuggestionResource extends Resource
             Section::make('Suggestion Details')->schema([
                 Forms\Components\Select::make('cde_project_id')
                     ->label('Project Context')
-                    ->relationship('project', 'name', fn($q) => $q->where('company_id', auth()->user()?->company_id))
+                    ->relationship('project', 'name', fn ($q) => $q->where('company_id', auth()->user()?->company_id))
                     ->placeholder('🏢 General Company Suggestion')
                     ->searchable()
                     ->preload()
@@ -84,7 +90,7 @@ class ProjectSuggestionResource extends Resource
                     ->columnSpanFull(),
 
                 Forms\Components\Select::make('responded_by')
-                    ->relationship('responder', 'name', fn($q) => $q->where('company_id', auth()->user()?->company_id))
+                    ->relationship('responder', 'name', fn ($q) => $q->where('company_id', auth()->user()?->company_id))
                     ->searchable()
                     ->preload()
                     ->nullable(),
@@ -93,7 +99,7 @@ class ProjectSuggestionResource extends Resource
             ])->columns(2),
 
             Forms\Components\Hidden::make('company_id')
-                ->default(fn() => auth()->user()?->company_id),
+                ->default(fn () => auth()->user()?->company_id),
         ]);
     }
 
@@ -103,35 +109,35 @@ class ProjectSuggestionResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('priority')
                     ->label('')
-                    ->formatStateUsing(fn($state) => match ($state) {
+                    ->formatStateUsing(fn ($state) => match ($state) {
                         'urgent' => '🔴',
                         'high' => '🟠',
                         'normal' => '🟢',
                         'low' => '⚪',
                         default => '🟢',
                     })
-                    ->tooltip(fn($record) => ucfirst($record->priority ?? 'normal') . ' priority')
+                    ->tooltip(fn ($record) => ucfirst($record->priority ?? 'normal').' priority')
                     ->alignCenter()
                     ->grow(false),
 
                 Tables\Columns\TextColumn::make('project_display')
                     ->label('Scope')
                     ->badge()
-                    ->color(fn($record) => $record->cde_project_id ? 'info' : 'warning')
+                    ->color(fn ($record) => $record->cde_project_id ? 'info' : 'warning')
                     ->searchable(query: function (Builder $query, string $search) {
-                        $query->whereHas('project', fn($q) => $q->where('name', 'like', "%{$search}%"));
+                        $query->whereHas('project', fn ($q) => $q->where('name', 'like', "%{$search}%"));
                     }),
 
                 Tables\Columns\TextColumn::make('author_display')
                     ->label('Submitted By')
-                    ->getStateUsing(fn($record) => $record->author_display)
-                    ->icon(fn($record) => $record->is_anonymous ? 'heroicon-o-eye-slash' : 'heroicon-o-user')
-                    ->color(fn($record) => $record->is_anonymous ? 'gray' : 'primary')
+                    ->getStateUsing(fn ($record) => $record->author_display)
+                    ->icon(fn ($record) => $record->is_anonymous ? 'heroicon-o-eye-slash' : 'heroicon-o-user')
+                    ->color(fn ($record) => $record->is_anonymous ? 'gray' : 'primary')
                     ->weight('bold'),
 
                 Tables\Columns\TextColumn::make('category')
                     ->badge()
-                    ->color(fn(string $state) => match ($state) {
+                    ->color(fn (string $state) => match ($state) {
                         'safety' => 'danger',
                         'process' => 'info',
                         'equipment' => 'warning',
@@ -139,24 +145,24 @@ class ProjectSuggestionResource extends Resource
                         'work_conditions' => 'success',
                         default => 'gray',
                     })
-                    ->formatStateUsing(fn($state) => ProjectSuggestion::$categories[$state] ?? $state),
+                    ->formatStateUsing(fn ($state) => ProjectSuggestion::$categories[$state] ?? $state),
 
                 Tables\Columns\TextColumn::make('content')
                     ->label('Suggestion')
                     ->limit(75)
                     ->wrap()
-                    ->tooltip(fn($record) => $record->content),
+                    ->tooltip(fn ($record) => $record->content),
 
                 Tables\Columns\TextColumn::make('upvotes')
                     ->label('👍')
                     ->badge()
-                    ->color(fn(int $state) => $state > 5 ? 'success' : ($state > 0 ? 'primary' : 'gray'))
+                    ->color(fn (int $state) => $state > 5 ? 'success' : ($state > 0 ? 'primary' : 'gray'))
                     ->sortable()
                     ->alignCenter(),
 
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
-                    ->color(fn(string $state) => match ($state) {
+                    ->color(fn (string $state) => match ($state) {
                         'new' => 'info',
                         'reviewed' => 'warning',
                         'in_progress' => 'primary',
@@ -164,7 +170,7 @@ class ProjectSuggestionResource extends Resource
                         'dismissed' => 'gray',
                         default => 'gray',
                     })
-                    ->formatStateUsing(fn($state) => ProjectSuggestion::$statuses[$state] ?? $state),
+                    ->formatStateUsing(fn ($state) => ProjectSuggestion::$statuses[$state] ?? $state),
 
                 Tables\Columns\TextColumn::make('created_at')
                     ->label('Date')
@@ -175,7 +181,7 @@ class ProjectSuggestionResource extends Resource
             ->filters([
                 Tables\Filters\SelectFilter::make('cde_project_id')
                     ->label('Project')
-                    ->options(fn() => CdeProject::where('company_id', auth()->user()?->company_id)->pluck('name', 'id'))
+                    ->options(fn () => CdeProject::where('company_id', auth()->user()?->company_id)->pluck('name', 'id'))
                     ->placeholder('All Suggestions (Company & Projects)'),
 
                 Tables\Filters\SelectFilter::make('status')
@@ -189,7 +195,7 @@ class ProjectSuggestionResource extends Resource
             ])
             ->actions([
                 Actions\Action::make('upvote')
-                    ->label(fn($record) => '👍 ' . $record->upvotes)
+                    ->label(fn ($record) => '👍 '.$record->upvotes)
                     ->color('gray')
                     ->size('sm')
                     ->action(function ($record) {
@@ -206,7 +212,7 @@ class ProjectSuggestionResource extends Resource
                             ->label('Update Status')
                             ->options(ProjectSuggestion::$statuses)
                             ->required()
-                            ->default(fn($record) => $record->status)
+                            ->default(fn ($record) => $record->status)
                             ->native(false),
 
                         Forms\Components\Textarea::make('admin_response')
@@ -214,7 +220,7 @@ class ProjectSuggestionResource extends Resource
                             ->placeholder('Type response to this suggestion...')
                             ->rows(3)
                             ->required()
-                            ->default(fn($record) => $record->admin_response),
+                            ->default(fn ($record) => $record->admin_response),
                     ])
                     ->action(function ($record, array $data) {
                         $record->update([
@@ -247,6 +253,7 @@ class ProjectSuggestionResource extends Resource
     public static function getNavigationBadge(): ?string
     {
         $newCount = (int) static::getEloquentQuery()->where('status', 'new')->count();
+
         return $newCount > 0 ? (string) $newCount : null;
     }
 }

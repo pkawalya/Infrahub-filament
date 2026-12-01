@@ -14,7 +14,7 @@ trait LogsActivity
     public static function bootLogsActivity(): void
     {
         static::created(function ($model) {
-            CdeActivityLog::record($model, 'created', class_basename($model) . ' created');
+            CdeActivityLog::record($model, 'created', class_basename($model).' created');
         });
 
         static::updated(function ($model) {
@@ -25,7 +25,7 @@ trait LogsActivity
                 return;
             }
 
-            $description = class_basename($model) . ' updated: ' . implode(', ', array_keys($changes));
+            $description = class_basename($model).' updated: '.implode(', ', array_keys($changes));
 
             CdeActivityLog::record(
                 $model,
@@ -41,7 +41,7 @@ trait LogsActivity
         });
 
         static::deleted(function ($model) {
-            CdeActivityLog::record($model, 'deleted', class_basename($model) . ' deleted');
+            CdeActivityLog::record($model, 'deleted', class_basename($model).' deleted');
         });
     }
 }

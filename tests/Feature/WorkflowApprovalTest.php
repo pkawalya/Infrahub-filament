@@ -2,11 +2,9 @@
 
 use App\Models\Company;
 use App\Models\Rfi;
-use App\Models\SafetyIncident;
 use App\Models\User;
-use App\Models\WorkflowTemplate;
 use App\Models\WorkflowStep;
-use App\Models\WorkflowInstance;
+use App\Models\WorkflowTemplate;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Artisan;
 
@@ -140,7 +138,7 @@ test('advances workflow step when approved and closes RFI on final step', functi
         'performed_by' => $this->admin->id,
         'action' => 'approved',
     ]);
-    
+
     // Complete workflow since no next step exists
     $instance->update(['status' => 'approved']);
     $rfi->update(['status' => 'closed']);

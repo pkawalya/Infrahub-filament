@@ -2,8 +2,8 @@
 
 namespace App\Filament\Admin\Widgets;
 
-use App\Models\Company;
 use App\Models\CdeProject;
+use App\Models\Company;
 use App\Models\Module;
 use App\Models\Subscription;
 use App\Models\User;
@@ -13,6 +13,7 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 class PlatformOverview extends BaseWidget
 {
     protected static ?int $sort = 1;
+
     protected int|string|array $columnSpan = 'full';
 
     protected function getStats(): array
@@ -49,25 +50,25 @@ class PlatformOverview extends BaseWidget
 
         return [
             Stat::make('Total Companies', $totalCompanies)
-                ->description($activeCompanies . ' active, ' . ($totalCompanies - $activeCompanies) . ' pending')
+                ->description($activeCompanies.' active, '.($totalCompanies - $activeCompanies).' pending')
                 ->descriptionIcon('heroicon-m-building-office')
                 ->color('primary')
                 ->chart($companyTrend->toArray()),
 
             Stat::make('Total Users', $totalUsers)
-                ->description('Across ' . $activeCompanies . ' companies')
+                ->description('Across '.$activeCompanies.' companies')
                 ->descriptionIcon('heroicon-m-users')
                 ->color('success')
                 ->chart($userTrend->toArray()),
 
-            Stat::make('Monthly Revenue', '$' . number_format($mrr, 2))
+            Stat::make('Monthly Revenue', '$'.number_format($mrr, 2))
                 ->description('MRR from active subscriptions')
                 ->descriptionIcon('heroicon-m-banknotes')
                 ->color('warning')
                 ->chart([100, 250, 400, 500, 650, (int) $mrr]),
 
             Stat::make('Total Projects', $totalProjects)
-                ->description(CdeProject::where('status', 'active')->count() . ' active projects')
+                ->description(CdeProject::where('status', 'active')->count().' active projects')
                 ->descriptionIcon('heroicon-m-folder-open')
                 ->color('info')
                 ->chart([2, 4, 5, 6, 8, $totalProjects]),
@@ -77,8 +78,8 @@ class PlatformOverview extends BaseWidget
                 ->descriptionIcon('heroicon-m-clock')
                 ->color($trialCompanies > 0 ? 'danger' : 'gray'),
 
-            Stat::make('Active Modules', $activeModules . ' / ' . Module::count())
-                ->description($activePlans . ' subscription plans')
+            Stat::make('Active Modules', $activeModules.' / '.Module::count())
+                ->description($activePlans.' subscription plans')
                 ->descriptionIcon('heroicon-m-squares-2x2')
                 ->color('success'),
         ];

@@ -4,12 +4,13 @@ namespace App\Filament\App\Widgets;
 
 use App\Models\Task;
 use Filament\Widgets\ChartWidget;
-use Illuminate\Support\Carbon;
 
 class TasksTrendChart extends ChartWidget
 {
     protected ?string $heading = 'Tasks Completed (Last 8 Weeks)';
+
     protected static ?int $sort = 4;
+
     protected int|string|array $columnSpan = 'full';
 
     protected function getData(): array

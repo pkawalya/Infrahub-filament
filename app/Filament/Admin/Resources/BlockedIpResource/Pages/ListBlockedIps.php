@@ -3,8 +3,8 @@
 namespace App\Filament\Admin\Resources\BlockedIpResource\Pages;
 
 use App\Filament\Admin\Resources\BlockedIpResource;
-use Filament\Resources\Pages\ListRecords;
 use Filament\Actions;
+use Filament\Resources\Pages\ListRecords;
 
 class ListBlockedIps extends ListRecords
 {

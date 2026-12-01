@@ -14,8 +14,8 @@ class DailySiteDiaryController extends BaseApiController
 
         $diaries = DailySiteDiary::query()
             ->where('company_id', $cid)
-            ->when($request->project_id, fn($q, $id) => $q->where('cde_project_id', $id))
-            ->when($request->status, fn($q, $s) => $s === 'pending' ? $q->whereNull('approved_by') : $q->whereNotNull('approved_by'))
+            ->when($request->project_id, fn ($q, $id) => $q->where('cde_project_id', $id))
+            ->when($request->status, fn ($q, $s) => $s === 'pending' ? $q->whereNull('approved_by') : $q->whereNotNull('approved_by'))
             ->with(['project:id,name', 'preparedBy:id,name', 'approvedBy:id,name'])
             ->orderBy('diary_date', 'desc')
             ->paginate($request->per_page ?? 20);
@@ -39,7 +39,7 @@ class DailySiteDiaryController extends BaseApiController
             'visitor_log' => 'nullable|string',
         ]);
 
-        $data['company_id']  = $request->user()->company_id;
+        $data['company_id'] = $request->user()->company_id;
         $data['prepared_by'] = $request->user()->id;
         $diary = DailySiteDiary::create($data);
 
@@ -49,6 +49,7 @@ class DailySiteDiaryController extends BaseApiController
     public function show(Request $request, DailySiteDiary $diary): JsonResponse
     {
         abort_if($diary->company_id !== $request->user()->company_id, 403);
+
         return $this->success($diary->load(['project:id,name', 'preparedBy:id,name', 'approvedBy:id,name']));
     }
 

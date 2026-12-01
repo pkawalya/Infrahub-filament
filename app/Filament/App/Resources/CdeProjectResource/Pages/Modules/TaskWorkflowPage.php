@@ -27,12 +27,12 @@ use Filament\Tables;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
-use Livewire\WithFileUploads;
 use Illuminate\Support\Facades\Response;
+use Livewire\WithFileUploads;
 
 class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 {
-    use InteractsWithTable, InteractsWithForms, ExportsTableCsv, WithFileUploads;
+    use ExportsTableCsv, InteractsWithForms, InteractsWithTable, WithFileUploads;
 
     /**
      * This unified Schedule page merges task_workflow + core (Work Orders) + planning_progress.
@@ -76,7 +76,6 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
     public string $excelProjectStart = '';
 
     public bool $excelClearExisting = false;
-
 
     public ?int $editingTaskId = null;
 
@@ -441,8 +440,8 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
     public function openImportMspModal(): void
     {
         $this->importMsp = [
-            'msp_file'          => null,
-            'clear_existing'    => false,
+            'msp_file' => null,
+            'clear_existing' => false,
             'import_milestones' => true,
         ];
         $this->showImportMspModal = true;
@@ -452,16 +451,18 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
     {
         if (empty($this->importMsp['msp_file'])) {
             Notification::make()->title('Please upload an MS Project XML file.')->danger()->send();
+
             return;
         }
 
-        $path = storage_path('app/livewire-tmp/' . $this->importMsp['msp_file']);
-        if (!file_exists($path)) {
+        $path = storage_path('app/livewire-tmp/'.$this->importMsp['msp_file']);
+        if (! file_exists($path)) {
             // Try local disk root (Livewire stores in livewire-tmp by default)
-            $path = storage_path('app/' . $this->importMsp['msp_file']);
+            $path = storage_path('app/'.$this->importMsp['msp_file']);
         }
-        if (!file_exists($path)) {
+        if (! file_exists($path)) {
             Notification::make()->title('Uploaded file not found. Please try again.')->danger()->send();
+
             return;
         }
 
@@ -479,8 +480,8 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
             Task::regenerateWbs($this->pid());
 
             $body = "✅ {$result['tasks_created']} tasks imported"
-                . ($result['dependencies_created'] > 0 ? " · {$result['dependencies_created']} links" : '')
-                . ($result['milestones_created'] > 0 ? " · {$result['milestones_created']} milestones" : '');
+                .($result['dependencies_created'] > 0 ? " · {$result['dependencies_created']} links" : '')
+                .($result['milestones_created'] > 0 ? " · {$result['milestones_created']} milestones" : '');
 
             Notification::make()->title('MS Project Import Complete')->body($body)->success()->persistent()->send();
             $this->showImportMspModal = false;
@@ -490,7 +491,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
             $errors = $e->getErrors();
             if ($e->hasBlockingErrors()) {
                 $msg = implode("\n", array_slice($errors, 0, 6));
-                Notification::make()->title('Import Failed — ' . count($errors) . ' error(s)')->body($msg)->danger()->persistent()->send();
+                Notification::make()->title('Import Failed — '.count($errors).' error(s)')->body($msg)->danger()->persistent()->send();
             } else {
                 $warnings = $e->getWarnings();
                 Notification::make()->title('Imported with warnings')->body(implode("\n", array_slice($warnings, 0, 5)))->warning()->persistent()->send();
@@ -505,8 +506,8 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
     public function openImportExcelModal(): void
     {
         $this->importExcel = [
-            'xlsx_file'      => null,
-            'project_start'  => '',
+            'xlsx_file' => null,
+            'project_start' => '',
             'clear_existing' => false,
         ];
         $this->showImportExcelModal = true;
@@ -516,19 +517,21 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
     {
         if (empty($this->importExcel['xlsx_file'])) {
             Notification::make()->title('Please upload an Excel file.')->danger()->send();
+
             return;
         }
 
-        $path = storage_path('app/livewire-tmp/' . $this->importExcel['xlsx_file']);
-        if (!file_exists($path)) {
-            $path = storage_path('app/' . $this->importExcel['xlsx_file']);
+        $path = storage_path('app/livewire-tmp/'.$this->importExcel['xlsx_file']);
+        if (! file_exists($path)) {
+            $path = storage_path('app/'.$this->importExcel['xlsx_file']);
         }
-        if (!file_exists($path)) {
+        if (! file_exists($path)) {
             Notification::make()->title('Uploaded file not found. Please try again.')->danger()->send();
+
             return;
         }
 
-        $startDate = !empty($this->importExcel['project_start'])
+        $startDate = ! empty($this->importExcel['project_start'])
             ? \Carbon\Carbon::parse($this->importExcel['project_start'])
             : null;
 
@@ -547,8 +550,8 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
             if ($result['dependencies_created'] > 0) {
                 $body .= " · {$result['dependencies_created']} dependency links";
             }
-            if (!empty($result['warnings'])) {
-                $body .= "\n⚠️ " . count($result['warnings']) . ' warning(s).';
+            if (! empty($result['warnings'])) {
+                $body .= "\n⚠️ ".count($result['warnings']).' warning(s).';
             }
 
             Notification::make()->title('Excel Import Complete')->body($body)->success()->persistent()->send();

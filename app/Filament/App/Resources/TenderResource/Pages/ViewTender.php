@@ -26,7 +26,7 @@ class ViewTender extends ViewRecord
                 ->label('Begin Preparation')
                 ->icon('heroicon-o-play')
                 ->color('info')
-                ->visible(fn() => $this->record->canTransitionTo('preparing'))
+                ->visible(fn () => $this->record->canTransitionTo('preparing'))
                 ->action(function () {
                     $this->record->transitionTo('preparing');
                     Notification::make()->title('Tender moved to preparation')->success()->send();
@@ -36,13 +36,13 @@ class ViewTender extends ViewRecord
                 ->label('Submit Bid')
                 ->icon('heroicon-o-paper-airplane')
                 ->color('primary')
-                ->visible(fn() => $this->record->canTransitionTo('submitted'))
+                ->visible(fn () => $this->record->canTransitionTo('submitted'))
                 ->form([
                     Forms\Components\DatePicker::make('submitted_at')->label('Submission Date')->default(now()),
                     Forms\Components\TextInput::make('bid_amount')
                         ->label('Final Bid Amount')
                         ->numeric()
-                        ->default(fn() => $this->record->bid_amount),
+                        ->default(fn () => $this->record->bid_amount),
                 ])
                 ->action(function (array $data) {
                     $this->record->transitionTo('submitted');
@@ -57,7 +57,7 @@ class ViewTender extends ViewRecord
                 ->label('Mark Shortlisted')
                 ->icon('heroicon-o-user-group')
                 ->color('warning')
-                ->visible(fn() => $this->record->canTransitionTo('shortlisted'))
+                ->visible(fn () => $this->record->canTransitionTo('shortlisted'))
                 ->action(function () {
                     $this->record->transitionTo('shortlisted');
                     Notification::make()->title('Tender shortlisted')->warning()->send();
@@ -68,7 +68,7 @@ class ViewTender extends ViewRecord
                 ->icon('heroicon-o-trophy')
                 ->color('success')
                 ->requiresConfirmation()
-                ->visible(fn() => $this->record->canTransitionTo('awarded'))
+                ->visible(fn () => $this->record->canTransitionTo('awarded'))
                 ->action(function () {
                     $this->record->transitionTo('awarded');
                     Notification::make()->title('Tender awarded!')->success()->send();
@@ -79,7 +79,7 @@ class ViewTender extends ViewRecord
                 ->icon('heroicon-o-x-circle')
                 ->color('danger')
                 ->requiresConfirmation()
-                ->visible(fn() => $this->record->canTransitionTo('lost'))
+                ->visible(fn () => $this->record->canTransitionTo('lost'))
                 ->form([
                     Forms\Components\Textarea::make('loss_reason')->label('Reason for Loss')->required(),
                 ])
@@ -93,7 +93,7 @@ class ViewTender extends ViewRecord
                 ->label('Revise')
                 ->icon('heroicon-o-arrow-uturn-left')
                 ->color('gray')
-                ->visible(fn() => $this->record->canTransitionTo('identified'))
+                ->visible(fn () => $this->record->canTransitionTo('identified'))
                 ->form([
                     Forms\Components\Textarea::make('reason')->label('Reason for Revision')->required(),
                 ])
@@ -114,7 +114,7 @@ class ViewTender extends ViewRecord
                 ->modalContent(function () {
                     $ai = app(AiAssistantService::class);
 
-                    if (!$ai->isAvailable()) {
+                    if (! $ai->isAvailable()) {
                         return new \Illuminate\Support\HtmlString(
                             '<div class="p-4 text-amber-600 dark:text-amber-400">⚠️ AI is not configured. Add GEMINI_API_KEY to .env.</div>'
                         );
@@ -145,19 +145,20 @@ class ViewTender extends ViewRecord
                     $recColor = $rec === 'Bid' ? 'green' : ($rec === 'No-Bid' ? 'red' : 'amber');
                     $html .= "<div class='p-4 rounded-xl bg-{$recColor}-50 dark:bg-{$recColor}-950/30 border border-{$recColor}-200 dark:border-{$recColor}-800'>";
                     $html .= "<p class='font-bold text-lg'>{$rec}</p>";
-                    $html .= "<p class='text-gray-600 dark:text-gray-400'>" . ($result['bid_reason'] ?? '') . "</p></div>";
+                    $html .= "<p class='text-gray-600 dark:text-gray-400'>".($result['bid_reason'] ?? '').'</p></div>';
 
                     foreach (['key_requirements' => '📋 Key Requirements', 'evaluation_criteria' => '📊 Evaluation Criteria', 'risks' => '⚠️ Risks', 'deadlines' => '📅 Deadlines'] as $k => $label) {
-                        if (!empty($result[$k])) {
+                        if (! empty($result[$k])) {
                             $html .= "<div class='p-3 bg-gray-50 dark:bg-gray-800 rounded-xl'><p class='font-semibold mb-2'>{$label}</p><ul class='list-disc list-inside space-y-1 text-gray-700 dark:text-gray-300'>";
                             foreach ($result[$k] as $item) {
-                                $html .= "<li>" . e($item) . "</li>";
+                                $html .= '<li>'.e($item).'</li>';
                             }
-                            $html .= "</ul></div>";
+                            $html .= '</ul></div>';
                         }
                     }
 
                     $html .= '</div>';
+
                     return new \Illuminate\Support\HtmlString($html);
                 }),
 
@@ -167,9 +168,10 @@ class ViewTender extends ViewRecord
                 ->icon('heroicon-o-arrow-right-circle')
                 ->color('primary')
                 ->size('lg')
-                ->visible(fn() => $this->record->tender_stage_id && !$this->record->stage?->is_terminal)
+                ->visible(fn () => $this->record->tender_stage_id && ! $this->record->stage?->is_terminal)
                 ->form(function () use ($service) {
                     $nextStages = $service->getNextTenderStages($this->record);
+
                     return [
                         Forms\Components\Select::make('to_stage_id')
                             ->label('Move to Stage')
@@ -204,7 +206,7 @@ class ViewTender extends ViewRecord
                 ->label('Set Stage')
                 ->icon('heroicon-o-flag')
                 ->color('warning')
-                ->visible(fn() => !$this->record->tender_stage_id)
+                ->visible(fn () => ! $this->record->tender_stage_id)
                 ->form(function () {
                     $companyId = auth()->user()?->company_id;
                     $stages = TenderStage::where('company_id', $companyId)

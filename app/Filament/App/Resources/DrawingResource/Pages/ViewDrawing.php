@@ -1,14 +1,17 @@
 <?php
+
 namespace App\Filament\App\Resources\DrawingResource\Pages;
+
 use App\Filament\App\Resources\DrawingResource;
-use App\Models\Drawing;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
+
 class ViewDrawing extends ViewRecord
 {
     protected static string $resource = DrawingResource::class;
+
     protected function getHeaderActions(): array
     {
         return [
@@ -16,7 +19,7 @@ class ViewDrawing extends ViewRecord
                 ->label('Submit for Review')
                 ->icon('heroicon-o-paper-airplane')
                 ->color('warning')
-                ->visible(fn() => $this->record->canTransitionTo('for_review'))
+                ->visible(fn () => $this->record->canTransitionTo('for_review'))
                 ->action(function () {
                     $this->record->transitionTo('for_review');
                     Notification::make()->title('Drawing submitted for review')->success()->send();
@@ -27,7 +30,7 @@ class ViewDrawing extends ViewRecord
                 ->icon('heroicon-o-check-circle')
                 ->color('success')
                 ->requiresConfirmation()
-                ->visible(fn() => $this->record->canTransitionTo('approved'))
+                ->visible(fn () => $this->record->canTransitionTo('approved'))
                 ->action(function () {
                     $this->record->transitionTo('approved');
                     Notification::make()->title('Drawing approved')->success()->send();
@@ -38,7 +41,7 @@ class ViewDrawing extends ViewRecord
                 ->icon('heroicon-o-document-arrow-down')
                 ->color('primary')
                 ->requiresConfirmation()
-                ->visible(fn() => $this->record->canTransitionTo('ifc'))
+                ->visible(fn () => $this->record->canTransitionTo('ifc'))
                 ->action(function () {
                     $this->record->transitionTo('ifc');
                     Notification::make()->title('Drawing issued for construction')->success()->send();
@@ -49,7 +52,7 @@ class ViewDrawing extends ViewRecord
                 ->icon('heroicon-o-wrench')
                 ->color('info')
                 ->requiresConfirmation()
-                ->visible(fn() => $this->record->canTransitionTo('as_built'))
+                ->visible(fn () => $this->record->canTransitionTo('as_built'))
                 ->action(function () {
                     $this->record->transitionTo('as_built');
                     Notification::make()->title('Drawing marked as as-built')->success()->send();
@@ -60,7 +63,7 @@ class ViewDrawing extends ViewRecord
                 ->icon('heroicon-o-arrow-path')
                 ->color('danger')
                 ->requiresConfirmation()
-                ->visible(fn() => $this->record->canTransitionTo('superseded'))
+                ->visible(fn () => $this->record->canTransitionTo('superseded'))
                 ->form([
                     Forms\Components\Textarea::make('reason')->label('Reason for Superseding')->required(),
                 ])
@@ -74,7 +77,7 @@ class ViewDrawing extends ViewRecord
                 ->icon('heroicon-o-arrow-uturn-left')
                 ->color('gray')
                 ->requiresConfirmation()
-                ->visible(fn() => $this->record->canTransitionTo('wip'))
+                ->visible(fn () => $this->record->canTransitionTo('wip'))
                 ->form([
                     Forms\Components\Textarea::make('reason')->label('Reason for Returning')->required(),
                 ])
@@ -94,12 +97,12 @@ class ViewDrawing extends ViewRecord
                     $record = $this->record;
                     $record->revisions()->where('status', 'current')->update(['status' => 'superseded']);
                     $record->revisions()->create([
-                        'revision_code'        => $data['revision_code'],
+                        'revision_code' => $data['revision_code'],
                         'revision_description' => $data['revision_description'] ?? null,
-                        'file_path'            => $data['file'] ?? null,
-                        'status'               => 'current',
-                        'revision_date'        => now(),
-                        'revised_by'           => auth()->id(),
+                        'file_path' => $data['file'] ?? null,
+                        'status' => 'current',
+                        'revision_date' => now(),
+                        'revised_by' => auth()->id(),
                     ]);
                     $record->update(['current_revision' => $data['revision_code']]);
                     Notification::make()->title('New revision created')->success()->send();

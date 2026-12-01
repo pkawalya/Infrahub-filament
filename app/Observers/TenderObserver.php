@@ -9,9 +9,7 @@ use App\Services\ModuleNotificationService;
 
 class TenderObserver
 {
-    public function __construct(protected ModuleNotificationService $notifications)
-    {
-    }
+    public function __construct(protected ModuleNotificationService $notifications) {}
 
     public function created(Tender $tender): void
     {
@@ -32,7 +30,7 @@ class TenderObserver
 
     public function updated(Tender $tender): void
     {
-        if (!$tender->isDirty('status')) {
+        if (! $tender->isDirty('status')) {
             return;
         }
 

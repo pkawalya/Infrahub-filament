@@ -1,15 +1,18 @@
 <?php
+
 namespace App\Filament\App\Resources\ChangeOrderResource\Pages;
+
 use App\Filament\App\Resources\ChangeOrderResource;
-use App\Models\ChangeOrder;
 use App\Support\CurrencyHelper;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
+
 class ViewChangeOrder extends ViewRecord
 {
     protected static string $resource = ChangeOrderResource::class;
+
     protected function getHeaderActions(): array
     {
         return [
@@ -18,7 +21,7 @@ class ViewChangeOrder extends ViewRecord
                 ->label('Submit')
                 ->icon('heroicon-o-paper-airplane')
                 ->color('info')
-                ->visible(fn() => $this->record->canTransitionTo('submitted'))
+                ->visible(fn () => $this->record->canTransitionTo('submitted'))
                 ->action(function () {
                     $this->record->transitionTo('submitted');
                     Notification::make()->title('Change order submitted')->success()->send();
@@ -29,11 +32,11 @@ class ViewChangeOrder extends ViewRecord
                 ->icon('heroicon-o-check-circle')
                 ->color('success')
                 ->requiresConfirmation()
-                ->visible(fn() => $this->record->canTransitionTo('approved'))
-                ->form(fn() => [
+                ->visible(fn () => $this->record->canTransitionTo('approved'))
+                ->form(fn () => [
                     Forms\Components\TextInput::make('approved_cost')
                         ->numeric()
-                        ->prefix(fn() => CurrencyHelper::prefix())
+                        ->prefix(fn () => CurrencyHelper::prefix())
                         ->default($this->record->amount),
                     Forms\Components\Textarea::make('approval_notes')->rows(2)->label('Approval Notes'),
                 ])
@@ -51,7 +54,7 @@ class ViewChangeOrder extends ViewRecord
                 ->icon('heroicon-o-x-circle')
                 ->color('danger')
                 ->requiresConfirmation()
-                ->visible(fn() => $this->record->canTransitionTo('rejected'))
+                ->visible(fn () => $this->record->canTransitionTo('rejected'))
                 ->form([
                     Forms\Components\Textarea::make('reason')->label('Rejection Reason')->required(),
                 ])
@@ -65,7 +68,7 @@ class ViewChangeOrder extends ViewRecord
                 ->icon('heroicon-o-arrow-uturn-left')
                 ->color('warning')
                 ->requiresConfirmation()
-                ->visible(fn() => $this->record->canTransitionTo('under_review'))
+                ->visible(fn () => $this->record->canTransitionTo('under_review'))
                 ->form([
                     Forms\Components\Textarea::make('reason')->label('Reason')->required(),
                 ])
@@ -79,7 +82,7 @@ class ViewChangeOrder extends ViewRecord
                 ->icon('heroicon-o-check-badge')
                 ->color('success')
                 ->requiresConfirmation()
-                ->visible(fn() => $this->record->canTransitionTo('implemented'))
+                ->visible(fn () => $this->record->canTransitionTo('implemented'))
                 ->form([
                     Forms\Components\Textarea::make('implementation_notes')->label('Implementation Notes'),
                 ])
@@ -92,7 +95,7 @@ class ViewChangeOrder extends ViewRecord
                 ->label('Revise')
                 ->icon('heroicon-o-pencil-square')
                 ->color('gray')
-                ->visible(fn() => $this->record->canTransitionTo('draft'))
+                ->visible(fn () => $this->record->canTransitionTo('draft'))
                 ->form([
                     Forms\Components\Textarea::make('reason')->label('Reason for Revision')->required(),
                 ])

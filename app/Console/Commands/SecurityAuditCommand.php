@@ -20,7 +20,7 @@ class SecurityAuditCommand extends Command
         $this->info('🔒 InfraHub Security Audit');
         $this->newLine();
 
-        if ($this->option('report') || !$this->option('clean')) {
+        if ($this->option('report') || ! $this->option('clean')) {
             $this->showReport();
         }
 

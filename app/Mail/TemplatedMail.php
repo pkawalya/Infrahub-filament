@@ -23,6 +23,7 @@ class TemplatedMail extends Mailable
     use Queueable, SerializesModels;
 
     public string $renderedBody;
+
     public string $renderedSubject;
 
     public function __construct(
@@ -55,7 +56,7 @@ class TemplatedMail extends Mailable
         $company = $companyId ? \App\Models\Company::find($companyId) : null;
 
         // Also try to find company from variables
-        if (!$company && isset($this->variables['company_id'])) {
+        if (! $company && isset($this->variables['company_id'])) {
             $company = \App\Models\Company::find($this->variables['company_id']);
         }
 

@@ -31,17 +31,19 @@ class AuthController extends BaseApiController
         $email = strtolower($request->email);
 
         // ── Dual rate limiting: per-email AND per-IP ────────
-        $emailKey = 'api-login:' . $email;
-        $ipKey = 'api-login-ip:' . $ip;
+        $emailKey = 'api-login:'.$email;
+        $ipKey = 'api-login-ip:'.$ip;
         $maxAttempts = config('security.login.max_attempts', 5);
 
         if (RateLimiter::tooManyAttempts($emailKey, $maxAttempts)) {
             $this->logLoginActivity($email, null, $ip, $request->userAgent(), 'locked', 'rate_limited');
             $seconds = RateLimiter::availableIn($emailKey);
+
             return $this->error("Too many login attempts. Try again in {$seconds} seconds.", 429);
         }
         if (RateLimiter::tooManyAttempts($ipKey, $maxAttempts * 3)) {
             $this->logLoginActivity($email, null, $ip, $request->userAgent(), 'blocked', 'ip_rate_limited');
+
             return $this->error('Too many requests from this IP address.', 429);
         }
 
@@ -50,7 +52,7 @@ class AuthController extends BaseApiController
 
         $user = User::where('email', $email)->first();
 
-        if (!$user || !Hash::check($request->password, $user->password)) {
+        if (! $user || ! Hash::check($request->password, $user->password)) {
             $this->logLoginActivity($email, $user?->id, $ip, $request->userAgent(), 'failed', 'wrong_password');
             Log::channel('security')->warning('LOGIN_FAILED', ['email' => $email, 'ip' => $ip]);
             throw ValidationException::withMessages([
@@ -58,14 +60,16 @@ class AuthController extends BaseApiController
             ]);
         }
 
-        if (!$user->is_active) {
+        if (! $user->is_active) {
             $this->logLoginActivity($email, $user->id, $ip, $request->userAgent(), 'failed', 'disabled');
+
             return $this->error('Account is deactivated. Contact your administrator.', 403);
         }
 
         // SaaS: Verify the user's company is active
-        if ($user->company && !$user->company->is_active) {
+        if ($user->company && ! $user->company->is_active) {
             $this->logLoginActivity($email, $user->id, $ip, $request->userAgent(), 'failed', 'company_inactive');
+
             return $this->error('Your company account is inactive. Contact support.', 403);
         }
 
@@ -106,7 +110,7 @@ class AuthController extends BaseApiController
         // SECURITY: Public registration is disabled in production SaaS.
         // Users must be invited by their company admin via the Filament panel.
         // To re-enable, set ALLOW_API_REGISTRATION=true in .env
-        if (!config('app.allow_api_registration', false)) {
+        if (! config('app.allow_api_registration', false)) {
             return $this->error('Public registration is disabled. Contact your company admin for an invitation.', 403);
         }
 
@@ -119,7 +123,7 @@ class AuthController extends BaseApiController
 
         // Verify the company is active and accepting registrations
         $company = \App\Models\Company::find($data['company_id']);
-        if (!$company || !$company->is_active) {
+        if (! $company || ! $company->is_active) {
             return $this->error('This company is not accepting registrations.', 403);
         }
 
@@ -236,7 +240,7 @@ class AuthController extends BaseApiController
             ->where('id', $tokenId)
             ->delete();
 
-        if (!$deleted) {
+        if (! $deleted) {
             return $this->error('Token not found', 404);
         }
 
@@ -268,7 +272,7 @@ class AuthController extends BaseApiController
             }
         } catch (\Throwable $e) {
             // Don't break login flow for audit logging failures
-            Log::warning('Failed to log login activity: ' . $e->getMessage());
+            Log::warning('Failed to log login activity: '.$e->getMessage());
         }
     }
 }

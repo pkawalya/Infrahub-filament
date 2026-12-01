@@ -2,13 +2,15 @@
 
 namespace App\Filament\App\Widgets;
 
-use Filament\Widgets\Widget;
 use App\Support\CurrencyHelper;
+use Filament\Widgets\Widget;
 
 class ContractorOverviewWidget extends Widget
 {
     protected string $view = 'filament.app.widgets.contractor-overview';
+
     protected int|string|array $columnSpan = 'full';
+
     protected static ?int $sort = 2;
 
     public function getViewData(): array

@@ -4,11 +4,12 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         // Add QR code field to products
-        if (!Schema::hasColumn('products', 'qr_code')) {
+        if (! Schema::hasColumn('products', 'qr_code')) {
             Schema::table('products', function (Blueprint $table) {
                 $table->string('qr_code')->nullable()->after('barcode');
                 $table->string('brand')->nullable()->after('name');
@@ -20,7 +21,7 @@ return new class extends Migration {
         }
 
         // ── Material Issuances (who received what) ──
-        if (!Schema::hasTable('material_issuances')) {
+        if (! Schema::hasTable('material_issuances')) {
             Schema::create('material_issuances', function (Blueprint $table) {
                 $table->id();
                 $table->foreignId('company_id')->constrained()->cascadeOnDelete();
@@ -47,7 +48,7 @@ return new class extends Migration {
         }
 
         // ── Material Issuance Items ──
-        if (!Schema::hasTable('material_issuance_items')) {
+        if (! Schema::hasTable('material_issuance_items')) {
             Schema::create('material_issuance_items', function (Blueprint $table) {
                 $table->id();
                 $table->foreignId('material_issuance_id')->constrained()->cascadeOnDelete();

@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class DocumentSubmission extends Model
 {
-    use BelongsToCompany, SoftDeletes, LogsActivity;
+    use BelongsToCompany, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -94,17 +94,21 @@ class DocumentSubmission extends Model
     {
         return $this->due_date
             && $this->due_date->isPast()
-            && !in_array($this->status, ['submitted', 'approved', 'waived']);
+            && ! in_array($this->status, ['submitted', 'approved', 'waived']);
     }
 
     public function formattedSize(): string
     {
-        if (!$this->file_size)
+        if (! $this->file_size) {
             return '—';
-        if ($this->file_size < 1024)
-            return $this->file_size . ' B';
-        if ($this->file_size < 1048576)
-            return round($this->file_size / 1024, 1) . ' KB';
-        return round($this->file_size / 1048576, 1) . ' MB';
+        }
+        if ($this->file_size < 1024) {
+            return $this->file_size.' B';
+        }
+        if ($this->file_size < 1048576) {
+            return round($this->file_size / 1024, 1).' KB';
+        }
+
+        return round($this->file_size / 1048576, 1).' MB';
     }
 }

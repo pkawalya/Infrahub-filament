@@ -19,6 +19,7 @@ class VerifyEmailAuthenticationNotification extends Notification implements Shou
     use Queueable;
 
     public int $tries = 3;
+
     public int $timeout = 30;
 
     public function __construct(
@@ -38,7 +39,7 @@ class VerifyEmailAuthenticationNotification extends Notification implements Shou
 
     public function toMail(object $notifiable): MailMessage
     {
-        Log::info('Sending 2FA code to: ' . ($notifiable->email ?? 'unknown'));
+        Log::info('Sending 2FA code to: '.($notifiable->email ?? 'unknown'));
 
         // Capture request context (may be null in queue, so use defaults)
         $ip = request()?->ip() ?? 'Unknown';
@@ -48,7 +49,7 @@ class VerifyEmailAuthenticationNotification extends Notification implements Shou
         $device = $this->parseUserAgent($userAgent);
 
         return (new MailMessage)
-            ->subject('Sign-In Verification — ' . config('app.name', 'App'))
+            ->subject('Sign-In Verification — '.config('app.name', 'App'))
             ->view('emails.auth.sign-in-code', [
                 'code' => $this->code,
                 'expiryMinutes' => $this->codeExpiryMinutes,
@@ -72,11 +73,11 @@ class VerifyEmailAuthenticationNotification extends Notification implements Shou
         $os = 'Unknown OS';
 
         // Detect browser
-        if (str_contains($ua, 'Chrome') && !str_contains($ua, 'Edg')) {
+        if (str_contains($ua, 'Chrome') && ! str_contains($ua, 'Edg')) {
             $browser = 'Google Chrome';
         } elseif (str_contains($ua, 'Firefox')) {
             $browser = 'Firefox';
-        } elseif (str_contains($ua, 'Safari') && !str_contains($ua, 'Chrome')) {
+        } elseif (str_contains($ua, 'Safari') && ! str_contains($ua, 'Chrome')) {
             $browser = 'Safari';
         } elseif (str_contains($ua, 'Edg')) {
             $browser = 'Microsoft Edge';
@@ -111,6 +112,6 @@ class VerifyEmailAuthenticationNotification extends Notification implements Shou
      */
     public function failed(\Throwable $e): void
     {
-        Log::error('2FA email failed: ' . $e->getMessage());
+        Log::error('2FA email failed: '.$e->getMessage());
     }
 }

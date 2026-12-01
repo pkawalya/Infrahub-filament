@@ -4,18 +4,15 @@ namespace App\Filament\App\Resources\EquipmentAllocations;
 
 use App\Filament\App\Resources\EquipmentAllocations\Pages\ManageEquipmentAllocations;
 use App\Models\Asset;
-use App\Models\CdeProject;
 use App\Models\EquipmentAllocation;
-use App\Models\User;
 use App\Support\CurrencyHelper;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Resources\Resource;
-use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
-use Illuminate\Support\HtmlString;
 use Illuminate\Database\Eloquent\Builder;
 
 class EquipmentAllocationResource extends Resource
@@ -23,10 +20,15 @@ class EquipmentAllocationResource extends Resource
     protected static ?string $model = EquipmentAllocation::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-truck';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Company';
+
     protected static ?string $navigationLabel = 'Plant Allocations';
+
     protected static ?string $modelLabel = 'Allocation';
+
     protected static ?string $pluralModelLabel = 'Plant Allocations';
+
     protected static ?int $navigationSort = 3;
 
     public static function getEloquentQuery(): Builder
@@ -44,7 +46,7 @@ class EquipmentAllocationResource extends Resource
                         Forms\Components\Select::make('asset_id')
                             ->label('Equipment / Asset')
                             ->relationship('asset', 'name')
-                            ->getOptionLabelFromRecordUsing(fn(Asset $record) => "{$record->asset_tag} — {$record->display_name}")
+                            ->getOptionLabelFromRecordUsing(fn (Asset $record) => "{$record->asset_tag} — {$record->display_name}")
                             ->searchable()
                             ->preload()
                             ->required()
@@ -56,19 +58,19 @@ class EquipmentAllocationResource extends Resource
                                     ->options(['available' => 'Available', 'in_use' => 'In Use', 'maintenance' => 'Maintenance'])
                                     ->default('available'),
                             ])
-                            ->createOptionUsing(fn(array $data) => Asset::create(array_merge($data, [
+                            ->createOptionUsing(fn (array $data) => Asset::create(array_merge($data, [
                                 'company_id' => auth()->user()->company_id,
-                                'condition'  => 'good',
+                                'condition' => 'good',
                             ]))->id),
                         Forms\Components\Select::make('cde_project_id')
                             ->label('Assigned to Project')
-                            ->relationship('project', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id))
+                            ->relationship('project', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))
                             ->searchable()
                             ->preload()
                             ->nullable(),
                         Forms\Components\Select::make('operator_id')
                             ->label('Operator')
-                            ->relationship('operator', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id)->where('is_active', true))
+                            ->relationship('operator', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id)->where('is_active', true))
                             ->searchable()
                             ->preload()
                             ->nullable(),
@@ -94,8 +96,8 @@ class EquipmentAllocationResource extends Resource
                         Forms\Components\TextInput::make('daily_rate')
                             ->label('Daily Rate')
                             ->numeric()
-                            ->prefix(fn() => CurrencyHelper::prefix())
-                            ->suffix(fn() => CurrencyHelper::suffix())
+                            ->prefix(fn () => CurrencyHelper::prefix())
+                            ->suffix(fn () => CurrencyHelper::suffix())
                             ->helperText('Internal cross-charge rate per day'),
                     ])->columns(3),
 
@@ -115,7 +117,7 @@ class EquipmentAllocationResource extends Resource
                 Tables\Columns\TextColumn::make('asset.display_name')
                     ->label('Equipment')
                     ->searchable(['name', 'asset_tag'])
-                    ->description(fn(EquipmentAllocation $r) => $r->asset?->asset_tag)
+                    ->description(fn (EquipmentAllocation $r) => $r->asset?->asset_tag)
                     ->sortable()
                     ->weight('bold'),
                 Tables\Columns\TextColumn::make('project.name')
@@ -140,7 +142,8 @@ class EquipmentAllocationResource extends Resource
                     ->label('Days')
                     ->state(function (EquipmentAllocation $record): string {
                         $end = $record->end_date ?? now();
-                        return \Carbon\Carbon::parse($record->start_date)->diffInDays($end) . 'd';
+
+                        return \Carbon\Carbon::parse($record->start_date)->diffInDays($end).'d';
                     }),
                 Tables\Columns\TextColumn::make('daily_rate')
                     ->label('Rate/Day')
@@ -149,10 +152,12 @@ class EquipmentAllocationResource extends Resource
                 Tables\Columns\TextColumn::make('total_cost')
                     ->label('Total Cost')
                     ->state(function (EquipmentAllocation $record): ?float {
-                        if (!$record->daily_rate)
+                        if (! $record->daily_rate) {
                             return null;
+                        }
                         $end = $record->end_date ?? now();
                         $days = max(1, \Carbon\Carbon::parse($record->start_date)->diffInDays($end));
+
                         return $record->daily_rate * $days;
                     })
                     ->formatStateUsing(CurrencyHelper::formatter())
@@ -160,7 +165,7 @@ class EquipmentAllocationResource extends Resource
                     ->color('success'),
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
-                    ->color(fn(string $state) => match ($state) {
+                    ->color(fn (string $state) => match ($state) {
                         'active' => 'success',
                         'completed' => 'info',
                         'cancelled' => 'danger',
@@ -177,7 +182,7 @@ class EquipmentAllocationResource extends Resource
                     ]),
                 Tables\Filters\SelectFilter::make('cde_project_id')
                     ->label('Project')
-                    ->relationship('project', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id)),
+                    ->relationship('project', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id)),
             ])
             ->recordActions([
                 Actions\EditAction::make(),
@@ -185,7 +190,7 @@ class EquipmentAllocationResource extends Resource
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->visible(fn(EquipmentAllocation $record) => $record->status === 'active')
+                    ->visible(fn (EquipmentAllocation $record) => $record->status === 'active')
                     ->action(function (EquipmentAllocation $record) {
                         $record->update([
                             'status' => 'completed',

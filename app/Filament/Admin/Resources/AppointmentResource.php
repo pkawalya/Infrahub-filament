@@ -18,9 +18,13 @@ class AppointmentResource extends Resource
     protected static ?string $model = Appointment::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-phone';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Platform Management';
+
     protected static ?string $navigationLabel = 'Demo Bookings';
+
     protected static ?string $modelLabel = 'Demo Booking';
+
     protected static ?int $navigationSort = 4;
 
     public static function form(Schema $schema): Schema
@@ -118,7 +122,7 @@ class AppointmentResource extends Resource
                 Infolists\Components\TextEntry::make('status')
                     ->label('Status')
                     ->badge()
-                    ->color(fn(string $state): string => match ($state) {
+                    ->color(fn (string $state): string => match ($state) {
                         'pending' => 'warning',
                         'confirmed' => 'info',
                         'completed' => 'success',
@@ -172,7 +176,7 @@ class AppointmentResource extends Resource
                 Tables\Columns\TextColumn::make('status')
                     ->label('Status')
                     ->badge()
-                    ->color(fn(string $state): string => match ($state) {
+                    ->color(fn (string $state): string => match ($state) {
                         'pending' => 'warning',
                         'confirmed' => 'info',
                         'completed' => 'success',
@@ -202,14 +206,14 @@ class AppointmentResource extends Resource
                     ->label('Confirm')
                     ->icon('heroicon-o-check-circle')
                     ->color('info')
-                    ->visible(fn(Appointment $record) => $record->status === 'pending')
-                    ->action(fn(Appointment $record) => $record->update(['status' => 'confirmed'])),
+                    ->visible(fn (Appointment $record) => $record->status === 'pending')
+                    ->action(fn (Appointment $record) => $record->update(['status' => 'confirmed'])),
                 Actions\Action::make('complete')
                     ->label('Complete')
                     ->icon('heroicon-o-check-badge')
                     ->color('success')
-                    ->visible(fn(Appointment $record) => in_array($record->status, ['pending', 'confirmed']))
-                    ->action(fn(Appointment $record) => $record->update(['status' => 'completed'])),
+                    ->visible(fn (Appointment $record) => in_array($record->status, ['pending', 'confirmed']))
+                    ->action(fn (Appointment $record) => $record->update(['status' => 'completed'])),
                 Actions\DeleteAction::make(),
             ])
             ->bulkActions([

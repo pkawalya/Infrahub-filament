@@ -3,14 +3,14 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToCompany;
-use App\Models\Concerns\LogsActivity;
 use App\Models\Concerns\HasWorkflow;
+use App\Models\Concerns\LogsActivity;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Rfi extends Model
 {
-    use SoftDeletes, BelongsToCompany, LogsActivity, HasWorkflow;
+    use BelongsToCompany, HasWorkflow, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',

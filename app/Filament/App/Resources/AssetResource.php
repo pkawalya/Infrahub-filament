@@ -7,11 +7,11 @@ use App\Filament\Concerns\UIStandards;
 use App\Models\Asset;
 use App\Support\CurrencyHelper;
 use Filament\Actions;
-use Filament\Infolists;
-use Filament\Schemas;
 use Filament\Forms;
-use Filament\Schemas\Schema;
+use Filament\Infolists;
 use Filament\Resources\Resource;
+use Filament\Schemas;
+use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,9 +19,13 @@ use Illuminate\Database\Eloquent\Builder;
 class AssetResource extends Resource
 {
     protected static ?string $model = Asset::class;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-truck';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Company';
+
     protected static ?string $navigationLabel = 'Assets';
+
     protected static ?int $navigationSort = 2;
 
     public static function getEloquentQuery(): Builder
@@ -43,10 +47,10 @@ class AssetResource extends Resource
                     ->badge(),
                 Infolists\Components\TextEntry::make('status')
                     ->badge()
-                    ->color(fn(string $state): string => UIStandards::statusColor($state)),
+                    ->color(fn (string $state): string => UIStandards::statusColor($state)),
                 Infolists\Components\TextEntry::make('condition')
                     ->badge()
-                    ->color(fn(?string $state): string => match ($state) {
+                    ->color(fn (?string $state): string => match ($state) {
                         'excellent' => 'success', 'good' => 'info',
                         'fair' => 'warning', 'poor' => 'danger', default => 'gray',
                     })
@@ -111,7 +115,7 @@ class AssetResource extends Resource
                 Forms\Components\Select::make('condition')
                     ->options(['excellent' => 'Excellent', 'good' => 'Good', 'fair' => 'Fair', 'poor' => 'Poor']),
                 Forms\Components\DatePicker::make('purchase_date'),
-                Forms\Components\TextInput::make('purchase_cost')->numeric()->prefix(fn() => CurrencyHelper::prefix())->suffix(fn() => CurrencyHelper::suffix()),
+                Forms\Components\TextInput::make('purchase_cost')->numeric()->prefix(fn () => CurrencyHelper::prefix())->suffix(fn () => CurrencyHelper::suffix()),
                 Forms\Components\DatePicker::make('warranty_expires_at')->label('Warranty Expires'),
                 Forms\Components\FileUpload::make('image')->image()->directory(fn () => \App\Support\StoragePath::companyUploads('assets/images')),
                 Forms\Components\Textarea::make('notes')->rows(3)->columnSpanFull(),
@@ -129,7 +133,7 @@ class AssetResource extends Resource
 
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
-                    ->color(fn(string $state) => UIStandards::statusColor($state)),
+                    ->color(fn (string $state) => UIStandards::statusColor($state)),
                 Tables\Columns\TextColumn::make('location')->limit(UIStandards::LIMIT_NAME),
                 Tables\Columns\TextColumn::make('warranty_expires_at')->date(UIStandards::DATE_FORMAT)->label('Warranty'),
             ])

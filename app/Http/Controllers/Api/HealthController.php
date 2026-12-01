@@ -36,7 +36,7 @@ class HealthController
 
         // ── Cache ─────────────────────────────────────────
         try {
-            $key = '_health_check_' . uniqid();
+            $key = '_health_check_'.uniqid();
             Cache::put($key, 'ok', 10);
             $val = Cache::get($key);
             Cache::forget($key);
@@ -44,8 +44,9 @@ class HealthController
                 'status' => $val === 'ok' ? 'ok' : 'error',
                 'driver' => config('cache.default'),
             ];
-            if ($val !== 'ok')
+            if ($val !== 'ok') {
                 $healthy = false;
+            }
         } catch (\Throwable $e) {
             $checks['cache'] = ['status' => 'error', 'driver' => config('cache.default')];
             $healthy = false;
@@ -76,8 +77,9 @@ class HealthController
             $checks['storage'] = [
                 'status' => $content === 'ok' ? 'ok' : 'error',
             ];
-            if ($content !== 'ok')
+            if ($content !== 'ok') {
                 $healthy = false;
+            }
         } catch (\Throwable $e) {
             $checks['storage'] = ['status' => 'error'];
             $healthy = false;

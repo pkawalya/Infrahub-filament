@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class InvoicePayment extends Model
 {
     use LogsActivity;
+
     protected $fillable = [
         'invoice_id',
         'cde_project_id',
@@ -26,6 +27,7 @@ class InvoicePayment extends Model
     {
         return $this->belongsTo(Invoice::class);
     }
+
     public function recorder()
     {
         return $this->belongsTo(User::class, 'recorded_by');

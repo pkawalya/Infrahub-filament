@@ -159,7 +159,7 @@ class Countries
 
     public static function citiesFor(?string $countryCode): array
     {
-        if (!$countryCode) {
+        if (! $countryCode) {
             return [];
         }
 

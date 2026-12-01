@@ -2,35 +2,38 @@
 
 namespace App\Filament\App\Resources\CdeProjectResource\Pages\Modules;
 
-use App\Filament\App\Resources\CdeProjectResource\Pages\BaseModulePage;
 use App\Filament\App\Concerns\ExportsTableCsv;
+use App\Filament\App\Resources\CdeProjectResource\Pages\BaseModulePage;
 use App\Models\Asset;
-use App\Models\Company;
 use App\Models\EquipmentAllocation;
 use App\Models\EquipmentFuelLog;
 use App\Support\CurrencyHelper;
 use Filament\Actions;
 use Filament\Forms;
-use Filament\Schemas\Components\Section;
 use Filament\Tables;
-use Filament\Tables\Table;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
 
 class EquipmentPage extends BaseModulePage implements HasTable
 {
-    use InteractsWithTable, ExportsTableCsv;
+    use ExportsTableCsv, InteractsWithTable;
 
     protected static string $moduleCode = 'equipment';
+
     protected static ?string $title = 'Plant & Equipment';
+
     protected string $view = 'filament.app.pages.modules.equipment';
+
     protected static ?string $navigationLabel = 'Equipment';
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-truck';
 
     protected function pid(): int
     {
         return $this->record->id;
     }
+
     protected function cid(): int
     {
         return $this->record->company_id;
@@ -59,11 +62,11 @@ class EquipmentPage extends BaseModulePage implements HasTable
             [
                 'label' => 'Active Equipment',
                 'value' => $activeCount,
-                'sub' => $allocations->count() . ' total allocations',
+                'sub' => $allocations->count().' total allocations',
                 'sub_type' => 'neutral',
                 'icon_svg' => \Illuminate\Support\Facades\Blade::render('<x-heroicon-o-truck class="w-5 h-5 text-violet-600 dark:text-violet-400" />'),
                 'icon_bg' => '#ede9fe',
-                'primary' => true
+                'primary' => true,
             ],
             [
                 'label' => 'Daily Rate Total',
@@ -72,16 +75,16 @@ class EquipmentPage extends BaseModulePage implements HasTable
                 'sub_type' => 'neutral',
                 'icon_svg' => \Illuminate\Support\Facades\Blade::render('<x-heroicon-o-currency-dollar class="w-5 h-5 text-emerald-600 dark:text-emerald-400" />'),
                 'icon_bg' => '#d1fae5',
-                'primary' => false
+                'primary' => false,
             ],
             [
                 'label' => 'Fuel Cost (MTD)',
                 'value' => CurrencyHelper::format($fuelThisMonth, 0),
-                'sub' => number_format($fuelLitersMonth, 0) . ' liters consumed',
+                'sub' => number_format($fuelLitersMonth, 0).' liters consumed',
                 'sub_type' => 'neutral',
                 'icon_svg' => \Illuminate\Support\Facades\Blade::render('<x-heroicon-o-fire class="w-5 h-5 text-orange-600 dark:text-orange-400" />'),
                 'icon_bg' => '#ffedd5',
-                'primary' => false
+                'primary' => false,
             ],
         ];
     }
@@ -99,7 +102,7 @@ class EquipmentPage extends BaseModulePage implements HasTable
                 ->form([
                     Forms\Components\Select::make('asset_id')
                         ->label('Equipment')
-                        ->options(fn() => Asset::where('company_id', $cid)->pluck('name', 'id'))
+                        ->options(fn () => Asset::where('company_id', $cid)->pluck('name', 'id'))
                         ->searchable()->preload()->required()
                         ->createOptionForm([
                             Forms\Components\TextInput::make('name')->required()->maxLength(255),
@@ -112,17 +115,17 @@ class EquipmentPage extends BaseModulePage implements HasTable
                         ->createOptionUsing(function (array $data) use ($cid): int {
                             return Asset::create(array_merge($data, [
                                 'company_id' => $cid,
-                                'condition'  => 'good',
+                                'condition' => 'good',
                             ]))->id;
                         }),
                     Forms\Components\Select::make('operator_id')
                         ->label('Operator')
-                        ->options(fn() => \App\Models\User::where('company_id', $cid)->pluck('name', 'id'))
+                        ->options(fn () => \App\Models\User::where('company_id', $cid)->pluck('name', 'id'))
                         ->searchable()->preload(),
                     Forms\Components\DatePicker::make('start_date')->default(now())->required(),
                     Forms\Components\DatePicker::make('end_date'),
                     Forms\Components\TextInput::make('daily_rate')->numeric()
-                        ->prefix(fn() => CurrencyHelper::prefix())->suffix(fn() => CurrencyHelper::suffix()),
+                        ->prefix(fn () => CurrencyHelper::prefix())->suffix(fn () => CurrencyHelper::suffix()),
                     Forms\Components\Textarea::make('notes')->rows(2),
                 ])
                 ->action(function (array $data) use ($pid, $cid) {
@@ -141,7 +144,7 @@ class EquipmentPage extends BaseModulePage implements HasTable
                 ->form([
                     Forms\Components\Select::make('asset_id')
                         ->label('Equipment')
-                        ->options(fn() => Asset::where('company_id', $cid)->pluck('name', 'id'))
+                        ->options(fn () => Asset::where('company_id', $cid)->pluck('name', 'id'))
                         ->searchable()->preload()->required()
                         ->createOptionForm([
                             Forms\Components\TextInput::make('name')->required()->maxLength(255),
@@ -151,16 +154,16 @@ class EquipmentPage extends BaseModulePage implements HasTable
                         ->createOptionUsing(function (array $data) use ($cid): int {
                             return Asset::create(array_merge($data, [
                                 'company_id' => $cid,
-                                'status'     => 'available',
-                                'condition'  => 'good',
+                                'status' => 'available',
+                                'condition' => 'good',
                             ]))->id;
                         }),
                     Forms\Components\DatePicker::make('log_date')->default(now())->required(),
                     Forms\Components\TextInput::make('liters')->numeric()->suffix('L')->required(),
                     Forms\Components\TextInput::make('cost_per_liter')->numeric()
-                        ->prefix(fn() => CurrencyHelper::prefix()),
+                        ->prefix(fn () => CurrencyHelper::prefix()),
                     Forms\Components\TextInput::make('total_cost')->numeric()
-                        ->prefix(fn() => CurrencyHelper::prefix()),
+                        ->prefix(fn () => CurrencyHelper::prefix()),
                     Forms\Components\TextInput::make('meter_reading')->numeric()->suffix('hrs/km'),
                     Forms\Components\TextInput::make('filled_by'),
                 ])
@@ -187,7 +190,9 @@ class EquipmentPage extends BaseModulePage implements HasTable
                 Tables\Columns\TextColumn::make('end_date')->date('M d')->placeholder('Ongoing'),
                 Tables\Columns\TextColumn::make('daily_rate')->formatStateUsing(CurrencyHelper::formatter())->placeholder('—'),
                 Tables\Columns\TextColumn::make('status')->badge()
-                    ->color(fn(string $state) => match ($state) { 'active' => 'success', 'completed' => 'info', default => 'gray'}),
+                    ->color(fn (string $state) => match ($state) {
+                        'active' => 'success', 'completed' => 'info', default => 'gray'
+                    }),
             ])
             ->defaultSort('start_date', 'desc')
             ->recordActions([

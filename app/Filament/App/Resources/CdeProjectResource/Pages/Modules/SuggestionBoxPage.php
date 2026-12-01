@@ -9,20 +9,24 @@ use Filament\Actions;
 use Filament\Forms;
 use Filament\Notifications\Notification;
 use Filament\Tables;
-use Filament\Tables\Table;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
 
 class SuggestionBoxPage extends BaseModulePage implements HasTable
 {
-    use InteractsWithTable, ExportsTableCsv;
+    use ExportsTableCsv, InteractsWithTable;
 
     protected static string $moduleCode = 'suggestion_box';
+
     protected static ?string $title = 'Suggestion Box';
+
     protected string $view = 'filament.app.pages.modules.suggestion-box';
+
     protected static ?string $navigationLabel = 'Suggestions';
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-light-bulb';
 
     protected function pid(): int
@@ -38,6 +42,7 @@ class SuggestionBoxPage extends BaseModulePage implements HasTable
     protected function isManagerOrAdmin(): bool
     {
         $user = auth()->user();
+
         return $user?->isSuperAdmin()
             || $this->record->manager_id === $user?->id
             || $user?->user_type === 'company_admin';
@@ -68,7 +73,7 @@ class SuggestionBoxPage extends BaseModulePage implements HasTable
             [
                 'label' => 'Total Suggestions',
                 'value' => $total,
-                'sub' => (int) $stats->anonymous . ' anonymous · ' . (int) $stats->this_week . ' this week',
+                'sub' => (int) $stats->anonymous.' anonymous · '.(int) $stats->this_week.' this week',
                 'sub_type' => 'neutral',
                 'icon_svg' => Blade::render('<x-heroicon-o-light-bulb class="w-5 h-5 text-amber-600 dark:text-amber-400" />'),
                 'icon_bg' => '#fef3c7',
@@ -77,7 +82,7 @@ class SuggestionBoxPage extends BaseModulePage implements HasTable
             [
                 'label' => 'Awaiting Review',
                 'value' => $new,
-                'sub' => ((int) $stats->urgent_count > 0 ? (int) $stats->urgent_count . ' urgent · ' : '') . ($new > 0 ? 'Needs attention' : 'All caught up!'),
+                'sub' => ((int) $stats->urgent_count > 0 ? (int) $stats->urgent_count.' urgent · ' : '').($new > 0 ? 'Needs attention' : 'All caught up!'),
                 'sub_type' => $new > 0 ? 'negative' : 'positive',
                 'icon_svg' => Blade::render('<x-heroicon-o-inbox-stack class="w-5 h-5 text-blue-600 dark:text-blue-400" />'),
                 'icon_bg' => '#dbeafe',
@@ -86,7 +91,7 @@ class SuggestionBoxPage extends BaseModulePage implements HasTable
             [
                 'label' => 'Implemented',
                 'value' => $implemented,
-                'sub' => $total > 0 ? round(($implemented / $total) * 100) . '% action rate' : 'No suggestions yet',
+                'sub' => $total > 0 ? round(($implemented / $total) * 100).'% action rate' : 'No suggestions yet',
                 'sub_type' => 'positive',
                 'icon_svg' => Blade::render('<x-heroicon-o-check-badge class="w-5 h-5 text-emerald-600 dark:text-emerald-400" />'),
                 'icon_bg' => '#d1fae5',
@@ -95,7 +100,7 @@ class SuggestionBoxPage extends BaseModulePage implements HasTable
             [
                 'label' => 'Team Engagement',
                 'value' => (int) $stats->total_votes,
-                'sub' => 'Total upvotes · ' . (int) $stats->in_progress . ' in progress',
+                'sub' => 'Total upvotes · '.(int) $stats->in_progress.' in progress',
                 'sub_type' => 'neutral',
                 'icon_svg' => Blade::render('<x-heroicon-o-hand-thumb-up class="w-5 h-5 text-violet-600 dark:text-violet-400" />'),
                 'icon_bg' => '#ede9fe',
@@ -170,7 +175,7 @@ class SuggestionBoxPage extends BaseModulePage implements HasTable
         $isManagerOrAdmin = $this->isManagerOrAdmin();
 
         // Only admins and project managers can see the submissions table
-        if (!$isManagerOrAdmin) {
+        if (! $isManagerOrAdmin) {
             return $table
                 ->query(ProjectSuggestion::query()->whereRaw('0=1'))
                 ->columns([])
@@ -181,38 +186,38 @@ class SuggestionBoxPage extends BaseModulePage implements HasTable
         return $table
             ->query(
                 ProjectSuggestion::query()
-                    ->where(fn($q) => $q->where('cde_project_id', $pid)->orWhere(fn($sq) => $sq->whereNull('cde_project_id')->where('company_id', $cid)))
+                    ->where(fn ($q) => $q->where('cde_project_id', $pid)->orWhere(fn ($sq) => $sq->whereNull('cde_project_id')->where('company_id', $cid)))
                     ->with(['author', 'responder', 'project'])
             )
             ->columns([
                 Tables\Columns\TextColumn::make('priority')
                     ->label('')
-                    ->formatStateUsing(fn($state) => match ($state) {
+                    ->formatStateUsing(fn ($state) => match ($state) {
                         'urgent' => '🔴',
                         'high' => '🟠',
                         'normal' => '🟢',
                         'low' => '⚪',
                         default => '🟢',
                     })
-                    ->tooltip(fn($record) => ucfirst($record->priority ?? 'normal') . ' priority')
+                    ->tooltip(fn ($record) => ucfirst($record->priority ?? 'normal').' priority')
                     ->alignCenter()
                     ->grow(false),
 
                 Tables\Columns\TextColumn::make('project_display')
                     ->label('Scope')
                     ->badge()
-                    ->color(fn($record) => $record->cde_project_id ? 'info' : 'warning'),
+                    ->color(fn ($record) => $record->cde_project_id ? 'info' : 'warning'),
 
                 Tables\Columns\TextColumn::make('author_display')
                     ->label('From')
-                    ->getStateUsing(fn($record) => $record->author_display)
-                    ->icon(fn($record) => $record->is_anonymous ? 'heroicon-o-eye-slash' : 'heroicon-o-user')
-                    ->color(fn($record) => $record->is_anonymous ? 'gray' : 'primary')
+                    ->getStateUsing(fn ($record) => $record->author_display)
+                    ->icon(fn ($record) => $record->is_anonymous ? 'heroicon-o-eye-slash' : 'heroicon-o-user')
+                    ->color(fn ($record) => $record->is_anonymous ? 'gray' : 'primary')
                     ->weight('bold'),
 
                 Tables\Columns\TextColumn::make('category')
                     ->badge()
-                    ->color(fn(string $state) => match ($state) {
+                    ->color(fn (string $state) => match ($state) {
                         'safety' => 'danger',
                         'process' => 'info',
                         'equipment' => 'warning',
@@ -220,24 +225,24 @@ class SuggestionBoxPage extends BaseModulePage implements HasTable
                         'work_conditions' => 'success',
                         default => 'gray',
                     })
-                    ->formatStateUsing(fn($state) => ProjectSuggestion::$categories[$state] ?? $state),
+                    ->formatStateUsing(fn ($state) => ProjectSuggestion::$categories[$state] ?? $state),
 
                 Tables\Columns\TextColumn::make('content')
                     ->label('Suggestion')
                     ->limit(80)
-                    ->tooltip(fn($record) => $record->content)
+                    ->tooltip(fn ($record) => $record->content)
                     ->wrap(),
 
                 Tables\Columns\TextColumn::make('upvotes')
                     ->label('👍')
                     ->badge()
-                    ->color(fn(int $state) => $state > 5 ? 'success' : ($state > 0 ? 'primary' : 'gray'))
+                    ->color(fn (int $state) => $state > 5 ? 'success' : ($state > 0 ? 'primary' : 'gray'))
                     ->sortable()
                     ->alignCenter(),
 
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
-                    ->color(fn(string $state) => match ($state) {
+                    ->color(fn (string $state) => match ($state) {
                         'new' => 'info',
                         'reviewed' => 'warning',
                         'in_progress' => 'primary',
@@ -245,13 +250,13 @@ class SuggestionBoxPage extends BaseModulePage implements HasTable
                         'dismissed' => 'gray',
                         default => 'gray',
                     })
-                    ->formatStateUsing(fn($state) => ProjectSuggestion::$statuses[$state] ?? $state),
+                    ->formatStateUsing(fn ($state) => ProjectSuggestion::$statuses[$state] ?? $state),
 
                 Tables\Columns\TextColumn::make('admin_response')
                     ->label('Response')
                     ->limit(50)
                     ->placeholder('—')
-                    ->tooltip(fn($record) => $record->admin_response),
+                    ->tooltip(fn ($record) => $record->admin_response),
 
                 Tables\Columns\TextColumn::make('created_at')
                     ->label('Submitted')
@@ -272,7 +277,7 @@ class SuggestionBoxPage extends BaseModulePage implements HasTable
                     // Everyone can upvote
                     [
                         Actions\Action::make('upvote')
-                            ->label(fn($record) => '👍 ' . $record->upvotes)
+                            ->label(fn ($record) => '👍 '.$record->upvotes)
                             ->color('gray')
                             ->size('sm')
                             ->action(function ($record) {
@@ -297,14 +302,14 @@ class SuggestionBoxPage extends BaseModulePage implements HasTable
                                     ->label('Update Status')
                                     ->options(ProjectSuggestion::$statuses)
                                     ->required()
-                                    ->default(fn($record) => $record->status)
+                                    ->default(fn ($record) => $record->status)
                                     ->native(false),
                                 Forms\Components\Textarea::make('admin_response')
                                     ->label('Your Response')
                                     ->placeholder('Share your response to this suggestion...')
                                     ->rows(3)
                                     ->required()
-                                    ->default(fn($record) => $record->admin_response),
+                                    ->default(fn ($record) => $record->admin_response),
                             ])
                             ->action(function ($record, array $data) {
                                 $record->update([
@@ -325,7 +330,7 @@ class SuggestionBoxPage extends BaseModulePage implements HasTable
                 )
             )
             ->toolbarActions([
-                $this->exportCsvAction('suggestions', fn() => ProjectSuggestion::query()->where('cde_project_id', $pid)->with(['author', 'responder']), [
+                $this->exportCsvAction('suggestions', fn () => ProjectSuggestion::query()->where('cde_project_id', $pid)->with(['author', 'responder']), [
                     'priority' => 'Priority',
                     'author_display' => 'From',
                     'category' => 'Category',

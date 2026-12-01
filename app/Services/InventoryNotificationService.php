@@ -25,8 +25,7 @@ class InventoryNotificationService
 {
     public function __construct(
         protected ModuleNotificationService $module,
-    ) {
-    }
+    ) {}
 
     // ─────────────────────────────────────────────────────────────────────────
     // PURCHASE ORDER EVENTS
@@ -38,7 +37,7 @@ class InventoryNotificationService
         $this->sendToAdmins(
             companyId: $po->company_id,
             title: "📦 New PO Created: {$po->po_number}",
-            body: "Purchase Order {$po->po_number} has been created by {$creator->name}. Total: " . $this->fmt($po->total_amount),
+            body: "Purchase Order {$po->po_number} has been created by {$creator->name}. Total: ".$this->fmt($po->total_amount),
             icon: 'heroicon-o-shopping-cart',
             color: 'info',
             url: $this->projectUrl($po->cde_project_id, 'purchase_orders'),
@@ -53,7 +52,7 @@ class InventoryNotificationService
         $this->sendToAdmins(
             companyId: $po->company_id,
             title: "🔔 PO Awaiting Approval: {$po->po_number}",
-            body: "{$submitter->name} submitted PO {$po->po_number} for approval. Total: " . $this->fmt($po->total_amount),
+            body: "{$submitter->name} submitted PO {$po->po_number} for approval. Total: ".$this->fmt($po->total_amount),
             icon: 'heroicon-o-clock',
             color: 'warning',
             url: $this->projectUrl($po->cde_project_id, 'purchase_orders'),
@@ -115,7 +114,7 @@ class InventoryNotificationService
         $this->sendToAdmins(
             companyId: $po->company_id,
             title: "🚚 PO {$po->po_number} Ordered from Supplier",
-            body: "Purchase order {$po->po_number} has been placed with " . ($po->supplier?->name ?? 'supplier') . ". Delivery expected: " . ($po->expected_date ? $po->expected_date->format('M d, Y') : 'TBD'),
+            body: "Purchase order {$po->po_number} has been placed with ".($po->supplier?->name ?? 'supplier').'. Delivery expected: '.($po->expected_date ? $po->expected_date->format('M d, Y') : 'TBD'),
             icon: 'heroicon-o-truck',
             color: 'info',
             url: $this->projectUrl($po->cde_project_id, 'grn'),
@@ -132,10 +131,10 @@ class InventoryNotificationService
         $totalReceived = $grn->total_received;
         $totalRejected = $grn->total_rejected;
 
-        $body = "GRN {$grn->grn_number} recorded by {$receiver->name}. " .
-            "Received: {$totalReceived}" .
-            ($totalRejected > 0 ? ", Rejected: {$totalRejected}" : '') .
-            " at " . ($grn->warehouse?->name ?? 'warehouse') . ".";
+        $body = "GRN {$grn->grn_number} recorded by {$receiver->name}. ".
+            "Received: {$totalReceived}".
+            ($totalRejected > 0 ? ", Rejected: {$totalRejected}" : '').
+            ' at '.($grn->warehouse?->name ?? 'warehouse').'.';
 
         // If partial receipt or rejections, flag as warning
         $color = $totalRejected > 0 ? 'warning' : 'success';
@@ -176,7 +175,7 @@ class InventoryNotificationService
         $this->sendToAdmins(
             companyId: $req->company_id,
             title: "📋 New Requisition: {$req->requisition_number}",
-            body: "{$requester->name} raised a {$req->priority} priority requisition for " . $req->items->count() . " product(s). Required by: " . ($req->required_date ? $req->required_date->format('M d, Y') : 'ASAP'),
+            body: "{$requester->name} raised a {$req->priority} priority requisition for ".$req->items->count().' product(s). Required by: '.($req->required_date ? $req->required_date->format('M d, Y') : 'ASAP'),
             icon: 'heroicon-o-clipboard-document-list',
             color: $req->priority === 'urgent' || $req->priority === 'high' ? 'danger' : 'warning',
             url: $this->projectUrl($req->cde_project_id, 'requisitions'),
@@ -211,7 +210,7 @@ class InventoryNotificationService
             $this->sendToUser(
                 user: $recipient,
                 title: "📤 Materials Issued to You — {$issuance->issuance_number}",
-                body: "{$issuer->name} issued " . $issuance->items->count() . " material type(s) from {$issuance->warehouse?->name}.",
+                body: "{$issuer->name} issued ".$issuance->items->count()." material type(s) from {$issuance->warehouse?->name}.",
                 icon: 'heroicon-o-clipboard-document-check',
                 color: 'info',
                 url: $this->projectUrl($issuance->cde_project_id, 'issuances'),
@@ -386,7 +385,7 @@ class InventoryNotificationService
         $admins = \App\Models\User::where('company_id', $companyId)
             ->where('is_active', true)
             ->whereIn('user_type', ['company_admin', 'super_admin'])
-            ->when($exclude, fn($q) => $q->where('id', '!=', $exclude))
+            ->when($exclude, fn ($q) => $q->where('id', '!=', $exclude))
             ->get();
 
         foreach ($admins as $admin) {
@@ -442,6 +441,6 @@ class InventoryNotificationService
 
     private function fmt(float|string|null $amount): string
     {
-        return 'UGX ' . number_format((float) ($amount ?? 0), 0);
+        return 'UGX '.number_format((float) ($amount ?? 0), 0);
     }
 }

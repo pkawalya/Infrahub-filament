@@ -2,7 +2,14 @@
 
 namespace Database\Seeders;
 
-use App\Models\{CdeProject, Client, Company, Subscription, Supplier, User, Vendor, Warehouse};
+use App\Models\CdeProject;
+use App\Models\Client;
+use App\Models\Company;
+use App\Models\Subscription;
+use App\Models\Supplier;
+use App\Models\User;
+use App\Models\Vendor;
+use App\Models\Warehouse;
 use Database\Seeders\TestCompany\TestModuleDataSeeder;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -36,13 +43,13 @@ class TestCompanySeeder extends Seeder
         foreach ($allModules as $code) {
             $company->enableModule($code);
         }
-        $this->command->info('🏢 Test Company Ltd created (' . count($allModules) . ' modules enabled)');
+        $this->command->info('🏢 Test Company Ltd created ('.count($allModules).' modules enabled)');
 
         // ─── 2. Users (2FA bypassed) ─────────────────────────────
         $base = ['password' => Hash::make('password'), 'email_verified_at' => now(), 'company_id' => $company->id, 'is_active' => true, 'bypass_2fa' => true];
         $admin = User::updateOrCreate(['email' => 'admin@test-company.com'], array_merge($base, ['name' => 'Test Admin', 'user_type' => 'company_admin']));
-        $mgr   = User::updateOrCreate(['email' => 'manager@test-company.com'], array_merge($base, ['name' => 'Test Manager', 'user_type' => 'manager']));
-        $tech  = User::updateOrCreate(['email' => 'tech@test-company.com'], array_merge($base, ['name' => 'Test Technician', 'user_type' => 'technician']));
+        $mgr = User::updateOrCreate(['email' => 'manager@test-company.com'], array_merge($base, ['name' => 'Test Manager', 'user_type' => 'manager']));
+        $tech = User::updateOrCreate(['email' => 'tech@test-company.com'], array_merge($base, ['name' => 'Test Technician', 'user_type' => 'technician']));
         $this->command->info('👥 3 users seeded (2FA bypassed)');
 
         // ─── 3. Shared entities ──────────────────────────────────
@@ -69,13 +76,13 @@ class TestCompanySeeder extends Seeder
                     'client_id' => $client->id,
                     'manager_id' => $mgr->id,
                     'billing_status' => 'active',
-                    'country' => 'Uganda'
+                    'country' => 'Uganda',
                 ])
             );
             $project->syncModules($allModules, $admin->id);
             $projects[] = $project;
         }
-        $this->command->info('📋 5 projects seeded (' . count($allModules) . ' modules enabled per project)');
+        $this->command->info('📋 5 projects seeded ('.count($allModules).' modules enabled per project)');
 
         // ─── 5. Module data (all 18 modules) ─────────────────────
         TestModuleDataSeeder::seed($company, $projects, $admin, $mgr, $tech, $supplier, $vendor, $warehouse);

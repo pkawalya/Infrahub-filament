@@ -23,13 +23,13 @@ class ShareSaasLimits
     {
         $user = $request->user();
 
-        if (!$user || $user->isSuperAdmin()) {
+        if (! $user || $user->isSuperAdmin()) {
             return $next($request);
         }
 
         $company = $user->company;
 
-        if (!$company) {
+        if (! $company) {
             return $next($request);
         }
 

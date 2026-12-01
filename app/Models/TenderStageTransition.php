@@ -21,7 +21,7 @@ class TenderStageTransition extends Model
 
     protected $casts = [
         'requires_comment' => 'boolean',
-        'is_active'        => 'boolean',
+        'is_active' => 'boolean',
     ];
 
     public function fromStage(): BelongsTo

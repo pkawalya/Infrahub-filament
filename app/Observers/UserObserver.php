@@ -21,7 +21,7 @@ class UserObserver
 
         // Only send if the user was created by an admin (not self-registration)
         // Self-registered users go through email verification instead.
-        if (!auth()->check()) {
+        if (! auth()->check()) {
             return;
         }
 
@@ -29,7 +29,7 @@ class UserObserver
         // CreateUser / CreateCompanyUser pages before saving.
         $plainPassword = $user->plainPassword;
 
-        if (!$plainPassword) {
+        if (! $plainPassword) {
             return;
         }
 
@@ -62,7 +62,7 @@ class UserObserver
             );
 
         } catch (\Throwable $e) {
-            Log::warning('Failed to send welcome/invitation email to ' . $user->email . ': ' . $e->getMessage());
+            Log::warning('Failed to send welcome/invitation email to '.$user->email.': '.$e->getMessage());
         }
 
         // Bust cached user count so plan limits reflect the new user immediately

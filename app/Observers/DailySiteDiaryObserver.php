@@ -8,9 +8,7 @@ use App\Services\ModuleNotificationService;
 
 class DailySiteDiaryObserver
 {
-    public function __construct(protected ModuleNotificationService $notifications)
-    {
-    }
+    public function __construct(protected ModuleNotificationService $notifications) {}
 
     public function updated(DailySiteDiary $diary): void
     {

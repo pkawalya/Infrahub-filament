@@ -16,7 +16,7 @@ class InvitationController extends Controller
     {
         $invitation = UserInvitation::findByToken($token);
 
-        if (!$invitation) {
+        if (! $invitation) {
             return view('invitations.invalid');
         }
 
@@ -34,7 +34,7 @@ class InvitationController extends Controller
     {
         $invitation = UserInvitation::findByToken($token);
 
-        if (!$invitation) {
+        if (! $invitation) {
             return redirect('/app/login')
                 ->with('error', 'This invitation link is invalid or has expired.');
         }

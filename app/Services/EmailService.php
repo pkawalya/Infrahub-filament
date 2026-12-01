@@ -41,8 +41,9 @@ class EmailService
 
         $template = EmailTemplate::resolve($slug, $companyId);
 
-        if (!$template) {
+        if (! $template) {
             Log::warning("EmailService: No template found for slug '{$slug}' (company_id: {$companyId})");
+
             return false;
         }
 
@@ -64,8 +65,9 @@ class EmailService
     {
         $template = EmailTemplate::resolve($slug, $companyId);
 
-        if (!$template) {
+        if (! $template) {
             Log::warning("EmailService: No template found for slug '{$slug}' (company_id: {$companyId})");
+
             return false;
         }
 
@@ -102,7 +104,7 @@ class EmailService
     {
         $template = EmailTemplate::resolve($slug, $companyId);
 
-        if (!$template) {
+        if (! $template) {
             return null;
         }
 
@@ -155,13 +157,15 @@ class EmailService
                 Mail::to($email)->queue($mailable);
             }
 
-            Log::info("EmailService: " . ($sync ? 'Sent' : 'Queued') . " '{$template->slug}' to {$email}");
+            Log::info('EmailService: '.($sync ? 'Sent' : 'Queued')." '{$template->slug}' to {$email}");
+
             return true;
         } catch (\Exception $e) {
             Log::error("EmailService: Failed to send '{$template->slug}' to {$email}", [
                 'error' => $e->getMessage(),
                 'template_id' => $template->id,
             ]);
+
             return false;
         }
     }

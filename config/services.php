@@ -38,7 +38,7 @@ return [
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
-        'redirect' => env('APP_URL') . '/auth/google/callback',
+        'redirect' => env('APP_URL').'/auth/google/callback',
     ],
 
     /*
@@ -49,7 +49,7 @@ return [
     | Free tier: 15 req/min, 1M tokens/day — sufficient for a multi-tenant SaaS.
     */
     'gemini' => [
-        'key'   => env('GEMINI_API_KEY'),
+        'key' => env('GEMINI_API_KEY'),
         'model' => env('GEMINI_MODEL', 'gemini-2.0-flash'),
     ],
 ];

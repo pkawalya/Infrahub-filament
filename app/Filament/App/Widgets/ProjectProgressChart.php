@@ -8,6 +8,7 @@ use Filament\Widgets\ChartWidget;
 class ProjectProgressChart extends ChartWidget
 {
     protected ?string $heading = 'Project Status Overview';
+
     protected static ?int $sort = 3;
 
     protected function getData(): array

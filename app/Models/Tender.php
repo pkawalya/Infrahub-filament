@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Models\CdeActivityLog;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Concerns\HasHashedRouteKey;
 use App\Models\Concerns\LogsActivity;
@@ -14,7 +13,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Tender extends Model
 {
-    use SoftDeletes, BelongsToCompany, HasHashedRouteKey, LogsActivity;
+    use BelongsToCompany, HasHashedRouteKey, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -43,14 +42,14 @@ class Tender extends Model
     ];
 
     protected $casts = [
-        'estimated_value'     => 'decimal:2',
-        'bid_amount'          => 'decimal:2',
+        'estimated_value' => 'decimal:2',
+        'bid_amount' => 'decimal:2',
         'submission_deadline' => 'date',
-        'submitted_at'        => 'date',
-        'decision_date'       => 'date',
-        'stage_changed_at'    => 'datetime',
-        'attachments'         => 'array',
-        'win_probability'     => 'integer',
+        'submitted_at' => 'date',
+        'decision_date' => 'date',
+        'stage_changed_at' => 'datetime',
+        'attachments' => 'array',
+        'win_probability' => 'integer',
     ];
 
     public static array $statuses = [
@@ -96,11 +95,11 @@ class Tender extends Model
 
     public function transitionTo(string $newStatus): bool
     {
-        if (!$this->canTransitionTo($newStatus)) {
+        if (! $this->canTransitionTo($newStatus)) {
             $allowed = static::$validTransitions[$this->status] ?? [];
             throw new \InvalidArgumentException(
-                "Cannot transition tender '{$this->reference}' from '{$this->status}' to '{$newStatus}'. " .
-                "Allowed transitions: " . implode(', ', $allowed)
+                "Cannot transition tender '{$this->reference}' from '{$this->status}' to '{$newStatus}'. ".
+                'Allowed transitions: '.implode(', ', $allowed)
             );
         }
 
@@ -120,23 +119,23 @@ class Tender extends Model
     }
 
     public static array $categories = [
-        'construction'  => 'Construction',
-        'renovation'    => 'Renovation',
-        'maintenance'   => 'Maintenance',
-        'supply'        => 'Supply & Install',
-        'design_build'  => 'Design & Build',
-        'civil'         => 'Civil Works',
+        'construction' => 'Construction',
+        'renovation' => 'Renovation',
+        'maintenance' => 'Maintenance',
+        'supply' => 'Supply & Install',
+        'design_build' => 'Design & Build',
+        'civil' => 'Civil Works',
         'infrastructure' => 'Infrastructure',
-        'other'         => 'Other',
+        'other' => 'Other',
     ];
 
     public static array $sources = [
-        'public'   => 'Public Tender',
-        'private'  => 'Private Invitation',
+        'public' => 'Public Tender',
+        'private' => 'Private Invitation',
         'referral' => 'Referral',
-        'portal'   => 'Online Portal',
+        'portal' => 'Online Portal',
         'newspaper' => 'Newspaper',
-        'other'    => 'Other',
+        'other' => 'Other',
     ];
 
     // ─── Relationships ───────────────────────────────────────
@@ -173,13 +172,15 @@ class Tender extends Model
     {
         return $this->submission_deadline
             && $this->submission_deadline->isPast()
-            && !in_array($this->status, ['submitted', 'awarded', 'lost', 'withdrawn']);
+            && ! in_array($this->status, ['submitted', 'awarded', 'lost', 'withdrawn']);
     }
 
     public function getDaysUntilDeadlineAttribute(): ?int
     {
-        if (!$this->submission_deadline)
+        if (! $this->submission_deadline) {
             return null;
+        }
+
         return now()->startOfDay()->diffInDays($this->submission_deadline->startOfDay(), false);
     }
 

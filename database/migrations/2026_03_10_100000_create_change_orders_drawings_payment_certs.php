@@ -4,13 +4,14 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         // ══════════════════════════════════════════════════════
         // Change Orders (Variations)
         // ══════════════════════════════════════════════════════
-        if (!Schema::hasTable('change_orders'))
+        if (! Schema::hasTable('change_orders')) {
             Schema::create('change_orders', function (Blueprint $table) {
                 $table->id();
                 $table->foreignId('company_id')->constrained()->cascadeOnDelete();
@@ -54,11 +55,12 @@ return new class extends Migration {
 
                 $table->index(['company_id', 'cde_project_id', 'status']);
             });
+        }
 
         // ══════════════════════════════════════════════════════
         // Drawing Register
         // ══════════════════════════════════════════════════════
-        if (!Schema::hasTable('drawings'))
+        if (! Schema::hasTable('drawings')) {
             Schema::create('drawings', function (Blueprint $table) {
                 $table->id();
                 $table->foreignId('company_id')->constrained()->cascadeOnDelete();
@@ -97,9 +99,10 @@ return new class extends Migration {
                 $table->unique(['company_id', 'cde_project_id', 'drawing_number']);
                 $table->index(['company_id', 'cde_project_id', 'discipline', 'status']);
             });
+        }
 
         // Drawing Revisions
-        if (!Schema::hasTable('drawing_revisions'))
+        if (! Schema::hasTable('drawing_revisions')) {
             Schema::create('drawing_revisions', function (Blueprint $table) {
                 $table->id();
                 $table->foreignId('drawing_id')->constrained()->cascadeOnDelete();
@@ -115,11 +118,12 @@ return new class extends Migration {
 
                 $table->index(['drawing_id', 'status']);
             });
+        }
 
         // ══════════════════════════════════════════════════════
         // Payment Certificates
         // ══════════════════════════════════════════════════════
-        if (!Schema::hasTable('payment_certificates'))
+        if (! Schema::hasTable('payment_certificates')) {
             Schema::create('payment_certificates', function (Blueprint $table) {
                 $table->id();
                 $table->foreignId('company_id')->constrained()->cascadeOnDelete();
@@ -165,6 +169,7 @@ return new class extends Migration {
 
                 $table->index(['company_id', 'cde_project_id', 'status']);
             });
+        }
     }
 
     public function down(): void

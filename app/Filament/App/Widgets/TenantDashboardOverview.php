@@ -2,19 +2,16 @@
 
 namespace App\Filament\App\Widgets;
 
-use App\Models\CdeProject;
-use App\Models\Client;
-use App\Models\Invoice;
-use App\Models\SafetyIncident;
 use App\Models\Task;
-use App\Models\WorkOrder;
 use App\Support\CurrencyHelper;
 use Filament\Widgets\Widget;
 
 class TenantDashboardOverview extends Widget
 {
     protected string $view = 'filament.app.widgets.tenant-overview';
+
     protected int|string|array $columnSpan = 'full';
+
     protected static ?int $sort = 1;
 
     public function getViewData(): array

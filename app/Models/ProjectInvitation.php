@@ -106,7 +106,7 @@ class ProjectInvitation extends Model
      */
     public function accept(User $user): bool
     {
-        if (!$this->isValid()) {
+        if (! $this->isValid()) {
             return false;
         }
 

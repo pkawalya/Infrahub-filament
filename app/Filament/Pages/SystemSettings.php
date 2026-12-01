@@ -2,29 +2,30 @@
 
 namespace App\Filament\Pages;
 
-use Filament\Forms\Components\Hidden;
-use Filament\Schemas\Components\Section;
-use Filament\Notifications\Notification;
-use Filament\Pages\Page;
-use Filament\Forms\Contracts\HasForms;
-use Filament\Forms\Concerns\InteractsWithForms;
-use Filament\Schemas\Schema;
-use BackedEnum;
-use UnitEnum;
-use Filament\Support\Icons\Heroicon;
-use Filament\Support\Colors\Color;
-use Filament\Support\Facades\FilamentColor;
 use App\Models\Setting;
 use App\Support\ColorPalette;
 use App\Support\ContentWidthOptions;
+use BackedEnum;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Concerns\InteractsWithForms;
+use Filament\Forms\Contracts\HasForms;
+use Filament\Notifications\Notification;
+use Filament\Pages\Page;
+use Filament\Schemas\Schema;
+use Filament\Support\Facades\FilamentColor;
+use Filament\Support\Icons\Heroicon;
+use UnitEnum;
 
 class SystemSettings extends Page implements HasForms
 {
     use InteractsWithForms;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::Cog6Tooth;
+
     protected static string|UnitEnum|null $navigationGroup = 'Settings';
+
     protected static ?string $title = 'UI Settings';
+
     protected string $view = 'filament.pages.system-settings';
 
     public ?array $data = [];
@@ -46,11 +47,11 @@ class SystemSettings extends Page implements HasForms
             ->components([
                 // Hidden fields — actual UI is in the Blade view
                 Hidden::make('navigation_style')->live()
-                    ->afterStateUpdated(fn($state) => $this->updateNavigationStyle($state)),
+                    ->afterStateUpdated(fn ($state) => $this->updateNavigationStyle($state)),
                 Hidden::make('panel_color')->live()
-                    ->afterStateUpdated(fn($state) => $this->updateColorTheme($state)),
+                    ->afterStateUpdated(fn ($state) => $this->updateColorTheme($state)),
                 Hidden::make('content_width')->live()
-                    ->afterStateUpdated(fn($state) => $this->updateContentWidth($state)),
+                    ->afterStateUpdated(fn ($state) => $this->updateContentWidth($state)),
             ])
             ->statePath('data');
     }
@@ -90,7 +91,7 @@ class SystemSettings extends Page implements HasForms
     protected function updateContentWidth(string $width): void
     {
         $validWidths = array_keys(ContentWidthOptions::options());
-        if (!in_array($width, $validWidths)) {
+        if (! in_array($width, $validWidths)) {
             $width = '7xl';
         }
 

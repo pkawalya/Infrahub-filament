@@ -5,12 +5,12 @@ namespace App\Filament\App\Resources;
 use App\Filament\App\Resources\DrawingResource\Pages;
 use App\Models\Drawing;
 use Filament\Actions;
-use Filament\Infolists;
 use Filament\Forms;
+use Filament\Infolists;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
-use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,9 +19,13 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 class DrawingResource extends Resource
 {
     protected static ?string $model = Drawing::class;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-map';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Projects';
+
     protected static ?int $navigationSort = 7;
+
     protected static ?string $navigationLabel = 'Drawings';
 
     public static function getEloquentQuery(): Builder
@@ -36,10 +40,10 @@ class DrawingResource extends Resource
         return $schema->schema([
             Section::make('Drawing Information')->schema([
                 Forms\Components\TextInput::make('drawing_number')->required()->maxLength(50)
-                    ->unique(ignoreRecord: true, modifyRuleUsing: fn($rule) => $rule->where('company_id', auth()->user()?->company_id)),
+                    ->unique(ignoreRecord: true, modifyRuleUsing: fn ($rule) => $rule->where('company_id', auth()->user()?->company_id)),
                 Forms\Components\TextInput::make('title')->required()->maxLength(255)->columnSpan(2),
                 Forms\Components\Select::make('cde_project_id')->label('Project')
-                    ->relationship('project', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id))
+                    ->relationship('project', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))
                     ->searchable()->preload()->required(),
                 Forms\Components\Select::make('discipline')->options(Drawing::$disciplines)->default('architectural')->required(),
                 Forms\Components\Select::make('drawing_type')->options(Drawing::$drawingTypes)->default('plan')->required(),
@@ -66,13 +70,13 @@ class DrawingResource extends Resource
 
             Section::make('Responsibility')->schema([
                 Forms\Components\Select::make('drawn_by')->label('Drawn By')
-                    ->relationship('drawnByUser', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id))->searchable()->preload(),
+                    ->relationship('drawnByUser', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))->searchable()->preload(),
                 Forms\Components\DatePicker::make('drawn_date'),
                 Forms\Components\Select::make('checked_by')->label('Checked By')
-                    ->relationship('checkedByUser', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id))->searchable()->preload(),
+                    ->relationship('checkedByUser', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))->searchable()->preload(),
                 Forms\Components\DatePicker::make('checked_date'),
                 Forms\Components\Select::make('approved_by')->label('Approved By')
-                    ->relationship('approvedByUser', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id))->searchable()->preload(),
+                    ->relationship('approvedByUser', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))->searchable()->preload(),
                 Forms\Components\DatePicker::make('approved_date'),
             ])->columns(3)->collapsed(),
 
@@ -82,7 +86,7 @@ class DrawingResource extends Resource
                 Forms\Components\Textarea::make('description')->rows(3),
             ])->collapsed(),
 
-            Forms\Components\Hidden::make('company_id')->default(fn() => auth()->user()?->company_id),
+            Forms\Components\Hidden::make('company_id')->default(fn () => auth()->user()?->company_id),
         ]);
     }
 
@@ -105,17 +109,20 @@ class DrawingResource extends Resource
                     Infolists\Components\TextEntry::make('status')
                         ->label('Current Status')
                         ->badge()
-                        ->color(fn(string $state): string => match ($state) {
+                        ->color(fn (string $state): string => match ($state) {
                             'wip' => 'gray', 'for_review' => 'warning', 'approved' => 'success',
                             'ifc' => 'primary', 'as_built' => 'info', 'superseded' => 'danger', default => 'gray',
                         })
-                        ->formatStateUsing(fn(string $state) => Drawing::$statuses[$state] ?? $state),
+                        ->formatStateUsing(fn (string $state) => Drawing::$statuses[$state] ?? $state),
                     Infolists\Components\TextEntry::make('allowed_transitions')
                         ->label('Allowed Next Steps')
                         ->state(function (Drawing $record): string {
                             $allowed = Drawing::$validTransitions[$record->status] ?? [];
-                            if (empty($allowed)) return '— (terminal state)';
-                            return implode(' → ', array_map(fn($s) => Drawing::$statuses[$s] ?? $s, $allowed));
+                            if (empty($allowed)) {
+                                return '— (terminal state)';
+                            }
+
+                            return implode(' → ', array_map(fn ($s) => Drawing::$statuses[$s] ?? $s, $allowed));
                         })
                         ->badge()
                         ->color('info'),
@@ -123,11 +130,13 @@ class DrawingResource extends Resource
                         ->label('Full Lifecycle')
                         ->state(function (Drawing $record): string {
                             $all = Drawing::statusFlow();
+
                             return implode(' → ', array_map(function ($s) use ($record) {
                                 $label = Drawing::$statuses[$s] ?? $s;
                                 if ($s === $record->status) {
                                     return "<span class=\"font-semibold text-primary-600 underline\">{$label} (current)</span>";
                                 }
+
                                 return e($label);
                             }, $all));
                         })
@@ -160,15 +169,15 @@ class DrawingResource extends Resource
                 Tables\Columns\TextColumn::make('drawing_number')->searchable()->sortable()->weight('bold')->color('primary'),
                 Tables\Columns\TextColumn::make('title')->searchable()->limit(35),
                 Tables\Columns\TextColumn::make('project.name')->label('Project')->limit(20),
-                Tables\Columns\TextColumn::make('discipline')->badge()->color(fn(string $state) => match ($state) {
+                Tables\Columns\TextColumn::make('discipline')->badge()->color(fn (string $state) => match ($state) {
                     'architectural' => 'primary', 'structural' => 'danger', 'mechanical' => 'warning',
                     'electrical' => 'info', 'civil' => 'success', default => 'gray'
                 }),
                 Tables\Columns\TextColumn::make('current_revision')->badge()->color('warning')->label('Rev'),
-                Tables\Columns\TextColumn::make('status')->badge()->color(fn(string $state) => match ($state) {
+                Tables\Columns\TextColumn::make('status')->badge()->color(fn (string $state) => match ($state) {
                     'wip' => 'gray', 'for_review' => 'warning', 'approved' => 'success',
                     'ifc' => 'primary', 'as_built' => 'info', 'superseded' => 'danger', default => 'gray'
-                })->formatStateUsing(fn(string $state) => Drawing::$statuses[$state] ?? $state),
+                })->formatStateUsing(fn (string $state) => Drawing::$statuses[$state] ?? $state),
                 Tables\Columns\TextColumn::make('suitability_code')->badge()->color('info')->placeholder('—'),
                 Tables\Columns\TextColumn::make('sheet_size')->placeholder('—'),
                 Tables\Columns\TextColumn::make('drawnByUser.name')->label('Drawn By')->limit(15)->placeholder('—'),
@@ -180,7 +189,7 @@ class DrawingResource extends Resource
                 Tables\Filters\SelectFilter::make('discipline')->options(Drawing::$disciplines),
                 Tables\Filters\SelectFilter::make('status')->options(Drawing::$statuses),
                 Tables\Filters\SelectFilter::make('cde_project_id')->label('Project')
-                    ->relationship('project', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id)),
+                    ->relationship('project', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id)),
             ])
             ->actions([
                 Actions\ViewAction::make(),
@@ -196,7 +205,7 @@ class DrawingResource extends Resource
                         $record->transitionTo('for_review');
                         Notification::make()->title('Drawing submitted for review')->success()->send();
                     })
-                    ->hidden(fn (Drawing $record) => !$record->canTransitionTo('for_review')),
+                    ->hidden(fn (Drawing $record) => ! $record->canTransitionTo('for_review')),
 
                 Actions\Action::make('approve')
                     ->label('Approve')
@@ -207,7 +216,7 @@ class DrawingResource extends Resource
                         $record->transitionTo('approved');
                         Notification::make()->title('Drawing approved')->success()->send();
                     })
-                    ->hidden(fn (Drawing $record) => !$record->canTransitionTo('approved')),
+                    ->hidden(fn (Drawing $record) => ! $record->canTransitionTo('approved')),
 
                 Actions\Action::make('issueForConstruction')
                     ->label('Issue for Construction')
@@ -218,7 +227,7 @@ class DrawingResource extends Resource
                         $record->transitionTo('ifc');
                         Notification::make()->title('Drawing issued for construction')->success()->send();
                     })
-                    ->hidden(fn (Drawing $record) => !$record->canTransitionTo('ifc')),
+                    ->hidden(fn (Drawing $record) => ! $record->canTransitionTo('ifc')),
 
                 Actions\Action::make('markAsBuilt')
                     ->label('Mark As-Built')
@@ -229,7 +238,7 @@ class DrawingResource extends Resource
                         $record->transitionTo('as_built');
                         Notification::make()->title('Drawing marked as as-built')->success()->send();
                     })
-                    ->hidden(fn (Drawing $record) => !$record->canTransitionTo('as_built')),
+                    ->hidden(fn (Drawing $record) => ! $record->canTransitionTo('as_built')),
 
                 Actions\Action::make('supersede')
                     ->label('Supersede')
@@ -243,7 +252,7 @@ class DrawingResource extends Resource
                         $record->transitionTo('superseded');
                         Notification::make()->title('Drawing superseded')->warning()->send();
                     })
-                    ->hidden(fn (Drawing $record) => !$record->canTransitionTo('superseded')),
+                    ->hidden(fn (Drawing $record) => ! $record->canTransitionTo('superseded')),
 
                 Actions\Action::make('sendBackToWip')
                     ->label('Send Back to WIP')
@@ -257,7 +266,7 @@ class DrawingResource extends Resource
                         $record->transitionTo('wip');
                         Notification::make()->title('Drawing returned to WIP')->warning()->send();
                     })
-                    ->hidden(fn (Drawing $record) => !$record->canTransitionTo('wip')),
+                    ->hidden(fn (Drawing $record) => ! $record->canTransitionTo('wip')),
 
                 Actions\Action::make('newRevision')
                     ->icon('heroicon-o-arrow-path')->color('warning')->label('New Revision')
@@ -269,12 +278,12 @@ class DrawingResource extends Resource
                     ->action(function (Drawing $record, array $data): void {
                         $record->revisions()->where('status', 'current')->update(['status' => 'superseded']);
                         $record->revisions()->create([
-                            'revision_code'        => $data['revision_code'],
+                            'revision_code' => $data['revision_code'],
                             'revision_description' => $data['revision_description'] ?? null,
-                            'file_path'            => $data['file'] ?? null,
-                            'status'               => 'current',
-                            'revision_date'        => now(),
-                            'revised_by'           => auth()->id(),
+                            'file_path' => $data['file'] ?? null,
+                            'status' => 'current',
+                            'revision_date' => now(),
+                            'revised_by' => auth()->id(),
                         ]);
                         $record->update(['current_revision' => $data['revision_code']]);
                     }),
@@ -303,6 +312,7 @@ class DrawingResource extends Resource
     public static function getNavigationBadge(): ?string
     {
         $count = static::getEloquentQuery()->where('status', 'for_review')->count();
+
         return $count > 0 ? (string) $count : null;
     }
 }

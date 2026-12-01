@@ -1,9 +1,10 @@
 <?php
+
 namespace App\Filament\Admin\Resources\CompanyResource\Pages;
 
 use App\Filament\Admin\Resources\CompanyResource;
-use Filament\Resources\Pages\EditRecord;
 use Filament\Actions;
+use Filament\Resources\Pages\EditRecord;
 
 class EditCompany extends EditRecord
 {
@@ -28,6 +29,7 @@ class EditCompany extends EditRecord
     protected function mutateFormDataBeforeSave(array $data): array
     {
         unset($data['enabled_modules']);
+
         return $data;
     }
 
@@ -38,14 +40,14 @@ class EditCompany extends EditRecord
 
         // Enable newly selected modules
         foreach ($selectedModules as $code) {
-            if (!in_array($code, $currentModules)) {
+            if (! in_array($code, $currentModules)) {
                 $this->record->enableModule($code, auth()->id());
             }
         }
 
         // Disable removed modules
         foreach ($currentModules as $code) {
-            if (!in_array($code, $selectedModules)) {
+            if (! in_array($code, $selectedModules)) {
                 $this->record->disableModule($code, auth()->id());
             }
         }

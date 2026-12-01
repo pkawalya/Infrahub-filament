@@ -3,7 +3,6 @@
 namespace App\Filament\App\Resources\InvoiceResource\Pages;
 
 use App\Filament\App\Resources\InvoiceResource;
-use App\Models\Invoice;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Notifications\Notification;
@@ -20,7 +19,7 @@ class ViewInvoice extends ViewRecord
                 ->label('Send Invoice')
                 ->icon('heroicon-o-paper-airplane')
                 ->color('warning')
-                ->visible(fn() => $this->record->canTransitionTo('sent'))
+                ->visible(fn () => $this->record->canTransitionTo('sent'))
                 ->action(function () {
                     $this->record->transitionTo('sent');
                     Notification::make()->title('Invoice sent to client')->success()->send();
@@ -30,7 +29,7 @@ class ViewInvoice extends ViewRecord
                 ->label('Partially Paid')
                 ->icon('heroicon-o-adjustments-horizontal')
                 ->color('info')
-                ->visible(fn() => $this->record->canTransitionTo('partially_paid'))
+                ->visible(fn () => $this->record->canTransitionTo('partially_paid'))
                 ->form([
                     Forms\Components\TextInput::make('amount_paid')
                         ->label('Amount Received')
@@ -50,12 +49,12 @@ class ViewInvoice extends ViewRecord
                 ->icon('heroicon-o-check-circle')
                 ->color('success')
                 ->requiresConfirmation()
-                ->visible(fn() => $this->record->canTransitionTo('paid'))
+                ->visible(fn () => $this->record->canTransitionTo('paid'))
                 ->form([
                     Forms\Components\TextInput::make('amount_paid')
                         ->label('Amount Received')
                         ->numeric()
-                        ->default(fn() => $this->record->total_amount),
+                        ->default(fn () => $this->record->total_amount),
                 ])
                 ->action(function (array $data) {
                     $this->record->transitionTo('paid');
@@ -68,7 +67,7 @@ class ViewInvoice extends ViewRecord
                 ->icon('heroicon-o-x-circle')
                 ->color('danger')
                 ->requiresConfirmation()
-                ->visible(fn() => $this->record->canTransitionTo('cancelled'))
+                ->visible(fn () => $this->record->canTransitionTo('cancelled'))
                 ->form([
                     Forms\Components\Textarea::make('reason')->label('Cancellation Reason')->required(),
                 ])

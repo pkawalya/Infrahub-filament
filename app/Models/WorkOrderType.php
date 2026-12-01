@@ -10,6 +10,7 @@ class WorkOrderType extends Model
     use BelongsToCompany;
 
     protected $fillable = ['company_id', 'name', 'color', 'is_active'];
+
     protected $casts = ['is_active' => 'boolean'];
 
     public function workOrders()

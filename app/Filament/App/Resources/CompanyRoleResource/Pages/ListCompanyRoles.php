@@ -3,8 +3,8 @@
 namespace App\Filament\App\Resources\CompanyRoleResource\Pages;
 
 use App\Filament\App\Resources\CompanyRoleResource;
-use Filament\Resources\Pages\ListRecords;
 use Filament\Actions;
+use Filament\Resources\Pages\ListRecords;
 
 class ListCompanyRoles extends ListRecords
 {

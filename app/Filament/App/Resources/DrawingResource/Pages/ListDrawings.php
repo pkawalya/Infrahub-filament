@@ -1,8 +1,9 @@
 <?php
+
 namespace App\Filament\App\Resources\DrawingResource\Pages;
 
-use App\Filament\App\Resources\DrawingResource;
 use App\Filament\App\Concerns\BulkImportsFromCsv;
+use App\Filament\App\Resources\DrawingResource;
 use Filament\Actions;
 use Filament\Resources\Pages\ListRecords;
 
@@ -33,7 +34,7 @@ class ListDrawings extends ListRecords
             'originator',
             'zone',
             'level',
-            'cde_project_id'
+            'cde_project_id',
         ];
     }
 

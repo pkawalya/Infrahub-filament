@@ -5,20 +5,23 @@ namespace App\Filament\Admin\Resources;
 use App\Filament\Admin\Resources\BillingRecordResource\Pages;
 use App\Models\BillingRecord;
 use Filament\Actions;
-use Filament\Schemas;
 use Filament\Forms;
-use Filament\Schemas\Schema;
 use Filament\Resources\Resource;
+use Filament\Schemas;
+use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
-use Illuminate\Support\HtmlString;
 
 class BillingRecordResource extends Resource
 {
     protected static ?string $model = BillingRecord::class;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-banknotes';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Subscription & Billing';
+
     protected static ?string $label = 'Billing Record';
+
     protected static ?int $navigationSort = 2;
 
     public static function form(Schema $schema): Schema
@@ -85,7 +88,7 @@ class BillingRecordResource extends Resource
                     ->alignCenter(),
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
-                    ->color(fn(string $state): string => match ($state) {
+                    ->color(fn (string $state): string => match ($state) {
                         'draft' => 'gray',
                         'finalized' => 'warning',
                         'paid' => 'success',
@@ -115,7 +118,7 @@ class BillingRecordResource extends Resource
                     ->label('Mark Paid')
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
-                    ->visible(fn(BillingRecord $record) => in_array($record->status, ['finalized', 'overdue']))
+                    ->visible(fn (BillingRecord $record) => in_array($record->status, ['finalized', 'overdue']))
                     ->requiresConfirmation()
                     ->schema([
                         Forms\Components\TextInput::make('payment_reference')
@@ -129,9 +132,9 @@ class BillingRecordResource extends Resource
                     ->label('Void')
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
-                    ->visible(fn(BillingRecord $record) => $record->status === 'draft')
+                    ->visible(fn (BillingRecord $record) => $record->status === 'draft')
                     ->requiresConfirmation()
-                    ->action(fn(BillingRecord $record) => $record->update(['status' => 'void'])),
+                    ->action(fn (BillingRecord $record) => $record->update(['status' => 'void'])),
             ]);
     }
 

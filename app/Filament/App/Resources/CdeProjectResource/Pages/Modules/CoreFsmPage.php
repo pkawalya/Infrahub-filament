@@ -2,14 +2,12 @@
 
 namespace App\Filament\App\Resources\CdeProjectResource\Pages\Modules;
 
-use App\Filament\App\Resources\CdeProjectResource;
+use App\Filament\App\Concerns\ExportsTableCsv;
 use App\Filament\App\Resources\CdeProjectResource\Pages\BaseModulePage;
 use App\Models\Asset;
 use App\Models\Client;
 use App\Models\User;
 use App\Models\WorkOrder;
-use App\Models\WorkOrderItem;
-use App\Models\WorkOrderTask;
 use App\Models\WorkOrderType;
 use App\Support\CurrencyHelper;
 use Filament\Actions\Action;
@@ -19,20 +17,22 @@ use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Section;
 use Filament\Tables;
-use Filament\Tables\Table;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
 
-use App\Filament\App\Concerns\ExportsTableCsv;
-
-class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
+class CoreFsmPage extends BaseModulePage implements HasForms, HasTable
 {
-    use InteractsWithTable, InteractsWithForms, ExportsTableCsv;
+    use ExportsTableCsv, InteractsWithForms, InteractsWithTable;
 
     protected static string $moduleCode = 'core';
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-wrench-screwdriver';
+
     protected static ?string $navigationLabel = 'Core FSM';
+
     protected static ?string $title = 'Work Order Management';
+
     protected string $view = 'filament.app.pages.modules.core-fsm';
 
     /* ───────────────── STAT CARDS ───────────────── */
@@ -55,12 +55,12 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
         ", [$now, $now->month, $now->year, $pid]);
 
         // Separate efficient query for total cost via JOIN (avoids loading all records)
-        $costResult = \DB::selectOne("
+        $costResult = \DB::selectOne('
             SELECT COALESCE(SUM(woi.amount), 0) as total_cost
             FROM work_order_items woi
             INNER JOIN work_orders wo ON wo.id = woi.work_order_id
             WHERE wo.cde_project_id = ?
-        ", [$pid]);
+        ', [$pid]);
 
         $total = (int) $stats->total;
         $open = (int) $stats->open_count;
@@ -74,10 +74,10 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
             [
                 'label' => 'Total Work Orders',
                 'value' => $total,
-                'sub' => $open . ' open · ' . $inProg . ' in progress',
+                'sub' => $open.' open · '.$inProg.' in progress',
                 'sub_type' => $open > 0 ? 'info' : 'success',
                 'primary' => true,
-                'icon_svg' => '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:1.125rem;height:1.125rem;color:white;"><path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17L17.25 21A2.652 2.652 0 0021 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 11-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 004.486-6.336l-3.276 3.277a3.004 3.004 0 01-2.25-2.25l3.276-3.276a4.5 4.5 0 00-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085" /></svg>'
+                'icon_svg' => '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:1.125rem;height:1.125rem;color:white;"><path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17L17.25 21A2.652 2.652 0 0021 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 11-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 004.486-6.336l-3.276 3.277a3.004 3.004 0 01-2.25-2.25l3.276-3.276a4.5 4.5 0 00-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085" /></svg>',
             ],
             [
                 'label' => 'Urgent',
@@ -85,7 +85,7 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                 'sub' => $urgent > 0 ? 'Needs attention' : 'All clear',
                 'sub_type' => $urgent > 0 ? 'danger' : 'success',
                 'icon_svg' => '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#ef4444" style="width:1.125rem;height:1.125rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" /></svg>',
-                'icon_bg' => '#fef2f2'
+                'icon_bg' => '#fef2f2',
             ],
             [
                 'label' => 'Overdue',
@@ -93,7 +93,7 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                 'sub' => 'Past due date',
                 'sub_type' => $overdue > 0 ? 'danger' : 'success',
                 'icon_svg' => '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#d97706" style="width:1.125rem;height:1.125rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>',
-                'icon_bg' => '#fffbeb'
+                'icon_bg' => '#fffbeb',
             ],
             [
                 'label' => 'Completed This Month',
@@ -101,7 +101,7 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                 'sub' => now()->format('F Y'),
                 'sub_type' => 'success',
                 'icon_svg' => '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#059669" style="width:1.125rem;height:1.125rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>',
-                'icon_bg' => '#ecfdf5'
+                'icon_bg' => '#ecfdf5',
             ],
             [
                 'label' => 'Total Cost',
@@ -109,7 +109,7 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                 'sub' => 'Parts & services',
                 'sub_type' => 'neutral',
                 'icon_svg' => '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#6366f1" style="width:1.125rem;height:1.125rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>',
-                'icon_bg' => '#eef2ff'
+                'icon_bg' => '#eef2ff',
             ],
         ];
     }
@@ -129,7 +129,8 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
     private function nextWoNumber(): string
     {
         $count = WorkOrder::where('cde_project_id', $this->projectId())->count() + 1;
-        return 'WO-' . str_pad((string) $count, 5, '0', STR_PAD_LEFT);
+
+        return 'WO-'.str_pad((string) $count, 5, '0', STR_PAD_LEFT);
     }
 
     private function teamOptions(): array
@@ -171,30 +172,30 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
             Section::make('Work Order Details')->schema([
                 Forms\Components\TextInput::make('wo_number')
                     ->label('WO Number')
-                    ->default(fn() => $isCreate ? $this->nextWoNumber() : null)
+                    ->default(fn () => $isCreate ? $this->nextWoNumber() : null)
                     ->required()
                     ->maxLength(50)
-                    ->unique(table: 'work_orders', column: 'wo_number', ignorable: fn($record) => $record),
+                    ->unique(table: 'work_orders', column: 'wo_number', ignorable: fn ($record) => $record),
                 Forms\Components\TextInput::make('title')
                     ->required()
                     ->maxLength(255)
                     ->columnSpanFull(),
                 Forms\Components\Select::make('work_order_type_id')
                     ->label('Type')
-                    ->options(fn() => $this->typeOptions())
+                    ->options(fn () => $this->typeOptions())
                     ->searchable()
                     ->preload()
                     ->createOptionForm([
                         Forms\Components\TextInput::make('name')->required()->maxLength(100),
                         Forms\Components\ColorPicker::make('color'),
                     ])
-                    ->createOptionUsing(fn(array $data) => WorkOrderType::create(array_merge($data, [
+                    ->createOptionUsing(fn (array $data) => WorkOrderType::create(array_merge($data, [
                         'company_id' => $this->companyId(),
                         'is_active' => true,
                     ]))->id),
                 Forms\Components\Select::make('client_id')
                     ->label('Client')
-                    ->options(fn() => $this->clientOptions())
+                    ->options(fn () => $this->clientOptions())
                     ->searchable()
                     ->preload()
                     ->nullable()
@@ -204,13 +205,13 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                         Forms\Components\TextInput::make('phone')->tel()->maxLength(50),
                         Forms\Components\TextInput::make('company_name')->label('Company Name')->maxLength(255),
                     ])
-                    ->createOptionUsing(fn(array $data) => Client::create(array_merge($data, [
+                    ->createOptionUsing(fn (array $data) => Client::create(array_merge($data, [
                         'company_id' => $this->companyId(),
                         'is_active' => true,
                     ]))->id),
                 Forms\Components\Select::make('asset_id')
                     ->label('Asset / Location')
-                    ->options(fn() => $this->assetOptions())
+                    ->options(fn () => $this->assetOptions())
                     ->searchable()
                     ->preload()
                     ->nullable()
@@ -230,11 +231,11 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                                     ->required()
                                     ->maxLength(100),
                             ])
-                            ->createOptionUsing(fn(array $data) => $data['custom_category']),
+                            ->createOptionUsing(fn (array $data) => $data['custom_category']),
                         Forms\Components\TextInput::make('location')->maxLength(255),
                         Forms\Components\TextInput::make('serial_number')->label('Serial / ID')->maxLength(100),
                     ])
-                    ->createOptionUsing(fn(array $data) => Asset::create(array_merge($data, [
+                    ->createOptionUsing(fn (array $data) => Asset::create(array_merge($data, [
                         'company_id' => $this->companyId(),
                         'status' => 'active',
                         'condition' => 'good',
@@ -249,7 +250,7 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                     ->default($isCreate ? 'pending' : null),
                 Forms\Components\Select::make('assigned_to')
                     ->label('Assign To')
-                    ->options(fn() => $this->teamOptions())
+                    ->options(fn () => $this->teamOptions())
                     ->searchable()
                     ->nullable(),
                 Forms\Components\DatePicker::make('due_date'),
@@ -269,7 +270,7 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                 Forms\Components\Textarea::make('notes')
                     ->rows(3)
                     ->columnSpanFull(),
-            ])->collapsed(!$isCreate),
+            ])->collapsed(! $isCreate),
         ];
     }
 
@@ -317,7 +318,7 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                 Tables\Columns\TextColumn::make('title')->toggleable()
                     ->searchable()
                     ->limit(40)
-                    ->tooltip(fn(WorkOrder $record) => $record->title),
+                    ->tooltip(fn (WorkOrder $record) => $record->title),
 
                 Tables\Columns\TextColumn::make('type.name')->toggleable()
                     ->label('Type')
@@ -328,14 +329,14 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
 
                 Tables\Columns\TextColumn::make('priority')->toggleable()
                     ->badge()
-                    ->color(fn(string $state) => match ($state) {
+                    ->color(fn (string $state) => match ($state) {
                         'urgent' => 'danger', 'high' => 'warning', 'medium' => 'info', default => 'gray'
                     })
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('status')->toggleable()
                     ->badge()
-                    ->color(fn(string $state) => match ($state) {
+                    ->color(fn (string $state) => match ($state) {
                         'completed' => 'success', 'in_progress' => 'info', 'approved' => 'primary',
                         'on_hold' => 'warning', 'cancelled' => 'danger', default => 'gray'
                     })
@@ -350,25 +351,29 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                     ->label('Tasks')
                     ->state(function (WorkOrder $record) {
                         $total = $record->tasks->count();
-                        if ($total === 0)
+                        if ($total === 0) {
                             return '—';
+                        }
                         $done = $record->tasks->where('is_completed', true)->count();
-                        return $done . '/' . $total;
+
+                        return $done.'/'.$total;
                     })
                     ->color(function (WorkOrder $record) {
                         $total = $record->tasks->count();
-                        if ($total === 0)
+                        if ($total === 0) {
                             return null;
+                        }
                         $done = $record->tasks->where('is_completed', true)->count();
+
                         return $done === $total ? 'success' : 'warning';
                     })
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('items_cost')->toggleable()
                     ->label('Cost')
-                    ->state(fn(WorkOrder $record) => $record->items->sum('amount'))
+                    ->state(fn (WorkOrder $record) => $record->items->sum('amount'))
                     ->formatStateUsing(CurrencyHelper::formatter(0))
-                    ->sortable(query: fn($query, $direction) => $query->withSum('items', 'amount')->orderBy('items_sum_amount', $direction))
+                    ->sortable(query: fn ($query, $direction) => $query->withSum('items', 'amount')->orderBy('items_sum_amount', $direction))
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('client.name')->toggleable()
@@ -378,8 +383,8 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                 Tables\Columns\TextColumn::make('due_date')->toggleable()
                     ->date()
                     ->sortable()
-                    ->color(fn($record) => $record->due_date?->isPast() && !in_array($record->status, ['completed', 'cancelled']) ? 'danger' : null)
-                    ->description(fn($record) => $record->due_date?->isPast() && !in_array($record->status, ['completed', 'cancelled']) ? 'Overdue' : null),
+                    ->color(fn ($record) => $record->due_date?->isPast() && ! in_array($record->status, ['completed', 'cancelled']) ? 'danger' : null)
+                    ->description(fn ($record) => $record->due_date?->isPast() && ! in_array($record->status, ['completed', 'cancelled']) ? 'Overdue' : null),
 
                 Tables\Columns\TextColumn::make('started_at')->toggleable()
                     ->label('Started')
@@ -406,17 +411,17 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                     ->multiple(),
                 Tables\Filters\SelectFilter::make('assigned_to')
                     ->label('Assigned To')
-                    ->options(fn() => $this->teamOptions()),
+                    ->options(fn () => $this->teamOptions()),
                 Tables\Filters\SelectFilter::make('work_order_type_id')
                     ->label('Type')
-                    ->options(fn() => $this->typeOptions()),
+                    ->options(fn () => $this->typeOptions()),
                 Tables\Filters\Filter::make('overdue')
                     ->label('Overdue Only')
-                    ->query(fn($query) => $query->whereNotIn('status', ['completed', 'cancelled'])->whereNotNull('due_date')->where('due_date', '<', now()))
+                    ->query(fn ($query) => $query->whereNotIn('status', ['completed', 'cancelled'])->whereNotNull('due_date')->where('due_date', '<', now()))
                     ->toggle(),
                 Tables\Filters\Filter::make('unassigned')
                     ->label('Unassigned Only')
-                    ->query(fn($query) => $query->whereNull('assigned_to'))
+                    ->query(fn ($query) => $query->whereNull('assigned_to'))
                     ->toggle(),
             ])
             ->recordActions([
@@ -426,9 +431,9 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                         ->icon('heroicon-o-eye')
                         ->color('gray')
                         ->modalWidth('5xl')
-                        ->modalHeading(fn(WorkOrder $record) => $record->wo_number . ' — ' . $record->title)
-                        ->schema(fn(WorkOrder $record) => $this->viewModalSchema($record))
-                        ->fillForm(fn(WorkOrder $record) => $this->viewModalData($record))
+                        ->modalHeading(fn (WorkOrder $record) => $record->wo_number.' — '.$record->title)
+                        ->schema(fn (WorkOrder $record) => $this->viewModalSchema($record))
+                        ->fillForm(fn (WorkOrder $record) => $this->viewModalData($record))
                         ->modalSubmitAction(false)
                         ->modalCancelActionLabel('Close'),
 
@@ -446,23 +451,23 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                                 ->rows(2)
                                 ->placeholder('Optional note about this status change'),
                         ])
-                        ->fillForm(fn(WorkOrder $record) => ['status' => $record->status])
+                        ->fillForm(fn (WorkOrder $record) => ['status' => $record->status])
                         ->action(function (array $data, WorkOrder $record): void {
                             $updates = ['status' => $data['status']];
-                            if ($data['status'] === 'in_progress' && !$record->started_at) {
+                            if ($data['status'] === 'in_progress' && ! $record->started_at) {
                                 $updates['started_at'] = now();
                             }
-                            if ($data['status'] === 'completed' && !$record->completed_at) {
+                            if ($data['status'] === 'completed' && ! $record->completed_at) {
                                 $updates['completed_at'] = now();
                             }
-                            if (!empty($data['status_note'])) {
-                                $updates['notes'] = ($record->notes ? $record->notes . "\n" : '')
-                                    . '[' . now()->format('M d H:i') . ' — ' . auth()->user()->name . '] '
-                                    . $data['status_note'];
+                            if (! empty($data['status_note'])) {
+                                $updates['notes'] = ($record->notes ? $record->notes."\n" : '')
+                                    .'['.now()->format('M d H:i').' — '.auth()->user()->name.'] '
+                                    .$data['status_note'];
                             }
                             $record->update($updates);
                             Notification::make()
-                                ->title('Status → ' . WorkOrder::$statuses[$data['status']])
+                                ->title('Status → '.WorkOrder::$statuses[$data['status']])
                                 ->success()->send();
                         }),
 
@@ -471,7 +476,7 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                         ->label('Add Task')
                         ->icon('heroicon-o-plus-circle')
                         ->color('info')
-                        ->modalHeading(fn(WorkOrder $record) => 'Add Task — ' . $record->wo_number)
+                        ->modalHeading(fn (WorkOrder $record) => 'Add Task — '.$record->wo_number)
                         ->schema([
                             Forms\Components\TextInput::make('title')->required()->maxLength(255),
                             Forms\Components\Textarea::make('description')->rows(2),
@@ -486,7 +491,7 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                                 'completed_at' => ($data['is_completed'] ?? false) ? now() : null,
                                 'sort_order' => ($record->tasks()->max('sort_order') ?? 0) + 1,
                             ]);
-                            Notification::make()->title('Task added — ' . $data['title'])->success()->send();
+                            Notification::make()->title('Task added — '.$data['title'])->success()->send();
                         }),
 
                     // ── Toggle Task Status ──
@@ -494,12 +499,12 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                         ->label('Toggle Task')
                         ->icon('heroicon-o-clipboard-document-check')
                         ->color('info')
-                        ->modalHeading(fn(WorkOrder $record) => 'Toggle Tasks — ' . $record->wo_number)
+                        ->modalHeading(fn (WorkOrder $record) => 'Toggle Tasks — '.$record->wo_number)
                         ->schema([
                             Forms\Components\CheckboxList::make('task_ids')
                                 ->label('Select tasks to mark as complete/incomplete')
-                                ->options(fn(WorkOrder $record) => $record->tasks()->orderBy('sort_order')->get()
-                                    ->mapWithKeys(fn($t) => [$t->id => ($t->is_completed ? '✅ ' : '⬜ ') . $t->title]))
+                                ->options(fn (WorkOrder $record) => $record->tasks()->orderBy('sort_order')->get()
+                                    ->mapWithKeys(fn ($t) => [$t->id => ($t->is_completed ? '✅ ' : '⬜ ').$t->title]))
                                 ->required()->searchable()->columns(1),
                             Forms\Components\Toggle::make('mark_complete')->label('Mark selected as complete?')->default(true),
                         ])
@@ -521,12 +526,12 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                         ->label('Delete Tasks')
                         ->icon('heroicon-o-trash')
                         ->color('danger')
-                        ->modalHeading(fn(WorkOrder $record) => 'Delete Tasks — ' . $record->wo_number)
+                        ->modalHeading(fn (WorkOrder $record) => 'Delete Tasks — '.$record->wo_number)
                         ->schema([
                             Forms\Components\CheckboxList::make('task_ids')
                                 ->label('Select tasks to remove')
-                                ->options(fn(WorkOrder $record) => $record->tasks()->orderBy('sort_order')->get()
-                                    ->mapWithKeys(fn($t) => [$t->id => ($t->is_completed ? '✅ ' : '⬜ ') . $t->title]))
+                                ->options(fn (WorkOrder $record) => $record->tasks()->orderBy('sort_order')->get()
+                                    ->mapWithKeys(fn ($t) => [$t->id => ($t->is_completed ? '✅ ' : '⬜ ').$t->title]))
                                 ->required()->searchable()->columns(1),
                         ])
                         ->action(function (array $data, WorkOrder $record): void {
@@ -540,7 +545,7 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                         ->label('Add Item')
                         ->icon('heroicon-o-shopping-cart')
                         ->color('success')
-                        ->modalHeading(fn(WorkOrder $record) => 'Add Part/Service — ' . $record->wo_number)
+                        ->modalHeading(fn (WorkOrder $record) => 'Add Part/Service — '.$record->wo_number)
                         ->schema([
                             Forms\Components\Select::make('type')
                                 ->options(['part' => 'Part', 'service' => 'Service', 'labour' => 'Labour', 'other' => 'Other'])
@@ -553,7 +558,7 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                             $data['amount'] = round(($data['quantity'] ?? 0) * ($data['unit_price'] ?? 0), 2);
                             $record->items()->create($data);
                             $total = $record->items()->sum('amount');
-                            Notification::make()->title('Item added — $' . number_format($data['amount'], 2) . ' (Total: ' . CurrencyHelper::format($total) . ')')->success()->send();
+                            Notification::make()->title('Item added — $'.number_format($data['amount'], 2).' (Total: '.CurrencyHelper::format($total).')')->success()->send();
                         }),
 
                     // ── Edit Item ──
@@ -561,11 +566,10 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                         ->label('Edit Item')
                         ->icon('heroicon-o-pencil-square')
                         ->color('success')
-                        ->modalHeading(fn(WorkOrder $record) => 'Edit Item — ' . $record->wo_number)
+                        ->modalHeading(fn (WorkOrder $record) => 'Edit Item — '.$record->wo_number)
                         ->schema([
                             Forms\Components\Select::make('item_id')->label('Select Item')
-                                ->options(fn(WorkOrder $record) => $record->items->mapWithKeys(fn($i) =>
-                                    [$i->id => ucfirst($i->type) . ': ' . $i->description . ' ($' . number_format((float) $i->amount, 2) . ')']))
+                                ->options(fn (WorkOrder $record) => $record->items->mapWithKeys(fn ($i) => [$i->id => ucfirst($i->type).': '.$i->description.' ($'.number_format((float) $i->amount, 2).')']))
                                 ->required()->searchable()->live()
                                 ->afterStateUpdated(function ($state, Forms\Set $set) {
                                     if ($item = \App\Models\WorkOrderItem::find($state)) {
@@ -584,12 +588,13 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                         ])
                         ->action(function (array $data, WorkOrder $record): void {
                             $item = \App\Models\WorkOrderItem::where('id', $data['item_id'])->where('work_order_id', $record->id)->first();
-                            if (!$item)
+                            if (! $item) {
                                 return;
+                            }
                             unset($data['item_id']);
                             $data['amount'] = round(($data['quantity'] ?? 0) * ($data['unit_price'] ?? 0), 2);
                             $item->update($data);
-                            Notification::make()->title('Item updated — ' . $data['description'])->success()->send();
+                            Notification::make()->title('Item updated — '.$data['description'])->success()->send();
                         }),
 
                     // ── Delete Items ──
@@ -597,12 +602,11 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                         ->label('Delete Items')
                         ->icon('heroicon-o-trash')
                         ->color('danger')
-                        ->modalHeading(fn(WorkOrder $record) => 'Delete Items — ' . $record->wo_number)
+                        ->modalHeading(fn (WorkOrder $record) => 'Delete Items — '.$record->wo_number)
                         ->schema([
                             Forms\Components\CheckboxList::make('item_ids')
                                 ->label('Select items to remove')
-                                ->options(fn(WorkOrder $record) => $record->items->mapWithKeys(fn($i) =>
-                                    [$i->id => ucfirst($i->type) . ': ' . $i->description . ' ($' . number_format((float) $i->amount, 2) . ')']))
+                                ->options(fn (WorkOrder $record) => $record->items->mapWithKeys(fn ($i) => [$i->id => ucfirst($i->type).': '.$i->description.' ($'.number_format((float) $i->amount, 2).')']))
                                 ->required()->searchable()->columns(1),
                         ])
                         ->action(function (array $data, WorkOrder $record): void {
@@ -610,7 +614,7 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                             \App\Models\WorkOrderItem::whereIn('id', $data['item_ids'])->where('work_order_id', $record->id)->delete();
                             $total = $record->items()->sum('amount');
                             Notification::make()
-                                ->title("{$count} items deleted — Total: " . CurrencyHelper::format($total))
+                                ->title("{$count} items deleted — Total: ".CurrencyHelper::format($total))
                                 ->danger()->send();
                         }),
 
@@ -619,7 +623,7 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                         ->icon('heroicon-o-pencil')
                         ->modalWidth('4xl')
                         ->schema($this->woFormSchema())
-                        ->fillForm(fn(WorkOrder $record) => $record->toArray())
+                        ->fillForm(fn (WorkOrder $record) => $record->toArray())
                         ->action(function (array $data, WorkOrder $record): void {
                             $record->update($data);
                             Notification::make()->title('Work Order updated')->success()->send();
@@ -632,11 +636,11 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                         ->schema([
                             Forms\Components\Select::make('assigned_to')
                                 ->label('Assign To')
-                                ->options(fn() => $this->teamOptions())
+                                ->options(fn () => $this->teamOptions())
                                 ->searchable()
                                 ->required(),
                         ])
-                        ->fillForm(fn(WorkOrder $record) => ['assigned_to' => $record->assigned_to])
+                        ->fillForm(fn (WorkOrder $record) => ['assigned_to' => $record->assigned_to])
                         ->action(function (array $data, WorkOrder $record): void {
                             $record->update($data);
                             $name = User::find($data['assigned_to'])?->name ?? 'Unknown';
@@ -668,7 +672,7 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                             }
 
                             Notification::make()
-                                ->title('Duplicated as ' . $new->wo_number)
+                                ->title('Duplicated as '.$new->wo_number)
                                 ->success()->send();
                         }),
 
@@ -677,11 +681,11 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                         ->icon('heroicon-o-trash')
                         ->color('danger')
                         ->requiresConfirmation()
-                        ->action(fn(WorkOrder $record) => $record->delete()),
+                        ->action(fn (WorkOrder $record) => $record->delete()),
                 ]),
             ])
             ->toolbarActions([
-                $this->exportCsvAction('work_orders', fn() => WorkOrder::query()->where('cde_project_id', $this->projectId())->with(['assignee', 'client', 'type']), [
+                $this->exportCsvAction('work_orders', fn () => WorkOrder::query()->where('cde_project_id', $this->projectId())->with(['assignee', 'client', 'type']), [
                     'wo_number' => 'WO #',
                     'title' => 'Title',
                     'type.name' => 'Type',
@@ -716,7 +720,7 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                             foreach ($records as $r) {
                                 $r->update($updates);
                             }
-                            Notification::make()->title($records->count() . ' work orders updated')->success()->send();
+                            Notification::make()->title($records->count().' work orders updated')->success()->send();
                         })
                         ->deselectRecordsAfterCompletion(),
 
@@ -727,7 +731,7 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                         ->schema([
                             Forms\Components\Select::make('assigned_to')
                                 ->label('Assign To')
-                                ->options(fn() => $this->teamOptions())
+                                ->options(fn () => $this->teamOptions())
                                 ->searchable()
                                 ->required(),
                         ])
@@ -736,7 +740,7 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                                 $r->update(['assigned_to' => $data['assigned_to']]);
                             }
                             $name = User::find($data['assigned_to'])?->name ?? 'Unknown';
-                            Notification::make()->title($records->count() . " WOs assigned to {$name}")->success()->send();
+                            Notification::make()->title($records->count()." WOs assigned to {$name}")->success()->send();
                         })
                         ->deselectRecordsAfterCompletion(),
 
@@ -753,7 +757,7 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                             foreach ($records as $r) {
                                 $r->update(['priority' => $data['priority']]);
                             }
-                            Notification::make()->title($records->count() . ' WOs priority updated')->success()->send();
+                            Notification::make()->title($records->count().' WOs priority updated')->success()->send();
                         })
                         ->deselectRecordsAfterCompletion(),
 
@@ -792,7 +796,7 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
                 Forms\Components\TextInput::make('started_display')->label('Started')->disabled(),
                 Forms\Components\TextInput::make('completed_display')->label('Completed')->disabled(),
                 Forms\Components\TextInput::make('duration_display')->label('Duration')->disabled(),
-            ])->columns(4)->collapsed(!$record->started_at),
+            ])->columns(4)->collapsed(! $record->started_at),
 
             Section::make('Description')->schema([
                 Forms\Components\Textarea::make('description')->disabled()->rows(3)->columnSpanFull(),
@@ -801,29 +805,31 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
             Section::make("Tasks ({$tasks->where('is_completed', true)->count()}/{$tasks->count()})")->schema([
                 Forms\Components\Placeholder::make('tasks_list')
                     ->content(function () use ($tasks) {
-                        if ($tasks->isEmpty())
+                        if ($tasks->isEmpty()) {
                             return 'No tasks defined.';
+                        }
+
                         return $tasks->map(
-                            fn($t) =>
-                            ($t->is_completed ? '✅' : '⬜') . ' ' . $t->title
-                            . ($t->description ? ' — ' . $t->description : '')
+                            fn ($t) => ($t->is_completed ? '✅' : '⬜').' '.$t->title
+                            .($t->description ? ' — '.$t->description : '')
                         )->join("\n");
                     }),
             ])->collapsed($tasks->isEmpty()),
 
-            Section::make("Items & Costs (" . CurrencyHelper::format($totalCost) . ")")->schema([
+            Section::make('Items & Costs ('.CurrencyHelper::format($totalCost).')')->schema([
                 Forms\Components\Placeholder::make('items_list')
                     ->content(function () use ($items, $totalCost) {
-                        if ($items->isEmpty())
+                        if ($items->isEmpty()) {
                             return 'No items added.';
+                        }
                         $lines = $items->map(
-                            fn($i) =>
-                            ucfirst($i->type) . ': ' . $i->description
-                            . ' — ' . $i->quantity . ' × $' . number_format($i->unit_price, 2)
-                            . ' = $' . number_format($i->amount, 2)
+                            fn ($i) => ucfirst($i->type).': '.$i->description
+                            .' — '.$i->quantity.' × $'.number_format($i->unit_price, 2)
+                            .' = $'.number_format($i->amount, 2)
                         );
                         $lines->push('─────────────────────────');
-                        $lines->push('Total: $' . number_format($totalCost, 2));
+                        $lines->push('Total: $'.number_format($totalCost, 2));
+
                         return $lines->join("\n");
                     }),
             ])->collapsed($items->isEmpty()),
@@ -842,7 +848,7 @@ class CoreFsmPage extends BaseModulePage implements HasTable, HasForms
         if ($record->started_at && $record->completed_at) {
             $duration = $record->started_at->diffForHumans($record->completed_at, true);
         } elseif ($record->started_at) {
-            $duration = $record->started_at->diffForHumans(now(), true) . ' (ongoing)';
+            $duration = $record->started_at->diffForHumans(now(), true).' (ongoing)';
         }
 
         return [

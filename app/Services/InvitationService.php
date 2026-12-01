@@ -23,8 +23,7 @@ class InvitationService
 {
     public function __construct(
         protected EmailService $emailService,
-    ) {
-    }
+    ) {}
 
     /**
      * Create and send an invitation email to a user.
@@ -79,6 +78,7 @@ class InvitationService
                 'error' => $e->getMessage(),
                 'user_id' => $user->id,
             ]);
+
             return null;
         }
     }

@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\Schema;
  * 5. safety_incidents     → traffic management / road work zone safety
  * 6. tasks                → chainage-based progress tracking
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         // ──────────────────────────────────────────────────────────

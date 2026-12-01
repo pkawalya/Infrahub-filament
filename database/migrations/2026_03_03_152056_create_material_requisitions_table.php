@@ -4,7 +4,8 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration {
+return new class extends Migration
+{
     /**
      * Run the migrations.
      */
@@ -44,7 +45,7 @@ return new class extends Migration {
         });
 
         Schema::table('material_issuances', function (Blueprint $table) {
-            if (!Schema::hasColumn('material_issuances', 'material_requisition_id')) {
+            if (! Schema::hasColumn('material_issuances', 'material_requisition_id')) {
                 $table->unsignedBigInteger('material_requisition_id')->nullable()->after('warehouse_id');
                 $table->foreign('material_requisition_id')->references('id')->on('material_requisitions')->nullOnDelete();
             }

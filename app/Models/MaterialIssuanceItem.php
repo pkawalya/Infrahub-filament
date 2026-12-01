@@ -20,6 +20,7 @@ class MaterialIssuanceItem extends Model
     {
         return $this->belongsTo(MaterialIssuance::class, 'material_issuance_id');
     }
+
     public function product()
     {
         return $this->belongsTo(Product::class);

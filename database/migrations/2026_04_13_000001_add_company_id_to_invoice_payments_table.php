@@ -2,8 +2,8 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -12,8 +12,8 @@ return new class extends Migration
         Schema::table('invoice_payments', function (Blueprint $table) {
             $table->unsignedBigInteger('company_id')->nullable()->after('cde_project_id');
             $table->foreign('company_id')
-                  ->references('id')->on('companies')
-                  ->onDelete('set null');
+                ->references('id')->on('companies')
+                ->onDelete('set null');
         });
 
         // Back-fill company_id from the parent invoice

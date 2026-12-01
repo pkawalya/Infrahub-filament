@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class TenderBid extends Model
 {
-    use SoftDeletes, BelongsToCompany, HasHashedRouteKey;
+    use BelongsToCompany, HasHashedRouteKey, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -37,14 +37,14 @@ class TenderBid extends Model
     ];
 
     protected $casts = [
-        'bid_amount'       => 'decimal:2',
-        'technical_score'  => 'decimal:2',
-        'financial_score'  => 'decimal:2',
-        'total_score'      => 'decimal:2',
-        'submitted_at'     => 'date',
-        'evaluated_at'     => 'date',
+        'bid_amount' => 'decimal:2',
+        'technical_score' => 'decimal:2',
+        'financial_score' => 'decimal:2',
+        'total_score' => 'decimal:2',
+        'submitted_at' => 'date',
+        'evaluated_at' => 'date',
         'stage_changed_at' => 'datetime',
-        'attachments'      => 'array',
+        'attachments' => 'array',
     ];
 
     // ─── Relationships ───────────────────────────────────────

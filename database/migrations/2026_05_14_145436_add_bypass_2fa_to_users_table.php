@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (!Schema::hasColumn('users', 'bypass_2fa')) {
+        if (! Schema::hasColumn('users', 'bypass_2fa')) {
             Schema::table('users', function (Blueprint $table) {
                 $table->boolean('bypass_2fa')->default(false);
             });

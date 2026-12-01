@@ -21,9 +21,13 @@ class EditUserManual extends Page implements HasForms
     use InteractsWithForms;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-document-text';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Settings';
+
     protected static ?string $title = 'User Manual Editor';
+
     protected static ?int $navigationSort = 21;
+
     protected string $view = 'filament.admin.pages.edit-user-manual';
 
     public ?array $data = [];
@@ -81,7 +85,7 @@ class EditUserManual extends Page implements HasForms
                             ->columns(4)
                             ->collapsible()
                             ->cloneable()
-                            ->itemLabel(fn (array $state): ?string => ($state['title'] ?? null) ? ($state['icon'] ?? '') . ' ' . $state['title'] : 'New Section')
+                            ->itemLabel(fn (array $state): ?string => ($state['title'] ?? null) ? ($state['icon'] ?? '').' '.$state['title'] : 'New Section')
                             ->columnSpanFull(),
                     ]),
             ])

@@ -14,7 +14,7 @@ class MaterialIssuanceObserver
 {
     public function updated(MaterialIssuance $issuance): void
     {
-        if (!$issuance->wasChanged('status') || $issuance->status !== 'issued') {
+        if (! $issuance->wasChanged('status') || $issuance->status !== 'issued') {
             return;
         }
 
@@ -33,12 +33,14 @@ class MaterialIssuanceObserver
     private function dispatchVarianceSync(MaterialIssuance $issuance): void
     {
         $projectId = $issuance->cde_project_id;
-        if (!$projectId)
+        if (! $projectId) {
             return;
+        }
 
         $productIds = $issuance->items()->pluck('product_id')->unique()->filter();
-        if ($productIds->isEmpty())
+        if ($productIds->isEmpty()) {
             return;
+        }
 
         foreach ($productIds as $productId) {
             SyncBoqVarianceByProductJob::dispatch($productId, $projectId);

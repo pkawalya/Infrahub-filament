@@ -4,7 +4,6 @@ namespace App\Filament\Admin\Pages;
 
 use App\Models\BlockedIp;
 use App\Models\Setting;
-use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Textarea;
@@ -22,11 +21,17 @@ class AccessControlSettings extends Page implements HasForms
     use InteractsWithForms;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-globe-alt';
+
     protected static ?string $navigationLabel = 'Access Control';
+
     protected static string|\UnitEnum|null $navigationGroup = 'System';
+
     protected static ?int $navigationSort = 11;
+
     protected static ?string $title = 'Access Control Settings';
+
     protected static ?string $slug = 'access-control-settings';
+
     protected string $view = 'filament.admin.pages.access-control-settings';
 
     public ?array $data = [];
@@ -130,7 +135,7 @@ class AccessControlSettings extends Page implements HasForms
                             ->searchable()
                             ->options(static::countryOptions())
                             ->helperText('Select which countries can access InfraHub. Leave empty to allow all.')
-                            ->visible(fn($get) => $get('geo_enabled')),
+                            ->visible(fn ($get) => $get('geo_enabled')),
 
                         TextInput::make('geo_cache_minutes')
                             ->label('Cache Duration (minutes)')
@@ -140,14 +145,14 @@ class AccessControlSettings extends Page implements HasForms
                             ->default(1440)
                             ->helperText('How long to cache country lookups per IP. Default: 1440 (24 hours).')
                             ->suffix('minutes')
-                            ->visible(fn($get) => $get('geo_enabled')),
+                            ->visible(fn ($get) => $get('geo_enabled')),
 
                         Textarea::make('geo_block_message')
                             ->label('Block Message')
                             ->rows(2)
                             ->maxLength(500)
                             ->helperText('Message shown to visitors from restricted countries.')
-                            ->visible(fn($get) => $get('geo_enabled')),
+                            ->visible(fn ($get) => $get('geo_enabled')),
                     ])
                     ->columns(2)
                     ->collapsible(),
@@ -259,6 +264,7 @@ class AccessControlSettings extends Page implements HasForms
                 ->body('Enter an IP address or CIDR range to block.')
                 ->danger()
                 ->send();
+
             return;
         }
 

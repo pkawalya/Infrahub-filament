@@ -18,7 +18,7 @@ class ForcePasswordChange
     {
         $user = $request->user();
 
-        if (!$user || !$user->must_change_password) {
+        if (! $user || ! $user->must_change_password) {
             return $next($request);
         }
 
@@ -36,20 +36,20 @@ class ForcePasswordChange
             "{$panel}/logout",
             "{$panel}/password-reset",       // Forgot password flow
             "{$panel}/email-verification",   // Email verification
-            "auth/password-reset",           // Generic reset
+            'auth/password-reset',           // Generic reset
             'livewire',
             'filament',  // Filament assets
         ];
 
         foreach ($allowedPaths as $path) {
-            if ($request->is($path) || $request->is($path . '/*')) {
+            if ($request->is($path) || $request->is($path.'/*')) {
                 return $next($request);
             }
         }
 
         // Log the forced redirect (first time only per session)
         $sessionKey = '_password_change_logged';
-        if (!session($sessionKey)) {
+        if (! session($sessionKey)) {
             Log::channel('security')->info('FORCE_PASSWORD_CHANGE_REDIRECT', [
                 'user_id' => $user->id,
                 'email' => $user->email,
@@ -76,7 +76,7 @@ class ForcePasswordChange
             }
         }
 
-        if (!$user->password_changed_at) {
+        if (! $user->password_changed_at) {
             return 'new_account';
         }
 

@@ -17,11 +17,17 @@ class AddonPricing extends Page implements HasForms
     use InteractsWithForms;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-currency-dollar';
+
     protected static ?string $navigationLabel = 'Addon Pricing';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Subscription & Billing';
+
     protected static ?int $navigationSort = 5;
+
     protected static ?string $title = 'Addon Pricing';
+
     protected static ?string $slug = 'addon-pricing';
+
     protected string $view = 'filament.admin.pages.addon-pricing';
 
     public ?array $data = [];
@@ -70,8 +76,8 @@ class AddonPricing extends Page implements HasForms
                         TextInput::make('price_per_extra_user')
                             ->label('Price per Extra User')
                             ->numeric()
-                            ->prefix(fn($get) => $get('addon_currency_symbol') ?: '$')
-                            ->suffix(fn($get) => '/' . match ($get('addon_billing_cycle')) {
+                            ->prefix(fn ($get) => $get('addon_currency_symbol') ?: '$')
+                            ->suffix(fn ($get) => '/'.match ($get('addon_billing_cycle')) {
                                 'yearly' => 'yr',
                                 'one_time' => 'once',
                                 default => 'mo',
@@ -83,8 +89,8 @@ class AddonPricing extends Page implements HasForms
                         TextInput::make('price_per_extra_project')
                             ->label('Price per Extra Project')
                             ->numeric()
-                            ->prefix(fn($get) => $get('addon_currency_symbol') ?: '$')
-                            ->suffix(fn($get) => '/' . match ($get('addon_billing_cycle')) {
+                            ->prefix(fn ($get) => $get('addon_currency_symbol') ?: '$')
+                            ->suffix(fn ($get) => '/'.match ($get('addon_billing_cycle')) {
                                 'yearly' => 'yr',
                                 'one_time' => 'once',
                                 default => 'mo',
@@ -96,8 +102,8 @@ class AddonPricing extends Page implements HasForms
                         TextInput::make('price_per_extra_gb')
                             ->label('Price per Extra GB of Storage')
                             ->numeric()
-                            ->prefix(fn($get) => $get('addon_currency_symbol') ?: '$')
-                            ->suffix(fn($get) => '/' . match ($get('addon_billing_cycle')) {
+                            ->prefix(fn ($get) => $get('addon_currency_symbol') ?: '$')
+                            ->suffix(fn ($get) => '/'.match ($get('addon_billing_cycle')) {
                                 'yearly' => 'yr',
                                 'one_time' => 'once',
                                 default => 'mo',

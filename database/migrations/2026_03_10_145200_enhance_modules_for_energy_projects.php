@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\Schema;
  * 5. snag_items          → commissioning punch list fields
  * 6. tasks               → commissioning phase tracking
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         // ──────────────────────────────────────────────────────────

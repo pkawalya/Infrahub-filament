@@ -3,6 +3,7 @@
 namespace App\Filament\App\Resources;
 
 use App\Filament\App\Resources\CompanyRoleResource\Pages;
+use App\Models\Role;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Infolists;
@@ -14,22 +15,29 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
-use App\Models\Role;
 
 class CompanyRoleResource extends Resource
 {
     protected static ?string $model = Role::class;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-shield-check';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Settings';
+
     protected static ?int $navigationSort = 2;
+
     protected static ?string $navigationLabel = 'Roles';
+
     protected static ?string $slug = 'settings/roles';
+
     protected static ?string $modelLabel = 'Role';
+
     protected static ?string $pluralModelLabel = 'Roles';
 
     public static function canAccess(): bool
     {
         $user = auth()->user();
+
         return $user && ($user->isSuperAdmin() || $user->isCompanyAdmin());
     }
 
@@ -38,7 +46,7 @@ class CompanyRoleResource extends Resource
         $user = auth()->user();
         $query = parent::getEloquentQuery();
 
-        if ($user && $user->isCompanyAdmin() && !$user->isSuperAdmin()) {
+        if ($user && $user->isCompanyAdmin() && ! $user->isSuperAdmin()) {
             // Company admins see: their company's roles + global roles (except super_admin)
             $query->where(function ($q) use ($user) {
                 $q->where('company_id', $user->company_id)
@@ -55,7 +63,7 @@ class CompanyRoleResource extends Resource
     public static function form(Schema $schema): Schema
     {
         $user = auth()->user();
-        $isCompanyAdmin = $user && $user->isCompanyAdmin() && !$user->isSuperAdmin();
+        $isCompanyAdmin = $user && $user->isCompanyAdmin() && ! $user->isSuperAdmin();
 
         // ── Build permission options with human-friendly labels ──
         $permQuery = \Spatie\Permission\Models\Permission::query()->orderBy('name');
@@ -76,7 +84,7 @@ class CompanyRoleResource extends Resource
         }
 
         $permOptions = $permQuery->pluck('name', 'id')
-            ->mapWithKeys(fn(string $name, int $id) => [$id => self::formatPermissionLabel($name)])
+            ->mapWithKeys(fn (string $name, int $id) => [$id => self::formatPermissionLabel($name)])
             ->toArray();
 
         return $schema->schema([
@@ -92,7 +100,7 @@ class CompanyRoleResource extends Resource
                     ->disabled($isCompanyAdmin)
                     ->dehydrated(),
                 Forms\Components\Hidden::make('company_id')
-                    ->default(fn() => auth()->user()?->company_id),
+                    ->default(fn () => auth()->user()?->company_id),
             ])->columns(2),
 
             Schemas\Components\Section::make('Permissions')->schema([
@@ -119,12 +127,14 @@ class CompanyRoleResource extends Resource
         // Widgets
         if (str_starts_with($name, 'widget_')) {
             $widget = Str::headline(str_replace('widget_', '', $name));
+
             return "Widget: {$widget}";
         }
 
         // Pages
         if (str_starts_with($name, 'page_')) {
             $page = Str::headline(str_replace('page_', '', $name));
+
             return "Page: {$page}";
         }
 
@@ -156,7 +166,7 @@ class CompanyRoleResource extends Resource
             $action = 'Force Delete';
             $rest = substr($rest, 7);
         } elseif (str_starts_with($rest, 'any_')) {
-            $action = $action . ' Any';
+            $action = $action.' Any';
             $rest = substr($rest, 4);
         } elseif ($parts[0] === 'force') {
             $action = 'Force Delete';
@@ -178,7 +188,7 @@ class CompanyRoleResource extends Resource
             Schemas\Components\Section::make('Role Details')->schema([
                 Infolists\Components\TextEntry::make('name')
                     ->label('Role Name')
-                    ->formatStateUsing(fn(string $state): string => Str::headline($state))
+                    ->formatStateUsing(fn (string $state): string => Str::headline($state))
                     ->icon('heroicon-o-shield-check'),
                 Infolists\Components\TextEntry::make('guard_name')
                     ->label('Guard')
@@ -199,7 +209,7 @@ class CompanyRoleResource extends Resource
                     ->label('Permissions')
                     ->badge()
                     ->color('primary')
-                    ->formatStateUsing(fn(string $state): string => self::formatPermissionLabel($state))
+                    ->formatStateUsing(fn (string $state): string => self::formatPermissionLabel($state))
                     ->separator(', ')
                     ->placeholder('No permissions assigned'),
             ]),
@@ -218,13 +228,13 @@ class CompanyRoleResource extends Resource
     public static function table(Table $table): Table
     {
         $user = auth()->user();
-        $isCompanyAdmin = $user && $user->isCompanyAdmin() && !$user->isSuperAdmin();
+        $isCompanyAdmin = $user && $user->isCompanyAdmin() && ! $user->isSuperAdmin();
 
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('name')
                     ->weight(FontWeight::Medium)
-                    ->formatStateUsing(fn(string $state): string => Str::headline($state))
+                    ->formatStateUsing(fn (string $state): string => Str::headline($state))
                     ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('guard_name')
@@ -234,7 +244,7 @@ class CompanyRoleResource extends Resource
                     ->label('Scope')
                     ->placeholder('Global')
                     ->badge()
-                    ->color(fn($state) => $state ? 'info' : 'gray'),
+                    ->color(fn ($state) => $state ? 'info' : 'gray'),
                 Tables\Columns\TextColumn::make('permissions_count')
                     ->badge()
                     ->label('Permissions')
@@ -255,9 +265,9 @@ class CompanyRoleResource extends Resource
                 Actions\ViewAction::make(),
                 Actions\EditAction::make()
                     // Company admins can only edit their own company's roles
-                    ->visible(fn(Role $record) => !$isCompanyAdmin || $record->company_id === $user?->company_id),
+                    ->visible(fn (Role $record) => ! $isCompanyAdmin || $record->company_id === $user?->company_id),
                 Actions\DeleteAction::make()
-                    ->visible(fn(Role $record) => !$isCompanyAdmin || $record->company_id === $user?->company_id)
+                    ->visible(fn (Role $record) => ! $isCompanyAdmin || $record->company_id === $user?->company_id)
                     ->before(function (Role $record) {
                         if (in_array($record->name, ['super_admin', 'panel_user'])) {
                             throw new \Exception('Cannot delete system roles.');

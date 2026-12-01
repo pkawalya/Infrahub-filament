@@ -30,8 +30,8 @@ class WorkOrderDueSoonNotification extends Notification implements ShouldQueue
             ->line("A work order assigned to you is due {$when}.")
             ->line("**WO #:** {$this->wo->wo_number}")
             ->line("**Title:** {$this->wo->title}")
-            ->line("**Priority:** " . ucfirst($this->wo->priority ?? '—'))
-            ->line("**Due:** " . ($this->wo->due_date ? \Carbon\Carbon::parse($this->wo->due_date)->format('M j, Y') : '—'))
+            ->line('**Priority:** '.ucfirst($this->wo->priority ?? '—'))
+            ->line('**Due:** '.($this->wo->due_date ? \Carbon\Carbon::parse($this->wo->due_date)->format('M j, Y') : '—'))
             ->action('View Work Order', url("/app/work-orders/{$this->wo->id}"))
             ->line('Please update the work order when complete.');
     }
@@ -39,12 +39,12 @@ class WorkOrderDueSoonNotification extends Notification implements ShouldQueue
     public function toArray(object $notifiable): array
     {
         return [
-            'type'     => 'work_order_due_soon',
-            'wo_id'    => $this->wo->id,
-            'wo_number'=> $this->wo->wo_number,
-            'title'    => $this->wo->title,
+            'type' => 'work_order_due_soon',
+            'wo_id' => $this->wo->id,
+            'wo_number' => $this->wo->wo_number,
+            'title' => $this->wo->title,
             'due_date' => $this->wo->due_date ? \Carbon\Carbon::parse($this->wo->due_date)->toDateString() : null,
-            'message'  => "Work Order {$this->wo->wo_number} is due " . ($this->wo->due_date ? \Carbon\Carbon::parse($this->wo->due_date)->diffForHumans() : '—'),
+            'message' => "Work Order {$this->wo->wo_number} is due ".($this->wo->due_date ? \Carbon\Carbon::parse($this->wo->due_date)->diffForHumans() : '—'),
         ];
     }
 }

@@ -25,7 +25,7 @@ class StageAuditLog extends Model
     ];
 
     protected $casts = [
-        'metadata'        => 'array',
+        'metadata' => 'array',
         'transitioned_at' => 'datetime',
     ];
 
@@ -47,25 +47,25 @@ class StageAuditLog extends Model
      * Record a stage transition.
      */
     public static function record(
-        Model   $model,
+        Model $model,
         ?string $fromStageName,
-        ?int    $fromStageId,
-        string  $toStageName,
-        ?int    $toStageId,
+        ?int $fromStageId,
+        string $toStageName,
+        ?int $toStageId,
         ?string $comment = null,
-        ?array  $metadata = null,
+        ?array $metadata = null,
     ): static {
         return static::create([
-            'company_id'      => $model->company_id ?? auth()->user()?->company_id,
-            'auditable_type'  => $model->getMorphClass(),
-            'auditable_id'    => $model->getKey(),
-            'from_stage'      => $fromStageName,
-            'from_stage_id'   => $fromStageId,
-            'to_stage'        => $toStageName,
-            'to_stage_id'     => $toStageId,
-            'comment'         => $comment,
-            'metadata'        => $metadata,
-            'user_id'         => auth()->id(),
+            'company_id' => $model->company_id ?? auth()->user()?->company_id,
+            'auditable_type' => $model->getMorphClass(),
+            'auditable_id' => $model->getKey(),
+            'from_stage' => $fromStageName,
+            'from_stage_id' => $fromStageId,
+            'to_stage' => $toStageName,
+            'to_stage_id' => $toStageId,
+            'comment' => $comment,
+            'metadata' => $metadata,
+            'user_id' => auth()->id(),
             'transitioned_at' => now(),
         ]);
     }

@@ -4,14 +4,14 @@ namespace App\Filament\App\Resources;
 
 use App\Filament\App\Resources\SafetyIncidentResource\Pages;
 use App\Filament\Concerns\UIStandards;
-use App\Models\SafetyIncident;
 use App\Models\CdeActivityLog;
+use App\Models\SafetyIncident;
 use Filament\Actions;
-use Filament\Infolists;
-use Filament\Schemas;
 use Filament\Forms;
-use Filament\Schemas\Schema;
+use Filament\Infolists;
 use Filament\Resources\Resource;
+use Filament\Schemas;
+use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,10 +19,15 @@ use Illuminate\Database\Eloquent\Builder;
 class SafetyIncidentResource extends Resource
 {
     protected static ?string $model = SafetyIncident::class;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-shield-exclamation';
+
     protected static string|\UnitEnum|null $navigationGroup = 'SHEQ';
+
     protected static ?string $navigationLabel = 'Safety Incidents';
+
     protected static ?int $navigationSort = 1;
+
     protected static bool $shouldRegisterNavigation = false;
 
     public static function getEloquentQuery(): Builder
@@ -47,10 +52,10 @@ class SafetyIncidentResource extends Resource
                     ->badge(),
                 Infolists\Components\TextEntry::make('severity')
                     ->badge()
-                    ->color(fn(string $state): string => UIStandards::priorityColor($state)),
+                    ->color(fn (string $state): string => UIStandards::priorityColor($state)),
                 Infolists\Components\TextEntry::make('status')
                     ->badge()
-                    ->color(fn(string $state): string => UIStandards::statusColor($state)),
+                    ->color(fn (string $state): string => UIStandards::statusColor($state)),
                 Infolists\Components\TextEntry::make('location')
                     ->icon('heroicon-o-map-pin')
                     ->placeholder(UIStandards::PLACEHOLDER_SHORT),
@@ -88,11 +93,11 @@ class SafetyIncidentResource extends Resource
         return $schema->schema([
             Schemas\Components\Section::make('Incident Details')->schema([
                 Forms\Components\TextInput::make('incident_number')
-                    ->default(fn() => 'INC-' . str_pad(SafetyIncident::where('company_id', auth()->user()?->company_id)->withTrashed()->count() + 1, 4, '0', STR_PAD_LEFT))
+                    ->default(fn () => 'INC-'.str_pad(SafetyIncident::where('company_id', auth()->user()?->company_id)->withTrashed()->count() + 1, 4, '0', STR_PAD_LEFT))
                     ->disabled()->dehydrated(),
                 Forms\Components\TextInput::make('title')->required(),
                 Forms\Components\Select::make('cde_project_id')
-                    ->relationship('project', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id))
+                    ->relationship('project', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))
                     ->searchable()->preload()->label('Project'),
                 Forms\Components\Select::make('type')
                     ->options(['near_miss' => 'Near Miss', 'first_aid' => 'First Aid', 'medical' => 'Medical Treatment', 'lost_time' => 'Lost Time', 'fatality' => 'Fatality']),
@@ -136,12 +141,12 @@ class SafetyIncidentResource extends Resource
                                 ->placeholder('List all isolation points'),
                             Forms\Components\Select::make('ptw_issuer_id')
                                 ->label('Permit Issuer')
-                                ->relationship('ptwIssuer', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id)->where('is_active', true))
+                                ->relationship('ptwIssuer', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id)->where('is_active', true))
                                 ->searchable()
                                 ->preload(),
                             Forms\Components\Select::make('ptw_receiver_id')
                                 ->label('Permit Receiver')
-                                ->relationship('ptwReceiver', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id)->where('is_active', true))
+                                ->relationship('ptwReceiver', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id)->where('is_active', true))
                                 ->searchable()
                                 ->preload(),
                             Forms\Components\DateTimePicker::make('ptw_valid_from')
@@ -162,7 +167,7 @@ class SafetyIncidentResource extends Resource
                                 ->columnSpanFull()
                                 ->placeholder('Hard hat, safety goggles, arc flash suit, insulated gloves...'),
                         ])->columns(2)
-                        ->visible(fn($get) => $get('is_ptw')),
+                        ->visible(fn ($get) => $get('is_ptw')),
                 ])->collapsed(),
 
             // ── Traffic Management (Road Projects) — toggle to show ──
@@ -193,9 +198,9 @@ class SafetyIncidentResource extends Resource
                                 ->label('Closure Duration')
                                 ->numeric()
                                 ->suffix('hours')
-                                ->visible(fn($get) => $get('road_closure_required')),
+                                ->visible(fn ($get) => $get('road_closure_required')),
                         ])->columns(2)
-                        ->visible(fn($get) => $get('is_traffic_incident')),
+                        ->visible(fn ($get) => $get('is_traffic_incident')),
                 ])->collapsed(),
         ]);
     }
@@ -208,9 +213,9 @@ class SafetyIncidentResource extends Resource
                 Tables\Columns\TextColumn::make('title')->searchable()->limit(UIStandards::LIMIT_TITLE),
                 Tables\Columns\TextColumn::make('type')->badge(),
                 Tables\Columns\TextColumn::make('severity')->badge()
-                    ->color(fn(string $state) => UIStandards::priorityColor($state)),
+                    ->color(fn (string $state) => UIStandards::priorityColor($state)),
                 Tables\Columns\TextColumn::make('status')->badge()
-                    ->color(fn(string $state) => UIStandards::statusColor($state)),
+                    ->color(fn (string $state) => UIStandards::statusColor($state)),
                 Tables\Columns\TextColumn::make('workflow_step_name')
                     ->label('Workflow Step')
                     ->placeholder('None')
@@ -228,11 +233,10 @@ class SafetyIncidentResource extends Resource
             ])
             ->actions([
                 Actions\Action::make('workflow_approve')
-                    ->label(fn($record) => $record->workflowInstance?->currentStep()?->name ?? 'Approve Step')
+                    ->label(fn ($record) => $record->workflowInstance?->currentStep()?->name ?? 'Approve Step')
                     ->icon('heroicon-o-shield-check')
                     ->color('success')
-                    ->visible(fn($record) => 
-                        $record->workflowInstance && 
+                    ->visible(fn ($record) => $record->workflowInstance &&
                         $record->workflowInstance->status === 'pending' &&
                         $record->workflowInstance->canUserApprove(auth()->user())
                     )
@@ -245,7 +249,7 @@ class SafetyIncidentResource extends Resource
                             ->required(),
                         Forms\Components\Textarea::make('comments')
                             ->label('Comments')
-                            ->placeholder('Add comments...')
+                            ->placeholder('Add comments...'),
                     ])
                     ->action(function (array $data, SafetyIncident $record): void {
                         $instance = $record->workflowInstance;
@@ -285,7 +289,7 @@ class SafetyIncidentResource extends Resource
                                 ->send();
                         }
 
-                        CdeActivityLog::record($record, 'status_changed', "Safety Incident {$record->incident_number} workflow step {$currentStep->name} processed: " . $data['decision']);
+                        CdeActivityLog::record($record, 'status_changed', "Safety Incident {$record->incident_number} workflow step {$currentStep->name} processed: ".$data['decision']);
                     }),
                 Actions\ViewAction::make(),
                 Actions\EditAction::make(),

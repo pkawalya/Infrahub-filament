@@ -10,7 +10,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ProjectSuggestion extends Model
 {
-    use BelongsToCompany, SoftDeletes, LogsActivity;
+    use BelongsToCompany, LogsActivity, SoftDeletes;
+
     protected $fillable = [
         'company_id',
         'cde_project_id',

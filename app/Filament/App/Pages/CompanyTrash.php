@@ -127,6 +127,7 @@ class CompanyTrash extends Page
             $table = (new $model)->getTable();
             if (! Schema::hasTable($table)) {
                 $counts[$typeKey] = 0;
+
                 continue;
             }
             $count = $model::onlyTrashed()->where('company_id', $cid)->count();

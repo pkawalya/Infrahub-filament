@@ -2,21 +2,18 @@
 
 namespace App\Observers;
 
-use App\Models\ProjectSuggestion;
-use App\Models\User;
 use App\Models\CdeActivityLog;
+use App\Models\ProjectSuggestion;
 use App\Services\ModuleNotificationService;
 
 class ProjectSuggestionObserver
 {
-    public function __construct(protected ModuleNotificationService $notifications)
-    {
-    }
+    public function __construct(protected ModuleNotificationService $notifications) {}
 
     public function created(ProjectSuggestion $suggestion): void
     {
         $project = $suggestion->project;
-        if (!$project) {
+        if (! $project) {
             return;
         }
 

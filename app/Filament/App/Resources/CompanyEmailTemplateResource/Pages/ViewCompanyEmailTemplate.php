@@ -3,8 +3,8 @@
 namespace App\Filament\App\Resources\CompanyEmailTemplateResource\Pages;
 
 use App\Filament\App\Resources\CompanyEmailTemplateResource;
-use Filament\Resources\Pages\ViewRecord;
 use Filament\Actions;
+use Filament\Resources\Pages\ViewRecord;
 
 class ViewCompanyEmailTemplate extends ViewRecord
 {
@@ -14,7 +14,7 @@ class ViewCompanyEmailTemplate extends ViewRecord
     {
         return [
             Actions\EditAction::make()
-                ->visible(fn() => !$this->record->isGlobal()),
+                ->visible(fn () => ! $this->record->isGlobal()),
         ];
     }
 }

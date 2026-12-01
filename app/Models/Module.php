@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class Module extends Model
 {
     protected $fillable = ['code', 'name', 'description', 'icon', 'is_active', 'is_core', 'sort_order'];
+
     protected $casts = ['is_active' => 'boolean', 'is_core' => 'boolean'];
 
     public static array $availableModules = [

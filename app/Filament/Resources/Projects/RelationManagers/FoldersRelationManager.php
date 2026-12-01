@@ -3,27 +3,27 @@
 namespace App\Filament\Resources\Projects\RelationManagers;
 
 use App\Models\ProjectFolder;
-use Filament\Schemas\Schema;
+use Filament\Actions\Action;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\CreateAction;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
+use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\ColorPicker;
-use Filament\Actions\CreateAction;
-use Filament\Actions\ViewAction;
-use Filament\Actions\EditAction;
-use Filament\Actions\DeleteAction;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\Action;
-use Filament\Resources\RelationManagers\RelationManager;
-use Filament\Tables\Table;
-use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Columns\IconColumn;
-use Filament\Tables\Columns\ColorColumn;
-use Filament\Tables\Filters\SelectFilter;
-use Filament\Support\Enums\FontWeight;
 use Filament\Notifications\Notification;
+use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Schemas\Schema;
+use Filament\Support\Enums\FontWeight;
+use Filament\Tables\Columns\ColorColumn;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
 
 class FoldersRelationManager extends RelationManager
 {
@@ -85,14 +85,14 @@ class FoldersRelationManager extends RelationManager
                 IconColumn::make('folder_icon')
                     ->label('')
                     ->icon('heroicon-o-folder')
-                    ->color(fn(ProjectFolder $record) => $record->parent_id ? 'gray' : 'warning')
+                    ->color(fn (ProjectFolder $record) => $record->parent_id ? 'gray' : 'warning')
                     ->width('40px'),
 
                 TextColumn::make('name')
                     ->searchable()
                     ->sortable()
                     ->weight(FontWeight::SemiBold)
-                    ->description(fn(ProjectFolder $record) => $record->parent ? 'in ' . $record->parent->name : 'Root folder'),
+                    ->description(fn (ProjectFolder $record) => $record->parent ? 'in '.$record->parent->name : 'Root folder'),
 
                 TextColumn::make('parent.name')
                     ->label('Parent')
@@ -125,6 +125,7 @@ class FoldersRelationManager extends RelationManager
                     ->label('Location')
                     ->options(function () {
                         $options = ['' => 'Root folders only'];
+
                         return $options + ProjectFolder::getNestedOptions($this->getOwnerRecord()->id);
                     })
                     ->placeholder('All folders'),
@@ -140,7 +141,7 @@ class FoldersRelationManager extends RelationManager
                     ->label('Browse Files')
                     ->icon('heroicon-o-document-magnifying-glass')
                     ->color('info')
-                    ->url(fn() => route('filament.admin.pages.project-documents', [
+                    ->url(fn () => route('filament.admin.pages.project-documents', [
                         'project' => $this->getOwnerRecord()->id,
                     ])),
             ])
@@ -148,25 +149,26 @@ class FoldersRelationManager extends RelationManager
                 ViewAction::make()
                     ->closeModalByClickingAway(false),
                 EditAction::make()
-                    ->visible(fn(ProjectFolder $record) => $record->canBeModifiedBy())
+                    ->visible(fn (ProjectFolder $record) => $record->canBeModifiedBy())
                     ->closeModalByClickingAway(false)
                     ->mutateFormDataUsing(function (array $data, ProjectFolder $record): array {
                         // Prevent moving folder to its own descendant
                         if (isset($data['parent_id']) && $data['parent_id'] === $record->id) {
                             $data['parent_id'] = $record->parent_id;
                         }
+
                         return $data;
                     }),
                 Action::make('openFolder')
                     ->label('Open')
                     ->icon('heroicon-o-arrow-right-circle')
                     ->color('success')
-                    ->url(fn(ProjectFolder $record) => route('filament.admin.pages.project-documents', [
+                    ->url(fn (ProjectFolder $record) => route('filament.admin.pages.project-documents', [
                         'project' => $this->getOwnerRecord()->id,
                         'folder' => $record->id,
                     ])),
                 DeleteAction::make()
-                    ->visible(fn(ProjectFolder $record) => $record->canBeModifiedBy())
+                    ->visible(fn (ProjectFolder $record) => $record->canBeModifiedBy())
                     ->before(function (ProjectFolder $record) {
                         if ($record->hasChildren()) {
                             Notification::make()

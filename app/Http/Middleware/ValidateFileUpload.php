@@ -19,7 +19,7 @@ class ValidateFileUpload
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (!$request->hasFile('*') && $request->allFiles() === []) {
+        if (! $request->hasFile('*') && $request->allFiles() === []) {
             return $next($request);
         }
 
@@ -34,7 +34,7 @@ class ValidateFileUpload
             $files = is_array($files) ? $files : [$files];
 
             foreach ($files as $file) {
-                if (!$file || !$file->isValid()) {
+                if (! $file || ! $file->isValid()) {
                     continue;
                 }
 
@@ -54,7 +54,7 @@ class ValidateFileUpload
                 }
 
                 // ── Validate allowed extensions (if list is configured) ──
-                if (!empty($allowedExtensions) && !in_array($extension, $allowedExtensions)) {
+                if (! empty($allowedExtensions) && ! in_array($extension, $allowedExtensions)) {
                     abort(422, "File type '.{$extension}' is not in the list of allowed formats.");
                 }
 
@@ -99,7 +99,7 @@ class ValidateFileUpload
         $path = $file->getRealPath();
 
         // Execute clamdscan (fastest, uses daemon) or fallback to clamscan
-        $command = "clamdscan --no-summary " . escapeshellarg($path);
+        $command = 'clamdscan --no-summary '.escapeshellarg($path);
 
         exec($command, $output, $returnCode);
 
@@ -121,7 +121,7 @@ class ValidateFileUpload
             ]);
             // If the scanner itself fails, we fail-open or fail-closed based on preference.
             // In enterprise environments, returning a 500 error (fail-closed) is safer.
-            abort(500, "Unable to verify file security due to a scanning system error.");
+            abort(500, 'Unable to verify file security due to a scanning system error.');
         }
     }
 }

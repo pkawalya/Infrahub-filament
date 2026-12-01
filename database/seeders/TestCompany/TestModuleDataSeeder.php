@@ -2,7 +2,46 @@
 
 namespace Database\Seeders\TestCompany;
 
-use App\Models\{Asset, BidStage, Boq, BoqItem, CdeProject, ChangeOrder, Company, Contract, ContractPayment, CrewAttendance, DailySiteDiary, DailySiteLog, Drawing, EquipmentAllocation, EquipmentFuelLog, Expense, Invoice, MaterialRequisition, Milestone, PaymentCertificate, Product, ProjectSuggestion, PurchaseOrder, Rfi, SafetyIncident, SafetyInspection, SnagItem, Subcontractor, SubcontractorPackage, Submittal, Supplier, Task, Tender, TenderBid, TenderStage, Transmittal, User, Vendor, Warehouse, WorkOrder, WorkerCertification};
+use App\Models\Asset;
+use App\Models\BidStage;
+use App\Models\Boq;
+use App\Models\BoqItem;
+use App\Models\ChangeOrder;
+use App\Models\Company;
+use App\Models\Contract;
+use App\Models\ContractPayment;
+use App\Models\CrewAttendance;
+use App\Models\DailySiteDiary;
+use App\Models\DailySiteLog;
+use App\Models\Drawing;
+use App\Models\EquipmentAllocation;
+use App\Models\EquipmentFuelLog;
+use App\Models\Expense;
+use App\Models\Invoice;
+use App\Models\MaterialRequisition;
+use App\Models\Milestone;
+use App\Models\PaymentCertificate;
+use App\Models\Product;
+use App\Models\ProjectSuggestion;
+use App\Models\PurchaseOrder;
+use App\Models\Rfi;
+use App\Models\SafetyIncident;
+use App\Models\SafetyInspection;
+use App\Models\SnagItem;
+use App\Models\Subcontractor;
+use App\Models\SubcontractorPackage;
+use App\Models\Submittal;
+use App\Models\Supplier;
+use App\Models\Task;
+use App\Models\Tender;
+use App\Models\TenderBid;
+use App\Models\TenderStage;
+use App\Models\Transmittal;
+use App\Models\User;
+use App\Models\Vendor;
+use App\Models\Warehouse;
+use App\Models\WorkerCertification;
+use App\Models\WorkOrder;
 
 class TestModuleDataSeeder
 {
@@ -52,7 +91,7 @@ class TestModuleDataSeeder
             }
 
             $templates = self::getTaskTemplates($p->project_type, $p->status);
-            
+
             // Adjust progress based on target
             $taskCount = count($templates);
             $doneCount = (int) round($taskCount * ($targetProgress / 100));
@@ -61,6 +100,7 @@ class TestModuleDataSeeder
                 if ($t['is_summary'] ?? false) {
                     $t['status'] = 'to_do';
                     $t['progress'] = 0;
+
                     continue;
                 }
                 if ($targetProgress === 100) {
@@ -123,13 +163,13 @@ class TestModuleDataSeeder
 
                 $createdTasks[$idx] = Task::updateOrCreate(
                     [
-                        'title' => $t['title'] . " - " . $p->code,
+                        'title' => $t['title'].' - '.$p->code,
                         'cde_project_id' => $pid,
-                        'company_id' => $cid
+                        'company_id' => $cid,
                     ],
                     [
                         'parent_id' => $parentId,
-                        'description' => $t['title'] . ' details',
+                        'description' => $t['title'].' details',
                         'type' => ($t['is_milestone'] ?? false) ? 'milestone' : (($t['is_summary'] ?? false) ? 'summary' : 'task'),
                         'priority' => ($t['is_milestone'] ?? false) ? 'high' : 'medium',
                         'status' => $t['status'],
@@ -168,7 +208,6 @@ class TestModuleDataSeeder
             foreach ($summaryTasks as $st) {
                 $st->rollUpFromChildren();
             }
-
 
             // ── planning_progress: Milestones ──
             $milestones = [];
@@ -231,7 +270,8 @@ class TestModuleDataSeeder
                 ['item_code' => 'B002', 'description' => 'Concrete C30', 'unit' => 'm3', 'quantity' => 800, 'unit_rate' => 280, 'category' => 'material'],
                 ['item_code' => 'B003', 'description' => 'Steel reinforcement', 'unit' => 'ton', 'quantity' => 120, 'unit_rate' => 1150, 'category' => 'material'],
             ] as $j => $bi) {
-                $amt = $bi['quantity'] * $bi['unit_rate']; $tv += $amt;
+                $amt = $bi['quantity'] * $bi['unit_rate'];
+                $tv += $amt;
                 BoqItem::updateOrCreate(['boq_id' => $boq->id, 'item_code' => $bi['item_code']], array_merge($bi, ['amount' => $amt, 'sort_order' => $j + 1]));
             }
             $boq->update(['total_value' => $tv]);
@@ -248,7 +288,8 @@ class TestModuleDataSeeder
             SnagItem::updateOrCreate(['snag_number' => "SNG-{$p->code}-01", 'company_id' => $cid], ['cde_project_id' => $pid, 'title' => "Crack in column C4 - {$p->code}", 'category' => 'structural', 'severity' => 'major', 'status' => 'open', 'location' => 'Block A Level 2', 'due_date' => now()->addDays(7), 'reported_by' => $tech->id, 'assigned_to' => $mgr->id]);
 
             // ── inventory: Purchase Orders ──
-            $st = rand(50000, 200000); $tx = $st * 0.18;
+            $st = rand(50000, 200000);
+            $tx = $st * 0.18;
             PurchaseOrder::updateOrCreate(['po_number' => "PO-{$p->code}-01", 'company_id' => $cid], ['cde_project_id' => $pid, 'supplier_id' => $sup->id, 'warehouse_id' => $wh->id, 'status' => 'approved', 'order_date' => now()->subDays(10), 'expected_date' => now()->addDays(5), 'subtotal' => $st, 'tax_amount' => $tx, 'shipping_cost' => 1500, 'total_amount' => $st + $tx + 1500, 'notes' => 'Construction materials for phase 1', 'created_by' => $admin->id, 'approved_by' => $mgr->id]);
             MaterialRequisition::updateOrCreate(['requisition_number' => "MR-{$p->code}-01", 'company_id' => $cid], ['cde_project_id' => $pid, 'warehouse_id' => $wh->id, 'requester_id' => $tech->id, 'status' => 'approved', 'priority' => 'high', 'required_date' => now()->addDays(3), 'purpose' => 'Foundation concrete materials', 'approved_by' => $mgr->id, 'approved_at' => now()]);
 
@@ -284,11 +325,11 @@ class TestModuleDataSeeder
         $co->seedDefaultWorkflowStages(); // ensure TenderStages + BidStages exist
 
         $draftStage = TenderStage::where('company_id', $cid)->where('slug', 'draft')->first();
-        $pubStage   = TenderStage::where('company_id', $cid)->where('slug', 'published')->first();
-        $evalStage  = TenderStage::where('company_id', $cid)->where('slug', 'evaluation')->first();
+        $pubStage = TenderStage::where('company_id', $cid)->where('slug', 'published')->first();
+        $evalStage = TenderStage::where('company_id', $cid)->where('slug', 'evaluation')->first();
         $bidSubmitted = BidStage::where('company_id', $cid)->where('slug', 'submitted')->first();
-        $bidReview    = BidStage::where('company_id', $cid)->where('slug', 'under_review')->first();
-        $bidShort     = BidStage::where('company_id', $cid)->where('slug', 'shortlisted')->first();
+        $bidReview = BidStage::where('company_id', $cid)->where('slug', 'under_review')->first();
+        $bidShort = BidStage::where('company_id', $cid)->where('slug', 'shortlisted')->first();
 
         $tender1 = Tender::updateOrCreate(['reference' => 'TND-TST-001', 'company_id' => $cid], ['title' => 'Entebbe Airport Extension - MEP Package', 'client_name' => 'Civil Aviation Authority', 'source' => 'public', 'status' => 'preparing', 'tender_stage_id' => $pubStage?->id, 'stage_changed_at' => now()->subDays(10), 'estimated_value' => 250000000, 'submission_deadline' => now()->addDays(30), 'category' => 'construction', 'region' => 'Central', 'win_probability' => 60, 'strategy_notes' => 'Focus on competitive pricing and local content.', 'assigned_to' => $mgr->id, 'created_by' => $admin->id]);
         $tender2 = Tender::updateOrCreate(['reference' => 'TND-TST-002', 'company_id' => $cid], ['title' => 'Hoima-Kaiso Road Rehabilitation', 'client_name' => 'UNRA', 'source' => 'public', 'status' => 'submitted', 'tender_stage_id' => $evalStage?->id, 'stage_changed_at' => now()->subDays(3), 'estimated_value' => 180000000, 'bid_amount' => 165000000, 'submission_deadline' => now()->subDays(5), 'submitted_at' => now()->subDays(5), 'category' => 'civil', 'region' => 'Western', 'win_probability' => 40, 'assigned_to' => $mgr->id, 'created_by' => $admin->id]);
@@ -315,13 +356,13 @@ class TestModuleDataSeeder
 
         // Ensure all seeded RFIs have workflow instances
         foreach (\App\Models\Rfi::where('company_id', $cid)->get() as $rfi) {
-            if (!$rfi->workflowInstance()->exists()) {
+            if (! $rfi->workflowInstance()->exists()) {
                 $rfi->startWorkflow();
             }
         }
         // Ensure all seeded Safety Incidents have workflow instances
         foreach (\App\Models\SafetyIncident::where('company_id', $cid)->get() as $si) {
-            if (!$si->workflowInstance()->exists()) {
+            if (! $si->workflowInstance()->exists()) {
                 $si->startWorkflow();
             }
         }
@@ -391,7 +432,7 @@ class TestModuleDataSeeder
                 'is_active' => true,
                 'track_inventory' => true,
                 'condition' => 'new',
-                'lead_time_days' => 3
+                'lead_time_days' => 3,
             ]
         );
 
@@ -410,7 +451,7 @@ class TestModuleDataSeeder
                 'is_active' => true,
                 'track_inventory' => true,
                 'condition' => 'new',
-                'lead_time_days' => 7
+                'lead_time_days' => 7,
             ]
         );
 
@@ -429,7 +470,7 @@ class TestModuleDataSeeder
                 'is_active' => true,
                 'track_inventory' => true,
                 'condition' => 'new',
-                'lead_time_days' => 5
+                'lead_time_days' => 5,
             ]
         );
 
@@ -447,7 +488,7 @@ class TestModuleDataSeeder
                 'is_active' => true,
                 'track_inventory' => true,
                 'condition' => 'new',
-                'lead_time_days' => 2
+                'lead_time_days' => 2,
             ]
         );
 
@@ -465,7 +506,7 @@ class TestModuleDataSeeder
                 'is_active' => true,
                 'track_inventory' => true,
                 'condition' => 'new',
-                'lead_time_days' => 3
+                'lead_time_days' => 3,
             ]
         );
 
@@ -486,7 +527,7 @@ class TestModuleDataSeeder
                 'is_active' => true,
                 'track_inventory' => true,
                 'condition' => 'new',
-                'lead_time_days' => 4
+                'lead_time_days' => 4,
             ]
         );
 
@@ -504,7 +545,7 @@ class TestModuleDataSeeder
                 'is_active' => true,
                 'track_inventory' => true,
                 'condition' => 'new',
-                'lead_time_days' => 1
+                'lead_time_days' => 1,
             ]
         );
 
@@ -512,17 +553,17 @@ class TestModuleDataSeeder
         $products = [$cement, $steel, $cables, $vests, $helmets, $oil, $sand];
         $quantities = [
             'CEM-50KG' => ['wh1' => [800, 100], 'wh2' => [300, 0]],
-            'STL-Y16'  => ['wh1' => [25, 5],    'wh2' => [8, 0]],
-            'CAB-1.5'  => ['wh1' => [60, 10],   'wh2' => [20, 0]],
+            'STL-Y16' => ['wh1' => [25, 5],    'wh2' => [8, 0]],
+            'CAB-1.5' => ['wh1' => [60, 10],   'wh2' => [20, 0]],
             'VST-SAFE' => ['wh1' => [150, 0],   'wh2' => [50, 0]],
             'HHT-SAFE' => ['wh1' => [85, 0],    'wh2' => [30, 0]],
-            'OIL-HYD'  => ['wh1' => [40, 2],    'wh2' => [15, 0]],
+            'OIL-HYD' => ['wh1' => [40, 2],    'wh2' => [15, 0]],
             'SND-FINE' => ['wh1' => [120, 0],   'wh2' => [30, 0]],
         ];
 
         foreach ($products as $p) {
             $q = $quantities[$p->sku];
-            
+
             // Warehouse 1 levels
             \App\Models\StockLevel::updateOrCreate(
                 ['product_id' => $p->id, 'warehouse_id' => $whMain->id],
@@ -530,9 +571,9 @@ class TestModuleDataSeeder
                     'quantity_on_hand' => $q['wh1'][0],
                     'quantity_reserved' => $q['wh1'][1],
                     'quantity_available' => $q['wh1'][0] - $q['wh1'][1],
-                    'bin_location' => 'ZONE-A' . rand(1, 4) . '-B' . rand(1, 9),
+                    'bin_location' => 'ZONE-A'.rand(1, 4).'-B'.rand(1, 9),
                     'average_cost' => $p->cost_price,
-                    'last_movement_at' => now()->subDays(rand(1, 10))
+                    'last_movement_at' => now()->subDays(rand(1, 10)),
                 ]
             );
 
@@ -543,9 +584,9 @@ class TestModuleDataSeeder
                     'quantity_on_hand' => $q['wh2'][0],
                     'quantity_reserved' => $q['wh2'][1],
                     'quantity_available' => $q['wh2'][0] - $q['wh2'][1],
-                    'bin_location' => 'ZONE-J' . rand(1, 2) . '-B' . rand(1, 5),
+                    'bin_location' => 'ZONE-J'.rand(1, 2).'-B'.rand(1, 5),
                     'average_cost' => $p->cost_price * 1.02,
-                    'last_movement_at' => now()->subDays(rand(1, 10))
+                    'last_movement_at' => now()->subDays(rand(1, 10)),
                 ]
             );
         }
@@ -586,7 +627,7 @@ class TestModuleDataSeeder
                 'quantity_received' => 500,
                 'unit_price' => 32000,
                 'total_price' => 32000 * 500,
-                'notes' => 'Must be delivered dry and wrapped on plastic pallets.'
+                'notes' => 'Must be delivered dry and wrapped on plastic pallets.',
             ]
         );
 
@@ -623,7 +664,7 @@ class TestModuleDataSeeder
                 'quantity_received' => 500,
                 'quantity_accepted' => 500,
                 'quantity_rejected' => 0,
-                'condition' => 'good'
+                'condition' => 'good',
             ]
         );
 
@@ -662,7 +703,7 @@ class TestModuleDataSeeder
                 'quantity_received' => 6,
                 'unit_price' => 3200000,
                 'total_price' => 32000000,
-                'notes' => 'ASTM standard grade 60 steel rebar.'
+                'notes' => 'ASTM standard grade 60 steel rebar.',
             ]
         );
 
@@ -673,7 +714,7 @@ class TestModuleDataSeeder
                 'quantity_received' => 20,
                 'unit_price' => 120000,
                 'total_price' => 2400000,
-                'notes' => '1.5mm standard insulated wiring.'
+                'notes' => '1.5mm standard insulated wiring.',
             ]
         );
 
@@ -710,7 +751,7 @@ class TestModuleDataSeeder
                 'quantity_received' => 6,
                 'quantity_accepted' => 6,
                 'quantity_rejected' => 0,
-                'condition' => 'good'
+                'condition' => 'good',
             ]
         );
 
@@ -723,7 +764,7 @@ class TestModuleDataSeeder
                 'quantity_received' => 20,
                 'quantity_accepted' => 20,
                 'quantity_rejected' => 0,
-                'condition' => 'good'
+                'condition' => 'good',
             ]
         );
 
@@ -760,7 +801,7 @@ class TestModuleDataSeeder
                 'quantity_received' => 0,
                 'unit_price' => 250000,
                 'total_price' => 7500000,
-                'notes' => 'Lubricants and oil drums.'
+                'notes' => 'Lubricants and oil drums.',
             ]
         );
 
@@ -788,7 +829,7 @@ class TestModuleDataSeeder
                 'quantity_requested' => 150,
                 'quantity_approved' => 150,
                 'quantity_issued' => 0,
-                'notes' => 'Hima MultiPurpose Cement.'
+                'notes' => 'Hima MultiPurpose Cement.',
             ]
         );
 
@@ -798,7 +839,7 @@ class TestModuleDataSeeder
                 'quantity_requested' => 2,
                 'quantity_approved' => 2,
                 'quantity_issued' => 0,
-                'notes' => 'Y16 reinforcing steel rebar.'
+                'notes' => 'Y16 reinforcing steel rebar.',
             ]
         );
 
@@ -825,7 +866,7 @@ class TestModuleDataSeeder
                 'quantity_requested' => 10,
                 'quantity_approved' => 10,
                 'quantity_issued' => 10,
-                'notes' => '1.5mm cabling rolls.'
+                'notes' => '1.5mm cabling rolls.',
             ]
         );
 
@@ -835,7 +876,7 @@ class TestModuleDataSeeder
                 'quantity_requested' => 15,
                 'quantity_approved' => 15,
                 'quantity_issued' => 15,
-                'notes' => 'Emerald safety vests for subcontractors.'
+                'notes' => 'Emerald safety vests for subcontractors.',
             ]
         );
 
@@ -853,7 +894,7 @@ class TestModuleDataSeeder
                 'material_requisition_id' => $mr2->id,
                 'created_by' => $mgr->id,
                 'approved_by' => $mgr->id,
-                'notes' => 'Fully issued and verified on site.'
+                'notes' => 'Fully issued and verified on site.',
             ]
         );
 
@@ -862,7 +903,7 @@ class TestModuleDataSeeder
             [
                 'quantity_issued' => 10,
                 'quantity_returned' => 0,
-                'condition_on_issue' => 'new'
+                'condition_on_issue' => 'new',
             ]
         );
 
@@ -871,7 +912,7 @@ class TestModuleDataSeeder
             [
                 'quantity_issued' => 15,
                 'quantity_returned' => 0,
-                'condition_on_issue' => 'new'
+                'condition_on_issue' => 'new',
             ]
         );
 
@@ -905,7 +946,7 @@ class TestModuleDataSeeder
                 'quantity_requested' => 50,
                 'quantity_shipped' => 50,
                 'quantity_received' => 50,
-                'notes' => 'Ensure bag dry transport covers are used.'
+                'notes' => 'Ensure bag dry transport covers are used.',
             ]
         );
 
@@ -915,7 +956,7 @@ class TestModuleDataSeeder
                 'quantity_requested' => 5,
                 'quantity_shipped' => 5,
                 'quantity_received' => 5,
-                'notes' => '1.5mm rolls.'
+                'notes' => '1.5mm rolls.',
             ]
         );
 
@@ -949,7 +990,7 @@ class TestModuleDataSeeder
                 'cost' => 32000,
                 'ref_type' => 'GoodsReceivedNote',
                 'ref_id' => $grn1->id,
-                'notes' => 'Receipt of PO-2025-001.'
+                'notes' => 'Receipt of PO-2025-001.',
             ],
             [
                 'product' => $steel,
@@ -961,7 +1002,7 @@ class TestModuleDataSeeder
                 'cost' => 3200000,
                 'ref_type' => 'GoodsReceivedNote',
                 'ref_id' => $grn2->id,
-                'notes' => 'Partial receipt of PO-2026-002.'
+                'notes' => 'Partial receipt of PO-2026-002.',
             ],
             [
                 'product' => $cables,
@@ -973,7 +1014,7 @@ class TestModuleDataSeeder
                 'cost' => 120000,
                 'ref_type' => 'GoodsReceivedNote',
                 'ref_id' => $grn2->id,
-                'notes' => 'Full receipt of PO-2026-002 cabling.'
+                'notes' => 'Full receipt of PO-2026-002 cabling.',
             ],
             [
                 'product' => $cables,
@@ -985,7 +1026,7 @@ class TestModuleDataSeeder
                 'cost' => 120000,
                 'ref_type' => 'MaterialIssuance',
                 'ref_id' => $issue1->id,
-                'notes' => 'Site office cabling issue.'
+                'notes' => 'Site office cabling issue.',
             ],
             [
                 'product' => $vests,
@@ -997,7 +1038,7 @@ class TestModuleDataSeeder
                 'cost' => 15000,
                 'ref_type' => 'MaterialIssuance',
                 'ref_id' => $issue1->id,
-                'notes' => 'High-vis vests for contractors.'
+                'notes' => 'High-vis vests for contractors.',
             ],
             [
                 'product' => $cement,
@@ -1009,7 +1050,7 @@ class TestModuleDataSeeder
                 'cost' => 32000,
                 'ref_type' => 'StockTransfer',
                 'ref_id' => $transfer1->id,
-                'notes' => 'Stock transfer to Jinja.'
+                'notes' => 'Stock transfer to Jinja.',
             ],
             [
                 'product' => $cement,
@@ -1021,7 +1062,7 @@ class TestModuleDataSeeder
                 'cost' => 32640,
                 'ref_type' => 'StockTransfer',
                 'ref_id' => $transfer1->id,
-                'notes' => 'Received stock transfer from Kampala.'
+                'notes' => 'Received stock transfer from Kampala.',
             ],
             [
                 'product' => $cement,
@@ -1033,7 +1074,7 @@ class TestModuleDataSeeder
                 'cost' => 32000,
                 'ref_type' => 'StockAdjustment',
                 'ref_id' => $adjustment1->id,
-                'notes' => 'Write off water damaged bags.'
+                'notes' => 'Write off water damaged bags.',
             ],
         ];
 
@@ -1069,7 +1110,7 @@ class TestModuleDataSeeder
                 'ref_type' => 'PurchaseOrder',
                 'ref_id' => $po1->id,
                 'ref_num' => 'PO-2025-001',
-                'before' => null, 'after' => null, 'cost' => 32000
+                'before' => null, 'after' => null, 'cost' => 32000,
             ],
             [
                 'event' => 'po_approved',
@@ -1079,7 +1120,7 @@ class TestModuleDataSeeder
                 'ref_type' => 'PurchaseOrder',
                 'ref_id' => $po1->id,
                 'ref_num' => 'PO-2025-001',
-                'before' => null, 'after' => null, 'cost' => 32000
+                'before' => null, 'after' => null, 'cost' => 32000,
             ],
             [
                 'event' => 'po_received',
@@ -1089,7 +1130,7 @@ class TestModuleDataSeeder
                 'ref_type' => 'GoodsReceivedNote',
                 'ref_id' => $grn1->id,
                 'ref_num' => 'GRN-2025-001',
-                'before' => 300, 'after' => 800, 'cost' => 32000
+                'before' => 300, 'after' => 800, 'cost' => 32000,
             ],
             [
                 'event' => 'material_issued',
@@ -1099,7 +1140,7 @@ class TestModuleDataSeeder
                 'ref_type' => 'MaterialIssuance',
                 'ref_id' => $issue1->id,
                 'ref_num' => 'ISS-2026-001',
-                'before' => 70, 'after' => 60, 'cost' => 120000
+                'before' => 70, 'after' => 60, 'cost' => 120000,
             ],
             [
                 'event' => 'stock_transferred',
@@ -1109,7 +1150,7 @@ class TestModuleDataSeeder
                 'ref_type' => 'StockTransfer',
                 'ref_id' => $transfer1->id,
                 'ref_num' => 'ST-2026-001',
-                'before' => 855, 'after' => 805, 'cost' => 32000
+                'before' => 855, 'after' => 805, 'cost' => 32000,
             ],
             [
                 'event' => 'stock_adjusted',
@@ -1119,8 +1160,8 @@ class TestModuleDataSeeder
                 'ref_type' => 'StockAdjustment',
                 'ref_id' => $adjustment1->id,
                 'ref_num' => 'ADJ-2026-001',
-                'before' => 805, 'after' => 800, 'cost' => 32000
-            ]
+                'before' => 805, 'after' => 800, 'cost' => 32000,
+            ],
         ];
 
         foreach ($auditLogs as $idx => $al) {
@@ -1185,7 +1226,7 @@ class TestModuleDataSeeder
 
                 // 6.0 COMMISSIONING
                 ['title' => 'Pre-Commissioning Inspection & Snagging', 'is_summary' => false, 'parent' => null, 'duration' => 10, 'pred' => 20],
-                ['title' => 'Project Handover Ceremony & Official Opening', 'is_summary' => false, 'is_milestone' => true, 'parent' => null, 'duration' => 0, 'pred' => 21]
+                ['title' => 'Project Handover Ceremony & Official Opening', 'is_summary' => false, 'is_milestone' => true, 'parent' => null, 'duration' => 0, 'pred' => 21],
             ];
         } elseif ($type === 'energy') {
             $templates = [
@@ -1219,7 +1260,7 @@ class TestModuleDataSeeder
                 ['title' => 'Testing & Grid Energization', 'is_summary' => true, 'parent' => null, 'duration' => 20],
                 ['title' => 'Pre-Commissioning Insulation & Relay Coordination Tests', 'is_summary' => false, 'parent' => 16, 'duration' => 10, 'pred' => 15],
                 ['title' => 'Inverter Commissioning & SCADA Integration', 'is_summary' => false, 'parent' => 16, 'duration' => 8, 'pred' => 17],
-                ['title' => 'National Grid Interconnection & Commercial Operation', 'is_summary' => false, 'is_milestone' => true, 'parent' => 16, 'duration' => 0, 'pred' => 18]
+                ['title' => 'National Grid Interconnection & Commercial Operation', 'is_summary' => false, 'is_milestone' => true, 'parent' => 16, 'duration' => 0, 'pred' => 18],
             ];
         } elseif ($type === 'building') {
             $templates = [
@@ -1254,7 +1295,7 @@ class TestModuleDataSeeder
 
                 // 6.0 HANDOVER
                 ['title' => 'Testing, Commissioning & Safety Clearance', 'is_summary' => false, 'parent' => null, 'duration' => 10, 'pred' => 18],
-                ['title' => 'Final Client Handover & Occupancy Permit Issued', 'is_summary' => false, 'is_milestone' => true, 'parent' => null, 'duration' => 0, 'pred' => 19]
+                ['title' => 'Final Client Handover & Occupancy Permit Issued', 'is_summary' => false, 'is_milestone' => true, 'parent' => null, 'duration' => 0, 'pred' => 19],
             ];
         } elseif ($type === 'water') {
             $templates = [
@@ -1287,7 +1328,7 @@ class TestModuleDataSeeder
 
                 // 6.0 SYSTEM TESTING
                 ['title' => 'System Hydro-testing & Disinfection Run', 'is_summary' => false, 'parent' => null, 'duration' => 12, 'pred' => 16],
-                ['title' => 'Water Quality Approval & Commissioning Clearance', 'is_summary' => false, 'is_milestone' => true, 'parent' => null, 'duration' => 0, 'pred' => 17]
+                ['title' => 'Water Quality Approval & Commissioning Clearance', 'is_summary' => false, 'is_milestone' => true, 'parent' => null, 'duration' => 0, 'pred' => 17],
             ];
         } else { // telecom
             $templates = [
@@ -1318,7 +1359,7 @@ class TestModuleDataSeeder
                 ['title' => 'OTDR Fiber Integrity & Attenuation Testing', 'is_summary' => false, 'parent' => 13, 'duration' => 12, 'pred' => 14],
 
                 // 6.0 HANDOVER
-                ['title' => 'Fiber Network Commissioning & Client Link Signoff', 'is_summary' => false, 'is_milestone' => true, 'parent' => null, 'duration' => 0, 'pred' => 15]
+                ['title' => 'Fiber Network Commissioning & Client Link Signoff', 'is_summary' => false, 'is_milestone' => true, 'parent' => null, 'duration' => 0, 'pred' => 15],
             ];
         }
 

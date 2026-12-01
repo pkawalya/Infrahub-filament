@@ -11,7 +11,7 @@ use Illuminate\Foundation\Auth\User as AuthUser;
 
 class SubcontractorPolicy
 {
-    use HandlesAuthorization, EnforcesCompanyOwnership;
+    use EnforcesCompanyOwnership, HandlesAuthorization;
 
     public function viewAny(AuthUser $authUser): bool
     {

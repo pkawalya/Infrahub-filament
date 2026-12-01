@@ -25,7 +25,7 @@ class ImportValidationException extends \RuntimeException
     {
         return array_values(array_filter(
             $this->validationErrors,
-            fn($e) => !str_starts_with($e, 'Warning')
+            fn ($e) => ! str_starts_with($e, 'Warning')
         ));
     }
 
@@ -33,12 +33,12 @@ class ImportValidationException extends \RuntimeException
     {
         return array_values(array_filter(
             $this->validationErrors,
-            fn($e) => str_starts_with($e, 'Warning')
+            fn ($e) => str_starts_with($e, 'Warning')
         ));
     }
 
     public function hasBlockingErrors(): bool
     {
-        return !empty($this->getErrors());
+        return ! empty($this->getErrors());
     }
 }

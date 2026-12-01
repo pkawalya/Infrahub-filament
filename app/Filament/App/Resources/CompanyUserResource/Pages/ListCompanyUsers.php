@@ -15,10 +15,11 @@ class ListCompanyUsers extends ListRecords
     protected function getHeaderActions(): array
     {
         $company = auth()->user()?->company;
-        $atLimit = $company && !$company->canAddUser();
+        $atLimit = $company && ! $company->canAddUser();
 
         if ($atLimit) {
             $effectiveLimit = $company->getEffectiveMaxUsers();
+
             return [
                 Action::make('create')
                     ->label('New User')

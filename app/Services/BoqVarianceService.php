@@ -5,9 +5,8 @@ namespace App\Services;
 use App\Models\Boq;
 use App\Models\BoqItem;
 use App\Models\BoqVarianceAlert;
-use App\Models\MaterialRequisitionItem;
 use App\Models\MaterialIssuance;
-use Illuminate\Support\Facades\DB;
+use App\Models\MaterialRequisitionItem;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -77,10 +76,10 @@ class BoqVarianceService
      */
     public function syncItem(BoqItem $item, ?int $projectId = null, ?Boq $boq = null): void
     {
-        if (!$boq) {
+        if (! $boq) {
             $boq = $item->boq;
         }
-        if (!$projectId) {
+        if (! $projectId) {
             $projectId = $boq->cde_project_id;
         }
 
@@ -150,6 +149,7 @@ class BoqVarianceService
                         'acknowledged_at' => now(),
                     ]);
                 $resolved += $resolvedCount;
+
                 continue;
             }
 
@@ -178,6 +178,7 @@ class BoqVarianceService
                     'variance_percent' => $pct,
                     'message' => $this->buildAlertMessage($item, $pct, $alertType),
                 ]);
+
                 continue;
             }
 
@@ -257,7 +258,7 @@ class BoqVarianceService
         $direction = $pct > 0 ? 'over' : 'under';
 
         $msg = "Item \"{$item->description}\" (#{$item->item_code}) is {$variance} {$direction} budget.";
-        $msg .= " Budgeted: {$budgeted}. Actual: {$actual}. Variance: " . abs($pct) . "%.";
+        $msg .= " Budgeted: {$budgeted}. Actual: {$actual}. Variance: ".abs($pct).'%.';
 
         if ($alertType === 'quantity_exceeded') {
             $qtyBudgeted = number_format((float) $item->quantity, 2);

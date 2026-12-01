@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Models\Setting;
-use Illuminate\Support\Str;
 
 class UserManualHelper
 {
@@ -140,6 +139,7 @@ class UserManualHelper
         }
 
         $decoded = is_string($sections) ? json_decode($sections, true) : $sections;
+
         return is_array($decoded) ? $decoded : self::getDefaultSections();
     }
 
@@ -164,6 +164,7 @@ class UserManualHelper
         $text = preg_replace('/[^\w\s-]/', '', $text);
         $text = trim($text);
         $text = preg_replace('/\s/', '-', $text);
+
         return $text;
     }
 
@@ -177,6 +178,6 @@ class UserManualHelper
             return asset($path);
         }
 
-        return asset('storage/' . $path);
+        return asset('storage/'.$path);
     }
 }

@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Models\CdeActivityLog;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Concerns\HasHashedRouteKey;
 use App\Models\Concerns\LogsActivity;
@@ -11,7 +10,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Invoice extends Model
 {
-    use SoftDeletes, BelongsToCompany, HasHashedRouteKey, LogsActivity;
+    use BelongsToCompany, HasHashedRouteKey, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -87,11 +86,11 @@ class Invoice extends Model
 
     public function transitionTo(string $newStatus): bool
     {
-        if (!$this->canTransitionTo($newStatus)) {
+        if (! $this->canTransitionTo($newStatus)) {
             $allowed = static::$validTransitions[$this->status] ?? [];
             throw new \InvalidArgumentException(
-                "Cannot transition invoice '{$this->invoice_number}' from '{$this->status}' to '{$newStatus}'. " .
-                "Allowed transitions: " . implode(', ', $allowed)
+                "Cannot transition invoice '{$this->invoice_number}' from '{$this->status}' to '{$newStatus}'. ".
+                'Allowed transitions: '.implode(', ', $allowed)
             );
         }
 
@@ -114,18 +113,22 @@ class Invoice extends Model
     {
         return $this->belongsTo(WorkOrder::class);
     }
+
     public function client()
     {
         return $this->belongsTo(Client::class);
     }
+
     public function items()
     {
         return $this->hasMany(InvoiceItem::class)->orderBy('sort_order');
     }
+
     public function payments()
     {
         return $this->hasMany(InvoicePayment::class);
     }
+
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');

@@ -6,9 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Facades\Storage;
 
 class ProjectDocument extends Model
 {
@@ -125,6 +123,7 @@ class ProjectDocument extends Model
                 return $type;
             }
         }
+
         return 'other';
     }
 
@@ -133,7 +132,7 @@ class ProjectDocument extends Model
      */
     public function getFileSizeFormattedAttribute(): string
     {
-        if (!$this->currentVersion) {
+        if (! $this->currentVersion) {
             return '0 B';
         }
 
@@ -196,7 +195,7 @@ class ProjectDocument extends Model
      */
     public function unlock(): bool
     {
-        if (!$this->is_locked) {
+        if (! $this->is_locked) {
             return false;
         }
 
@@ -215,7 +214,7 @@ class ProjectDocument extends Model
     {
         $user = $user ?? auth()->user();
 
-        if (!$user) {
+        if (! $user) {
             return false;
         }
 
@@ -230,7 +229,7 @@ class ProjectDocument extends Model
     {
         $userId = $userId ?? auth()->id();
 
-        if (!$this->is_locked) {
+        if (! $this->is_locked) {
             return true;
         }
 
@@ -278,7 +277,8 @@ class ProjectDocument extends Model
     public static function generateDocumentNumber(int $projectId): string
     {
         $count = static::where('project_id', $projectId)->count() + 1;
-        return 'DOC-' . str_pad($count, 4, '0', STR_PAD_LEFT);
+
+        return 'DOC-'.str_pad($count, 4, '0', STR_PAD_LEFT);
     }
 
     /**

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Models\CdeDocument;
 use App\Models\CdeProject;
 use App\Models\Ncr;
 use Illuminate\Http\JsonResponse;
@@ -16,12 +15,15 @@ class NcrController extends BaseApiController
 
         $query = $project->ncrs()->with(['reporter:id,name', 'assignee:id,name', 'document:id,document_number,title']);
 
-        if ($request->filled('status'))
+        if ($request->filled('status')) {
             $query->where('status', $request->status);
-        if ($request->filled('severity'))
+        }
+        if ($request->filled('severity')) {
             $query->where('severity', $request->severity);
-        if ($request->filled('type'))
+        }
+        if ($request->filled('type')) {
             $query->where('type', $request->type);
+        }
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
                 $q->where('title', 'like', "%{$request->search}%")
@@ -42,8 +44,8 @@ class NcrController extends BaseApiController
             'ncr_number' => 'nullable|string|max:50',
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
-            'type' => 'nullable|string|in:' . implode(',', array_keys(Ncr::$types)),
-            'severity' => 'nullable|string|in:' . implode(',', array_keys(Ncr::$severities)),
+            'type' => 'nullable|string|in:'.implode(',', array_keys(Ncr::$types)),
+            'severity' => 'nullable|string|in:'.implode(',', array_keys(Ncr::$severities)),
             'assigned_to' => 'nullable|exists:users,id',
             'due_date' => 'nullable|date',
             'cde_document_id' => 'nullable|exists:cde_documents,id',
@@ -52,7 +54,7 @@ class NcrController extends BaseApiController
         $count = $project->ncrs()->count();
         $ncr = Ncr::create([
             ...$data,
-            'ncr_number' => $data['ncr_number'] ?? 'NCR-' . str_pad($count + 1, 4, '0', STR_PAD_LEFT),
+            'ncr_number' => $data['ncr_number'] ?? 'NCR-'.str_pad($count + 1, 4, '0', STR_PAD_LEFT),
             'company_id' => $request->user()->company_id,
             'cde_project_id' => $project->id,
             'reported_by' => $request->user()->id,
@@ -80,8 +82,8 @@ class NcrController extends BaseApiController
         $data = $request->validate([
             'title' => 'sometimes|string|max:255',
             'description' => 'nullable|string',
-            'type' => 'sometimes|string|in:' . implode(',', array_keys(Ncr::$types)),
-            'severity' => 'sometimes|string|in:' . implode(',', array_keys(Ncr::$severities)),
+            'type' => 'sometimes|string|in:'.implode(',', array_keys(Ncr::$types)),
+            'severity' => 'sometimes|string|in:'.implode(',', array_keys(Ncr::$severities)),
             'assigned_to' => 'nullable|exists:users,id',
             'due_date' => 'nullable|date',
             'cde_document_id' => 'nullable|exists:cde_documents,id',

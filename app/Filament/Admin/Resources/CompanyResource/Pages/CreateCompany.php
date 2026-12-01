@@ -80,7 +80,7 @@ class CreateCompany extends CreateRecord
                         ->send();
                 }
             } catch (\Throwable $e) {
-                Log::warning("Failed to send invitation to company admin {$adminEmail}: " . $e->getMessage());
+                Log::warning("Failed to send invitation to company admin {$adminEmail}: ".$e->getMessage());
 
                 \Filament\Notifications\Notification::make()
                     ->warning()

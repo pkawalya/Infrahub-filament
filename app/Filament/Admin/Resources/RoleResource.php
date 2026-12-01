@@ -14,14 +14,17 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
-use Spatie\Permission\Models\Permission;
 
 class RoleResource extends Resource
 {
     protected static ?string $model = Role::class;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-shield-check';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Platform Management';
+
     protected static ?int $navigationSort = 3;
+
     protected static ?string $navigationLabel = 'Roles & Permissions';
 
     public static function form(Schema $schema): Schema
@@ -56,7 +59,7 @@ class RoleResource extends Resource
             Schemas\Components\Section::make('Role Details')->schema([
                 Infolists\Components\TextEntry::make('name')
                     ->label('Role Name')
-                    ->formatStateUsing(fn(string $state): string => Str::headline($state))
+                    ->formatStateUsing(fn (string $state): string => Str::headline($state))
                     ->icon('heroicon-o-shield-check'),
                 Infolists\Components\TextEntry::make('guard_name')
                     ->label('Guard')
@@ -96,7 +99,7 @@ class RoleResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('name')
                     ->weight(FontWeight::Medium)
-                    ->formatStateUsing(fn(string $state): string => Str::headline($state))
+                    ->formatStateUsing(fn (string $state): string => Str::headline($state))
                     ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('guard_name')

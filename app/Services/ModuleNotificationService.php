@@ -4,9 +4,8 @@ namespace App\Services;
 
 use App\Models\EmailTemplate;
 use App\Models\User;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Notification as NotificationFacade;
 use Filament\Notifications\Notification;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Central notification dispatcher for all module events.
@@ -36,11 +35,11 @@ class ModuleNotificationService
     /**
      * Send notification to one or more users via all channels.
      *
-     * @param string      $slug       Template slug (e.g., 'task-assigned')
-     * @param User[]      $recipients Array of User models to notify
-     * @param array       $variables  Template variables for rendering
-     * @param string|null $actionUrl  URL for "View" button in notification
-     * @param int|null    $companyId  Company context for template resolution
+     * @param  string  $slug  Template slug (e.g., 'task-assigned')
+     * @param  User[]  $recipients  Array of User models to notify
+     * @param  array  $variables  Template variables for rendering
+     * @param  string|null  $actionUrl  URL for "View" button in notification
+     * @param  int|null  $companyId  Company context for template resolution
      */
     public function notify(
         string $slug,
@@ -59,8 +58,9 @@ class ModuleNotificationService
         $body = $template ? strip_tags(substr($template->render($variables), 0, 300)) : ($variables['body'] ?? '');
 
         foreach ($recipients as $user) {
-            if (!$user instanceof User)
+            if (! $user instanceof User) {
                 continue;
+            }
 
             // ── In-app notification (Filament database) ────
             try {
@@ -135,12 +135,13 @@ class ModuleNotificationService
         ?int $excludeUserId = null,
     ): void {
         $project = \App\Models\CdeProject::with('members')->find($projectId);
-        if (!$project)
+        if (! $project) {
             return;
+        }
 
         $members = $project->members
             ->where('is_active', true)
-            ->when($excludeUserId, fn($c) => $c->where('id', '!=', $excludeUserId))
+            ->when($excludeUserId, fn ($c) => $c->where('id', '!=', $excludeUserId))
             ->all();
 
         $variables['project_name'] = $variables['project_name'] ?? $project->name;
@@ -155,6 +156,7 @@ class ModuleNotificationService
     protected function fallbackTitle(string $slug, array $variables): string
     {
         $title = str_replace(['-', '_'], ' ', $slug);
+
         return ucwords($title);
     }
 

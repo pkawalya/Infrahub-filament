@@ -43,7 +43,7 @@ class Subscription extends Model
     protected static function boot()
     {
         parent::boot();
-        static::creating(fn($sub) => $sub->slug = $sub->slug ?? Str::slug($sub->name));
+        static::creating(fn ($sub) => $sub->slug = $sub->slug ?? Str::slug($sub->name));
     }
 
     public function companies()

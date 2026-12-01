@@ -35,7 +35,7 @@ class GeoAccessControl
         } catch (\Throwable $e) {
             // If the blocked_ips table doesn't exist or DB is unreachable,
             // fail-open to avoid breaking all traffic
-            Log::warning('IP blocking check failed: ' . $e->getMessage());
+            Log::warning('IP blocking check failed: '.$e->getMessage());
             $isBlocked = false;
         }
 
@@ -58,7 +58,7 @@ class GeoAccessControl
         // Database settings override config/env
         $geoEnabled = $this->getSettingValue('geo_restriction_enabled', $geoConfig['enabled'] ?? false);
 
-        if (!filter_var($geoEnabled, FILTER_VALIDATE_BOOLEAN)) {
+        if (! filter_var($geoEnabled, FILTER_VALIDATE_BOOLEAN)) {
             return $next($request);
         }
 
@@ -95,7 +95,7 @@ class GeoAccessControl
             return $next($request);
         }
 
-        if (!in_array(strtoupper($country), array_map('strtoupper', $allowedCountries))) {
+        if (! in_array(strtoupper($country), array_map('strtoupper', $allowedCountries))) {
             Log::channel('security')->warning('GEO_BLOCKED', [
                 'ip' => $ip,
                 'country' => $country,
@@ -116,7 +116,7 @@ class GeoAccessControl
      */
     protected function getCountryForIp(string $ip, int $cacheMinutes): ?string
     {
-        $cacheKey = 'geo_country:' . md5($ip);
+        $cacheKey = 'geo_country:'.md5($ip);
 
         return Cache::remember($cacheKey, $cacheMinutes * 60, function () use ($ip) {
             try {
@@ -130,8 +130,9 @@ class GeoAccessControl
                     $ctx
                 );
 
-                if (!$response)
+                if (! $response) {
                     return null;
+                }
 
                 $data = json_decode($response, true);
 
@@ -141,7 +142,8 @@ class GeoAccessControl
 
                 return null;
             } catch (\Throwable $e) {
-                Log::warning('Geo lookup failed for IP: ' . $ip . ' — ' . $e->getMessage());
+                Log::warning('Geo lookup failed for IP: '.$ip.' — '.$e->getMessage());
+
                 return null;
             }
         });
@@ -152,7 +154,7 @@ class GeoAccessControl
      */
     protected function isPrivateIp(string $ip): bool
     {
-        return !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
+        return ! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
     }
 
     /**

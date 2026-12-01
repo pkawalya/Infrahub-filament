@@ -2,14 +2,14 @@
 
 namespace App\Http\Middleware;
 
-use Closure;
-use Illuminate\Http\Request;
 use App\Models\Setting;
-use Filament\Support\Facades\FilamentColor;
-use Filament\Support\Colors\Color;
-use Filament\Facades\Filament;
 use App\Support\ColorPalette;
 use App\Support\ContentWidthOptions;
+use Closure;
+use Filament\Facades\Filament;
+use Filament\Support\Colors\Color;
+use Filament\Support\Facades\FilamentColor;
+use Illuminate\Http\Request;
 
 class FilamentUserSettings
 {
@@ -58,7 +58,7 @@ class FilamentUserSettings
     private function applyCompanyBranding($company): void
     {
         $panel = Filament::getCurrentPanel();
-        if (!$panel) {
+        if (! $panel) {
             return;
         }
 

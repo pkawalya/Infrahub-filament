@@ -6,18 +6,21 @@ use App\Filament\Admin\Resources\SubscriptionResource\Pages;
 use App\Models\Module;
 use App\Models\Subscription;
 use Filament\Actions;
-use Filament\Schemas;
 use Filament\Forms;
-use Filament\Schemas\Schema;
 use Filament\Resources\Resource;
+use Filament\Schemas;
+use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 
 class SubscriptionResource extends Resource
 {
     protected static ?string $model = Subscription::class;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-credit-card';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Subscription & Billing';
+
     protected static ?string $label = 'Plan';
 
     public static function form(Schema $schema): Schema
@@ -74,9 +77,9 @@ class SubscriptionResource extends Resource
 
             Schemas\Components\Section::make('Included Modules')->schema([
                 Forms\Components\CheckboxList::make('included_modules')
-                    ->options(collect(Module::$availableModules)->mapWithKeys(fn($m, $k) => [$k => $m['name']]))
+                    ->options(collect(Module::$availableModules)->mapWithKeys(fn ($m, $k) => [$k => $m['name']]))
                     ->columns(3)
-                    ->descriptions(collect(Module::$availableModules)->mapWithKeys(fn($m, $k) => [$k => $m['description']])),
+                    ->descriptions(collect(Module::$availableModules)->mapWithKeys(fn ($m, $k) => [$k => $m['description']])),
             ]),
         ]);
     }

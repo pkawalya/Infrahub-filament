@@ -3,8 +3,8 @@
 namespace App\Filament\App\Resources\CdeProjectResource\Pages;
 
 use App\Filament\App\Resources\CdeProjectResource;
-use Filament\Resources\Pages\CreateRecord;
 use Filament\Notifications\Notification;
+use Filament\Resources\Pages\CreateRecord;
 
 class CreateCdeProject extends CreateRecord
 {
@@ -14,7 +14,7 @@ class CreateCdeProject extends CreateRecord
     {
         $company = auth()->user()?->company;
 
-        if ($company && !$company->canAddProject()) {
+        if ($company && ! $company->canAddProject()) {
             $effectiveMax = $company->getEffectiveMaxProjects();
             Notification::make()
                 ->danger()
@@ -24,6 +24,7 @@ class CreateCdeProject extends CreateRecord
                 ->send();
 
             $this->redirect(CdeProjectResource::getUrl('index'));
+
             return;
         }
 
@@ -34,6 +35,7 @@ class CreateCdeProject extends CreateRecord
     {
         // Remove the virtual 'modules' field before saving the project record
         unset($data['modules']);
+
         return $data;
     }
 
@@ -57,13 +59,13 @@ class CreateCdeProject extends CreateRecord
             ]);
         }
 
-        if (!empty($modules)) {
+        if (! empty($modules)) {
             $this->record->syncModules($modules, auth()->id());
 
             Notification::make()
                 ->title('Project created successfully')
-                ->body(count($modules) . ' module(s) enabled: ' . implode(', ', array_map(
-                    fn($code) => \App\Models\Module::$availableModules[$code]['name'] ?? $code,
+                ->body(count($modules).' module(s) enabled: '.implode(', ', array_map(
+                    fn ($code) => \App\Models\Module::$availableModules[$code]['name'] ?? $code,
                     $modules
                 )))
                 ->success()
@@ -71,4 +73,3 @@ class CreateCdeProject extends CreateRecord
         }
     }
 }
-

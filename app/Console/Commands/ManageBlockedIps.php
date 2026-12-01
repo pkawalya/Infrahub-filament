@@ -31,8 +31,9 @@ class ManageBlockedIps extends Command
     protected function blockIp(): int
     {
         $ip = $this->argument('ip');
-        if (!$ip) {
+        if (! $ip) {
             $this->error('IP address is required for blocking.');
+
             return 1;
         }
 
@@ -64,8 +65,9 @@ class ManageBlockedIps extends Command
     protected function unblockIp(): int
     {
         $ip = $this->argument('ip');
-        if (!$ip) {
+        if (! $ip) {
             $this->error('IP address is required for unblocking.');
+
             return 1;
         }
 
@@ -93,7 +95,7 @@ class ManageBlockedIps extends Command
 
             // Also show config-based blocks
             $configBlocks = config('security.ip_blocking.blocked_ips', []);
-            if (!empty($configBlocks)) {
+            if (! empty($configBlocks)) {
                 $this->newLine();
                 $this->info('Config-based blocks (.env BLOCKED_IPS):');
                 foreach ($configBlocks as $ip) {
@@ -106,7 +108,7 @@ class ManageBlockedIps extends Command
 
         $this->table(
             ['ID', 'IP', 'CIDR', 'Reason', 'Blocked By', 'Expires', 'Hits', 'Created'],
-            $blocks->map(fn($b) => [
+            $blocks->map(fn ($b) => [
                 $b->id,
                 $b->ip_address,
                 $b->cidr_range ?? '—',
@@ -119,7 +121,7 @@ class ManageBlockedIps extends Command
         );
 
         $configBlocks = config('security.ip_blocking.blocked_ips', []);
-        if (!empty($configBlocks)) {
+        if (! empty($configBlocks)) {
             $this->newLine();
             $this->info('Config-based blocks (.env):');
             foreach ($configBlocks as $ip) {

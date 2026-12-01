@@ -39,7 +39,7 @@ class EnforceTenantIsolation
     {
         $user = $request->user();
 
-        if (!$user) {
+        if (! $user) {
             return $next($request);
         }
 
@@ -50,7 +50,7 @@ class EnforceTenantIsolation
 
         $companyId = $user->company_id;
 
-        if (!$companyId) {
+        if (! $companyId) {
             return response()->json([
                 'success' => false,
                 'message' => 'No company associated with your account.',
@@ -62,7 +62,7 @@ class EnforceTenantIsolation
             if (class_exists($modelClass)) {
                 $modelClass::addGlobalScope('tenant', function ($query) use ($companyId) {
                     if ($query->getModel()->getTable() !== 'users') {
-                        $query->where($query->getModel()->getTable() . '.company_id', $companyId);
+                        $query->where($query->getModel()->getTable().'.company_id', $companyId);
                     }
                 });
             }

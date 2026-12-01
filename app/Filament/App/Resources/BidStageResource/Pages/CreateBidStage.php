@@ -12,6 +12,7 @@ class CreateBidStage extends CreateRecord
     protected function mutateFormDataBeforeCreate(array $data): array
     {
         $data['company_id'] = auth()->user()->company_id;
+
         return $data;
     }
 }

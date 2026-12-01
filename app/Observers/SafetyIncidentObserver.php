@@ -8,9 +8,7 @@ use App\Services\ModuleNotificationService;
 
 class SafetyIncidentObserver
 {
-    public function __construct(protected ModuleNotificationService $notifications)
-    {
-    }
+    public function __construct(protected ModuleNotificationService $notifications) {}
 
     public function created(SafetyIncident $incident): void
     {
@@ -53,7 +51,7 @@ class SafetyIncidentObserver
 
     public function updated(SafetyIncident $incident): void
     {
-        if (!$incident->isDirty('status')) {
+        if (! $incident->isDirty('status')) {
             return;
         }
 

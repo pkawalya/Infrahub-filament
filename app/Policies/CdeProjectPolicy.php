@@ -11,7 +11,7 @@ use Illuminate\Foundation\Auth\User as AuthUser;
 
 class CdeProjectPolicy
 {
-    use HandlesAuthorization, EnforcesCompanyOwnership;
+    use EnforcesCompanyOwnership, HandlesAuthorization;
 
     public function viewAny(AuthUser $authUser): bool
     {
@@ -20,7 +20,7 @@ class CdeProjectPolicy
 
     public function view(AuthUser $authUser, CdeProject $cdeProject): bool
     {
-        if (!$this->ownedByCompany($authUser, $cdeProject) || !$authUser->can('view_cde::project')) {
+        if (! $this->ownedByCompany($authUser, $cdeProject) || ! $authUser->can('view_cde::project')) {
             return false;
         }
 
@@ -41,7 +41,7 @@ class CdeProjectPolicy
 
     public function update(AuthUser $authUser, CdeProject $cdeProject): bool
     {
-        if (!$this->ownedByCompany($authUser, $cdeProject) || !$authUser->can('update_cde::project')) {
+        if (! $this->ownedByCompany($authUser, $cdeProject) || ! $authUser->can('update_cde::project')) {
             return false;
         }
 

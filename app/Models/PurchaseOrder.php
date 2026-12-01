@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Models\CdeActivityLog;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Concerns\LogsActivity;
 use Illuminate\Database\Eloquent\Model;
@@ -10,7 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class PurchaseOrder extends Model
 {
-    use SoftDeletes, BelongsToCompany, LogsActivity;
+    use BelongsToCompany, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -42,15 +41,15 @@ class PurchaseOrder extends Model
     ];
 
     protected $casts = [
-        'order_date'         => 'date',
-        'expected_date'      => 'date',
-        'received_date'      => 'date',
-        'submitted_at'       => 'datetime',
-        'approved_at'        => 'datetime',
+        'order_date' => 'date',
+        'expected_date' => 'date',
+        'received_date' => 'date',
+        'submitted_at' => 'datetime',
+        'approved_at' => 'datetime',
         'level1_approved_at' => 'datetime',
         'level2_approved_at' => 'datetime',
-        'subtotal'           => 'decimal:2',
-        'total_amount'       => 'decimal:2',
+        'subtotal' => 'decimal:2',
+        'total_amount' => 'decimal:2',
         'approval_threshold' => 'decimal:2',
     ];
 
@@ -89,11 +88,11 @@ class PurchaseOrder extends Model
 
     public function transitionTo(string $newStatus): bool
     {
-        if (!$this->canTransitionTo($newStatus)) {
+        if (! $this->canTransitionTo($newStatus)) {
             $allowed = static::$validTransitions[$this->status] ?? [];
             throw new \InvalidArgumentException(
-                "Cannot transition PO '{$this->po_number}' from '{$this->status}' to '{$newStatus}'. " .
-                "Allowed transitions: " . implode(', ', $allowed)
+                "Cannot transition PO '{$this->po_number}' from '{$this->status}' to '{$newStatus}'. ".
+                'Allowed transitions: '.implode(', ', $allowed)
             );
         }
 
@@ -116,30 +115,37 @@ class PurchaseOrder extends Model
     {
         return $this->belongsTo(CdeProject::class, 'cde_project_id');
     }
+
     public function supplier()
     {
         return $this->belongsTo(Supplier::class);
     }
+
     public function warehouse()
     {
         return $this->belongsTo(Warehouse::class);
     }
+
     public function items()
     {
         return $this->hasMany(PurchaseOrderItem::class);
     }
+
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
     }
+
     public function approver()
     {
         return $this->belongsTo(User::class, 'approved_by');
     }
+
     public function level1Approver()
     {
         return $this->belongsTo(User::class, 'level1_approved_by');
     }
+
     public function level2Approver()
     {
         return $this->belongsTo(User::class, 'level2_approved_by');
@@ -150,36 +156,43 @@ class PurchaseOrder extends Model
     {
         return $this->status === 'draft' || $this->status === 'rejected';
     }
+
     public function canBeApproved(): bool
     {
         return $this->status === 'submitted';
     }
+
     public function canBeRejected(): bool
     {
         return $this->status === 'submitted';
     }
+
     /** Requires L2 approval if total exceeds threshold */
     public function requiresDualApproval(): bool
     {
         return $this->approval_level >= 2
             || ($this->approval_threshold && $this->total_amount >= $this->approval_threshold);
     }
+
     public function needsLevel1Approval(): bool
     {
         return $this->status === 'submitted' && is_null($this->level1_approved_at);
     }
+
     public function needsLevel2Approval(): bool
     {
         return $this->requiresDualApproval()
-            && !is_null($this->level1_approved_at)
+            && ! is_null($this->level1_approved_at)
             && is_null($this->level2_approved_at)
             && $this->status === 'submitted';
     }
+
     public function isFullyApproved(): bool
     {
         if ($this->requiresDualApproval()) {
-            return !is_null($this->level1_approved_at) && !is_null($this->level2_approved_at);
+            return ! is_null($this->level1_approved_at) && ! is_null($this->level2_approved_at);
         }
+
         return $this->status === 'approved';
     }
 }

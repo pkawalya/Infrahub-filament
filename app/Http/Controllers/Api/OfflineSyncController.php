@@ -24,7 +24,7 @@ class OfflineSyncController extends Controller
     public function workers(Request $request): JsonResponse
     {
         $user = $request->user();
-        if (!$user) {
+        if (! $user) {
             return response()->json([], 401);
         }
 
@@ -67,7 +67,7 @@ class OfflineSyncController extends Controller
     public function syncGeneric(Request $request): JsonResponse
     {
         $user = $request->user();
-        if (!$user) {
+        if (! $user) {
             return response()->json(['success' => false, 'message' => 'Unauthenticated'], 401);
         }
 
@@ -84,7 +84,7 @@ class OfflineSyncController extends Controller
         $data = $request->input('data', []);
 
         // Validate resource type is whitelisted
-        if (!isset(self::RESOURCE_MAP[$resource])) {
+        if (! isset(self::RESOURCE_MAP[$resource])) {
             return response()->json([
                 'success' => false,
                 'message' => 'Invalid resource type.',
@@ -119,7 +119,7 @@ class OfflineSyncController extends Controller
                 'assigned_to' => null, // Don't override
             ];
             foreach ($userFieldMap as $field => $value) {
-                if ($value && in_array($field, $fillable) && !isset($cleanData[$field])) {
+                if ($value && in_array($field, $fillable) && ! isset($cleanData[$field])) {
                     $cleanData[$field] = $value;
                 }
             }
@@ -135,7 +135,7 @@ class OfflineSyncController extends Controller
 
                 $record = $record->first();
 
-                if (!$record) {
+                if (! $record) {
                     return response()->json([
                         'success' => false,
                         'message' => 'Record not found or access denied',
@@ -151,7 +151,7 @@ class OfflineSyncController extends Controller
 
                 return response()->json([
                     'success' => true,
-                    'message' => ucfirst(str_replace('-', ' ', $resource)) . ' updated',
+                    'message' => ucfirst(str_replace('-', ' ', $resource)).' updated',
                     'id' => $record->id,
                 ]);
             } else {
@@ -165,7 +165,7 @@ class OfflineSyncController extends Controller
 
                 return response()->json([
                     'success' => true,
-                    'message' => ucfirst(str_replace('-', ' ', $resource)) . ' created',
+                    'message' => ucfirst(str_replace('-', ' ', $resource)).' created',
                     'id' => $record->id,
                 ], 201);
             }
@@ -189,7 +189,7 @@ class OfflineSyncController extends Controller
     public function syncSiteDiary(Request $request): JsonResponse
     {
         $user = $request->user();
-        if (!$user) {
+        if (! $user) {
             return response()->json(['success' => false, 'message' => 'Unauthenticated'], 401);
         }
 
@@ -231,6 +231,7 @@ class OfflineSyncController extends Controller
             if ($existing) {
                 // Update instead of duplicate
                 $existing->update($data);
+
                 return response()->json([
                     'success' => true,
                     'message' => 'Site diary updated (merged with existing)',
@@ -256,6 +257,7 @@ class OfflineSyncController extends Controller
                 'error' => $e->getMessage(),
                 'user' => $user->id,
             ]);
+
             return response()->json([
                 'success' => false,
                 'message' => 'Sync failed. Please try again.',
@@ -269,7 +271,7 @@ class OfflineSyncController extends Controller
     public function syncAttendance(Request $request): JsonResponse
     {
         $user = $request->user();
-        if (!$user) {
+        if (! $user) {
             return response()->json(['success' => false, 'message' => 'Unauthenticated'], 401);
         }
 
@@ -306,6 +308,7 @@ class OfflineSyncController extends Controller
 
             if ($existing) {
                 $existing->update($data);
+
                 return response()->json([
                     'success' => true,
                     'message' => 'Attendance updated (merged with existing)',
@@ -331,6 +334,7 @@ class OfflineSyncController extends Controller
                 'error' => $e->getMessage(),
                 'user' => $user->id,
             ]);
+
             return response()->json([
                 'success' => false,
                 'message' => 'Sync failed. Please try again.',
@@ -344,7 +348,7 @@ class OfflineSyncController extends Controller
     public function syncSafetyIncident(Request $request): JsonResponse
     {
         $user = $request->user();
-        if (!$user) {
+        if (! $user) {
             return response()->json(['success' => false, 'message' => 'Unauthenticated'], 401);
         }
 
@@ -375,7 +379,7 @@ class OfflineSyncController extends Controller
 
             // Generate incident number
             $count = SafetyIncident::where('company_id', $user->company_id)->count() + 1;
-            $data['incident_number'] = 'INC-' . str_pad($count, 4, '0', STR_PAD_LEFT);
+            $data['incident_number'] = 'INC-'.str_pad($count, 4, '0', STR_PAD_LEFT);
 
             $record = SafetyIncident::create($data);
 
@@ -395,6 +399,7 @@ class OfflineSyncController extends Controller
                 'error' => $e->getMessage(),
                 'user' => $user->id,
             ]);
+
             return response()->json([
                 'success' => false,
                 'message' => 'Sync failed. Please try again.',
@@ -409,7 +414,7 @@ class OfflineSyncController extends Controller
     public function syncBatch(Request $request): JsonResponse
     {
         $user = $request->user();
-        if (!$user) {
+        if (! $user) {
             return response()->json(['success' => false, 'message' => 'Unauthenticated'], 401);
         }
 

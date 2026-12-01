@@ -115,10 +115,13 @@ class BoqItem extends Model
     public function getVarianceStatusAttribute(): string
     {
         $pct = (float) $this->variance_percent;
-        if (abs($pct) < 5)
+        if (abs($pct) < 5) {
             return 'on_budget';
-        if ($pct > 0)
+        }
+        if ($pct > 0) {
             return 'overrun';
+        }
+
         return 'underrun';
     }
 
@@ -128,12 +131,16 @@ class BoqItem extends Model
     public function getVarianceColorAttribute(): string
     {
         $pct = abs((float) $this->variance_percent);
-        if ($pct < 5)
+        if ($pct < 5) {
             return 'success';
-        if ($pct < 10)
+        }
+        if ($pct < 10) {
             return 'info';
-        if ($pct < 20)
+        }
+        if ($pct < 20) {
             return 'warning';
+        }
+
         return 'danger';
     }
 

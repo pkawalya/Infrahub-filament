@@ -4,14 +4,14 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Concerns\HasHashedRouteKey;
-use App\Models\Concerns\LogsActivity;
 use App\Models\Concerns\HasWorkflow;
+use App\Models\Concerns\LogsActivity;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class PaymentCertificate extends Model
 {
-    use SoftDeletes, BelongsToCompany, HasHashedRouteKey, LogsActivity, HasWorkflow;
+    use BelongsToCompany, HasHashedRouteKey, HasWorkflow, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -86,18 +86,22 @@ class PaymentCertificate extends Model
     {
         return $this->belongsTo(CdeProject::class, 'cde_project_id');
     }
+
     public function contract()
     {
         return $this->belongsTo(Contract::class);
     }
+
     public function preparedByUser()
     {
         return $this->belongsTo(User::class, 'prepared_by');
     }
+
     public function checkedByUser()
     {
         return $this->belongsTo(User::class, 'checked_by');
     }
+
     public function certifiedByUser()
     {
         return $this->belongsTo(User::class, 'certified_by');

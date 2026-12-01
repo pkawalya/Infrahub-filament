@@ -19,6 +19,7 @@ class SyncBoqVarianceByProductJob implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $tries = 3;
+
     public int $backoff = 30;
 
     public function __construct(
@@ -43,11 +44,11 @@ class SyncBoqVarianceByProductJob implements ShouldQueue
     public function failed(\Throwable $e): void
     {
         Log::error('BOQ variance by-product sync job failed', [
-            'job'        => static::class,
+            'job' => static::class,
             'product_id' => $this->productId,
             'project_id' => $this->projectId,
-            'error'      => $e->getMessage(),
-            'trace'      => $e->getTraceAsString(),
+            'error' => $e->getMessage(),
+            'trace' => $e->getTraceAsString(),
         ]);
     }
 }

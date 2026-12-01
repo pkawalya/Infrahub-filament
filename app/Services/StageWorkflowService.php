@@ -11,7 +11,6 @@ use App\Models\TenderBid;
 use App\Models\TenderStage;
 use App\Models\TenderStageTransition;
 use App\Models\User;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 class StageWorkflowService
@@ -25,7 +24,7 @@ class StageWorkflowService
      */
     public function getNextTenderStages(Tender $tender): \Illuminate\Support\Collection
     {
-        if (!$tender->tender_stage_id || !$tender->stage) {
+        if (! $tender->tender_stage_id || ! $tender->stage) {
             return collect();
         }
 
@@ -37,14 +36,15 @@ class StageWorkflowService
             ->get();
 
         return $transitions->filter(function ($transition) use ($user) {
-            if (!$transition->toStage || !$transition->toStage->is_active) {
+            if (! $transition->toStage || ! $transition->toStage->is_active) {
                 return false;
             }
-            if ($transition->required_permission && !$user?->canManageCompany()) {
+            if ($transition->required_permission && ! $user?->canManageCompany()) {
                 return $user?->hasPermissionTo($transition->required_permission) ?? false;
             }
+
             return true;
-        })->map(fn($t) => $t->toStage);
+        })->map(fn ($t) => $t->toStage);
     }
 
     /**
@@ -96,7 +96,7 @@ class StageWorkflowService
      */
     protected function validateTenderTransition(Tender $tender, int $toStageId, ?User $user): void
     {
-        if (!$tender->tender_stage_id) {
+        if (! $tender->tender_stage_id) {
             return; // First transition (from null) is always allowed
         }
 
@@ -106,12 +106,12 @@ class StageWorkflowService
             ->where('is_active', true)
             ->first();
 
-        if (!$transition) {
+        if (! $transition) {
             throw new \Exception('This stage transition is not allowed.');
         }
 
-        if ($transition->required_permission && $user && !$user->canManageCompany()) {
-            if (!$user->hasPermissionTo($transition->required_permission)) {
+        if ($transition->required_permission && $user && ! $user->canManageCompany()) {
+            if (! $user->hasPermissionTo($transition->required_permission)) {
                 throw new \Exception('You do not have permission to perform this stage transition.');
             }
         }
@@ -126,7 +126,7 @@ class StageWorkflowService
      */
     public function getNextBidStages(TenderBid $bid): \Illuminate\Support\Collection
     {
-        if (!$bid->bid_stage_id || !$bid->stage) {
+        if (! $bid->bid_stage_id || ! $bid->stage) {
             return collect();
         }
 
@@ -138,14 +138,15 @@ class StageWorkflowService
             ->get();
 
         return $transitions->filter(function ($transition) use ($user) {
-            if (!$transition->toStage || !$transition->toStage->is_active) {
+            if (! $transition->toStage || ! $transition->toStage->is_active) {
                 return false;
             }
-            if ($transition->required_permission && !$user?->canManageCompany()) {
+            if ($transition->required_permission && ! $user?->canManageCompany()) {
                 return $user?->hasPermissionTo($transition->required_permission) ?? false;
             }
+
             return true;
-        })->map(fn($t) => $t->toStage);
+        })->map(fn ($t) => $t->toStage);
     }
 
     /**
@@ -179,7 +180,7 @@ class StageWorkflowService
 
             // Update the bid
             $bid->update([
-                'bid_stage_id'    => $toStage->id,
+                'bid_stage_id' => $toStage->id,
                 'stage_changed_at' => now(),
             ]);
 
@@ -192,7 +193,7 @@ class StageWorkflowService
 
     protected function validateBidTransition(TenderBid $bid, int $toStageId, ?User $user): void
     {
-        if (!$bid->bid_stage_id) {
+        if (! $bid->bid_stage_id) {
             return;
         }
 
@@ -202,12 +203,12 @@ class StageWorkflowService
             ->where('is_active', true)
             ->first();
 
-        if (!$transition) {
+        if (! $transition) {
             throw new \Exception('This bid stage transition is not allowed.');
         }
 
-        if ($transition->required_permission && $user && !$user->canManageCompany()) {
-            if (!$user->hasPermissionTo($transition->required_permission)) {
+        if ($transition->required_permission && $user && ! $user->canManageCompany()) {
+            if (! $user->hasPermissionTo($transition->required_permission)) {
                 throw new \Exception('You do not have permission to perform this bid stage transition.');
             }
         }
@@ -224,7 +225,7 @@ class StageWorkflowService
             ->where('is_active', true)
             ->where(function ($q) use ($tender) {
                 $q->whereIn('user_type', ['company_admin', 'manager'])
-                  ->orWhere('id', $tender->assigned_to);
+                    ->orWhere('id', $tender->assigned_to);
             })
             ->where('id', '!=', $actor?->id)
             ->get();
@@ -232,16 +233,16 @@ class StageWorkflowService
         foreach ($recipients as $recipient) {
             Notification::create([
                 'user_id' => $recipient->id,
-                'type'    => 'tender_stage_change',
-                'title'   => "Tender Stage Updated",
-                'message' => "\"{$tender->title}\" moved from " .
-                             ($from?->name ?? 'Initial') . " → {$to->name}" .
+                'type' => 'tender_stage_change',
+                'title' => 'Tender Stage Updated',
+                'message' => "\"{$tender->title}\" moved from ".
+                             ($from?->name ?? 'Initial')." → {$to->name}".
                              ($actor ? " by {$actor->name}" : ''),
-                'data'    => [
-                    'tender_id'   => $tender->id,
-                    'from_stage'  => $from?->name,
-                    'to_stage'    => $to->name,
-                    'actor_id'    => $actor?->id,
+                'data' => [
+                    'tender_id' => $tender->id,
+                    'from_stage' => $from?->name,
+                    'to_stage' => $to->name,
+                    'actor_id' => $actor?->id,
                 ],
             ]);
         }
@@ -254,8 +255,8 @@ class StageWorkflowService
             ->where('is_active', true)
             ->where(function ($q) use ($tender, $bid) {
                 $q->whereIn('user_type', ['company_admin', 'manager'])
-                  ->orWhere('id', $tender?->assigned_to)
-                  ->orWhere('id', $bid->created_by);
+                    ->orWhere('id', $tender?->assigned_to)
+                    ->orWhere('id', $bid->created_by);
             })
             ->where('id', '!=', $actor?->id)
             ->get();
@@ -263,17 +264,17 @@ class StageWorkflowService
         foreach ($recipients as $recipient) {
             Notification::create([
                 'user_id' => $recipient->id,
-                'type'    => 'bid_stage_change',
-                'title'   => "Bid Stage Updated",
-                'message' => "Bid from \"{$bid->bidder_name}\" on \"{$tender?->title}\" moved from " .
-                             ($from?->name ?? 'Initial') . " → {$to->name}" .
+                'type' => 'bid_stage_change',
+                'title' => 'Bid Stage Updated',
+                'message' => "Bid from \"{$bid->bidder_name}\" on \"{$tender?->title}\" moved from ".
+                             ($from?->name ?? 'Initial')." → {$to->name}".
                              ($actor ? " by {$actor->name}" : ''),
-                'data'    => [
-                    'bid_id'     => $bid->id,
-                    'tender_id'  => $bid->tender_id,
+                'data' => [
+                    'bid_id' => $bid->id,
+                    'tender_id' => $bid->tender_id,
                     'from_stage' => $from?->name,
-                    'to_stage'   => $to->name,
-                    'actor_id'   => $actor?->id,
+                    'to_stage' => $to->name,
+                    'actor_id' => $actor?->id,
                 ],
             ]);
         }

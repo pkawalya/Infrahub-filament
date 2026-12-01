@@ -19,28 +19,28 @@ class InventoryAuditLog extends Model
     protected $guarded = ['id'];
 
     protected $casts = [
-        'metadata'        => 'array',
+        'metadata' => 'array',
         'quantity_before' => 'decimal:2',
-        'quantity_after'  => 'decimal:2',
+        'quantity_after' => 'decimal:2',
         'quantity_change' => 'decimal:2',
-        'unit_cost'       => 'decimal:2',
-        'total_value'     => 'decimal:2',
-        'is_quarterly'    => 'boolean',
+        'unit_cost' => 'decimal:2',
+        'total_value' => 'decimal:2',
+        'is_quarterly' => 'boolean',
     ];
 
     /** Human-readable labels for URA reports */
     public static array $eventTypes = [
-        'po_created'       => 'PO Created',
-        'po_approved'      => 'PO Approved',
-        'po_received'      => 'Goods Received (GRN)',
-        'stock_adjusted'   => 'Stock Adjusted',
-        'material_issued'  => 'Material Issued',
-        'stock_transferred'=> 'Stock Transferred',
+        'po_created' => 'PO Created',
+        'po_approved' => 'PO Approved',
+        'po_received' => 'Goods Received (GRN)',
+        'stock_adjusted' => 'Stock Adjusted',
+        'material_issued' => 'Material Issued',
+        'stock_transferred' => 'Stock Transferred',
         'asset_registered' => 'Asset Registered',
-        'asset_disposed'   => 'Asset Disposed',
-        'product_added'    => 'Product Added',
-        'product_updated'  => 'Product Updated',
-        'reorder_alert'    => 'Low Stock Alert',
+        'asset_disposed' => 'Asset Disposed',
+        'product_added' => 'Product Added',
+        'product_updated' => 'Product Updated',
+        'reorder_alert' => 'Low Stock Alert',
     ];
 
     // ─── Relationships ──────────────────────────────────────
@@ -92,23 +92,23 @@ class InventoryAuditLog extends Model
             : null;
 
         return static::create([
-            'company_id'       => $companyId,
-            'cde_project_id'   => $projectId,
-            'event_type'       => $eventType,
-            'description'      => $description,
-            'product_id'       => $productId,
-            'warehouse_id'     => $warehouseId,
-            'quantity_before'  => $quantityBefore,
-            'quantity_after'   => $quantityAfter,
-            'quantity_change'  => $change,
-            'unit_cost'        => $unitCost,
-            'total_value'      => $totalValue,
-            'reference_type'   => $referenceType,
-            'reference_id'     => $referenceId,
+            'company_id' => $companyId,
+            'cde_project_id' => $projectId,
+            'event_type' => $eventType,
+            'description' => $description,
+            'product_id' => $productId,
+            'warehouse_id' => $warehouseId,
+            'quantity_before' => $quantityBefore,
+            'quantity_after' => $quantityAfter,
+            'quantity_change' => $change,
+            'unit_cost' => $unitCost,
+            'total_value' => $totalValue,
+            'reference_type' => $referenceType,
+            'reference_id' => $referenceId,
             'reference_number' => $referenceNumber,
-            'metadata'         => $metadata,
-            'performed_by'     => auth()->id(),
-            'ip_address'       => request()->ip(),
+            'metadata' => $metadata,
+            'performed_by' => auth()->id(),
+            'ip_address' => request()->ip(),
         ]);
     }
 }

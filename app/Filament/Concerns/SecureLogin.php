@@ -21,7 +21,7 @@ trait SecureLogin
         $ip = request()->ip();
 
         // ── Rate Limiting: per-email ──────────────────────
-        $emailKey = 'filament-login:' . $email;
+        $emailKey = 'filament-login:'.$email;
         if (RateLimiter::tooManyAttempts($emailKey, 5)) {
             $seconds = RateLimiter::availableIn($emailKey);
             throw ValidationException::withMessages([
@@ -30,7 +30,7 @@ trait SecureLogin
         }
 
         // ── Rate Limiting: per-IP ─────────────────────────
-        $ipKey = 'filament-login-ip:' . $ip;
+        $ipKey = 'filament-login-ip:'.$ip;
         if (RateLimiter::tooManyAttempts($ipKey, 15)) {
             $seconds = RateLimiter::availableIn($ipKey);
             throw ValidationException::withMessages([
@@ -41,14 +41,14 @@ trait SecureLogin
         // ── Block inactive users ──────────────────────────
         $user = User::where('email', $email)->first();
 
-        if ($user && !$user->is_active) {
+        if ($user && ! $user->is_active) {
             throw ValidationException::withMessages([
                 'data.email' => 'Your account has been deactivated. Please contact your administrator to restore access.',
             ]);
         }
 
         // ── Block users with inactive companies ───────────
-        if ($user && $user->company_id && $user->company && !$user->company->is_active) {
+        if ($user && $user->company_id && $user->company && ! $user->company->is_active) {
             throw ValidationException::withMessages([
                 'data.email' => 'Your company account is inactive. Please contact support.',
             ]);
@@ -72,7 +72,7 @@ trait SecureLogin
                     ? now()->diffInDays($user->password_changed_at)
                     : ($user->created_at ? now()->diffInDays($user->created_at) : 999);
 
-                if ($passwordAge >= $maxAgeDays && !$user->must_change_password) {
+                if ($passwordAge >= $maxAgeDays && ! $user->must_change_password) {
                     $user->updateQuietly(['must_change_password' => true]);
                 } else {
                     // Warn if approaching expiry

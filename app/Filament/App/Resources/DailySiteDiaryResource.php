@@ -8,8 +8,8 @@ use App\Models\DailySiteDiary;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Resources\Resource;
-use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,9 +19,13 @@ class DailySiteDiaryResource extends Resource
     protected static ?string $model = DailySiteDiary::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-book-open';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Projects';
+
     protected static ?string $navigationLabel = 'Daily Site Diary';
+
     protected static ?string $modelLabel = 'Site Diary';
+
     protected static ?int $navigationSort = 2;
 
     public static function getEloquentQuery(): Builder
@@ -32,6 +36,7 @@ class DailySiteDiaryResource extends Resource
     public static function getNavigationBadge(): ?string
     {
         $count = static::getEloquentQuery()->whereNull('approved_by')->count();
+
         return $count > 0 ? (string) $count : null;
     }
 
@@ -48,7 +53,7 @@ class DailySiteDiaryResource extends Resource
                 ->schema([
                     Forms\Components\Select::make('cde_project_id')
                         ->label('Project')
-                        ->relationship('project', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id))
+                        ->relationship('project', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))
                         ->searchable()
                         ->preload()
                         ->required()
@@ -58,7 +63,7 @@ class DailySiteDiaryResource extends Resource
                         ->required()
                         ->default(now()),
                     Forms\Components\Select::make('weather')
-                        ->options(fn() => Company::options('weather_types'))
+                        ->options(fn () => Company::options('weather_types'))
                         ->searchable(),
                     Forms\Components\TextInput::make('temperature')
                         ->numeric()
@@ -104,17 +109,18 @@ class DailySiteDiaryResource extends Resource
                             ->size('sm')
                             ->action(function (Forms\Get $get, Forms\Set $set) {
                                 $ai = app(\App\Services\AiAssistantService::class);
-                                if (!$ai->isAvailable()) {
+                                if (! $ai->isAvailable()) {
                                     \Filament\Notifications\Notification::make()->warning()->title('AI not configured')->body('Add GEMINI_API_KEY to .env')->send();
+
                                     return;
                                 }
                                 $activities = $get('work_performed') ?: 'General construction activities';
                                 $result = $ai->draftDiaryEntry([
                                     'crew_count' => ($get('workers_on_site') ?? 0) + ($get('subcontractor_workers') ?? 0),
-                                    'weather'    => $get('weather') ?? 'clear',
+                                    'weather' => $get('weather') ?? 'clear',
                                     'activities' => $activities,
-                                    'issues'     => $get('delays') ?? '',
-                                    'date'       => $get('diary_date') ?? now()->toDateString(),
+                                    'issues' => $get('delays') ?? '',
+                                    'date' => $get('diary_date') ?? now()->toDateString(),
                                 ]);
                                 $set('work_performed', $result);
                                 \Filament\Notifications\Notification::make()->success()->title('AI Draft Ready')->body('Review and edit the generated entry.')->send();
@@ -136,7 +142,7 @@ class DailySiteDiaryResource extends Resource
                         ->schema([
                             Forms\Components\Select::make('task_id')
                                 ->label('Task')
-                                ->options(fn() => \App\Models\Task::where('company_id', auth()->user()?->company_id)->pluck('title', 'id'))
+                                ->options(fn () => \App\Models\Task::where('company_id', auth()->user()?->company_id)->pluck('title', 'id'))
                                 ->searchable()
                                 ->preload()
                                 ->required(),
@@ -181,7 +187,7 @@ class DailySiteDiaryResource extends Resource
             Section::make('🌡️ Environmental Monitoring')
                 ->icon('heroicon-o-beaker')
                 ->description('Environmental readings for energy/EIA compliance')
-                ->visible(fn($get) => static::projectTypeIs($get('cde_project_id'), 'energy'))
+                ->visible(fn ($get) => static::projectTypeIs($get('cde_project_id'), 'energy'))
                 ->schema([
                     Forms\Components\TextInput::make('humidity_percent')
                         ->label('Humidity')
@@ -219,7 +225,7 @@ class DailySiteDiaryResource extends Resource
             Section::make('🛣️ Road Layer Works')
                 ->icon('heroicon-o-map')
                 ->description('Chainage, layer placement & compaction tracking')
-                ->visible(fn($get) => static::projectTypeIs($get('cde_project_id'), 'road'))
+                ->visible(fn ($get) => static::projectTypeIs($get('cde_project_id'), 'road'))
                 ->schema([
                     Forms\Components\TextInput::make('chainage_from')
                         ->label('Chainage From')
@@ -308,8 +314,10 @@ class DailySiteDiaryResource extends Resource
      */
     protected static function projectTypeIs(?int $projectId, string $type): bool
     {
-        if (!$projectId)
+        if (! $projectId) {
             return false;
+        }
+
         return \App\Models\CdeProject::where('id', $projectId)->value('project_type') === $type;
     }
 
@@ -328,7 +336,7 @@ class DailySiteDiaryResource extends Resource
                     ->sortable(),
                 Tables\Columns\TextColumn::make('weather')
                     ->label('Weather')
-                    ->formatStateUsing(fn(?string $state) => Company::options('weather_types')[$state] ?? $state ?? '—'),
+                    ->formatStateUsing(fn (?string $state) => Company::options('weather_types')[$state] ?? $state ?? '—'),
                 Tables\Columns\TextColumn::make('tasks_count')
                     ->label('Tasks')
                     ->counts('tasks')
@@ -336,8 +344,8 @@ class DailySiteDiaryResource extends Resource
                     ->color('success'),
                 Tables\Columns\TextColumn::make('total_workforce')
                     ->label('Workers')
-                    ->state(fn(DailySiteDiary $r) => $r->total_workforce)
-                    ->description(fn(DailySiteDiary $r) => $r->workers_on_site . ' own + ' . $r->subcontractor_workers . ' sub')
+                    ->state(fn (DailySiteDiary $r) => $r->total_workforce)
+                    ->description(fn (DailySiteDiary $r) => $r->workers_on_site.' own + '.$r->subcontractor_workers.' sub')
                     ->color('info'),
                 Tables\Columns\TextColumn::make('equipment_on_site')
                     ->label('Equipment')
@@ -349,7 +357,7 @@ class DailySiteDiaryResource extends Resource
                     ->toggleable(),
                 Tables\Columns\IconColumn::make('approved')
                     ->label('Approved')
-                    ->state(fn(DailySiteDiary $r) => $r->isApproved())
+                    ->state(fn (DailySiteDiary $r) => $r->isApproved())
                     ->boolean()
                     ->trueIcon('heroicon-o-check-badge')
                     ->falseIcon('heroicon-o-clock')
@@ -363,10 +371,10 @@ class DailySiteDiaryResource extends Resource
             ->filters([
                 Tables\Filters\SelectFilter::make('cde_project_id')
                     ->label('Project')
-                    ->relationship('project', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id)),
+                    ->relationship('project', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id)),
                 Tables\Filters\Filter::make('unapproved')
                     ->label('Pending Approval')
-                    ->query(fn($q) => $q->whereNull('approved_by'))
+                    ->query(fn ($q) => $q->whereNull('approved_by'))
                     ->toggle(),
             ])
             ->actions([
@@ -376,8 +384,8 @@ class DailySiteDiaryResource extends Resource
                     ->icon('heroicon-o-check-badge')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->visible(fn(DailySiteDiary $r) => !$r->isApproved())
-                    ->action(fn(DailySiteDiary $r) => $r->update([
+                    ->visible(fn (DailySiteDiary $r) => ! $r->isApproved())
+                    ->action(fn (DailySiteDiary $r) => $r->update([
                         'approved_by' => auth()->id(),
                         'approved_at' => now(),
                     ])),

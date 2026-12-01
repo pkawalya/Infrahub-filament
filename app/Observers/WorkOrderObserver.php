@@ -3,24 +3,24 @@
 namespace App\Observers;
 
 use App\Models\CdeActivityLog;
-use App\Models\WorkOrder;
 use App\Models\User;
+use App\Models\WorkOrder;
 use App\Services\ModuleNotificationService;
 
 class WorkOrderObserver
 {
-    public function __construct(protected ModuleNotificationService $notifications)
-    {
-    }
+    public function __construct(protected ModuleNotificationService $notifications) {}
 
     public function created(WorkOrder $wo): void
     {
-        if (!$wo->assigned_to)
+        if (! $wo->assigned_to) {
             return;
+        }
 
         $assignee = User::find($wo->assigned_to);
-        if (!$assignee)
+        if (! $assignee) {
             return;
+        }
 
         $this->notifications->notifyUser('work-order-assigned', $assignee, [
             'wo_number' => $wo->wo_number ?? '',
@@ -34,8 +34,9 @@ class WorkOrderObserver
 
     public function updated(WorkOrder $wo): void
     {
-        if (!$wo->isDirty('status'))
+        if (! $wo->isDirty('status')) {
             return;
+        }
 
         CdeActivityLog::record(
             $wo,

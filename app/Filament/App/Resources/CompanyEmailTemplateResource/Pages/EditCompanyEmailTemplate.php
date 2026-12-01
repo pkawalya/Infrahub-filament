@@ -3,8 +3,8 @@
 namespace App\Filament\App\Resources\CompanyEmailTemplateResource\Pages;
 
 use App\Filament\App\Resources\CompanyEmailTemplateResource;
-use Filament\Resources\Pages\EditRecord;
 use Filament\Actions;
+use Filament\Resources\Pages\EditRecord;
 
 class EditCompanyEmailTemplate extends EditRecord
 {
@@ -22,7 +22,7 @@ class EditCompanyEmailTemplate extends EditRecord
         return [
             Actions\ViewAction::make(),
             Actions\DeleteAction::make()
-                ->visible(fn() => !$this->record->isGlobal()),
+                ->visible(fn () => ! $this->record->isGlobal()),
         ];
     }
 }

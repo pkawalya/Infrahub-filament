@@ -4,11 +4,12 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         // Track all login attempts for security monitoring
-        if (!Schema::hasTable('login_activities'))
+        if (! Schema::hasTable('login_activities')) {
             Schema::create('login_activities', function (Blueprint $table) {
                 $table->id();
                 $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
@@ -23,9 +24,10 @@ return new class extends Migration {
                 $table->index(['ip_address', 'created_at']);
                 $table->index(['email', 'status', 'created_at']);
             });
+        }
 
         // API request log for high-value operations
-        if (!Schema::hasTable('api_audit_logs'))
+        if (! Schema::hasTable('api_audit_logs')) {
             Schema::create('api_audit_logs', function (Blueprint $table) {
                 $table->id();
                 $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
@@ -43,6 +45,7 @@ return new class extends Migration {
                 $table->index(['company_id', 'created_at']);
                 $table->index(['endpoint', 'method']);
             });
+        }
     }
 
     public function down(): void

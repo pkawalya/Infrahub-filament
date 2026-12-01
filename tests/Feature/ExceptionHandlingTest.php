@@ -20,7 +20,7 @@ it('displays custom 403 page', function () {
 
 it('displays custom 500 page', function () {
     Route::get('/test-500', function () {
-        throw new \RuntimeException("Something broke!");
+        throw new \RuntimeException('Something broke!');
     });
 
     $response = $this->get('/test-500');

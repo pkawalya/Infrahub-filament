@@ -10,7 +10,9 @@ use Filament\Widgets\TableWidget as BaseWidget;
 class RecentCompaniesTable extends BaseWidget
 {
     protected static ?int $sort = 6;
+
     protected int|string|array $columnSpan = 'full';
+
     protected static ?string $heading = 'Recent Company Registrations';
 
     public function table(Table $table): Table
@@ -32,7 +34,7 @@ class RecentCompaniesTable extends BaseWidget
                 Tables\Columns\TextColumn::make('subscription.name')
                     ->label('Plan')
                     ->badge()
-                    ->color(fn(string $state): string => match ($state) {
+                    ->color(fn (string $state): string => match ($state) {
                         'Enterprise' => 'primary',
                         'Professional' => 'success',
                         'Starter' => 'info',

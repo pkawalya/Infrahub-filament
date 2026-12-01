@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Models\CdeActivityLog;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Concerns\HasHashedRouteKey;
 use App\Models\Concerns\LogsActivity;
@@ -11,7 +10,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Drawing extends Model
 {
-    use SoftDeletes, BelongsToCompany, HasHashedRouteKey, LogsActivity;
+    use BelongsToCompany, HasHashedRouteKey, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -108,11 +107,11 @@ class Drawing extends Model
 
     public function transitionTo(string $newStatus): bool
     {
-        if (!$this->canTransitionTo($newStatus)) {
+        if (! $this->canTransitionTo($newStatus)) {
             $allowed = static::$validTransitions[$this->status] ?? [];
             throw new \InvalidArgumentException(
-                "Cannot transition drawing '{$this->drawing_number}' from '{$this->status}' to '{$newStatus}'. " .
-                "Allowed transitions: " . implode(', ', $allowed)
+                "Cannot transition drawing '{$this->drawing_number}' from '{$this->status}' to '{$newStatus}'. ".
+                'Allowed transitions: '.implode(', ', $allowed)
             );
         }
 
@@ -143,22 +142,27 @@ class Drawing extends Model
     {
         return $this->belongsTo(CdeProject::class, 'cde_project_id');
     }
+
     public function drawnByUser()
     {
         return $this->belongsTo(User::class, 'drawn_by');
     }
+
     public function checkedByUser()
     {
         return $this->belongsTo(User::class, 'checked_by');
     }
+
     public function approvedByUser()
     {
         return $this->belongsTo(User::class, 'approved_by');
     }
+
     public function revisions()
     {
         return $this->hasMany(DrawingRevision::class)->orderByDesc('revision_date');
     }
+
     public function latestRevision()
     {
         return $this->hasOne(DrawingRevision::class)->where('status', 'current');

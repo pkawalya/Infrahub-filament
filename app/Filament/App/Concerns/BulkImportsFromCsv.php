@@ -71,7 +71,7 @@ trait BulkImportsFromCsv
                     ->label('CSV File')
                     ->acceptedFileTypes(['text/csv', 'text/plain', 'application/vnd.ms-excel'])
                     ->required()
-                    ->helperText('Expected columns: ' . implode(', ', $this->importColumns())),
+                    ->helperText('Expected columns: '.implode(', ', $this->importColumns())),
             ])
             ->action(function (array $data): void {
                 $this->processImport($data['csv_file']);
@@ -83,29 +83,32 @@ trait BulkImportsFromCsv
      */
     protected function processImport(string $filePath): void
     {
-        $fullPath = storage_path('app/public/' . $filePath);
+        $fullPath = storage_path('app/public/'.$filePath);
 
-        if (!file_exists($fullPath)) {
+        if (! file_exists($fullPath)) {
             Notification::make()->title('File not found')->danger()->send();
+
             return;
         }
 
         $handle = fopen($fullPath, 'r');
-        if (!$handle) {
+        if (! $handle) {
             Notification::make()->title('Cannot open file')->danger()->send();
+
             return;
         }
 
         // Read headers
         $headers = fgetcsv($handle);
-        if (!$headers) {
+        if (! $headers) {
             fclose($handle);
             Notification::make()->title('Empty file or invalid CSV')->danger()->send();
+
             return;
         }
 
         // Normalise headers
-        $headers = array_map(fn($h) => strtolower(trim(str_replace([' ', '-'], '_', $h))), $headers);
+        $headers = array_map(fn ($h) => strtolower(trim(str_replace([' ', '-'], '_', $h))), $headers);
         $allowedColumns = $this->importColumns();
         $rules = $this->importRules();
         $defaults = $this->importDefaults();
@@ -123,6 +126,7 @@ trait BulkImportsFromCsv
 
                 if (count($row) !== count($headers)) {
                     $errors[] = "Row {$rowNum}: column count mismatch";
+
                     continue;
                 }
 
@@ -132,16 +136,17 @@ trait BulkImportsFromCsv
                 $rowData = array_intersect_key($rowData, array_flip($allowedColumns));
 
                 // Validate if rules exist
-                if (!empty($rules)) {
+                if (! empty($rules)) {
                     $validator = Validator::make($rowData, $rules);
                     if ($validator->fails()) {
-                        $errors[] = "Row {$rowNum}: " . $validator->errors()->first();
+                        $errors[] = "Row {$rowNum}: ".$validator->errors()->first();
+
                         continue;
                     }
                 }
 
                 // Clean empty strings to null
-                $rowData = array_map(fn($v) => $v === '' ? null : $v, $rowData);
+                $rowData = array_map(fn ($v) => $v === '' ? null : $v, $rowData);
 
                 // Merge defaults
                 $rowData = array_merge($defaults, $rowData);
@@ -155,11 +160,12 @@ trait BulkImportsFromCsv
             DB::rollBack();
             Notification::make()
                 ->title('Import failed')
-                ->body("Error at row {$rowNum}: " . $e->getMessage())
+                ->body("Error at row {$rowNum}: ".$e->getMessage())
                 ->danger()
                 ->send();
             fclose($handle);
             @unlink($fullPath);
+
             return;
         }
 
@@ -167,8 +173,8 @@ trait BulkImportsFromCsv
         @unlink($fullPath); // Clean up
 
         $message = "✅ {$imported} rows imported successfully.";
-        if (!empty($errors)) {
-            $message .= ' ⚠ ' . count($errors) . ' rows skipped: ' . implode('; ', array_slice($errors, 0, 3));
+        if (! empty($errors)) {
+            $message .= ' ⚠ '.count($errors).' rows skipped: '.implode('; ', array_slice($errors, 0, 3));
         }
 
         Notification::make()

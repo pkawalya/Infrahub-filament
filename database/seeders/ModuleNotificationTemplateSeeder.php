@@ -26,7 +26,7 @@ class ModuleNotificationTemplateSeeder extends Seeder
             );
         }
 
-        $this->command->info('✅ ' . count($templates) . ' notification templates seeded.');
+        $this->command->info('✅ '.count($templates).' notification templates seeded.');
     }
 
     protected function getTemplates(): array

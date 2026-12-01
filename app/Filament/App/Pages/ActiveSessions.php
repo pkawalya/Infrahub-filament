@@ -5,15 +5,18 @@ namespace App\Filament\App\Pages;
 use Filament\Pages\Page;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Session;
 use Jenssegers\Agent\Agent;
 
 class ActiveSessions extends Page
 {
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-device-phone-mobile';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Settings';
+
     protected static ?int $navigationSort = 11;
+
     protected static ?string $title = 'Active Sessions';
+
     protected string $view = 'filament.app.pages.active-sessions';
 
     public array $sessions = [];
@@ -27,6 +30,7 @@ class ActiveSessions extends Page
     {
         if (config('session.driver') !== 'database') {
             $this->sessions = [];
+
             return;
         }
 
@@ -54,16 +58,17 @@ class ActiveSessions extends Page
 
     protected function createAgent($userAgent): Agent
     {
-        return tap(new Agent, fn($agent) => $agent->setUserAgent($userAgent));
+        return tap(new Agent, fn ($agent) => $agent->setUserAgent($userAgent));
     }
 
     public function logoutOtherDeviceSessions(string $password): void
     {
-        if (!\Illuminate\Support\Facades\Hash::check($password, auth()->user()->password)) {
+        if (! \Illuminate\Support\Facades\Hash::check($password, auth()->user()->password)) {
             \Filament\Notifications\Notification::make()
                 ->title('Invalid Password')
                 ->danger()
                 ->send();
+
             return;
         }
 

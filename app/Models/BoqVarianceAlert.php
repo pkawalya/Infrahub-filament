@@ -94,12 +94,16 @@ class BoqVarianceAlert extends Model
     public static function severityFromPercent(float $percent): string
     {
         $abs = abs($percent);
-        if ($abs >= 50)
+        if ($abs >= 50) {
             return 'critical';
-        if ($abs >= 20)
+        }
+        if ($abs >= 20) {
             return 'high';
-        if ($abs >= 10)
+        }
+        if ($abs >= 10) {
             return 'medium';
+        }
+
         return 'low';
     }
 

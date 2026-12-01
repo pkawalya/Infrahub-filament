@@ -9,14 +9,13 @@ use App\Services\ModuleNotificationService;
 
 class MaterialRequisitionObserver
 {
-    public function __construct(protected ModuleNotificationService $notifications)
-    {
-    }
+    public function __construct(protected ModuleNotificationService $notifications) {}
 
     public function updated(MaterialRequisition $mr): void
     {
-        if (!$mr->isDirty('status'))
+        if (! $mr->isDirty('status')) {
             return;
+        }
 
         CdeActivityLog::record(
             $mr,

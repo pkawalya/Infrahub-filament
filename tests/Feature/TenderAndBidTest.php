@@ -1,15 +1,14 @@
 <?php
 
-use App\Models\User;
+use App\Models\BidStage;
 use App\Models\Company;
 use App\Models\Tender;
-use App\Models\TenderStage;
-use App\Models\BidStage;
 use App\Models\TenderBid;
-use function Pest\Laravel\actingAs;
-use function Pest\Laravel\get;
-
+use App\Models\TenderStage;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+
+use function Pest\Laravel\actingAs;
 
 uses(RefreshDatabase::class);
 
@@ -60,11 +59,11 @@ it('can view tenders with data', function () {
         ->assertStatus(200);
 
     actingAs($this->user)
-        ->get('/app/tenders/' . $tender->getRouteKey())
+        ->get('/app/tenders/'.$tender->getRouteKey())
         ->assertStatus(200);
 
     actingAs($this->user)
-        ->get('/app/tenders/' . $tender->getRouteKey() . '/edit')
+        ->get('/app/tenders/'.$tender->getRouteKey().'/edit')
         ->assertStatus(200);
 });
 
@@ -91,15 +90,15 @@ it('can view tenders with bids', function () {
     ]);
 
     actingAs($this->user)
-        ->get('/app/tenders/' . $tender->getRouteKey())
+        ->get('/app/tenders/'.$tender->getRouteKey())
         ->assertStatus(200);
 });
 
 it('automatically seeds default stages on company creation', function () {
     $suffix = uniqid();
     $newCompany = Company::create([
-        'name' => 'New Test Company ' . $suffix,
-        'slug' => 'new-test-company-' . $suffix,
+        'name' => 'New Test Company '.$suffix,
+        'slug' => 'new-test-company-'.$suffix,
         'is_active' => true,
     ]);
 
@@ -116,4 +115,3 @@ it('automatically seeds default stages on company creation', function () {
     expect($defaultBidStage)->not->toBeNull();
     expect($defaultBidStage->slug)->toBe('submitted');
 });
-

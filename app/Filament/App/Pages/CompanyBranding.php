@@ -2,27 +2,32 @@
 
 namespace App\Filament\App\Pages;
 
+use App\Support\StoragePath;
+use BackedEnum;
 use Filament\Forms;
-use Filament\Forms\Contracts\HasForms;
 use Filament\Forms\Concerns\InteractsWithForms;
+use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Filament\Schemas\Schema;
-use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Grid;
-use BackedEnum;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use UnitEnum;
-use App\Support\StoragePath;
 
 class CompanyBranding extends Page implements HasForms
 {
     use InteractsWithForms;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-paint-brush';
+
     protected static string|UnitEnum|null $navigationGroup = 'Settings';
+
     protected static ?string $title = 'Company Branding';
+
     protected static ?string $navigationLabel = 'Branding';
+
     protected static ?int $navigationSort = 2;
+
     protected string $view = 'filament.app.pages.company-branding';
 
     public ?array $data = [];
@@ -31,7 +36,7 @@ class CompanyBranding extends Page implements HasForms
     {
         $company = auth()->user()?->company;
 
-        if (!$company) {
+        if (! $company) {
             return;
         }
 
@@ -60,7 +65,7 @@ class CompanyBranding extends Page implements HasForms
                             Forms\Components\FileUpload::make('logo')
                                 ->label('Company Logo')
                                 ->image()
-                                ->directory(StoragePath::companyAssets() . '/logos')
+                                ->directory(StoragePath::companyAssets().'/logos')
                                 ->imageResizeMode('contain')
                                 ->imageCropAspectRatio('497:228')
                                 ->imageResizeTargetWidth('497')
@@ -72,7 +77,7 @@ class CompanyBranding extends Page implements HasForms
                             Forms\Components\FileUpload::make('favicon')
                                 ->label('Favicon')
                                 ->image()
-                                ->directory(StoragePath::companyAssets() . '/favicons')
+                                ->directory(StoragePath::companyAssets().'/favicons')
                                 ->imageResizeTargetWidth('64')
                                 ->imageResizeTargetHeight('64')
                                 ->helperText('32×32 or 64×64px (PNG or ICO). Shown in the browser tab.')
@@ -135,7 +140,7 @@ class CompanyBranding extends Page implements HasForms
                             ->label('')
                             ->content(function () {
                                 $company = auth()->user()?->company;
-                                if (!$company) {
+                                if (! $company) {
                                     return 'No company found.';
                                 }
 
@@ -145,9 +150,9 @@ class CompanyBranding extends Page implements HasForms
 
                                 $html = '<div style="background:#1e293b;border-radius:12px;padding:20px;display:flex;align-items:center;gap:16px;margin-bottom:12px;">';
                                 if ($logoUrl) {
-                                    $html .= '<img src="' . e($logoUrl) . '" alt="Logo" style="max-height:40px;max-width:180px;">';
+                                    $html .= '<img src="'.e($logoUrl).'" alt="Logo" style="max-height:40px;max-width:180px;">';
                                 } else {
-                                    $html .= '<div style="background:' . e($color) . ';color:#fff;padding:8px 16px;border-radius:8px;font-weight:700;font-size:14px;">' . e($name) . '</div>';
+                                    $html .= '<div style="background:'.e($color).';color:#fff;padding:8px 16px;border-radius:8px;font-weight:700;font-size:14px;">'.e($name).'</div>';
                                 }
                                 $html .= '</div>';
                                 $html .= '<p style="font-size:12px;color:#9ca3af;">This is how your brand appears in the sidebar. Upload a logo and set colors above, then save to see the change.</p>';
@@ -164,12 +169,13 @@ class CompanyBranding extends Page implements HasForms
     {
         $company = auth()->user()?->company;
 
-        if (!$company) {
+        if (! $company) {
             Notification::make()
                 ->title('Error')
                 ->body('No company found for your account.')
                 ->danger()
                 ->send();
+
             return;
         }
 

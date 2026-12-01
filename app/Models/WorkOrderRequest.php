@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class WorkOrderRequest extends Model
 {
-    use SoftDeletes, BelongsToCompany;
+    use BelongsToCompany, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -32,14 +32,17 @@ class WorkOrderRequest extends Model
     {
         return $this->belongsTo(Client::class);
     }
+
     public function asset()
     {
         return $this->belongsTo(Asset::class);
     }
+
     public function requestedBy()
     {
         return $this->belongsTo(User::class, 'requested_by');
     }
+
     public function approvedBy()
     {
         return $this->belongsTo(User::class, 'approved_by');

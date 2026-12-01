@@ -2,12 +2,12 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
-use Carbon\Carbon;
 
 class Project extends Model
 {
@@ -31,7 +31,7 @@ class Project extends Model
 
     public function getIsPinnedAttribute(): bool
     {
-        return !is_null($this->pinned_date);
+        return ! is_null($this->pinned_date);
     }
 
     public function pin(): void
@@ -93,7 +93,7 @@ class Project extends Model
 
     public function getRemainingDaysAttribute()
     {
-        if (!$this->end_date) {
+        if (! $this->end_date) {
             return null;
         }
 

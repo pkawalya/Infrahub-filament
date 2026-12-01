@@ -20,17 +20,25 @@ use Illuminate\Support\Facades\Hash;
 class CompanyUserResource extends Resource
 {
     protected static ?string $model = User::class;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-users';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Settings';
+
     protected static ?int $navigationSort = 1;
+
     protected static ?string $navigationLabel = 'Users';
+
     protected static ?string $slug = 'settings/users';
+
     protected static ?string $modelLabel = 'User';
+
     protected static ?string $pluralModelLabel = 'Users';
 
     public static function canAccess(): bool
     {
         $user = auth()->user();
+
         return $user && ($user->isSuperAdmin() || $user->isCompanyAdmin());
     }
 
@@ -41,7 +49,7 @@ class CompanyUserResource extends Resource
         $query = parent::getEloquentQuery();
 
         // Company admins only see their own company's users
-        if ($user && $user->isCompanyAdmin() && !$user->isSuperAdmin()) {
+        if ($user && $user->isCompanyAdmin() && ! $user->isSuperAdmin()) {
             $query->where('company_id', $user->company_id);
         }
 
@@ -51,13 +59,14 @@ class CompanyUserResource extends Resource
     public static function canCreate(): bool
     {
         $company = auth()->user()?->company;
+
         return $company ? $company->canAddUser() : false;
     }
 
     public static function form(Schema $schema): Schema
     {
         $user = auth()->user();
-        $isCompanyAdmin = $user && $user->isCompanyAdmin() && !$user->isSuperAdmin();
+        $isCompanyAdmin = $user && $user->isCompanyAdmin() && ! $user->isSuperAdmin();
 
         return $schema->schema([
             Schemas\Components\Section::make('User Information')->schema([
@@ -71,12 +80,12 @@ class CompanyUserResource extends Resource
                     ->helperText('If the email is already registered, the user will be added to your company.'),
                 Forms\Components\TextInput::make('password')
                     ->password()
-                    ->dehydrateStateUsing(fn($state) => !empty($state) ? Hash::make($state) : null)
-                    ->dehydrated(fn($state) => !empty($state))
-                    ->required(fn(string $operation): bool => $operation === 'create')
-                    ->rule(new \App\Rules\StrongPassword())
+                    ->dehydrateStateUsing(fn ($state) => ! empty($state) ? Hash::make($state) : null)
+                    ->dehydrated(fn ($state) => ! empty($state))
+                    ->required(fn (string $operation): bool => $operation === 'create')
+                    ->rule(new \App\Rules\StrongPassword)
                     ->maxLength(255)
-                    ->helperText(fn(string $operation) => $operation === 'edit' ? 'Leave blank to keep existing password' : 'Min 10 chars with uppercase, lowercase, number, and symbol'),
+                    ->helperText(fn (string $operation) => $operation === 'edit' ? 'Leave blank to keep existing password' : 'Min 10 chars with uppercase, lowercase, number, and symbol'),
                 Forms\Components\Select::make('user_type')
                     ->options(function () use ($isCompanyAdmin) {
                         $types = User::$userTypes;
@@ -84,6 +93,7 @@ class CompanyUserResource extends Resource
                             // Company admins can't create super admins
                             unset($types['super_admin']);
                         }
+
                         return $types;
                     })
                     ->required()
@@ -94,7 +104,7 @@ class CompanyUserResource extends Resource
                 Forms\Components\Select::make('roles')
                     ->relationship('roles', 'name', function (Builder $query) {
                         $user = auth()->user();
-                        if ($user && $user->isCompanyAdmin() && !$user->isSuperAdmin()) {
+                        if ($user && $user->isCompanyAdmin() && ! $user->isSuperAdmin()) {
                             $query->where(function ($q) use ($user) {
                                 $q->where('company_id', $user->company_id)
                                     ->orWhere(function ($q2) {
@@ -117,7 +127,7 @@ class CompanyUserResource extends Resource
 
             // Hidden company_id field — auto-set for company admins
             Forms\Components\Hidden::make('company_id')
-                ->default(fn() => auth()->user()?->company_id),
+                ->default(fn () => auth()->user()?->company_id),
         ]);
     }
 
@@ -134,7 +144,7 @@ class CompanyUserResource extends Resource
                 Infolists\Components\TextEntry::make('user_type')
                     ->label('User Type')
                     ->badge()
-                    ->color(fn(string $state): string => UIStandards::userTypeColor($state)),
+                    ->color(fn (string $state): string => UIStandards::userTypeColor($state)),
                 Infolists\Components\IconEntry::make('is_active')
                     ->label('Active')
                     ->boolean(),
@@ -179,7 +189,7 @@ class CompanyUserResource extends Resource
                     ->copyable(),
                 Tables\Columns\TextColumn::make('user_type')
                     ->badge()
-                    ->color(fn(string $state): string => UIStandards::userTypeColor($state))
+                    ->color(fn (string $state): string => UIStandards::userTypeColor($state))
                     ->sortable(),
                 Tables\Columns\TextColumn::make('roles.name')
                     ->label('Roles')
@@ -210,7 +220,7 @@ class CompanyUserResource extends Resource
                     ->label('Resend Invitation')
                     ->requiresConfirmation()
                     ->modalHeading('Resend Invitation Email')
-                    ->modalDescription(fn(User $record) => "Send a new invitation email to {$record->email}?")
+                    ->modalDescription(fn (User $record) => "Send a new invitation email to {$record->email}?")
                     ->action(function (User $record): void {
                         $invitation = app(InvitationService::class)->resendInvitation($record);
                         if ($invitation) {
@@ -228,11 +238,11 @@ class CompanyUserResource extends Resource
                         }
                     }),
                 Actions\Action::make('toggleActive')
-                    ->icon(fn(User $record) => $record->is_active ? 'heroicon-o-no-symbol' : 'heroicon-o-check-circle')
-                    ->color(fn(User $record) => $record->is_active ? 'danger' : 'success')
-                    ->label(fn(User $record) => $record->is_active ? 'Deactivate' : 'Activate')
+                    ->icon(fn (User $record) => $record->is_active ? 'heroicon-o-no-symbol' : 'heroicon-o-check-circle')
+                    ->color(fn (User $record) => $record->is_active ? 'danger' : 'success')
+                    ->label(fn (User $record) => $record->is_active ? 'Deactivate' : 'Activate')
                     ->requiresConfirmation()
-                    ->action(fn(User $record) => $record->update(['is_active' => !$record->is_active])),
+                    ->action(fn (User $record) => $record->update(['is_active' => ! $record->is_active])),
             ])
             ->bulkActions([
                 Actions\DeleteBulkAction::make(),
@@ -261,8 +271,9 @@ class CompanyUserResource extends Resource
 
         if ($company) {
             $limit = $company->getEffectiveMaxUsers();
-            if ($limit)
+            if ($limit) {
                 return "{$count}/{$limit}";
+            }
         }
 
         return (string) $count;
@@ -271,18 +282,23 @@ class CompanyUserResource extends Resource
     public static function getNavigationBadgeColor(): ?string
     {
         $company = auth()->user()?->company;
-        if (!$company)
+        if (! $company) {
             return 'primary';
+        }
 
         $limit = $company->getEffectiveMaxUsers();
-        if (!$limit)
+        if (! $limit) {
             return 'primary';
+        }
 
         $count = $company->users()->count();
-        if ($count >= $limit)
+        if ($count >= $limit) {
             return 'danger';
-        if ($count >= $limit * 0.8)
+        }
+        if ($count >= $limit * 0.8) {
             return 'warning';
+        }
+
         return 'primary';
     }
 }

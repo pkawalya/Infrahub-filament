@@ -18,7 +18,7 @@ class ProjectInvitationController extends Controller
     {
         $invitation = ProjectInvitation::findByToken($token);
 
-        if (!$invitation) {
+        if (! $invitation) {
             return view('invitations.invalid');
         }
 
@@ -30,7 +30,7 @@ class ProjectInvitationController extends Controller
             'project' => $invitation->project,
             'company' => $invitation->company,
             'existingUser' => $existingUser,
-            'needsRegistration' => !$existingUser,
+            'needsRegistration' => ! $existingUser,
         ]);
     }
 
@@ -41,7 +41,7 @@ class ProjectInvitationController extends Controller
     {
         $invitation = ProjectInvitation::findByToken($token);
 
-        if (!$invitation) {
+        if (! $invitation) {
             return redirect('/app/login')
                 ->with('error', 'This invitation link is invalid or has expired.');
         }
@@ -49,7 +49,7 @@ class ProjectInvitationController extends Controller
         // Check if the user is authenticated
         $user = auth()->user();
 
-        if (!$user) {
+        if (! $user) {
             // Check if a user exists with this email
             $existingUser = User::where('email', $invitation->email)->first();
 
@@ -89,7 +89,7 @@ class ProjectInvitationController extends Controller
     {
         $invitation = ProjectInvitation::findByToken($token);
 
-        if (!$invitation) {
+        if (! $invitation) {
             return redirect('/app/login')
                 ->with('error', 'This invitation link is invalid or has expired.');
         }

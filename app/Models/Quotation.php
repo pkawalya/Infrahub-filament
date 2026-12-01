@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Quotation extends Model
 {
-    use SoftDeletes, BelongsToCompany, LogsActivity;
+    use BelongsToCompany, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -85,12 +85,12 @@ class Quotation extends Model
     // ─── Helpers ──────────────────────────────────────────────────
     public function isExpired(): bool
     {
-        return $this->valid_until && $this->valid_until->isPast() && !in_array($this->status, ['accepted', 'invoiced']);
+        return $this->valid_until && $this->valid_until->isPast() && ! in_array($this->status, ['accepted', 'invoiced']);
     }
 
     public function canConvert(): bool
     {
-        return in_array($this->status, ['accepted']) && !$this->converted_invoice_id;
+        return in_array($this->status, ['accepted']) && ! $this->converted_invoice_id;
     }
 
     /**
@@ -118,7 +118,7 @@ class Quotation extends Model
             'company_id' => $this->company_id,
             'cde_project_id' => $this->cde_project_id,
             'quotation_id' => $this->id,
-            'invoice_number' => 'INV-' . str_pad((string) (Invoice::where('company_id', $this->company_id)->count() + 1), 5, '0', STR_PAD_LEFT),
+            'invoice_number' => 'INV-'.str_pad((string) (Invoice::where('company_id', $this->company_id)->count() + 1), 5, '0', STR_PAD_LEFT),
             'client_id' => $this->client_id,
             'subtotal' => $this->subtotal,
             'tax_rate' => $this->tax_rate,

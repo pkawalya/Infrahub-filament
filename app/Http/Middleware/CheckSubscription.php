@@ -35,14 +35,14 @@ class CheckSubscription
         $user = $request->user();
 
         // No user, or super admin — skip
-        if (!$user || $user->isSuperAdmin()) {
+        if (! $user || $user->isSuperAdmin()) {
             return $next($request);
         }
 
         $company = $user->company;
 
         // Users without a company (shouldn't happen but guard) — skip
-        if (!$company) {
+        if (! $company) {
             return $next($request);
         }
 
@@ -55,7 +55,7 @@ class CheckSubscription
         }
 
         // ── Check 1: Company must be active (not suspended) ───────
-        if (!$company->is_active) {
+        if (! $company->is_active) {
             return $this->redirectWithMessage(
                 $request,
                 'Your company account has been suspended. Please contact support.',
@@ -64,7 +64,7 @@ class CheckSubscription
         }
 
         // ── Check 2: Subscription must be valid ──────────────────
-        if (!$company->isSubscriptionActive() && !$company->isInTrial()) {
+        if (! $company->isSubscriptionActive() && ! $company->isInTrial()) {
             return $this->redirectWithMessage(
                 $request,
                 'Your subscription has expired. Please upgrade your plan to continue.',

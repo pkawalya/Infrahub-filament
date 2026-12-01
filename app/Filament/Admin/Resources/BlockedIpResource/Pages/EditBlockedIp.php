@@ -15,7 +15,7 @@ class EditBlockedIp extends EditRecord
     {
         return [
             Actions\DeleteAction::make()
-                ->after(fn() => BlockedIp::clearCache($this->record->ip_address)),
+                ->after(fn () => BlockedIp::clearCache($this->record->ip_address)),
         ];
     }
 

@@ -15,9 +15,13 @@ class BlockedIpResource extends Resource
     protected static ?string $model = BlockedIp::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-shield-exclamation';
+
     protected static string|\UnitEnum|null $navigationGroup = 'System';
+
     protected static ?string $navigationLabel = 'Blocked IPs';
+
     protected static ?string $modelLabel = 'Blocked IP';
+
     protected static ?int $navigationSort = 99;
 
     public static function form(Schema $schema): Schema
@@ -71,7 +75,7 @@ class BlockedIpResource extends Resource
 
                 Tables\Columns\TextColumn::make('reason')
                     ->limit(40)
-                    ->tooltip(fn($record) => $record->reason),
+                    ->tooltip(fn ($record) => $record->reason),
 
                 Tables\Columns\IconColumn::make('is_active')
                     ->label('Active')
@@ -85,7 +89,7 @@ class BlockedIpResource extends Resource
                     ->label('Expires')
                     ->dateTime()
                     ->placeholder('Never')
-                    ->color(fn($record) => $record->expires_at?->isPast() ? 'danger' : null),
+                    ->color(fn ($record) => $record->expires_at?->isPast() ? 'danger' : null),
 
                 Tables\Columns\TextColumn::make('hit_count')
                     ->label('Hits')
@@ -111,17 +115,17 @@ class BlockedIpResource extends Resource
             ])
             ->actions([
                 Actions\Action::make('toggle')
-                    ->label(fn($record) => $record->is_active ? 'Deactivate' : 'Activate')
-                    ->icon(fn($record) => $record->is_active ? 'heroicon-o-x-circle' : 'heroicon-o-check-circle')
-                    ->color(fn($record) => $record->is_active ? 'danger' : 'success')
+                    ->label(fn ($record) => $record->is_active ? 'Deactivate' : 'Activate')
+                    ->icon(fn ($record) => $record->is_active ? 'heroicon-o-x-circle' : 'heroicon-o-check-circle')
+                    ->color(fn ($record) => $record->is_active ? 'danger' : 'success')
                     ->requiresConfirmation()
                     ->action(function ($record) {
-                        $record->update(['is_active' => !$record->is_active]);
+                        $record->update(['is_active' => ! $record->is_active]);
                         BlockedIp::clearCache($record->ip_address);
                     }),
                 Actions\EditAction::make(),
                 Actions\DeleteAction::make()
-                    ->after(fn($record) => BlockedIp::clearCache($record->ip_address)),
+                    ->after(fn ($record) => BlockedIp::clearCache($record->ip_address)),
             ])
             ->bulkActions([
                 Actions\DeleteBulkAction::make(),

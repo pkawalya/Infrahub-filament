@@ -54,6 +54,7 @@ class TaskDependency extends Model
         $short = self::$typeShort[$this->dependency_type] ?? 'FS';
         $lag = $this->lag_days;
         $lagStr = $lag > 0 ? "+{$lag}d" : ($lag < 0 ? "{$lag}d" : '');
-        return $this->depends_on_id . $short . $lagStr;
+
+        return $this->depends_on_id.$short.$lagStr;
     }
 }

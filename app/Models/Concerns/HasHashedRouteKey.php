@@ -29,8 +29,8 @@ trait HasHashedRouteKey
         static $instances = [];
 
         $class = static::class;
-        if (!isset($instances[$class])) {
-            $salt = config('app.key', 'infrahub-salt') . '|' . $class;
+        if (! isset($instances[$class])) {
+            $salt = config('app.key', 'infrahub-salt').'|'.$class;
             $instances[$class] = new Hashids($salt, 32); // 32 char hashes
         }
 
@@ -52,6 +52,7 @@ trait HasHashedRouteKey
     public static function decodeHashId(string $hash): ?int
     {
         $decoded = static::getHashids()->decode($hash);
+
         return $decoded[0] ?? null;
     }
 

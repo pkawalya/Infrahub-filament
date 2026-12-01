@@ -15,10 +15,11 @@ class ListCdeProjects extends ListRecords
     protected function getHeaderActions(): array
     {
         $company = auth()->user()?->company;
-        $atLimit = $company && !$company->canAddProject();
+        $atLimit = $company && ! $company->canAddProject();
 
         if ($atLimit) {
             $effectiveLimit = $company->getEffectiveMaxProjects();
+
             return [
                 Action::make('create')
                     ->label('New Project')

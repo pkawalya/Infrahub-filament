@@ -1,9 +1,10 @@
 <?php
+
 namespace App\Filament\App\Resources\CdeProjectResource\Pages;
 
 use App\Filament\App\Resources\CdeProjectResource;
-use Filament\Resources\Pages\EditRecord;
 use Filament\Actions;
+use Filament\Resources\Pages\EditRecord;
 
 class EditCdeProject extends EditRecord
 {
@@ -29,6 +30,7 @@ class EditCdeProject extends EditRecord
     {
         // Remove the virtual 'modules' field before updating the project record
         unset($data['modules']);
+
         return $data;
     }
 

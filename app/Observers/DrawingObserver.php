@@ -9,14 +9,13 @@ use App\Services\ModuleNotificationService;
 
 class DrawingObserver
 {
-    public function __construct(protected ModuleNotificationService $notifications)
-    {
-    }
+    public function __construct(protected ModuleNotificationService $notifications) {}
 
     public function updated(Drawing $drawing): void
     {
-        if (!$drawing->isDirty('status'))
+        if (! $drawing->isDirty('status')) {
             return;
+        }
 
         CdeActivityLog::record(
             $drawing,

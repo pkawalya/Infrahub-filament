@@ -4,19 +4,16 @@ namespace App\Observers;
 
 use App\Models\CdeActivityLog;
 use App\Models\SafetyInspection;
-use App\Models\User;
 use App\Services\ModuleNotificationService;
 
 class SafetyInspectionObserver
 {
-    public function __construct(protected ModuleNotificationService $notifications)
-    {
-    }
+    public function __construct(protected ModuleNotificationService $notifications) {}
 
     public function created(SafetyInspection $inspection): void
     {
         $inspector = $inspection->inspector;
-        if (!$inspector) {
+        if (! $inspector) {
             return;
         }
 
@@ -33,7 +30,7 @@ class SafetyInspectionObserver
 
     public function updated(SafetyInspection $inspection): void
     {
-        if (!$inspection->isDirty('status')) {
+        if (! $inspection->isDirty('status')) {
             return;
         }
 

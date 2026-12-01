@@ -2,34 +2,37 @@
 
 namespace App\Filament\App\Resources\CdeProjectResource\Pages\Modules;
 
-use App\Filament\App\Resources\CdeProjectResource\Pages\BaseModulePage;
 use App\Filament\App\Concerns\ExportsTableCsv;
-use App\Models\Company;
-use App\Models\SubcontractorPackage;
+use App\Filament\App\Resources\CdeProjectResource\Pages\BaseModulePage;
 use App\Models\Subcontractor;
+use App\Models\SubcontractorPackage;
 use App\Support\CurrencyHelper;
 use Filament\Actions;
 use Filament\Forms;
-use Filament\Schemas\Components\Section;
 use Filament\Tables;
-use Filament\Tables\Table;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
 
 class SubcontractorPage extends BaseModulePage implements HasTable
 {
-    use InteractsWithTable, ExportsTableCsv;
+    use ExportsTableCsv, InteractsWithTable;
 
     protected static string $moduleCode = 'subcontractors';
+
     protected static ?string $title = 'Subcontractors';
+
     protected string $view = 'filament.app.pages.modules.subcontractors';
+
     protected static ?string $navigationLabel = 'Subcontractors';
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-user-group';
 
     protected function pid(): int
     {
         return $this->record->id;
     }
+
     protected function cid(): int
     {
         return $this->record->company_id;
@@ -49,29 +52,29 @@ class SubcontractorPage extends BaseModulePage implements HasTable
             [
                 'label' => 'Active Packages',
                 'value' => $activeCount,
-                'sub' => $packages->count() . ' total work packages',
+                'sub' => $packages->count().' total work packages',
                 'sub_type' => 'neutral',
                 'icon_svg' => \Illuminate\Support\Facades\Blade::render('<x-heroicon-o-user-group class="w-5 h-5 text-blue-600 dark:text-blue-400" />'),
                 'icon_bg' => '#dbeafe',
-                'primary' => true
+                'primary' => true,
             ],
             [
                 'label' => 'Contract Value',
                 'value' => CurrencyHelper::format($totalValue, 0),
-                'sub' => CurrencyHelper::format($totalPaid, 0) . ' paid to date',
+                'sub' => CurrencyHelper::format($totalPaid, 0).' paid to date',
                 'sub_type' => 'neutral',
                 'icon_svg' => \Illuminate\Support\Facades\Blade::render('<x-heroicon-o-currency-dollar class="w-5 h-5 text-emerald-600 dark:text-emerald-400" />'),
                 'icon_bg' => '#d1fae5',
-                'primary' => false
+                'primary' => false,
             ],
             [
                 'label' => 'Avg Progress',
-                'value' => round($avgProgress) . '%',
+                'value' => round($avgProgress).'%',
                 'sub' => 'Across active packages',
                 'sub_type' => $avgProgress >= 50 ? 'success' : 'neutral',
                 'icon_svg' => \Illuminate\Support\Facades\Blade::render('<x-heroicon-o-chart-bar class="w-5 h-5 text-amber-600 dark:text-amber-400" />'),
                 'icon_bg' => '#fef3c7',
-                'primary' => false
+                'primary' => false,
             ],
         ];
     }
@@ -89,7 +92,7 @@ class SubcontractorPage extends BaseModulePage implements HasTable
                 ->form([
                     Forms\Components\Select::make('subcontractor_id')
                         ->label('Subcontractor')
-                        ->relationship('subcontractor', 'name', fn($q) => $q?->where('status', 'active'))
+                        ->relationship('subcontractor', 'name', fn ($q) => $q?->where('status', 'active'))
                         ->searchable()
                         ->preload(false)
                         ->required()
@@ -104,13 +107,13 @@ class SubcontractorPage extends BaseModulePage implements HasTable
                         ->createOptionUsing(function (array $data) use ($cid): int {
                             return Subcontractor::create(array_merge($data, [
                                 'company_id' => $cid,
-                                'status'     => 'active',
+                                'status' => 'active',
                             ]))->id;
                         }),
                     Forms\Components\TextInput::make('title')->required()->maxLength(255),
                     Forms\Components\TextInput::make('scope_of_work')->maxLength(500),
                     Forms\Components\TextInput::make('contract_value')->numeric()
-                        ->prefix(fn() => CurrencyHelper::prefix())->suffix(fn() => CurrencyHelper::suffix()),
+                        ->prefix(fn () => CurrencyHelper::prefix())->suffix(fn () => CurrencyHelper::suffix()),
                     Forms\Components\DatePicker::make('start_date'),
                     Forms\Components\DatePicker::make('end_date'),
                     Forms\Components\Select::make('status')
@@ -138,10 +141,10 @@ class SubcontractorPage extends BaseModulePage implements HasTable
                 Tables\Columns\TextColumn::make('contract_value')->formatStateUsing(CurrencyHelper::formatter(0))->placeholder('—'),
                 Tables\Columns\TextColumn::make('paid_to_date')->formatStateUsing(CurrencyHelper::formatter(0))->placeholder('0'),
                 Tables\Columns\TextColumn::make('progress_percent')->label('Progress')
-                    ->formatStateUsing(fn(int $state) => $state . '%')
-                    ->color(fn(int $state) => $state >= 80 ? 'success' : ($state >= 40 ? 'info' : 'warning')),
+                    ->formatStateUsing(fn (int $state) => $state.'%')
+                    ->color(fn (int $state) => $state >= 80 ? 'success' : ($state >= 40 ? 'info' : 'warning')),
                 Tables\Columns\TextColumn::make('status')->badge()
-                    ->color(fn(string $state) => match ($state) {
+                    ->color(fn (string $state) => match ($state) {
                         'draft' => 'gray', 'awarded' => 'info', 'in_progress' => 'warning',
                         'completed' => 'success', 'terminated' => 'danger', default => 'gray',
                     }),
@@ -156,7 +159,7 @@ class SubcontractorPage extends BaseModulePage implements HasTable
                         Forms\Components\TextInput::make('progress_percent')
                             ->numeric()->minValue(0)->maxValue(100)->suffix('%'),
                         Forms\Components\TextInput::make('paid_to_date')->numeric()
-                            ->prefix(fn() => CurrencyHelper::prefix()),
+                            ->prefix(fn () => CurrencyHelper::prefix()),
                         Forms\Components\Textarea::make('notes')->rows(2),
                     ]),
                 Actions\DeleteAction::make(),

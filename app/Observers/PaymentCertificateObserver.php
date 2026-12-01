@@ -9,14 +9,13 @@ use App\Services\ModuleNotificationService;
 
 class PaymentCertificateObserver
 {
-    public function __construct(protected ModuleNotificationService $notifications)
-    {
-    }
+    public function __construct(protected ModuleNotificationService $notifications) {}
 
     public function updated(PaymentCertificate $cert): void
     {
-        if (!$cert->isDirty('status'))
+        if (! $cert->isDirty('status')) {
             return;
+        }
 
         CdeActivityLog::record(
             $cert,
@@ -31,7 +30,7 @@ class PaymentCertificateObserver
             'net_payable' => number_format($cert->net_payable, 2),
             'total_payable' => number_format($cert->total_payable, 2),
             'project_name' => $cert->project?->name ?? '',
-            'period' => ($cert->period_from?->format('M d') ?? '') . ' - ' . ($cert->period_to?->format('M d, Y') ?? ''),
+            'period' => ($cert->period_from?->format('M d') ?? '').' - '.($cert->period_to?->format('M d, Y') ?? ''),
         ];
 
         $url = url("/app/payment-certificates/{$cert->id}");

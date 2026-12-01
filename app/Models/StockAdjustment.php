@@ -46,14 +46,17 @@ class StockAdjustment extends Model
     {
         return $this->belongsTo(Warehouse::class);
     }
+
     public function product()
     {
         return $this->belongsTo(Product::class);
     }
+
     public function performedBy()
     {
         return $this->belongsTo(User::class, 'performed_by');
     }
+
     public function approvedBy()
     {
         return $this->belongsTo(User::class, 'approved_by');

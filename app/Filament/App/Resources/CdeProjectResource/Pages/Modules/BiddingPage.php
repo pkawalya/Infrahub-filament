@@ -2,8 +2,8 @@
 
 namespace App\Filament\App\Resources\CdeProjectResource\Pages\Modules;
 
-use App\Filament\App\Resources\CdeProjectResource\Pages\BaseModulePage;
 use App\Filament\App\Concerns\ExportsTableCsv;
+use App\Filament\App\Resources\CdeProjectResource\Pages\BaseModulePage;
 use App\Models\BidStage;
 use App\Models\Tender;
 use App\Models\TenderBid;
@@ -12,19 +12,23 @@ use App\Support\CurrencyHelper;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Tables;
-use Filament\Tables\Table;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
 use Livewire\Attributes\Url;
 
 class BiddingPage extends BaseModulePage implements HasTable
 {
-    use InteractsWithTable, ExportsTableCsv;
+    use ExportsTableCsv, InteractsWithTable;
 
     protected static string $moduleCode = 'bidding';
+
     protected static ?string $title = 'Tenders & Bids';
+
     protected string $view = 'filament.app.pages.modules.bidding';
+
     protected static ?string $navigationLabel = 'Tenders & Bids';
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-trophy';
 
     #[Url]
@@ -54,38 +58,38 @@ class BiddingPage extends BaseModulePage implements HasTable
             [
                 'label' => 'Active Tenders',
                 'value' => $activeTenders,
-                'sub' => $tenders->count() . ' total tenders',
+                'sub' => $tenders->count().' total tenders',
                 'sub_type' => 'neutral',
                 'icon_svg' => \Illuminate\Support\Facades\Blade::render('<x-heroicon-o-trophy class="w-5 h-5 text-blue-600 dark:text-blue-400" />'),
                 'icon_bg' => '#dbeafe',
-                'primary' => true
+                'primary' => true,
             ],
             [
                 'label' => 'Pipeline Value',
                 'value' => CurrencyHelper::format($totalValue, 0),
-                'sub' => $activeTenders . ' in pipeline',
+                'sub' => $activeTenders.' in pipeline',
                 'sub_type' => 'neutral',
                 'icon_svg' => \Illuminate\Support\Facades\Blade::render('<x-heroicon-o-banknotes class="w-5 h-5 text-emerald-600 dark:text-emerald-400" />'),
                 'icon_bg' => '#d1fae5',
-                'primary' => false
+                'primary' => false,
             ],
             [
                 'label' => 'Win Rate',
-                'value' => $winRate . '%',
-                'sub' => $wonCount . ' won of ' . $tenders->count(),
+                'value' => $winRate.'%',
+                'sub' => $wonCount.' won of '.$tenders->count(),
                 'sub_type' => $winRate >= 50 ? 'success' : ($winRate >= 25 ? 'neutral' : 'danger'),
                 'icon_svg' => \Illuminate\Support\Facades\Blade::render('<x-heroicon-o-chart-bar class="w-5 h-5 text-amber-600 dark:text-amber-400" />'),
                 'icon_bg' => '#fef3c7',
-                'primary' => false
+                'primary' => false,
             ],
             [
                 'label' => 'Total Bids',
                 'value' => $bids->count(),
-                'sub' => $bids->whereNotNull('evaluated_at')->count() . ' evaluated',
+                'sub' => $bids->whereNotNull('evaluated_at')->count().' evaluated',
                 'sub_type' => 'neutral',
                 'icon_svg' => \Illuminate\Support\Facades\Blade::render('<x-heroicon-o-document-text class="w-5 h-5 text-violet-600 dark:text-violet-400" />'),
                 'icon_bg' => '#ede9fe',
-                'primary' => false
+                'primary' => false,
             ],
         ];
     }
@@ -212,9 +216,10 @@ class BiddingPage extends BaseModulePage implements HasTable
     protected function tenderFormSchema(): array
     {
         $cid = $this->cid();
+
         return [
             Forms\Components\TextInput::make('reference')->required()->maxLength(50)
-                ->default(fn () => 'TND-' . str_pad(Tender::where('company_id', $cid)->count() + 1, 3, '0', STR_PAD_LEFT)),
+                ->default(fn () => 'TND-'.str_pad(Tender::where('company_id', $cid)->count() + 1, 3, '0', STR_PAD_LEFT)),
             Forms\Components\TextInput::make('title')->required()->maxLength(255),
             Forms\Components\TextInput::make('client_name')->maxLength(255),
             Forms\Components\Select::make('source')->options(Tender::$sources),
@@ -240,9 +245,10 @@ class BiddingPage extends BaseModulePage implements HasTable
     protected function bidFormSchema(): array
     {
         $cid = $this->cid();
+
         return [
             Forms\Components\TextInput::make('reference')->required()->maxLength(50)
-                ->default(fn () => 'BID-' . str_pad(TenderBid::where('company_id', $cid)->count() + 1, 3, '0', STR_PAD_LEFT)),
+                ->default(fn () => 'BID-'.str_pad(TenderBid::where('company_id', $cid)->count() + 1, 3, '0', STR_PAD_LEFT)),
             Forms\Components\Select::make('tender_id')->label('Tender')
                 ->options(Tender::where('company_id', $cid)->pluck('title', 'id'))
                 ->searchable()->required(),

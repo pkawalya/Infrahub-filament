@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class DeliveryNote extends Model
 {
-    use SoftDeletes, BelongsToCompany;
+    use BelongsToCompany, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -56,42 +56,52 @@ class DeliveryNote extends Model
     {
         return $this->hasMany(DeliveryNoteItem::class);
     }
+
     public function project()
     {
         return $this->belongsTo(CdeProject::class, 'cde_project_id');
     }
+
     public function issuance()
     {
         return $this->belongsTo(MaterialIssuance::class, 'material_issuance_id');
     }
+
     public function purchaseOrder()
     {
         return $this->belongsTo(PurchaseOrder::class);
     }
+
     public function stockTransfer()
     {
         return $this->belongsTo(StockTransfer::class);
     }
+
     public function fromWarehouse()
     {
         return $this->belongsTo(Warehouse::class, 'from_warehouse_id');
     }
+
     public function toWarehouse()
     {
         return $this->belongsTo(Warehouse::class, 'to_warehouse_id');
     }
+
     public function warehouse()
     {
         return $this->belongsTo(Warehouse::class);
     }
+
     public function milestone()
     {
         return $this->belongsTo(Milestone::class);
     }
+
     public function dispatcher()
     {
         return $this->belongsTo(User::class, 'dispatched_by');
     }
+
     public function receiver()
     {
         return $this->belongsTo(User::class, 'received_by_user');
@@ -102,6 +112,7 @@ class DeliveryNote extends Model
     {
         return $this->items->sum('quantity_dispatched');
     }
+
     public function getTotalReceivedAttribute(): float
     {
         return $this->items->sum('quantity_received');

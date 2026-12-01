@@ -34,8 +34,8 @@ class SetupMohestProjectsCommand extends Command
         $companyName = 'MoHEST / Dr. John Garang Sudan';
         $adminEmail = $this->option('admin-email') ?: 'pomick.kawalya457@gmail.com';
 
-        $this->info("=====================================================================");
-        $this->info("  Setting up MoHEST / Dr. John Garang University Projects on InfraHub");
+        $this->info('=====================================================================');
+        $this->info('  Setting up MoHEST / Dr. John Garang University Projects on InfraHub');
         $this->info("=====================================================================\n");
 
         DB::beginTransaction();
@@ -73,12 +73,12 @@ class SetupMohestProjectsCommand extends Command
             foreach ($modules as $mod) {
                 $company->enableModule($mod);
             }
-            $this->line("   ✓ Enabled " . count($modules) . " enterprise modules for {$company->name}");
+            $this->line('   ✓ Enabled '.count($modules)." enterprise modules for {$company->name}");
 
             // ── 2. Create Company Admin ───────────────────────────────────────
             $this->info("\n2. Creating Company Admin: {$adminEmail}...");
             $adminUser = User::where('email', $adminEmail)->first();
-            if (!$adminUser) {
+            if (! $adminUser) {
                 $adminUser = User::create([
                     'name' => 'MoHEST Company Admin',
                     'email' => $adminEmail,
@@ -133,11 +133,11 @@ class SetupMohestProjectsCommand extends Command
                 $project = CdeProject::withoutGlobalScopes()->where('company_id', $company->id)
                     ->where(function ($query) use ($pData) {
                         $query->where('name', $pData['name'])
-                              ->orWhere('code', $pData['code']);
+                            ->orWhere('code', $pData['code']);
                     })
                     ->first();
 
-                if (!$project) {
+                if (! $project) {
                     $project = CdeProject::create([
                         'company_id' => $company->id,
                         'name' => $pData['name'],
@@ -167,7 +167,7 @@ class SetupMohestProjectsCommand extends Command
                 // Initialize CDE directory structure template
                 if ($project->folders()->count() === 0) {
                     CdeFolderTemplateService::initialize($project, 'infrastructure', true);
-                    $this->line("     - Initialized InfraHub CDE Engineering & EPC directory structure template");
+                    $this->line('     - Initialized InfraHub CDE Engineering & EPC directory structure template');
                 }
 
                 // Ensure Company Admin is a project member
@@ -286,7 +286,7 @@ class SetupMohestProjectsCommand extends Command
             foreach ($consultants as $cData) {
                 $user = User::where('email', $cData['email'])->first();
 
-                if (!$user) {
+                if (! $user) {
                     $user = User::create([
                         'name' => $cData['name'],
                         'email' => $cData['email'],
@@ -329,9 +329,9 @@ class SetupMohestProjectsCommand extends Command
                     $cData['sno'],
                     $cData['name'],
                     $cData['email'],
-                    $cData['position'] . ' — ' . $cData['key_roles'],
+                    $cData['position'].' — '.$cData['key_roles'],
                     $cData['phone'] ?: 'N/A',
-                    'Both Projects (' . implode(', ', array_map(fn($p) => $p->code, $createdProjects)) . ')',
+                    'Both Projects ('.implode(', ', array_map(fn ($p) => $p->code, $createdProjects)).')',
                 ];
             }
 
@@ -350,20 +350,21 @@ class SetupMohestProjectsCommand extends Command
             DB::commit();
 
             $this->info("\n=====================================================================");
-            $this->info("  ✓ Successfully configured MoHEST / Dr. John Garang Sudan Projects!");
-            $this->info("=====================================================================");
+            $this->info('  ✓ Successfully configured MoHEST / Dr. John Garang Sudan Projects!');
+            $this->info('=====================================================================');
             $this->line("Company Admin Login : {$adminEmail}");
             $this->line("Default Password    : {$defaultPassword}");
-            $this->line("Panel URL           : " . url('/app/login'));
-            $this->line("Projects created    : 2");
-            $this->line("Consultants added   : " . count($consultants));
+            $this->line('Panel URL           : '.url('/app/login'));
+            $this->line('Projects created    : 2');
+            $this->line('Consultants added   : '.count($consultants));
             $this->info("=====================================================================\n");
 
             return Command::SUCCESS;
         } catch (\Throwable $e) {
             DB::rollBack();
-            $this->error("Failed to setup MoHEST projects: " . $e->getMessage());
+            $this->error('Failed to setup MoHEST projects: '.$e->getMessage());
             $this->error($e->getTraceAsString());
+
             return Command::FAILURE;
         }
     }

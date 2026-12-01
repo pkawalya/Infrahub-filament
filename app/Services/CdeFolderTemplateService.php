@@ -39,9 +39,9 @@ class CdeFolderTemplateService
     {
         $companyId = $project->company_id;
         $user = User::where('company_id', $companyId)->first() ?? User::first();
-        if (!$user) {
+        if (! $user) {
             $user = User::firstOrCreate(
-                ['email' => 'admin@' . strtolower($project->code ?: 'infrahub') . '.com'],
+                ['email' => 'admin@'.strtolower($project->code ?: 'infrahub').'.com'],
                 ['name' => 'Project Administrator', 'company_id' => $companyId, 'password' => bcrypt('password')]
             );
         }

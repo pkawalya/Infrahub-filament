@@ -3,15 +3,15 @@
 namespace App\Filament\App\Pages;
 
 use App\Models\Company;
+use BackedEnum;
 use Filament\Forms;
-use Filament\Forms\Contracts\HasForms;
 use Filament\Forms\Concerns\InteractsWithForms;
+use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Filament\Schemas\Schema;
-use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Grid;
-use BackedEnum;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use UnitEnum;
 
 class ClientPortalSettings extends Page implements HasForms
@@ -19,10 +19,15 @@ class ClientPortalSettings extends Page implements HasForms
     use InteractsWithForms;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-user-circle';
+
     protected static string|UnitEnum|null $navigationGroup = 'Settings';
+
     protected static ?string $title = 'Client Portal';
+
     protected static ?string $navigationLabel = 'Client Portal';
+
     protected static ?int $navigationSort = 5;
+
     protected string $view = 'filament.app.pages.client-portal-settings';
 
     public ?array $data = [];
@@ -30,6 +35,7 @@ class ClientPortalSettings extends Page implements HasForms
     public static function canAccess(): bool
     {
         $user = auth()->user();
+
         return $user && ($user->isSuperAdmin() || $user->isCompanyAdmin());
     }
 
@@ -41,7 +47,7 @@ class ClientPortalSettings extends Page implements HasForms
     public function mount(): void
     {
         $company = auth()->user()?->company;
-        if (!$company) {
+        if (! $company) {
             return;
         }
 
@@ -167,12 +173,13 @@ class ClientPortalSettings extends Page implements HasForms
     {
         $company = auth()->user()?->company;
 
-        if (!$company) {
+        if (! $company) {
             Notification::make()
                 ->title('Error')
                 ->body('No company found for your account.')
                 ->danger()
                 ->send();
+
             return;
         }
 

@@ -9,18 +9,18 @@ use App\Services\ModuleNotificationService;
 
 class EquipmentAllocationObserver
 {
-    public function __construct(protected ModuleNotificationService $notifications)
-    {
-    }
+    public function __construct(protected ModuleNotificationService $notifications) {}
 
     public function created(EquipmentAllocation $alloc): void
     {
-        if (!$alloc->operator_id)
+        if (! $alloc->operator_id) {
             return;
+        }
 
         $operator = User::find($alloc->operator_id);
-        if (!$operator)
+        if (! $operator) {
             return;
+        }
 
         $this->notifications->notifyUser('equipment-assigned', $operator, [
             'asset_name' => $alloc->asset?->name ?? $alloc->asset?->registration_number ?? '',
@@ -33,8 +33,9 @@ class EquipmentAllocationObserver
 
     public function updated(EquipmentAllocation $alloc): void
     {
-        if (!$alloc->isDirty('status'))
+        if (! $alloc->isDirty('status')) {
             return;
+        }
 
         CdeActivityLog::record(
             $alloc,

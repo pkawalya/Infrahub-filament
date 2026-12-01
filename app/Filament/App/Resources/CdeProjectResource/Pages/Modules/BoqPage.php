@@ -2,13 +2,14 @@
 
 namespace App\Filament\App\Resources\CdeProjectResource\Pages\Modules;
 
+use App\Filament\App\Concerns\ExportsTableCsv;
 use App\Filament\App\Resources\CdeProjectResource\Pages\BaseModulePage;
 use App\Models\Boq;
 use App\Models\BoqItem;
 use App\Models\BoqRevision;
 use App\Models\Contract;
-use App\Models\User;
 use App\Support\CurrencyHelper;
+use App\Support\StoragePath;
 use Filament\Actions\Action;
 use Filament\Forms;
 use Filament\Forms\Concerns\InteractsWithForms;
@@ -16,22 +17,23 @@ use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Section;
 use Filament\Tables;
-use Filament\Tables\Table;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
 use Illuminate\Support\HtmlString;
 
-use App\Filament\App\Concerns\ExportsTableCsv;
-use App\Support\StoragePath;
-
-class BoqPage extends BaseModulePage implements HasTable, HasForms
+class BoqPage extends BaseModulePage implements HasForms, HasTable
 {
-    use InteractsWithTable, InteractsWithForms, ExportsTableCsv;
+    use ExportsTableCsv, InteractsWithForms, InteractsWithTable;
 
     protected static string $moduleCode = 'boq_management';
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-calculator';
+
     protected static ?string $navigationLabel = 'BOQ';
+
     protected static ?string $title = 'Bill of Quantities';
+
     protected string $view = 'filament.app.pages.modules.boq';
 
     // Active sub-tab for viewing items within a BOQ
@@ -41,6 +43,7 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
     {
         return $this->record->id;
     }
+
     private function cid(): int
     {
         return $this->record->company_id;
@@ -75,7 +78,7 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
         ", [$pid]);
 
         // Single aggregate for item stats via JOIN instead of whereHas
-        $itemStats = \DB::selectOne("
+        $itemStats = \DB::selectOne('
             SELECT
                 COUNT(bi.id) as item_count,
                 SUM(CASE WHEN bi.is_variation = 1 THEN 1 ELSE 0 END) as variation_count,
@@ -84,15 +87,15 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
             FROM boq_items bi
             INNER JOIN boqs b ON b.id = bi.boq_id
             WHERE b.cde_project_id = ?
-        ", [$pid]);
+        ', [$pid]);
 
         // Single count for revisions via JOIN
-        $revisionCount = \DB::selectOne("
+        $revisionCount = \DB::selectOne('
             SELECT COUNT(br.id) as total
             FROM boq_revisions br
             INNER JOIN boqs b ON b.id = br.boq_id
             WHERE b.cde_project_id = ?
-        ", [$pid]);
+        ', [$pid]);
 
         // Variance alert counts
         $alertStats = \DB::selectOne("
@@ -114,7 +117,7 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
             [
                 'label' => 'Total BOQs',
                 'value' => (int) $boqStats->total,
-                'sub' => (int) $boqStats->approved . ' approved',
+                'sub' => (int) $boqStats->approved.' approved',
                 'sub_type' => 'success',
                 'primary' => true,
                 'icon_svg' => '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:1.125rem;height:1.125rem;color:white;"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 15.75V18m-7.5-6.75h.008v.008H8.25v-.008zm0 2.25h.008v.008H8.25V13.5zm0 2.25h.008v.008H8.25v-.008zm0 2.25h.008v.008H8.25V18zm2.498-6.75h.007v.008h-.007v-.008zm0 2.25h.007v.008h-.007V13.5zm0 2.25h.007v.008h-.007v-.008zm0 2.25h.007v.008h-.007V18zm2.504-6.75h.008v.008h-.008v-.008zm0 2.25h.008v.008h-.008V13.5zm0 2.25h.008v.008h-.008v-.008zm0 2.25h.008v.008h-.008V18zm2.498-6.75h.008v.008h-.008v-.008zm0 2.25h.008v.008h-.008V13.5zM8.25 6h7.5v2.25h-7.5V6zM12 2.25c-1.892 0-3.758.11-5.593.322C5.307 2.7 4.5 3.65 4.5 4.757V19.5a2.25 2.25 0 002.25 2.25h10.5a2.25 2.25 0 002.25-2.25V4.757c0-1.108-.806-2.057-1.907-2.185A48.507 48.507 0 0012 2.25z" /></svg>',
@@ -129,8 +132,8 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
             ],
             [
                 'label' => 'Overall Progress',
-                'value' => $progressPct . '%',
-                'sub' => (int) $itemStats->item_count . ' line items · ' . (int) $itemStats->variation_count . ' variations',
+                'value' => $progressPct.'%',
+                'sub' => (int) $itemStats->item_count.' line items · '.(int) $itemStats->variation_count.' variations',
                 'sub_type' => $progressPct >= 75 ? 'success' : ($progressPct >= 40 ? 'info' : 'neutral'),
                 'icon_svg' => '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#059669" style="width:1.125rem;height:1.125rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" /></svg>',
                 'icon_bg' => '#ecfdf5',
@@ -146,10 +149,10 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
             [
                 'label' => 'Variance Alerts',
                 'value' => $totalUnack,
-                'full_value' => $totalUnack . ' unacknowledged',
-                'sub' => $criticalAlerts > 0 ? $criticalAlerts . ' critical/high' : 'No critical alerts',
+                'full_value' => $totalUnack.' unacknowledged',
+                'sub' => $criticalAlerts > 0 ? $criticalAlerts.' critical/high' : 'No critical alerts',
                 'sub_type' => $criticalAlerts > 0 ? 'danger' : 'success',
-                'icon_svg' => '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="' . ($criticalAlerts > 0 ? '#ef4444' : '#10b981') . '" style="width:1.125rem;height:1.125rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" /></svg>',
+                'icon_svg' => '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="'.($criticalAlerts > 0 ? '#ef4444' : '#10b981').'" style="width:1.125rem;height:1.125rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" /></svg>',
                 'icon_bg' => $criticalAlerts > 0 ? '#fef2f2' : '#ecfdf5',
             ],
         ];
@@ -177,8 +180,9 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
             ORDER BY SUM(bi.amount) DESC
         ", [$pid]);
 
-        if (empty($rows))
+        if (empty($rows)) {
             return [];
+        }
 
         $summary = [];
         foreach ($rows as $row) {
@@ -194,6 +198,7 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
                 'variations' => (float) $row->variation_amt,
             ];
         }
+
         return $summary;
     }
 
@@ -215,8 +220,9 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
             ORDER BY SUM(bi.amount) DESC
         ", [$boqId]);
 
-        if (empty($rows))
+        if (empty($rows)) {
             return [];
+        }
 
         $summary = [];
         foreach ($rows as $row) {
@@ -232,6 +238,7 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
                 'variations' => (float) $row->variation_amt,
             ];
         }
+
         return $summary;
     }
 
@@ -240,12 +247,14 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
     public function getBoqItems(int $boqId): array
     {
         $boq = Boq::where('id', $boqId)->where('cde_project_id', $this->pid())->first();
-        if (!$boq)
+        if (! $boq) {
             return [];
+        }
 
         $items = $boq->items()->orderBy('category')->orderBy('sort_order')->get();
-        if ($items->isEmpty())
+        if ($items->isEmpty()) {
             return [];
+        }
 
         // ── Group by category into sections ──
         $sectionIndex = 0;
@@ -269,7 +278,7 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
                 'subtotal_formatted' => CurrencyHelper::format($sectionTotal, 0),
                 'item_count' => $catItems->count(),
                 'progress' => $sectionProgress,
-                'items' => $catItems->map(fn(BoqItem $item) => [
+                'items' => $catItems->map(fn (BoqItem $item) => [
                     'id' => $item->id,
                     'item_code' => $item->item_code,
                     'description' => $item->description,
@@ -302,35 +311,36 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
     {
         return [
             Forms\Components\TextInput::make('boq_number')->label('BOQ #')
-                ->default(fn() => $isCreate ? 'BOQ-' . str_pad((string) (Boq::where('cde_project_id', $this->pid())->count() + 1), 4, '0', STR_PAD_LEFT) : null)
+                ->default(fn () => $isCreate ? 'BOQ-'.str_pad((string) (Boq::where('cde_project_id', $this->pid())->count() + 1), 4, '0', STR_PAD_LEFT) : null)
                 ->required()->maxLength(50),
             Forms\Components\TextInput::make('name')->required()->maxLength(255),
             Forms\Components\Select::make('contract_id')->label('Contract')
-                ->options(fn() => $this->record->contracts()->pluck('title', 'contracts.id'))
+                ->options(fn () => $this->record->contracts()->pluck('title', 'contracts.id'))
                 ->searchable()->nullable()
                 ->createOptionForm([
                     Forms\Components\TextInput::make('title')->required()->maxLength(255),
                     Forms\Components\TextInput::make('contract_number')->label('Contract #')->maxLength(100),
                     Forms\Components\Select::make('type')->options([
-                        'lump_sum'      => 'Lump Sum',
-                        'remeasurable'  => 'Remeasurable',
-                        'cost_plus'     => 'Cost Plus',
-                        'design_build'  => 'Design & Build',
-                        'framework'     => 'Framework',
-                        'other'         => 'Other',
+                        'lump_sum' => 'Lump Sum',
+                        'remeasurable' => 'Remeasurable',
+                        'cost_plus' => 'Cost Plus',
+                        'design_build' => 'Design & Build',
+                        'framework' => 'Framework',
+                        'other' => 'Other',
                     ])->default('lump_sum'),
                     Forms\Components\DatePicker::make('start_date')->label('Start Date'),
                     Forms\Components\DatePicker::make('end_date')->label('End Date'),
                 ])
                 ->createOptionUsing(function (array $data): int {
                     $contract = Contract::create(array_merge($data, [
-                        'company_id'     => $this->cid(),
+                        'company_id' => $this->cid(),
                         'contract_value' => 0,
-                        'status'         => 'active',
-                        'created_by'     => auth()->id(),
+                        'status' => 'active',
+                        'created_by' => auth()->id(),
                     ]));
                     // Auto-link new contract to this project via pivot
                     $contract->projects()->syncWithoutDetaching([$this->pid()]);
+
                     return $contract->id;
                 }),
             Forms\Components\Select::make('status')->options(Boq::$statuses)->required()->default($isCreate ? 'draft' : null),
@@ -369,8 +379,8 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
 
             Action::make('viewAlerts')
                 ->label('Alerts')->icon('heroicon-o-bell-alert')
-                ->color(fn() => \App\Models\BoqVarianceAlert::forProject($this->pid())->unacknowledged()->critical()->exists() ? 'danger' : 'gray')
-                ->badge(fn() => \App\Models\BoqVarianceAlert::forProject($this->pid())->unacknowledged()->count() ?: null)
+                ->color(fn () => \App\Models\BoqVarianceAlert::forProject($this->pid())->unacknowledged()->critical()->exists() ? 'danger' : 'gray')
+                ->badge(fn () => \App\Models\BoqVarianceAlert::forProject($this->pid())->unacknowledged()->count() ?: null)
                 ->modalWidth('5xl')
                 ->modalHeading('BOQ Variance Alerts')
                 ->modalSubmitAction(false)->modalCancelActionLabel('Close')
@@ -385,7 +395,7 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
                         return [
                             Forms\Components\Placeholder::make('none')
                                 ->label('')
-                                ->content(fn() => new HtmlString('<div style="text-align:center;padding:2rem;color:#6b7280;"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:3rem;height:3rem;margin:0 auto 1rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg><p style="font-weight:600;">All Clear</p><p style="font-size:0.875rem;">No unacknowledged variance alerts.</p></div>'))
+                                ->content(fn () => new HtmlString('<div style="text-align:center;padding:2rem;color:#6b7280;"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:3rem;height:3rem;margin:0 auto 1rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg><p style="font-weight:600;">All Clear</p><p style="font-size:0.875rem;">No unacknowledged variance alerts.</p></div>')),
                         ];
                     }
 
@@ -396,22 +406,22 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
                     foreach ($alerts as $a) {
                         $c = $sevColors[$a->severity] ?? '#6b7280';
                         $bg = $sevBgColors[$a->severity] ?? '#f9fafb';
-                        $html .= '<div style="border-left:4px solid ' . $c . ';background:' . $bg . ';padding:0.75rem 1rem;border-radius:0.5rem;">';
+                        $html .= '<div style="border-left:4px solid '.$c.';background:'.$bg.';padding:0.75rem 1rem;border-radius:0.5rem;">';
                         $html .= '<div style="display:flex;justify-content:space-between;align-items:flex-start;">';
-                        $html .= '<div><span style="font-weight:700;color:' . $c . ';font-size:0.75rem;text-transform:uppercase;">' . strtoupper($a->severity) . '</span>';
-                        $html .= ' <span style="font-size:0.75rem;color:#6b7280;"> · ' . e($a->boq?->name ?? 'BOQ') . '</span>';
-                        $html .= '<div style="font-weight:600;margin-top:0.25rem;">' . e($a->title) . '</div>';
-                        $html .= '<div style="font-size:0.8125rem;color:#4b5563;margin-top:0.25rem;">' . e($a->message) . '</div>';
+                        $html .= '<div><span style="font-weight:700;color:'.$c.';font-size:0.75rem;text-transform:uppercase;">'.strtoupper($a->severity).'</span>';
+                        $html .= ' <span style="font-size:0.75rem;color:#6b7280;"> · '.e($a->boq?->name ?? 'BOQ').'</span>';
+                        $html .= '<div style="font-weight:600;margin-top:0.25rem;">'.e($a->title).'</div>';
+                        $html .= '<div style="font-size:0.8125rem;color:#4b5563;margin-top:0.25rem;">'.e($a->message).'</div>';
                         $html .= '</div>';
-                        $html .= '<span style="font-size:1.25rem;font-weight:800;color:' . $c . ';white-space:nowrap;">' . abs($a->variance_percent) . '%</span>';
+                        $html .= '<span style="font-size:1.25rem;font-weight:800;color:'.$c.';white-space:nowrap;">'.abs($a->variance_percent).'%</span>';
                         $html .= '</div></div>';
                     }
                     $html .= '</div>';
 
                     return [
                         Forms\Components\Placeholder::make('alerts_list')
-                            ->label($alerts->count() . ' Unacknowledged Alert(s)')
-                            ->content(fn() => new HtmlString($html))
+                            ->label($alerts->count().' Unacknowledged Alert(s)')
+                            ->content(fn () => new HtmlString($html))
                             ->columnSpanFull(),
                     ];
                 }),
@@ -436,10 +446,9 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
             ['Created', $record->created_at?->format('M d, Y')],
         ];
         $infoCells = collect($infoFields)->map(
-            fn($c) =>
-            '<div style="display:flex;gap:3px;align-items:baseline;">' .
-            '<span style="font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#9ca3af;">' . $c[0] . '</span>' .
-            '<span style="font-size:11px;font-weight:600;color:#1f2937;">' . e($c[1]) . '</span></div>'
+            fn ($c) => '<div style="display:flex;gap:3px;align-items:baseline;">'.
+            '<span style="font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#9ca3af;">'.$c[0].'</span>'.
+            '<span style="font-size:11px;font-weight:600;color:#1f2937;">'.e($c[1]).'</span></div>'
         )->join('');
 
         // ── Build one unified table with section headers ──
@@ -448,14 +457,14 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
 
         $tableHtml = '<div style="max-height:520px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:8px;">';
         $tableHtml .= '<table style="width:100%;border-collapse:collapse;font-size:11px;">';
-        $tableHtml .= '<thead><tr style="background:#f1f5f9;border-bottom:2px solid #cbd5e1;position:sticky;top:0;z-index:1;">' .
-            '<th style="text-align:left;padding:6px 8px;font-weight:700;font-size:9px;text-transform:uppercase;letter-spacing:0.3px;color:#475569;">Code</th>' .
-            '<th style="text-align:left;padding:6px 8px;font-weight:700;font-size:9px;text-transform:uppercase;letter-spacing:0.3px;color:#475569;">Description</th>' .
-            '<th style="text-align:center;padding:6px 8px;font-weight:700;font-size:9px;text-transform:uppercase;letter-spacing:0.3px;color:#475569;">Unit</th>' .
-            '<th style="text-align:right;padding:6px 8px;font-weight:700;font-size:9px;text-transform:uppercase;letter-spacing:0.3px;color:#475569;">Qty</th>' .
-            '<th style="text-align:right;padding:6px 8px;font-weight:700;font-size:9px;text-transform:uppercase;letter-spacing:0.3px;color:#475569;">Rate</th>' .
-            '<th style="text-align:right;padding:6px 8px;font-weight:700;font-size:9px;text-transform:uppercase;letter-spacing:0.3px;color:#475569;">Amount</th>' .
-            '<th style="text-align:center;padding:6px 8px;font-weight:700;font-size:9px;text-transform:uppercase;letter-spacing:0.3px;color:#475569;">Progress</th>' .
+        $tableHtml .= '<thead><tr style="background:#f1f5f9;border-bottom:2px solid #cbd5e1;position:sticky;top:0;z-index:1;">'.
+            '<th style="text-align:left;padding:6px 8px;font-weight:700;font-size:9px;text-transform:uppercase;letter-spacing:0.3px;color:#475569;">Code</th>'.
+            '<th style="text-align:left;padding:6px 8px;font-weight:700;font-size:9px;text-transform:uppercase;letter-spacing:0.3px;color:#475569;">Description</th>'.
+            '<th style="text-align:center;padding:6px 8px;font-weight:700;font-size:9px;text-transform:uppercase;letter-spacing:0.3px;color:#475569;">Unit</th>'.
+            '<th style="text-align:right;padding:6px 8px;font-weight:700;font-size:9px;text-transform:uppercase;letter-spacing:0.3px;color:#475569;">Qty</th>'.
+            '<th style="text-align:right;padding:6px 8px;font-weight:700;font-size:9px;text-transform:uppercase;letter-spacing:0.3px;color:#475569;">Rate</th>'.
+            '<th style="text-align:right;padding:6px 8px;font-weight:700;font-size:9px;text-transform:uppercase;letter-spacing:0.3px;color:#475569;">Amount</th>'.
+            '<th style="text-align:center;padding:6px 8px;font-weight:700;font-size:9px;text-transform:uppercase;letter-spacing:0.3px;color:#475569;">Progress</th>'.
             '</tr></thead><tbody>';
 
         foreach ($byCategory as $cat => $catItems) {
@@ -468,11 +477,11 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
             $pct = $catQty > 0 ? round(($catCompleted / $catQty) * 100) : 0;
 
             // Section header row
-            $tableHtml .= '<tr style="' . ($sectionIndex > 1 ? 'border-top:2px solid #e2e8f0;' : '') . '">' .
-                '<td colspan="7" style="padding:8px 8px 6px;font-weight:800;font-size:12px;color:#1e293b;background:linear-gradient(135deg,#f8fafc,#f1f5f9);border-bottom:1px solid #cbd5e1;">' .
-                '<span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:5px;background:#4f46e5;color:white;font-size:11px;font-weight:800;margin-right:8px;">' . $letter . '</span>' .
-                strtoupper(e($catLabel)) .
-                '<span style="font-weight:400;font-size:10px;color:#94a3b8;margin-left:8px;">' . $catItems->count() . ' item' . ($catItems->count() !== 1 ? 's' : '') . '</span>' .
+            $tableHtml .= '<tr style="'.($sectionIndex > 1 ? 'border-top:2px solid #e2e8f0;' : '').'">'.
+                '<td colspan="7" style="padding:8px 8px 6px;font-weight:800;font-size:12px;color:#1e293b;background:linear-gradient(135deg,#f8fafc,#f1f5f9);border-bottom:1px solid #cbd5e1;">'.
+                '<span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:5px;background:#4f46e5;color:white;font-size:11px;font-weight:800;margin-right:8px;">'.$letter.'</span>'.
+                strtoupper(e($catLabel)).
+                '<span style="font-weight:400;font-size:10px;color:#94a3b8;margin-left:8px;">'.$catItems->count().' item'.($catItems->count() !== 1 ? 's' : '').'</span>'.
                 '</td></tr>';
 
             // Item rows
@@ -481,27 +490,27 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
                 $pctColor = $itemPct >= 100 ? '#059669' : ($itemPct >= 50 ? '#2563eb' : '#94a3b8');
                 $barColor = $itemPct >= 100 ? '#059669' : ($itemPct >= 50 ? '#3b82f6' : '#6366f1');
 
-                $tableHtml .= '<tr style="border-bottom:1px solid #f1f5f9;content-visibility:auto;contain-intrinsic-size:auto 32px;"' . ($i->is_variation ? ' class="var"' : '') . '>' .
-                    '<td style="padding:4px 8px;font-family:monospace;font-size:10px;font-weight:600;white-space:nowrap;">' .
-                    ($i->is_variation ? '<span style="color:#f59e0b;margin-right:2px;">▸</span>' : '') . e($i->item_code) . '</td>' .
-                    '<td style="padding:4px 8px;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' . e($i->description) . '">' . e(\Illuminate\Support\Str::limit($i->description, 50)) . '</td>' .
-                    '<td style="text-align:center;padding:4px 8px;font-size:10px;">' . e($i->unit) . '</td>' .
-                    '<td style="text-align:right;padding:4px 8px;font-variant-numeric:tabular-nums;">' . number_format((float) $i->quantity, 2) . '</td>' .
-                    '<td style="text-align:right;padding:4px 8px;font-variant-numeric:tabular-nums;">' . CurrencyHelper::format($i->unit_rate) . '</td>' .
-                    '<td style="text-align:right;padding:4px 8px;font-weight:600;font-variant-numeric:tabular-nums;">' . CurrencyHelper::format($i->amount) . '</td>' .
-                    '<td style="text-align:center;padding:4px 8px;">' .
-                    '<span style="display:inline-block;width:36px;height:3px;background:#e2e8f0;border-radius:2px;overflow:hidden;vertical-align:middle;margin-right:3px;">' .
-                    '<span style="display:block;height:100%;width:' . min($itemPct, 100) . '%;background:' . $barColor . ';border-radius:2px;"></span></span>' .
-                    '<span style="font-size:10px;font-weight:600;color:' . $pctColor . ';">' . $itemPct . '%</span>' .
+                $tableHtml .= '<tr style="border-bottom:1px solid #f1f5f9;content-visibility:auto;contain-intrinsic-size:auto 32px;"'.($i->is_variation ? ' class="var"' : '').'>'.
+                    '<td style="padding:4px 8px;font-family:monospace;font-size:10px;font-weight:600;white-space:nowrap;">'.
+                    ($i->is_variation ? '<span style="color:#f59e0b;margin-right:2px;">▸</span>' : '').e($i->item_code).'</td>'.
+                    '<td style="padding:4px 8px;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="'.e($i->description).'">'.e(\Illuminate\Support\Str::limit($i->description, 50)).'</td>'.
+                    '<td style="text-align:center;padding:4px 8px;font-size:10px;">'.e($i->unit).'</td>'.
+                    '<td style="text-align:right;padding:4px 8px;font-variant-numeric:tabular-nums;">'.number_format((float) $i->quantity, 2).'</td>'.
+                    '<td style="text-align:right;padding:4px 8px;font-variant-numeric:tabular-nums;">'.CurrencyHelper::format($i->unit_rate).'</td>'.
+                    '<td style="text-align:right;padding:4px 8px;font-weight:600;font-variant-numeric:tabular-nums;">'.CurrencyHelper::format($i->amount).'</td>'.
+                    '<td style="text-align:center;padding:4px 8px;">'.
+                    '<span style="display:inline-block;width:36px;height:3px;background:#e2e8f0;border-radius:2px;overflow:hidden;vertical-align:middle;margin-right:3px;">'.
+                    '<span style="display:block;height:100%;width:'.min($itemPct, 100).'%;background:'.$barColor.';border-radius:2px;"></span></span>'.
+                    '<span style="font-size:10px;font-weight:600;color:'.$pctColor.';">'.$itemPct.'%</span>'.
                     '</td></tr>';
             }
 
             // Subtotal row
-            $tableHtml .= '<tr style="background:#f8fafc;border-bottom:2px solid #e2e8f0;">' .
-                '<td colspan="5" style="text-align:right;padding:5px 8px;font-weight:700;font-size:10px;text-transform:uppercase;letter-spacing:0.3px;color:#334155;">Sub-total: ' . e($catLabel) . '</td>' .
-                '<td style="text-align:right;padding:5px 8px;font-weight:700;font-size:12px;color:#334155;">' . CurrencyHelper::format($catTotal) . '</td>' .
-                '<td style="text-align:center;padding:5px 8px;">' .
-                ($pct > 0 ? '<span style="font-size:10px;font-weight:700;color:' . ($pct >= 100 ? '#059669' : ($pct >= 50 ? '#3b82f6' : '#6366f1')) . ';">' . $pct . '%</span>' : '<span style="color:#94a3b8;">—</span>') .
+            $tableHtml .= '<tr style="background:#f8fafc;border-bottom:2px solid #e2e8f0;">'.
+                '<td colspan="5" style="text-align:right;padding:5px 8px;font-weight:700;font-size:10px;text-transform:uppercase;letter-spacing:0.3px;color:#334155;">Sub-total: '.e($catLabel).'</td>'.
+                '<td style="text-align:right;padding:5px 8px;font-weight:700;font-size:12px;color:#334155;">'.CurrencyHelper::format($catTotal).'</td>'.
+                '<td style="text-align:center;padding:5px 8px;">'.
+                ($pct > 0 ? '<span style="font-size:10px;font-weight:700;color:'.($pct >= 100 ? '#059669' : ($pct >= 50 ? '#3b82f6' : '#6366f1')).';">'.$pct.'%</span>' : '<span style="color:#94a3b8;">—</span>').
                 '</td></tr>';
         }
 
@@ -509,16 +518,16 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
         $originalTotal = $items->where('is_variation', false)->sum('amount');
         $variationTotal = $items->where('is_variation', true)->sum('amount');
 
-        $tableHtml .= '</tbody><tfoot>' .
-            '<tr style="border-top:3px double #cbd5e1;background:#f1f5f9;">' .
-            '<td colspan="5" style="text-align:right;padding:8px;font-weight:800;font-size:12px;color:#1e293b;">Grand Total (' . $items->count() . ' items across ' . $byCategory->count() . ' sections)</td>' .
-            '<td style="text-align:right;padding:8px;font-weight:800;font-size:14px;color:#059669;">' . CurrencyHelper::format($record->total_value) . '</td>' .
+        $tableHtml .= '</tbody><tfoot>'.
+            '<tr style="border-top:3px double #cbd5e1;background:#f1f5f9;">'.
+            '<td colspan="5" style="text-align:right;padding:8px;font-weight:800;font-size:12px;color:#1e293b;">Grand Total ('.$items->count().' items across '.$byCategory->count().' sections)</td>'.
+            '<td style="text-align:right;padding:8px;font-weight:800;font-size:14px;color:#059669;">'.CurrencyHelper::format($record->total_value).'</td>'.
             '<td></td></tr>';
 
         if ($variationTotal > 0) {
-            $tableHtml .= '<tr style="background:#fffbeb;">' .
-                '<td colspan="5" style="text-align:right;padding:4px 8px;font-size:10px;color:#92400e;">Original: ' . CurrencyHelper::format($originalTotal) . ' + Variations: </td>' .
-                '<td style="text-align:right;padding:4px 8px;font-weight:700;font-size:11px;color:#d97706;">' . CurrencyHelper::format($variationTotal) . '</td>' .
+            $tableHtml .= '<tr style="background:#fffbeb;">'.
+                '<td colspan="5" style="text-align:right;padding:4px 8px;font-size:10px;color:#92400e;">Original: '.CurrencyHelper::format($originalTotal).' + Variations: </td>'.
+                '<td style="text-align:right;padding:4px 8px;font-weight:700;font-size:11px;color:#d97706;">'.CurrencyHelper::format($variationTotal).'</td>'.
                 '<td></td></tr>';
         }
 
@@ -527,11 +536,11 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
         // ── Per-BOQ section breakdown cards ──
         $breakdownHtml = '';
         if ($byCategory->count() > 1) {
-            $breakdownHtml = '<div style="margin-bottom:2px;">' .
-                '<div style="display:flex;align-items:center;gap:6px;margin-bottom:0.4rem;">' .
-                '<span style="font-size:0.7rem;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:#6b7280;">Section Breakdown</span>' .
-                '<span style="font-size:0.6rem;color:#9ca3af;">— ' . $byCategory->count() . ' sections</span>' .
-                '</div>' .
+            $breakdownHtml = '<div style="margin-bottom:2px;">'.
+                '<div style="display:flex;align-items:center;gap:6px;margin-bottom:0.4rem;">'.
+                '<span style="font-size:0.7rem;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:#6b7280;">Section Breakdown</span>'.
+                '<span style="font-size:0.6rem;color:#9ca3af;">— '.$byCategory->count().' sections</span>'.
+                '</div>'.
                 '<div style="display:flex;flex-wrap:wrap;gap:0.5rem;">';
 
             $sIdx = 0;
@@ -546,14 +555,14 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
                 $pct = $catQty > 0 ? round(($catDone / $catQty) * 100) : 0;
 
                 $breakdownHtml .=
-                    '<div style="border-radius:0.5rem;padding:0.5rem 0.75rem;border:1px solid #e5e7eb;background:#f9fafb;min-width:130px;flex:1;max-width:190px;">' .
-                    '<div style="display:flex;align-items:center;gap:4px;margin-bottom:2px;">' .
-                    '<span style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:3px;background:#4f46e5;color:white;font-size:9px;font-weight:800;">' . $ltr . '</span>' .
-                    '<span style="font-weight:600;font-size:0.6rem;text-transform:uppercase;letter-spacing:0.04em;color:#6b7280;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' . e($catLabel) . '</span>' .
-                    '</div>' .
-                    '<div style="font-weight:700;font-size:0.85rem;color:#0f172a;">' . CurrencyHelper::format($catTotal, 0) . '</div>' .
-                    '<div style="font-size:0.55rem;color:#9ca3af;margin-top:1px;">' . $catItems->count() . ' item' . ($catItems->count() !== 1 ? 's' : '') .
-                    ($pct > 0 ? ' · ' . $pct . '% done' : '') . '</div>' .
+                    '<div style="border-radius:0.5rem;padding:0.5rem 0.75rem;border:1px solid #e5e7eb;background:#f9fafb;min-width:130px;flex:1;max-width:190px;">'.
+                    '<div style="display:flex;align-items:center;gap:4px;margin-bottom:2px;">'.
+                    '<span style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:3px;background:#4f46e5;color:white;font-size:9px;font-weight:800;">'.$ltr.'</span>'.
+                    '<span style="font-weight:600;font-size:0.6rem;text-transform:uppercase;letter-spacing:0.04em;color:#6b7280;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'.e($catLabel).'</span>'.
+                    '</div>'.
+                    '<div style="font-weight:700;font-size:0.85rem;color:#0f172a;">'.CurrencyHelper::format($catTotal, 0).'</div>'.
+                    '<div style="font-size:0.55rem;color:#9ca3af;margin-top:1px;">'.$catItems->count().' item'.($catItems->count() !== 1 ? 's' : '').
+                    ($pct > 0 ? ' · '.$pct.'% done' : '').'</div>'.
                     '</div>';
             }
             $breakdownHtml .= '</div></div>';
@@ -561,20 +570,20 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
 
         $schema = [
             Forms\Components\Placeholder::make('info_bar')
-                ->content(fn() => new HtmlString(
-                    '<div style="display:flex;flex-wrap:wrap;gap:8px 16px;padding:6px 10px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;">' .
-                    $infoCells . '</div>'
+                ->content(fn () => new HtmlString(
+                    '<div style="display:flex;flex-wrap:wrap;gap:8px 16px;padding:6px 10px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;">'.
+                    $infoCells.'</div>'
                 ))->columnSpanFull(),
         ];
 
         if ($breakdownHtml) {
             $schema[] = Forms\Components\Placeholder::make('section_breakdown')
-                ->content(fn() => new HtmlString($breakdownHtml))
+                ->content(fn () => new HtmlString($breakdownHtml))
                 ->columnSpanFull();
         }
 
         $schema[] = Forms\Components\Placeholder::make('items_table')
-            ->content(fn() => new HtmlString($tableHtml))
+            ->content(fn () => new HtmlString($tableHtml))
             ->columnSpanFull();
 
         return $schema;
@@ -583,6 +592,7 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
     private function viewDetailData(Boq $record): array
     {
         $record->load(['contract', 'creator']);
+
         return [
             'boq_number' => $record->boq_number,
             'status_label' => Boq::$statuses[$record->status] ?? $record->status,
@@ -605,7 +615,7 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
 
         foreach ($lines as $line) {
             // Detect delimiter: tab first, then comma
-            $delimiter = str_contains($line, "\t") ? "\t" : ",";
+            $delimiter = str_contains($line, "\t") ? "\t" : ',';
             $cols = array_map('trim', explode($delimiter, $line));
 
             // Skip header rows
@@ -620,8 +630,9 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
             }
 
             // Minimum: code, description, unit, qty, rate
-            if (count($cols) < 5)
+            if (count($cols) < 5) {
                 continue;
+            }
 
             $qty = floatval(str_replace(',', '', $cols[3]));
             $rate = floatval(str_replace(',', '', $cols[4]));
@@ -646,8 +657,8 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
        ══════════════════════════════════════════════════════════════════════ */
     private function parseCsvFile(string $filePath): array
     {
-        $fullPath = storage_path('app/public/' . $filePath);
-        if (!file_exists($fullPath)) {
+        $fullPath = storage_path('app/public/'.$filePath);
+        if (! file_exists($fullPath)) {
             return [];
         }
 
@@ -677,8 +688,8 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
         $count = count($parsed);
 
         Notification::make()
-            ->title("✅ {$count} items imported — " . CurrencyHelper::format($totalAdded))
-            ->body('Total BOQ value: ' . CurrencyHelper::format($record->fresh()->total_value))
+            ->title("✅ {$count} items imported — ".CurrencyHelper::format($totalAdded))
+            ->body('Total BOQ value: '.CurrencyHelper::format($record->fresh()->total_value))
             ->success()->send();
     }
 
@@ -691,11 +702,13 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
             ->columns([
                 Tables\Columns\TextColumn::make('boq_number')->label('BOQ #')->searchable()->sortable()->weight('bold')->toggleable()
                     ->icon('heroicon-o-calculator')->copyable(),
-                Tables\Columns\TextColumn::make('name')->searchable()->limit(35)->tooltip(fn(Boq $record) => $record->name)->toggleable(),
+                Tables\Columns\TextColumn::make('name')->searchable()->limit(35)->tooltip(fn (Boq $record) => $record->name)->toggleable(),
                 Tables\Columns\TextColumn::make('contract.title')->label('Contract')->placeholder('—')->toggleable(),
                 Tables\Columns\TextColumn::make('status')->badge()->toggleable()
-                    ->color(fn(string $state) => match ($state) { 'approved' => 'success', 'final' => 'primary', 'priced' => 'info', 'submitted' => 'warning', 'draft' => 'gray', default => 'gray'})->sortable()
-                    ->formatStateUsing(fn($state) => Boq::$statuses[$state] ?? $state),
+                    ->color(fn (string $state) => match ($state) {
+                        'approved' => 'success', 'final' => 'primary', 'priced' => 'info', 'submitted' => 'warning', 'draft' => 'gray', default => 'gray'
+                    })->sortable()
+                    ->formatStateUsing(fn ($state) => Boq::$statuses[$state] ?? $state),
                 Tables\Columns\TextColumn::make('items_count')->label('Items')->counts('items')->sortable()->toggleable(),
                 Tables\Columns\TextColumn::make('total_value')->label('Total Value')->formatStateUsing(CurrencyHelper::formatter(0))->sortable()->toggleable(),
                 Tables\Columns\TextColumn::make('progress')->toggleable()
@@ -703,13 +716,16 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
                     ->state(function (Boq $record) {
                         $totalQty = $record->items->sum('quantity');
                         $completedQty = $record->items->sum('quantity_completed');
-                        return $totalQty > 0 ? round(($completedQty / $totalQty) * 100) . '%' : '—';
+
+                        return $totalQty > 0 ? round(($completedQty / $totalQty) * 100).'%' : '—';
                     })
                     ->color(function (Boq $record) {
                         $totalQty = $record->items->sum('quantity');
-                        if ($totalQty == 0)
+                        if ($totalQty == 0) {
                             return null;
+                        }
                         $pct = ($record->items->sum('quantity_completed') / $totalQty) * 100;
+
                         return $pct >= 100 ? 'success' : ($pct >= 50 ? 'info' : null);
                     }),
                 Tables\Columns\TextColumn::make('revisions_count')->label('Rev.')->counts('revisions')->sortable()->toggleable(),
@@ -725,9 +741,9 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
                 /* ── View Detail (row-click target) ── */
                 \Filament\Actions\Action::make('viewDetail')
                     ->label('View')->icon('heroicon-o-eye')->color('gray')->modalWidth('screen')
-                    ->modalHeading(fn(Boq $record) => $record->boq_number . ' — ' . $record->name)
-                    ->schema(fn(Boq $record) => $this->viewDetailSchema($record))
-                    ->fillForm(fn(Boq $record) => $this->viewDetailData($record))
+                    ->modalHeading(fn (Boq $record) => $record->boq_number.' — '.$record->name)
+                    ->schema(fn (Boq $record) => $this->viewDetailSchema($record))
+                    ->fillForm(fn (Boq $record) => $this->viewDetailData($record))
                     ->modalSubmitAction(false)->modalCancelActionLabel('Close'),
 
                 \Filament\Actions\ActionGroup::make([
@@ -738,24 +754,24 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
                     \Filament\Actions\Action::make('bulkPaste')
                         ->label('Bulk Add (Paste)')->icon('heroicon-o-clipboard-document-list')->color('primary')
                         ->modalWidth('screen')
-                        ->modalHeading(fn(Boq $record) => '📋 Bulk Paste Items — ' . $record->boq_number)
+                        ->modalHeading(fn (Boq $record) => '📋 Bulk Paste Items — '.$record->boq_number)
                         ->schema([
                             Forms\Components\Placeholder::make('instructions')
-                                ->content(fn() => new HtmlString(
-                                    '<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:8px 12px;font-size:11px;line-height:1.5;">' .
-                                    '<strong style="color:#1d4ed8;">📋 Paste from Excel / Sheets</strong> — ' .
-                                    'Columns: <code style="background:#dbeafe;padding:1px 4px;border-radius:3px;font-size:10px;">Code | Description | Unit | Qty | Rate | Category? | Remarks?</code><br>' .
-                                    '<span style="color:#6b7280;">Categories: preliminaries, substructure, superstructure, finishes, services, external_works, provisional, dayworks, other</span>' .
+                                ->content(fn () => new HtmlString(
+                                    '<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:8px 12px;font-size:11px;line-height:1.5;">'.
+                                    '<strong style="color:#1d4ed8;">📋 Paste from Excel / Sheets</strong> — '.
+                                    'Columns: <code style="background:#dbeafe;padding:1px 4px;border-radius:3px;font-size:10px;">Code | Description | Unit | Qty | Rate | Category? | Remarks?</code><br>'.
+                                    '<span style="color:#6b7280;">Categories: preliminaries, substructure, superstructure, finishes, services, external_works, provisional, dayworks, other</span>'.
                                     '</div>'
                                 ))->columnSpanFull(),
 
                             Forms\Components\Textarea::make('bulk_data')
                                 ->label('Paste Data Here')
                                 ->placeholder(
-                                    "A001\tConcrete Grade 25\tm³\t150\t120.00\tsubstructure\n" .
-                                    "A002\tReinforcement Y16\tkg\t5000\t1.85\tsuperstructure\n" .
-                                    "A003\tFormwork to columns\tm²\t400\t35.00\tsuperstructure\n" .
-                                    "A004\tHardcore filling\tm³\t200\t45.00\tsubstructure\n" .
+                                    "A001\tConcrete Grade 25\tm³\t150\t120.00\tsubstructure\n".
+                                    "A002\tReinforcement Y16\tkg\t5000\t1.85\tsuperstructure\n".
+                                    "A003\tFormwork to columns\tm²\t400\t35.00\tsuperstructure\n".
+                                    "A004\tHardcore filling\tm³\t200\t45.00\tsubstructure\n".
                                     "A005\tPainting — 2 coats\tm²\t1500\t8.50\tfinishes"
                                 )
                                 ->rows(10)->required()->columnSpanFull()
@@ -770,6 +786,7 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
 
                             if (empty($parsed)) {
                                 Notification::make()->title('No valid items found. Check your data format.')->danger()->send();
+
                                 return;
                             }
 
@@ -782,15 +799,15 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
                     \Filament\Actions\Action::make('bulkUpload')
                         ->label('Bulk Upload (File)')->icon('heroicon-o-arrow-up-tray')->color('success')
                         ->modalWidth('xl')
-                        ->modalHeading(fn(Boq $record) => '📁 Upload BOQ File — ' . $record->boq_number)
+                        ->modalHeading(fn (Boq $record) => '📁 Upload BOQ File — '.$record->boq_number)
                         ->schema([
                             Forms\Components\Placeholder::make('upload_instructions')
-                                ->content(fn() => new HtmlString(
-                                    '<div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:6px;padding:8px 12px;font-size:11px;line-height:1.5;">' .
-                                    '<strong style="color:#059669;">📁 Upload a CSV File</strong><br>' .
-                                    'Required columns: <code style="background:#d1fae5;padding:1px 4px;border-radius:3px;font-size:10px;">Code, Description, Unit, Qty, Rate</code><br>' .
-                                    'Optional columns: <code style="background:#d1fae5;padding:1px 4px;border-radius:3px;font-size:10px;">Category, Remarks</code><br>' .
-                                    '<span style="color:#6b7280;">Accepted formats: .csv, .txt — Header rows are auto-skipped</span>' .
+                                ->content(fn () => new HtmlString(
+                                    '<div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:6px;padding:8px 12px;font-size:11px;line-height:1.5;">'.
+                                    '<strong style="color:#059669;">📁 Upload a CSV File</strong><br>'.
+                                    'Required columns: <code style="background:#d1fae5;padding:1px 4px;border-radius:3px;font-size:10px;">Code, Description, Unit, Qty, Rate</code><br>'.
+                                    'Optional columns: <code style="background:#d1fae5;padding:1px 4px;border-radius:3px;font-size:10px;">Category, Remarks</code><br>'.
+                                    '<span style="color:#6b7280;">Accepted formats: .csv, .txt — Header rows are auto-skipped</span>'.
                                     '</div>'
                                 ))->columnSpanFull(),
 
@@ -814,13 +831,14 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
                                     ->title('No valid items found in the uploaded file.')
                                     ->body('Ensure the file has at least 5 columns: Code, Description, Unit, Qty, Rate')
                                     ->danger()->send();
+
                                 return;
                             }
 
                             $this->insertParsedItems($parsed, $record, $data['is_variation'] ?? false);
 
                             // Clean up the uploaded file
-                            $fullPath = storage_path('app/public/' . $data['boq_file']);
+                            $fullPath = storage_path('app/public/'.$data['boq_file']);
                             if (file_exists($fullPath)) {
                                 @unlink($fullPath);
                             }
@@ -832,7 +850,7 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
                     \Filament\Actions\Action::make('quickAdd')
                         ->label('Quick Add')->icon('heroicon-o-plus')->color('info')
                         ->modalWidth('xl')
-                        ->modalHeading(fn(Boq $record) => 'Quick Add Item — ' . $record->boq_number)
+                        ->modalHeading(fn (Boq $record) => 'Quick Add Item — '.$record->boq_number)
                         ->schema([
                             \Filament\Schemas\Components\Grid::make(4)->schema([
                                 Forms\Components\TextInput::make('item_code')->required()->maxLength(20),
@@ -852,14 +870,14 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
                             $data['sort_order'] = ($record->items()->max('sort_order') ?? 0) + 1;
                             $record->items()->create($data);
                             $record->update(['total_value' => $record->items()->sum('amount')]);
-                            Notification::make()->title("Item {$data['item_code']} added — " . CurrencyHelper::format($data['amount']))->success()->send();
+                            Notification::make()->title("Item {$data['item_code']} added — ".CurrencyHelper::format($data['amount']))->success()->send();
                         }),
 
                     /* ── Add via Repeater (multi-item form) ── */
                     \Filament\Actions\Action::make('addItems')
                         ->label('Add Multiple')->icon('heroicon-o-plus-circle')->color('info')
                         ->modalWidth('screen')
-                        ->modalHeading(fn(Boq $record) => 'Add Items — ' . $record->boq_number)
+                        ->modalHeading(fn (Boq $record) => 'Add Items — '.$record->boq_number)
                         ->schema([
                             Forms\Components\Repeater::make('items')
                                 ->label('Line Items')
@@ -874,7 +892,7 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
                                         Forms\Components\TextInput::make('unit_rate')->label('Rate ($)')->numeric()->required()->default(0),
                                         Forms\Components\Select::make('category')->options(self::$categories)->searchable(),
                                     ]),
-                                ])->collapsible()
+                                ])->collapsible(),
                         ])
                         ->action(function (array $data, Boq $record): void {
                             $sortOrder = ($record->items()->max('sort_order') ?? 0);
@@ -888,14 +906,14 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
                                 $totalAdded += $item['amount'];
                             }
                             $record->update(['total_value' => $record->items()->sum('amount')]);
-                            Notification::make()->title("{$count} items added — " . CurrencyHelper::format($totalAdded))->success()->send();
+                            Notification::make()->title("{$count} items added — ".CurrencyHelper::format($totalAdded))->success()->send();
                         }),
 
                     /* ── Add Variation ── */
                     \Filament\Actions\Action::make('addVariation')
                         ->label('Variation')->icon('heroicon-o-plus')->color('warning')
                         ->modalWidth('xl')
-                        ->modalHeading(fn(Boq $record) => 'Add Variation — ' . $record->boq_number)
+                        ->modalHeading(fn (Boq $record) => 'Add Variation — '.$record->boq_number)
                         ->schema([
                             \Filament\Schemas\Components\Grid::make(4)->schema([
                                 Forms\Components\TextInput::make('item_code')->required()->maxLength(20),
@@ -915,19 +933,19 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
                             $data['is_variation'] = true;
                             $record->items()->create($data);
                             $record->update(['total_value' => $record->items()->sum('amount')]);
-                            Notification::make()->title("Variation {$data['item_code']} added — " . CurrencyHelper::format($data['amount']))->success()->send();
+                            Notification::make()->title("Variation {$data['item_code']} added — ".CurrencyHelper::format($data['amount']))->success()->send();
                         }),
 
                     /* ── Track Progress ── */
                     \Filament\Actions\Action::make('trackProgress')
                         ->label('Progress')->icon('heroicon-o-chart-bar')->color('success')
                         ->modalWidth('xl')
-                        ->modalHeading(fn(Boq $record) => 'Update Progress — ' . $record->boq_number)
+                        ->modalHeading(fn (Boq $record) => 'Update Progress — '.$record->boq_number)
                         ->schema([
                             Forms\Components\Placeholder::make('progress_info')
-                                ->content(fn(Boq $record) => new HtmlString(
-                                    '<div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:6px;padding:6px 12px;font-size:11px;">' .
-                                    '<strong>💡 Bulk Progress:</strong> Update completed quantities for multiple items at once.' .
+                                ->content(fn (Boq $record) => new HtmlString(
+                                    '<div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:6px;padding:6px 12px;font-size:11px;">'.
+                                    '<strong>💡 Bulk Progress:</strong> Update completed quantities for multiple items at once.'.
                                     '</div>'
                                 ))->columnSpanFull(),
                             Forms\Components\Repeater::make('progress_items')
@@ -943,12 +961,12 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
                                     Forms\Components\Hidden::make('item_id'),
                                 ])->columnSpanFull(),
                         ])
-                        ->fillForm(fn(Boq $record) => [
-                            'progress_items' => $record->items()->orderBy('sort_order')->get()->map(fn($i) => [
+                        ->fillForm(fn (Boq $record) => [
+                            'progress_items' => $record->items()->orderBy('sort_order')->get()->map(fn ($i) => [
                                 'item_id' => $i->id,
                                 'item_code' => $i->item_code,
                                 'description' => \Illuminate\Support\Str::limit($i->description, 40),
-                                'total_qty' => number_format((float) $i->quantity, 2) . ' ' . $i->unit,
+                                'total_qty' => number_format((float) $i->quantity, 2).' '.$i->unit,
                                 'quantity_completed' => $i->quantity_completed,
                             ])->toArray(),
                         ])
@@ -971,10 +989,10 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
                     /* ── Revision Snapshot ── */
                     \Filament\Actions\Action::make('createRevision')
                         ->label('Revision')->icon('heroicon-o-clock')->color('info')
-                        ->modalHeading(fn(Boq $record) => 'Create Revision — ' . $record->boq_number)
+                        ->modalHeading(fn (Boq $record) => 'Create Revision — '.$record->boq_number)
                         ->schema([
                             Forms\Components\TextInput::make('revision_number')->label('Revision #')->required()->maxLength(20)
-                                ->default(fn(Boq $record) => 'Rev.' . ($record->revisions()->count() + 1)),
+                                ->default(fn (Boq $record) => 'Rev.'.($record->revisions()->count() + 1)),
                             Forms\Components\Textarea::make('change_description')->label('What Changed?')->rows(3)->required(),
                         ])
                         ->action(function (array $data, Boq $record): void {
@@ -991,27 +1009,27 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
                                 ],
                                 'created_by' => auth()->id(),
                             ]);
-                            Notification::make()->title('Revision ' . $data['revision_number'] . ' saved')->success()->send();
+                            Notification::make()->title('Revision '.$data['revision_number'].' saved')->success()->send();
                         }),
 
                     /* ── Revision History ── */
                     \Filament\Actions\Action::make('viewRevisions')
                         ->label('History')->icon('heroicon-o-clock')->color('gray')
                         ->modalWidth('screen')
-                        ->modalHeading(fn(Boq $record) => 'Revision History — ' . $record->boq_number)
+                        ->modalHeading(fn (Boq $record) => 'Revision History — '.$record->boq_number)
                         ->schema(function (Boq $record) {
                             $revisions = $record->revisions()->with('creator')->orderByDesc('created_at')->get();
                             if ($revisions->isEmpty()) {
                                 return [Forms\Components\Placeholder::make('no_revisions')->content('No revisions yet.')];
                             }
+
                             return $revisions->map(
-                                fn(BoqRevision $rev) =>
-                                Forms\Components\Placeholder::make('rev_' . $rev->id)
-                                    ->label($rev->revision_number . ' — ' . ($rev->creator?->name ?? '?') . ' · ' . $rev->created_at->format('M d, Y H:i'))
+                                fn (BoqRevision $rev) => Forms\Components\Placeholder::make('rev_'.$rev->id)
+                                    ->label($rev->revision_number.' — '.($rev->creator?->name ?? '?').' · '.$rev->created_at->format('M d, Y H:i'))
                                     ->content(
-                                        $rev->change_description . "\n" .
-                                        'Value: ' . CurrencyHelper::format($rev->snapshot['total_value'] ?? 0) .
-                                        ' | Items: ' . ($rev->snapshot['items_count'] ?? count($rev->snapshot['items'] ?? []))
+                                        $rev->change_description."\n".
+                                        'Value: '.CurrencyHelper::format($rev->snapshot['total_value'] ?? 0).
+                                        ' | Items: '.($rev->snapshot['items_count'] ?? count($rev->snapshot['items'] ?? []))
                                     )
                             )->toArray();
                         })
@@ -1020,14 +1038,14 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
                     /* ── Approve ── */
                     \Filament\Actions\Action::make('approve')
                         ->label('Approve')->icon('heroicon-o-check-circle')->color('success')
-                        ->visible(fn(Boq $record) => !in_array($record->status, ['approved', 'final']))
+                        ->visible(fn (Boq $record) => ! in_array($record->status, ['approved', 'final']))
                         ->requiresConfirmation()
                         ->modalDescription('Mark this BOQ as approved. A revision snapshot will be created automatically.')
                         ->action(function (Boq $record): void {
                             BoqRevision::create([
                                 'boq_id' => $record->id,
                                 'revision_number' => 'Approval',
-                                'change_description' => 'BOQ approved by ' . auth()->user()->name,
+                                'change_description' => 'BOQ approved by '.auth()->user()->name,
                                 'snapshot' => [
                                     'total_value' => $record->total_value,
                                     'status' => $record->status,
@@ -1048,17 +1066,17 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
                     \Filament\Actions\Action::make('updateStatus')
                         ->label('Status')->icon('heroicon-o-arrow-path')->color('warning')
                         ->schema([Forms\Components\Select::make('status')->options(Boq::$statuses)->required()])
-                        ->fillForm(fn(Boq $record) => ['status' => $record->status])
+                        ->fillForm(fn (Boq $record) => ['status' => $record->status])
                         ->action(function (array $data, Boq $record): void {
                             $record->update($data);
-                            Notification::make()->title('Status → ' . Boq::$statuses[$data['status']])->success()->send();
+                            Notification::make()->title('Status → '.Boq::$statuses[$data['status']])->success()->send();
                         }),
 
                     /* ── Edit ── */
                     \Filament\Actions\Action::make('edit')
                         ->icon('heroicon-o-pencil')->modalWidth('lg')
                         ->schema($this->boqFormSchema())
-                        ->fillForm(fn(Boq $record) => $record->toArray())
+                        ->fillForm(fn (Boq $record) => $record->toArray())
                         ->action(function (array $data, Boq $record): void {
                             $record->update($data);
                             Notification::make()->title('BOQ updated')->success()->send();
@@ -1067,12 +1085,11 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
                     /* ── Delete Items ── */
                     \Filament\Actions\Action::make('deleteItems')
                         ->label('Delete Items')->icon('heroicon-o-trash')->color('danger')
-                        ->modalHeading(fn(Boq $record) => 'Delete Items — ' . $record->boq_number)
+                        ->modalHeading(fn (Boq $record) => 'Delete Items — '.$record->boq_number)
                         ->schema([
                             Forms\Components\CheckboxList::make('item_ids')
                                 ->label('Select items to remove')
-                                ->options(fn(Boq $record) => $record->items->mapWithKeys(fn($i) =>
-                                    [$i->id => ($i->is_variation ? '🔸 ' : '') . $i->item_code . ' — ' . \Illuminate\Support\Str::limit($i->description, 40) . ' (' . CurrencyHelper::format($i->amount) . ')']))
+                                ->options(fn (Boq $record) => $record->items->mapWithKeys(fn ($i) => [$i->id => ($i->is_variation ? '🔸 ' : '').$i->item_code.' — '.\Illuminate\Support\Str::limit($i->description, 40).' ('.CurrencyHelper::format($i->amount).')']))
                                 ->required()->searchable()->columns(1),
                         ])
                         ->action(function (array $data, Boq $record): void {
@@ -1088,7 +1105,7 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
                         ->requiresConfirmation()->modalDescription('Copies the BOQ with all line items (excluding variations).')
                         ->action(function (Boq $record): void {
                             $new = $record->replicate(['approved_by', 'approved_at']);
-                            $new->boq_number = 'BOQ-' . str_pad((string) (Boq::where('cde_project_id', $this->pid())->count() + 1), 4, '0', STR_PAD_LEFT);
+                            $new->boq_number = 'BOQ-'.str_pad((string) (Boq::where('cde_project_id', $this->pid())->count() + 1), 4, '0', STR_PAD_LEFT);
                             $new->status = 'draft';
                             $new->created_by = auth()->id();
                             $new->save();
@@ -1098,17 +1115,17 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
                                 $new->items()->create($clone);
                             }
                             $new->update(['total_value' => $new->items()->sum('amount')]);
-                            Notification::make()->title('BOQ duplicated as ' . $new->boq_number)->success()->send();
+                            Notification::make()->title('BOQ duplicated as '.$new->boq_number)->success()->send();
                         }),
 
                     /* ── Delete BOQ ── */
                     \Filament\Actions\Action::make('delete')
                         ->icon('heroicon-o-trash')->color('danger')->requiresConfirmation()
-                        ->action(fn(Boq $record) => $record->delete()),
+                        ->action(fn (Boq $record) => $record->delete()),
                 ]),
             ])
             ->toolbarActions([
-                $this->exportCsvAction('boq', fn() => Boq::query()->where('cde_project_id', $this->pid())->with(['contract', 'creator']), [
+                $this->exportCsvAction('boq', fn () => Boq::query()->where('cde_project_id', $this->pid())->with(['contract', 'creator']), [
                     'boq_number' => 'BOQ #',
                     'name' => 'Name',
                     'contract.title' => 'Contract',
@@ -1124,9 +1141,10 @@ class BoqPage extends BaseModulePage implements HasTable, HasForms
                     \Filament\Actions\BulkAction::make('bulkStatus')->label('Update Status')->icon('heroicon-o-arrow-path')
                         ->schema([Forms\Components\Select::make('status')->options(Boq::$statuses)->required()])
                         ->action(function (array $data, $records): void {
-                            foreach ($records as $r)
+                            foreach ($records as $r) {
                                 $r->update($data);
-                            Notification::make()->title($records->count() . ' BOQs updated')->success()->send();
+                            }
+                            Notification::make()->title($records->count().' BOQs updated')->success()->send();
                         })->deselectRecordsAfterCompletion(),
                     \Filament\Actions\DeleteBulkAction::make(),
                 ]),

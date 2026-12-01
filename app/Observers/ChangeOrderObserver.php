@@ -9,15 +9,13 @@ use App\Services\ModuleNotificationService;
 
 class ChangeOrderObserver
 {
-    public function __construct(protected ModuleNotificationService $notifications)
-    {
-    }
+    public function __construct(protected ModuleNotificationService $notifications) {}
 
     public function created(ChangeOrder $co): void
     {
         // Derive project from the linked contract
         $project = $co->contract?->primaryProject();
-        if (!$project) {
+        if (! $project) {
             return;
         }
 

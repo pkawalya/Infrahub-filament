@@ -7,29 +7,33 @@ use App\Filament\App\Resources\CdeProjectResource\Pages\Modules;
 use App\Filament\Concerns\UIStandards;
 use App\Models\CdeProject;
 use App\Models\Module;
+use App\Support\CurrencyHelper;
 use App\Support\StoragePath;
 use Filament\Actions;
+use Filament\Forms;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
 use Filament\Pages\Enums\SubNavigationPosition;
 use Filament\Resources\Pages\Page;
 use Filament\Resources\Resource;
 use Filament\Schemas;
-use Filament\Forms;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
-use App\Support\CurrencyHelper;
-
 use Illuminate\Database\Eloquent\Builder;
 
 class CdeProjectResource extends Resource
 {
     protected static ?string $model = CdeProject::class;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-folder-open';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Projects';
+
     protected static ?string $label = 'Project';
+
     protected static ?int $navigationSort = 1;
+
     protected static ?SubNavigationPosition $subNavigationPosition = SubNavigationPosition::Start;
 
     /**
@@ -45,7 +49,7 @@ class CdeProjectResource extends Resource
         $query = parent::getEloquentQuery();
         $user = auth()->user();
 
-        if (!$user || $user->isSuperAdmin()) {
+        if (! $user || $user->isSuperAdmin()) {
             return $query;
         }
 
@@ -53,9 +57,9 @@ class CdeProjectResource extends Resource
         $query->where('cde_projects.company_id', $user->company_id);
 
         // If not a company admin, restrict strictly to assigned projects
-        if (!$user->canManageCompany()) {
+        if (! $user->canManageCompany()) {
             $query->where(function (Builder $q) use ($user) {
-                $q->whereHas('members', fn(Builder $m) => $m->where('users.id', $user->id))
+                $q->whereHas('members', fn (Builder $m) => $m->where('users.id', $user->id))
                     ->orWhere('cde_projects.manager_id', $user->id);
             });
         }
@@ -66,6 +70,7 @@ class CdeProjectResource extends Resource
     public static function canCreate(): bool
     {
         $company = auth()->user()?->company;
+
         return $company ? $company->canAddProject() : false;
     }
 
@@ -86,9 +91,10 @@ class CdeProjectResource extends Resource
                                     $base = CdeProject::$projectTypes;
                                     // If editing and the saved type is not in the static list, surface it
                                     $current = $record?->project_type ?? $get('project_type');
-                                    if ($current && !array_key_exists($current, $base)) {
+                                    if ($current && ! array_key_exists($current, $base)) {
                                         $base[$current] = \Illuminate\Support\Str::title(str_replace('_', ' ', $current));
                                     }
+
                                     return $base;
                                 })
                                 ->searchable()
@@ -112,6 +118,7 @@ class CdeProjectResource extends Resource
                             Forms\Components\Select::make('client_id')
                                 ->relationship('client', 'name', function (\Illuminate\Database\Eloquent\Builder $query) {
                                     $cid = auth()->user()?->company_id;
+
                                     return $cid ? $query->where('company_id', $cid) : $query->whereRaw('1=0');
                                 })->searchable()->preload()
                                 ->createOptionForm([
@@ -123,12 +130,13 @@ class CdeProjectResource extends Resource
                                 ->createOptionUsing(function (array $data): int {
                                     return \App\Models\Client::create(array_merge($data, [
                                         'company_id' => auth()->user()->company_id,
-                                        'is_active'  => true,
+                                        'is_active' => true,
                                     ]))->id;
                                 }),
                             Forms\Components\Select::make('manager_id')
                                 ->relationship('manager', 'name', function (\Illuminate\Database\Eloquent\Builder $query) {
                                     $cid = auth()->user()?->company_id;
+
                                     return $cid ? $query->where('company_id', $cid)->where('is_active', true) : $query->whereRaw('1=0');
                                 })
                                 ->searchable()->preload()->label('Project Manager')
@@ -140,16 +148,17 @@ class CdeProjectResource extends Resource
                                 ->createOptionUsing(function (array $data): int {
                                     return \App\Models\User::create(array_merge($data, [
                                         'company_id' => auth()->user()->company_id,
-                                        'password'   => bcrypt(\Illuminate\Support\Str::random(16)),
+                                        'password' => bcrypt(\Illuminate\Support\Str::random(16)),
                                     ]))->id;
                                 }),
                             Forms\Components\Select::make('status')
                                 ->options(function ($record, $get) {
                                     $base = CdeProject::$statuses;
                                     $current = $record?->status ?? $get('status');
-                                    if ($current && !array_key_exists($current, $base)) {
+                                    if ($current && ! array_key_exists($current, $base)) {
                                         $base[$current] = \Illuminate\Support\Str::title(str_replace('_', ' ', $current));
                                     }
+
                                     return $base;
                                 })
                                 ->default('planning')
@@ -172,13 +181,14 @@ class CdeProjectResource extends Resource
                                 ->label('Project Currency')
                                 ->options(function ($record, $get) {
                                     $base = collect(CdeProject::$currencies)
-                                        ->mapWithKeys(fn($def, $code) => [
-                                            $code => $def['symbol'] . ' — ' . $def['name'] . ' (' . ($def['position'] === 'before' ? $def['symbol'] . '100' : '100 ' . $def['symbol']) . ')'
+                                        ->mapWithKeys(fn ($def, $code) => [
+                                            $code => $def['symbol'].' — '.$def['name'].' ('.($def['position'] === 'before' ? $def['symbol'].'100' : '100 '.$def['symbol']).')',
                                         ])->toArray();
                                     $current = $record?->currency ?? $get('currency');
-                                    if ($current && !array_key_exists($current, $base)) {
-                                        $base[$current] = strtoupper($current) . ' (Custom)';
+                                    if ($current && ! array_key_exists($current, $base)) {
+                                        $base[$current] = strtoupper($current).' (Custom)';
                                     }
+
                                     return $base;
                                 })
                                 ->searchable()
@@ -225,21 +235,24 @@ class CdeProjectResource extends Resource
                                     $code = strtoupper(trim($data['code']));
                                     $set('currency_symbol', $data['symbol']);
                                     $set('currency_position', $data['position'] ?? 'before');
+
                                     return $code;
                                 })
                                 ->getOptionLabelUsing(function ($value): string {
                                     if (isset(CdeProject::$currencies[$value])) {
                                         $def = CdeProject::$currencies[$value];
-                                        return $def['symbol'] . ' — ' . $def['name'];
+
+                                        return $def['symbol'].' — '.$def['name'];
                                     }
-                                    return strtoupper((string) $value) . ' (Custom)';
+
+                                    return strtoupper((string) $value).' (Custom)';
                                 })
                                 ->helperText('Leave empty to use company default'),
                             Forms\Components\Hidden::make('currency_symbol'),
                             Forms\Components\Hidden::make('currency_position'),
                             Forms\Components\TextInput::make('budget')->numeric()
-                                ->prefix(fn($get) => ($get('currency_position') ?? 'before') === 'before' ? ($get('currency_symbol') ?? CurrencyHelper::symbol()) : null)
-                                ->suffix(fn($get) => ($get('currency_position') ?? 'before') === 'after' ? ($get('currency_symbol') ?? CurrencyHelper::symbol()) : null),
+                                ->prefix(fn ($get) => ($get('currency_position') ?? 'before') === 'before' ? ($get('currency_symbol') ?? CurrencyHelper::symbol()) : null)
+                                ->suffix(fn ($get) => ($get('currency_position') ?? 'before') === 'after' ? ($get('currency_symbol') ?? CurrencyHelper::symbol()) : null),
                             Forms\Components\DatePicker::make('start_date'),
                             Forms\Components\DatePicker::make('end_date'),
                         ])->columns(2),
@@ -251,7 +264,7 @@ class CdeProjectResource extends Resource
                             Forms\Components\TextInput::make('city'),
                             Forms\Components\TextInput::make('country'),
                             Forms\Components\FileUpload::make('image')->image()
-                                ->directory(fn($record) => $record ? StoragePath::images($record) : 'projects/images'),
+                                ->directory(fn ($record) => $record ? StoragePath::images($record) : 'projects/images'),
                         ])->columns(2),
 
                     Schemas\Components\Tabs\Tab::make('Description')
@@ -263,7 +276,7 @@ class CdeProjectResource extends Resource
                     // ── Energy Project Tab (visible when type = energy) ──
                     Schemas\Components\Tabs\Tab::make('⚡ Energy')
                         ->icon('heroicon-o-bolt')
-                        ->visible(fn($get) => $get('project_type') === 'energy')
+                        ->visible(fn ($get) => $get('project_type') === 'energy')
                         ->schema([
                             Forms\Components\Select::make('energy_sector')
                                 ->label('Energy Sector')
@@ -290,7 +303,7 @@ class CdeProjectResource extends Resource
                     // ── Road & Highway Tab (visible when type = road) ──
                     Schemas\Components\Tabs\Tab::make('🛣️ Road & Highway')
                         ->icon('heroicon-o-map')
-                        ->visible(fn($get) => $get('project_type') === 'road')
+                        ->visible(fn ($get) => $get('project_type') === 'road')
                         ->schema([
                             Forms\Components\Select::make('road_class')
                                 ->label('Road Classification')
@@ -335,26 +348,26 @@ class CdeProjectResource extends Resource
 
                     Schemas\Components\Tabs\Tab::make('Modules')
                         ->icon('heroicon-o-puzzle-piece')
-                        ->badge(fn($record) => $record ? count($record->getEnabledModules()) : null)
+                        ->badge(fn ($record) => $record ? count($record->getEnabledModules()) : null)
                         ->schema([
                             Forms\Components\CheckboxList::make('modules')
                                 ->label('Enabled Modules')
                                 ->options(function () {
                                     $user = auth()->user();
-                                    if (!$user || !$user->company_id) {
+                                    if (! $user || ! $user->company_id) {
                                         return collect(Module::$availableModules)
-                                            ->mapWithKeys(fn($def, $code) => [$code => $def['name'] . ' — ' . $def['description']]);
+                                            ->mapWithKeys(fn ($def, $code) => [$code => $def['name'].' — '.$def['description']]);
                                     }
 
                                     $companyModules = $user->company->getEnabledModules();
 
                                     return collect(Module::$availableModules)
-                                        ->filter(fn($def, $code) => in_array($code, $companyModules))
-                                        ->mapWithKeys(fn($def, $code) => [$code => $def['name'] . ' — ' . $def['description']]);
+                                        ->filter(fn ($def, $code) => in_array($code, $companyModules))
+                                        ->mapWithKeys(fn ($def, $code) => [$code => $def['name'].' — '.$def['description']]);
                                 })
                                 ->descriptions(
                                     collect(Module::$availableModules)
-                                        ->mapWithKeys(fn($def, $code) => [$code => $def['description']])
+                                        ->mapWithKeys(fn ($def, $code) => [$code => $def['description']])
                                         ->toArray()
                                 )
                                 ->columns(2)
@@ -386,7 +399,7 @@ class CdeProjectResource extends Resource
                 Tables\Columns\TextColumn::make('client.name')->label('Client')->limit(UIStandards::LIMIT_NAME),
                 Tables\Columns\TextColumn::make('manager.name')->label('PM')->limit(UIStandards::LIMIT_NAME),
                 Tables\Columns\TextColumn::make('status')->badge()
-                    ->color(fn(string $state) => UIStandards::statusColor($state)),
+                    ->color(fn (string $state) => UIStandards::statusColor($state)),
                 Tables\Columns\TextColumn::make('module_access_count')
                     ->label('Modules')
                     ->counts('moduleAccess')
@@ -398,7 +411,7 @@ class CdeProjectResource extends Resource
                 Tables\Columns\TextColumn::make('end_date')->date(UIStandards::DATE_FORMAT),
             ])
             ->defaultSort('created_at', 'desc')
-            ->recordUrl(fn(CdeProject $record) => static::getUrl('view', ['record' => $record]))
+            ->recordUrl(fn (CdeProject $record) => static::getUrl('view', ['record' => $record]))
             ->filters([
                 Tables\Filters\SelectFilter::make('status')->options(CdeProject::$statuses),
             ])
@@ -415,7 +428,7 @@ class CdeProjectResource extends Resource
     {
         $record = $page->getRecord();
 
-        if (!$record instanceof CdeProject) {
+        if (! $record instanceof CdeProject) {
             return [];
         }
 
@@ -423,13 +436,14 @@ class CdeProjectResource extends Resource
 
         // Helper to build a NavigationItem for a module if enabled
         $makeItem = function (string $code, string $label, string $icon, string $pageClass) use ($page, $record, $enabledModules): ?NavigationItem {
-            if (!in_array($code, $enabledModules)) {
+            if (! in_array($code, $enabledModules)) {
                 return null;
             }
             $routeName = self::moduleCodeToRouteName($code);
+
             return NavigationItem::make($label)
                 ->icon($icon)
-                ->isActiveWhen(fn() => $page instanceof $pageClass)
+                ->isActiveWhen(fn () => $page instanceof $pageClass)
                 ->url(static::getUrl($routeName, ['record' => $record]));
         };
 
@@ -438,11 +452,11 @@ class CdeProjectResource extends Resource
             'Operations' => [
                 'icon' => 'heroicon-o-wrench-screwdriver',
                 'items' => [
-                        // Unified MS‑Project schedule (merges old Tasks + Work Orders + Planning)
+                    // Unified MS‑Project schedule (merges old Tasks + Work Orders + Planning)
                     (in_array('task_workflow', $enabledModules) || in_array('core', $enabledModules) || in_array('planning_progress', $enabledModules))
                     ? NavigationItem::make('Schedule')
                         ->icon('heroicon-o-calendar-days')
-                        ->isActiveWhen(fn() => $page instanceof Modules\TaskWorkflowPage)
+                        ->isActiveWhen(fn () => $page instanceof Modules\TaskWorkflowPage)
                         ->url(static::getUrl('module-task-workflow', ['record' => $record]))
                     : null,
                 ],
@@ -478,7 +492,7 @@ class CdeProjectResource extends Resource
                     in_array('cde', $enabledModules)
                     ? NavigationItem::make('RFIs & Submittals')
                         ->icon('heroicon-o-question-mark-circle')
-                        ->isActiveWhen(fn() => $page instanceof Modules\RfiSubmittalPage)
+                        ->isActiveWhen(fn () => $page instanceof Modules\RfiSubmittalPage)
                         ->url(static::getUrl('module-rfi-submittals', ['record' => $record]))
                     : null,
                     $makeItem('reporting', 'Reports', 'heroicon-o-chart-bar', Modules\ReportingPage::class),
@@ -493,7 +507,7 @@ class CdeProjectResource extends Resource
         // Always show the Overview tab first
         $nav[] = NavigationItem::make('Overview')
             ->icon('heroicon-o-home')
-            ->isActiveWhen(fn() => $page instanceof Pages\ViewCdeProject)
+            ->isActiveWhen(fn () => $page instanceof Pages\ViewCdeProject)
             ->url(static::getUrl('view', ['record' => $record]))
             ->sort(1);
 
@@ -514,7 +528,7 @@ class CdeProjectResource extends Resource
         // Always show Settings tab at the end
         $nav[] = NavigationItem::make('Settings')
             ->icon('heroicon-o-cog-6-tooth')
-            ->isActiveWhen(fn() => $page instanceof Pages\EditCdeProject)
+            ->isActiveWhen(fn () => $page instanceof Pages\EditCdeProject)
             ->url(static::getUrl('edit', ['record' => $record]))
             ->sort(99);
 
@@ -526,7 +540,7 @@ class CdeProjectResource extends Resource
      */
     private static function moduleCodeToRouteName(string $code): string
     {
-        return 'module-' . str_replace('_', '-', $code);
+        return 'module-'.str_replace('_', '-', $code);
     }
 
     /**
@@ -535,14 +549,16 @@ class CdeProjectResource extends Resource
     private static function getNavigationBadgeData(): array
     {
         static $cache = null;
-        if ($cache !== null)
+        if ($cache !== null) {
             return $cache;
+        }
 
         $company = auth()->user()?->company;
         $count = (int) static::getEloquentQuery()->count();
         $limit = $company ? $company->getEffectiveMaxProjects() : 0;
 
         $cache = compact('company', 'count', 'limit');
+
         return $cache;
     }
 
@@ -561,13 +577,17 @@ class CdeProjectResource extends Resource
     {
         $data = static::getNavigationBadgeData();
 
-        if (!$data['company'] || !$data['limit'])
+        if (! $data['company'] || ! $data['limit']) {
             return 'primary';
+        }
 
-        if ($data['count'] >= $data['limit'])
+        if ($data['count'] >= $data['limit']) {
             return 'danger';
-        if ($data['count'] >= $data['limit'] * 0.8)
+        }
+        if ($data['count'] >= $data['limit'] * 0.8) {
             return 'warning';
+        }
+
         return 'primary';
     }
 

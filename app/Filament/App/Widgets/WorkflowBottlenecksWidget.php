@@ -12,14 +12,15 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 class WorkflowBottlenecksWidget extends StatsOverviewWidget
 {
     protected ?string $pollingInterval = '5m';
+
     protected static ?int $sort = 4;
 
-    protected int | string | array $columnSpan = 'full';
+    protected int|string|array $columnSpan = 'full';
 
     protected function getStats(): array
     {
         $companyId = auth()->user()?->company_id;
-        if (!$companyId) {
+        if (! $companyId) {
             return [];
         }
 
@@ -77,14 +78,13 @@ class WorkflowBottlenecksWidget extends StatsOverviewWidget
                 ->icon('heroicon-o-clipboard-document-check');
         }
 
-
-
         return $stats;
     }
 
     public static function canView(): bool
     {
         $user = auth()->user();
+
         return $user && $user->company_id && in_array($user->user_type, ['super_admin', 'company_admin', 'manager']);
     }
 }

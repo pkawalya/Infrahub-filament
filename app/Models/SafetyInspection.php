@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class SafetyInspection extends Model
 {
-    use BelongsToCompany, SoftDeletes, LogsActivity;
+    use BelongsToCompany, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -45,10 +45,12 @@ class SafetyInspection extends Model
     {
         return $this->belongsTo(CdeProject::class, 'cde_project_id');
     }
+
     public function inspector()
     {
         return $this->belongsTo(User::class, 'inspector_id');
     }
+
     public function template()
     {
         return $this->belongsTo(InspectionTemplate::class, 'inspection_template_id');

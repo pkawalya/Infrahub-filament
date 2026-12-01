@@ -7,8 +7,8 @@ use App\Models\BidStage;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Resources\Resource;
-use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,9 +18,13 @@ class BidStageResource extends Resource
     protected static ?string $model = BidStage::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-list-bullet';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Company';
+
     protected static ?string $navigationLabel = 'Bid Stages';
+
     protected static ?int $navigationSort = 8;
+
     protected static ?string $navigationParentItem = 'Tenders & Bids';
 
     public static function getEloquentQuery(): Builder
@@ -39,19 +43,19 @@ class BidStageResource extends Resource
                         ->required()
                         ->maxLength(100)
                         ->live(onBlur: true)
-                        ->afterStateUpdated(fn($state, Forms\Set $set) => $set('slug', \Illuminate\Support\Str::slug($state))),
+                        ->afterStateUpdated(fn ($state, Forms\Set $set) => $set('slug', \Illuminate\Support\Str::slug($state))),
                     Forms\Components\TextInput::make('slug')
                         ->required()
                         ->maxLength(100)
-                        ->unique(ignoreRecord: true, modifyRuleUsing: fn($rule) => $rule->where('company_id', auth()->user()?->company_id)),
+                        ->unique(ignoreRecord: true, modifyRuleUsing: fn ($rule) => $rule->where('company_id', auth()->user()?->company_id)),
                     Forms\Components\Select::make('color')
                         ->options([
-                            'gray'    => '⬜ Gray',
-                            'info'    => '🟦 Blue (Info)',
+                            'gray' => '⬜ Gray',
+                            'info' => '🟦 Blue (Info)',
                             'primary' => '🟪 Purple (Primary)',
                             'warning' => '🟨 Yellow (Warning)',
                             'success' => '🟩 Green (Success)',
-                            'danger'  => '🟥 Red (Danger)',
+                            'danger' => '🟥 Red (Danger)',
                         ])
                         ->default('gray')
                         ->required(),
@@ -83,6 +87,7 @@ class BidStageResource extends Resource
                                 ->label('Target Stage')
                                 ->options(function () {
                                     $companyId = auth()->user()?->company_id;
+
                                     return $companyId
                                         ? BidStage::where('company_id', $companyId)->where('is_active', true)->orderBy('sort_order')->pluck('name', 'id')
                                         : [];
@@ -101,6 +106,7 @@ class BidStageResource extends Resource
                         ->columns(4)
                         ->mutateRelationshipDataBeforeCreateUsing(function (array $data): array {
                             $data['company_id'] = auth()->user()->company_id;
+
                             return $data;
                         })
                         ->columnSpanFull(),
@@ -123,7 +129,7 @@ class BidStageResource extends Resource
                     ->sortable()
                     ->weight('bold')
                     ->badge()
-                    ->color(fn(BidStage $r) => $r->color),
+                    ->color(fn (BidStage $r) => $r->color),
                 Tables\Columns\TextColumn::make('slug')
                     ->fontFamily('mono')
                     ->color('gray'),
@@ -157,9 +163,9 @@ class BidStageResource extends Resource
     public static function getPages(): array
     {
         return [
-            'index'  => Pages\ListBidStages::route('/'),
+            'index' => Pages\ListBidStages::route('/'),
             'create' => Pages\CreateBidStage::route('/create'),
-            'edit'   => Pages\EditBidStage::route('/{record}/edit'),
+            'edit' => Pages\EditBidStage::route('/{record}/edit'),
         ];
     }
 }

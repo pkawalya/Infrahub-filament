@@ -13,6 +13,7 @@ class CreateSubcontractor extends CreateRecord
     {
         $data['company_id'] = auth()->user()->company_id;
         $data['created_by'] = auth()->id();
+
         return $data;
     }
 }

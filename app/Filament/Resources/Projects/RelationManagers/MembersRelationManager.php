@@ -55,20 +55,21 @@ class MembersRelationManager extends RelationManager
                     ->preloadRecordSelect()
                     ->recordSelectSearchColumns(['name', 'email'])
                     ->recordSelect(
-                        fn(Select $select) => $select
+                        fn (Select $select) => $select
                             ->createOptionForm(
-                                fn(Schema $form) => UserResource::form($form)
+                                fn (Schema $form) => UserResource::form($form)
                                     ->model(User::class)
                             )
                             ->createOptionUsing(function (array $data, Schema $form) {
                                 $company = auth()->user()?->company;
-                                if ($company && !$company->canAddUser()) {
+                                if ($company && ! $company->canAddUser()) {
                                     \Filament\Notifications\Notification::make()
                                         ->danger()
                                         ->title('User limit reached')
                                         ->body("Your plan allows a maximum of {$company->max_users} users. Upgrade to add more.")
                                         ->persistent()
                                         ->send();
+
                                     return null;
                                 }
 
@@ -78,7 +79,7 @@ class MembersRelationManager extends RelationManager
                                 return $user->id;
                             })
                             ->createOptionAction(
-                                fn(Action $action) => $action
+                                fn (Action $action) => $action
                                     ->modalWidth('lg')
                             )
                     )

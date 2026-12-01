@@ -8,18 +8,18 @@ use App\Services\ModuleNotificationService;
 
 class SnagItemObserver
 {
-    public function __construct(protected ModuleNotificationService $notifications)
-    {
-    }
+    public function __construct(protected ModuleNotificationService $notifications) {}
 
     public function created(SnagItem $snag): void
     {
-        if (!$snag->assigned_to)
+        if (! $snag->assigned_to) {
             return;
+        }
 
         $assignee = User::find($snag->assigned_to);
-        if (!$assignee)
+        if (! $assignee) {
             return;
+        }
 
         $this->notifications->notifyUser('snag-created', $assignee, [
             'snag_number' => $snag->snag_number ?? '',
@@ -34,8 +34,9 @@ class SnagItemObserver
 
     public function updated(SnagItem $snag): void
     {
-        if (!$snag->isDirty('status'))
+        if (! $snag->isDirty('status')) {
             return;
+        }
 
         $vars = [
             'snag_number' => $snag->snag_number ?? '',

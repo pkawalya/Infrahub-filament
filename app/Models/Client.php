@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Client extends Model
 {
-    use SoftDeletes, BelongsToCompany, HasHashedRouteKey;
+    use BelongsToCompany, HasHashedRouteKey, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -34,14 +34,17 @@ class Client extends Model
     {
         return $this->belongsTo(User::class);
     }
+
     public function assets()
     {
         return $this->hasMany(Asset::class);
     }
+
     public function workOrders()
     {
         return $this->hasMany(WorkOrder::class);
     }
+
     public function invoices()
     {
         return $this->hasMany(Invoice::class);

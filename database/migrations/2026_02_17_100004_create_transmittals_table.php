@@ -4,10 +4,11 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
-        if (!Schema::hasTable('transmittals')) {
+        if (! Schema::hasTable('transmittals')) {
             Schema::create('transmittals', function (Blueprint $table) {
                 $table->id();
                 $table->foreignId('company_id')->constrained()->cascadeOnDelete();
@@ -29,7 +30,7 @@ return new class extends Migration {
             });
         }
 
-        if (!Schema::hasTable('transmittal_items')) {
+        if (! Schema::hasTable('transmittal_items')) {
             Schema::create('transmittal_items', function (Blueprint $table) {
                 $table->id();
                 $table->foreignId('transmittal_id')->constrained()->cascadeOnDelete();

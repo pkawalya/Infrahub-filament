@@ -69,7 +69,7 @@ class CreateClient extends CreateRecord
 
             // Send welcome email with credentials
             $companyName = auth()->user()->company?->name ?? config('app.name');
-            $loginUrl = config('app.url') . '/client/login';
+            $loginUrl = config('app.url').'/client/login';
 
             try {
                 // Send welcome email synchronously (contains credentials — critical)
@@ -110,10 +110,10 @@ class CreateClient extends CreateRecord
                     ->warning()
                     ->title('Client created — email delivery failed')
                     ->body(
-                        "⚠️ Email could not be sent. The portal account was created.\n\n" .
-                        "Please securely share the credentials with the client:\n" .
-                        "📧 {$client->email} · 🔑 {$password}\n\n" .
-                        "This message is NOT saved to the database. Copy it now."
+                        "⚠️ Email could not be sent. The portal account was created.\n\n".
+                        "Please securely share the credentials with the client:\n".
+                        "📧 {$client->email} · 🔑 {$password}\n\n".
+                        'This message is NOT saved to the database. Copy it now.'
                     )
                     ->persistent()
                     ->sendToDatabase(auth()->user(), isEventDispatched: false) // skip DB storage
@@ -125,7 +125,7 @@ class CreateClient extends CreateRecord
             Notification::make()
                 ->danger()
                 ->title('Client created but portal account failed')
-                ->body('Error: ' . $e->getMessage())
+                ->body('Error: '.$e->getMessage())
                 ->persistent()
                 ->send();
         }

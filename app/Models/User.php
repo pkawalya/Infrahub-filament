@@ -2,7 +2,10 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasHashedRouteKey;
+use App\Models\Concerns\HasPasswordHistory;
 use App\Observers\UserObserver;
+use BezhanSalleh\FilamentShield\Traits\HasPanelShield;
 use Database\Factories\UserFactory;
 use Filament\Auth\MultiFactor\Email\Contracts\HasEmailAuthentication;
 use Filament\Models\Contracts\FilamentUser;
@@ -11,21 +14,17 @@ use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
-use BezhanSalleh\FilamentShield\Traits\HasPanelShield;
-use App\Models\Concerns\HasHashedRouteKey;
-use App\Models\Concerns\HasPasswordHistory;
 
 #[ObservedBy(UserObserver::class)]
 class User extends Authenticatable implements FilamentUser, HasEmailAuthentication
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasRoles, Notifiable, HasPanelShield, HasApiTokens, HasHashedRouteKey, HasPasswordHistory, SoftDeletes;
+    use HasApiTokens, HasFactory, HasHashedRouteKey, HasPanelShield, HasPasswordHistory, HasRoles, Notifiable, SoftDeletes;
 
     /**
      * Temporarily holds the plain-text password so the Observer
@@ -92,15 +91,16 @@ class User extends Authenticatable implements FilamentUser, HasEmailAuthenticati
         if ($this->company_id === $companyId) {
             return true;
         }
+
         return $this->companies()->where('companies.id', $companyId)->exists();
     }
 
     public function attachToCompany(int|Company $company, array $attributes = []): void
     {
         $companyId = $company instanceof Company ? $company->id : $company;
-        
+
         // If user has no primary company, set it
-        if (!$this->company_id) {
+        if (! $this->company_id) {
             $this->update(['company_id' => $companyId]);
         }
 
@@ -144,10 +144,13 @@ class User extends Authenticatable implements FilamentUser, HasEmailAuthenticati
 
     public function hasModuleAccess(string $code): bool
     {
-        if ($this->isSuperAdmin())
+        if ($this->isSuperAdmin()) {
             return true;
-        if (!$this->company_id || !$this->company)
+        }
+        if (! $this->company_id || ! $this->company) {
             return false;
+        }
+
         return $this->company->hasModule($code);
     }
 
@@ -156,7 +159,7 @@ class User extends Authenticatable implements FilamentUser, HasEmailAuthenticati
      * Combines company-level module access with user-level granular permission.
      * Super admins and company admins bypass permission checks.
      *
-     * @param string $permission e.g. 'projects.view', 'financials.approve'
+     * @param  string  $permission  e.g. 'projects.view', 'financials.approve'
      */
     public function hasModulePermission(string $permission): bool
     {

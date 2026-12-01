@@ -4,17 +4,15 @@ namespace App\Filament\App\Pages;
 
 use App\Models\CdeActivityLog;
 use App\Models\User;
-use BackedEnum;
 use Filament\Pages\Page;
-use Filament\Tables\Table;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\SelectFilter;
-use Filament\Tables\Filters\Filter;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
-use UnitEnum;
 
 class ActivityLogPage extends Page implements HasTable
 {

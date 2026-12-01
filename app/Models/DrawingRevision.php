@@ -26,6 +26,7 @@ class DrawingRevision extends Model
     {
         return $this->belongsTo(Drawing::class);
     }
+
     public function revisedByUser()
     {
         return $this->belongsTo(User::class, 'revised_by');
@@ -36,6 +37,7 @@ class DrawingRevision extends Model
         $bytes = $this->file_size ?? 0;
         $units = ['B', 'KB', 'MB', 'GB'];
         $pow = $bytes > 0 ? floor(log($bytes, 1024)) : 0;
-        return round($bytes / (1 << (10 * $pow)), 1) . ' ' . $units[$pow];
+
+        return round($bytes / (1 << (10 * $pow)), 1).' '.$units[$pow];
     }
 }

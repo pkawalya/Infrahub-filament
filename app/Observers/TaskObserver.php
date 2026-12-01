@@ -9,18 +9,18 @@ use App\Services\ModuleNotificationService;
 
 class TaskObserver
 {
-    public function __construct(protected ModuleNotificationService $notifications)
-    {
-    }
+    public function __construct(protected ModuleNotificationService $notifications) {}
 
     public function created(Task $task): void
     {
-        if (!$task->assigned_to)
+        if (! $task->assigned_to) {
             return;
+        }
 
         $assignee = User::find($task->assigned_to);
-        if (!$assignee)
+        if (! $assignee) {
             return;
+        }
 
         $this->notifications->notifyUser('task-assigned', $assignee, [
             'task_title' => $task->title,

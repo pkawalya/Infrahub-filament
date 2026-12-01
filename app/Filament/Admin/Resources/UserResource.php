@@ -3,14 +3,13 @@
 namespace App\Filament\Admin\Resources;
 
 use App\Filament\Admin\Resources\UserResource\Pages;
-use App\Models\Company;
 use App\Models\User;
 use App\Services\InvitationService;
 use Filament\Actions;
-use Filament\Infolists;
-use Filament\Schemas;
 use Filament\Forms;
+use Filament\Infolists;
 use Filament\Resources\Resource;
+use Filament\Schemas;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -20,8 +19,11 @@ use Illuminate\Support\Facades\Hash;
 class UserResource extends Resource
 {
     protected static ?string $model = User::class;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-users';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Platform Management';
+
     protected static ?int $navigationSort = 2;
 
     public static function form(Schema $schema): Schema
@@ -40,11 +42,11 @@ class UserResource extends Resource
                             ->helperText('If email is already registered, the user will be attached to the selected company.'),
                         Forms\Components\TextInput::make('password')
                             ->password()
-                            ->dehydrateStateUsing(fn($state) => !empty($state) ? Hash::make($state) : null)
-                            ->dehydrated(fn($state) => !empty($state))
-                            ->required(fn(string $operation): bool => $operation === 'create')
+                            ->dehydrateStateUsing(fn ($state) => ! empty($state) ? Hash::make($state) : null)
+                            ->dehydrated(fn ($state) => ! empty($state))
+                            ->required(fn (string $operation): bool => $operation === 'create')
                             ->maxLength(255)
-                            ->helperText(fn(string $operation) => $operation === 'edit' ? 'Leave blank to keep existing password' : ''),
+                            ->helperText(fn (string $operation) => $operation === 'edit' ? 'Leave blank to keep existing password' : ''),
                         Forms\Components\Select::make('user_type')
                             ->options(User::$userTypes)
                             ->required()
@@ -88,7 +90,7 @@ class UserResource extends Resource
                             ->label('Email Verified At'),
                         Forms\Components\Select::make('timezone')
                             ->searchable()
-                            ->options(fn() => collect(timezone_identifiers_list())->mapWithKeys(fn($tz) => [$tz => $tz]))
+                            ->options(fn () => collect(timezone_identifiers_list())->mapWithKeys(fn ($tz) => [$tz => $tz]))
                             ->default('UTC'),
                     ])->columns(2),
                 ]),
@@ -112,7 +114,7 @@ class UserResource extends Resource
                         Infolists\Components\TextEntry::make('user_type')
                             ->label('User Type')
                             ->badge()
-                            ->color(fn(string $state): string => match ($state) {
+                            ->color(fn (string $state): string => match ($state) {
                                 'super_admin' => 'danger',
                                 'company_admin' => 'warning',
                                 'manager' => 'info',
@@ -193,7 +195,7 @@ class UserResource extends Resource
                     ->copyable(),
                 Tables\Columns\TextColumn::make('user_type')
                     ->badge()
-                    ->color(fn(string $state): string => match ($state) {
+                    ->color(fn (string $state): string => match ($state) {
                         'super_admin' => 'danger',
                         'company_admin' => 'warning',
                         'manager' => 'info',
@@ -247,7 +249,7 @@ class UserResource extends Resource
                     ->label('Active Status'),
                 Tables\Filters\Filter::make('email_unverified')
                     ->label('Email Unverified')
-                    ->query(fn(Builder $query) => $query->whereNull('email_verified_at')),
+                    ->query(fn (Builder $query) => $query->whereNull('email_verified_at')),
             ])
             ->actions([
                 Actions\ViewAction::make(),
@@ -258,7 +260,7 @@ class UserResource extends Resource
                     ->label('Resend Invitation')
                     ->requiresConfirmation()
                     ->modalHeading('Resend Invitation Email')
-                    ->modalDescription(fn(User $record) => "Send a new invitation email to {$record->email}?")
+                    ->modalDescription(fn (User $record) => "Send a new invitation email to {$record->email}?")
                     ->action(function (User $record): void {
                         $invitation = app(InvitationService::class)->resendInvitation($record);
                         if ($invitation) {
@@ -276,11 +278,11 @@ class UserResource extends Resource
                         }
                     }),
                 Actions\Action::make('toggleActive')
-                    ->icon(fn(User $record) => $record->is_active ? 'heroicon-o-no-symbol' : 'heroicon-o-check-circle')
-                    ->color(fn(User $record) => $record->is_active ? 'danger' : 'success')
-                    ->label(fn(User $record) => $record->is_active ? 'Deactivate' : 'Activate')
+                    ->icon(fn (User $record) => $record->is_active ? 'heroicon-o-no-symbol' : 'heroicon-o-check-circle')
+                    ->color(fn (User $record) => $record->is_active ? 'danger' : 'success')
+                    ->label(fn (User $record) => $record->is_active ? 'Deactivate' : 'Activate')
                     ->requiresConfirmation()
-                    ->action(fn(User $record) => $record->update(['is_active' => !$record->is_active])),
+                    ->action(fn (User $record) => $record->update(['is_active' => ! $record->is_active])),
             ])
             ->bulkActions([
                 Actions\DeleteBulkAction::make(),
@@ -289,13 +291,13 @@ class UserResource extends Resource
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->action(fn($records) => $records->each->update(['is_active' => true])),
+                    ->action(fn ($records) => $records->each->update(['is_active' => true])),
                 Actions\BulkAction::make('deactivateAll')
                     ->label('Deactivate Selected')
                     ->icon('heroicon-o-no-symbol')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->action(fn($records) => $records->each->update(['is_active' => false])),
+                    ->action(fn ($records) => $records->each->update(['is_active' => false])),
             ]);
     }
 

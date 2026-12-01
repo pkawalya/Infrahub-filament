@@ -3,19 +3,9 @@
 namespace App\Filament\App\Resources\CdeProjectResource\Pages\Modules;
 
 use App\Filament\App\Resources\CdeProjectResource\Pages\BaseModulePage;
-use App\Models\CdeActivityLog;
-use App\Models\Contract;
 use App\Models\Expense;
 use App\Models\Invoice;
 use App\Models\InvoicePayment;
-use App\Models\InventoryAuditLog;
-use App\Models\MaterialIssuance;
-use App\Models\Product;
-use App\Models\PurchaseOrder;
-use App\Models\StockAdjustment;
-use App\Models\StockLevel;
-use App\Models\Task;
-use App\Models\Warehouse;
 use App\Services\AiAssistantService;
 use App\Services\InventoryReportService;
 use App\Support\CurrencyHelper;
@@ -24,21 +14,31 @@ use Carbon\Carbon;
 class ReportingPage extends BaseModulePage
 {
     protected static string $moduleCode = 'reporting';
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-chart-bar';
+
     protected static ?string $navigationLabel = 'Reports';
+
     protected static ?string $title = 'Reporting & Dashboards';
+
     protected string $view = 'filament.app.pages.modules.reporting';
 
     // ── Date Range Filter ──
     public ?string $dateFrom = null;
+
     public ?string $dateTo = null;
+
     public string $activeReport = 'summary';
 
     // ── AI Project Pulse ──
     public string $aiPulse = '';
+
     public bool $aiPulseLoading = false;
+
     public string $aiQuestion = '';
+
     public string $aiAnswer = '';
+
     public bool $aiAnswerLoading = false;
 
     public function mount(int|string $record): void
@@ -51,9 +51,11 @@ class ReportingPage extends BaseModulePage
     public function updatedDateFrom(): void
     { /* triggers Livewire re-render */
     }
+
     public function updatedDateTo(): void
     { /* triggers Livewire re-render */
     }
+
     public function updatedActiveReport(): void
     { /* triggers Livewire re-render */
     }
@@ -71,55 +73,56 @@ class ReportingPage extends BaseModulePage
         $this->aiPulseLoading = true;
         $this->aiPulse = '';
 
-        $r  = $this->record;
+        $r = $this->record;
         $ai = app(AiAssistantService::class);
 
-        if (!$ai->isAvailable()) {
+        if (! $ai->isAvailable()) {
             $this->aiPulse = '⚠️ AI is not configured. Add your GEMINI_API_KEY to the .env file.';
             $this->aiPulseLoading = false;
+
             return;
         }
 
         // Gather live KPIs from all modules
-        $totalTasks     = $r->tasks()->count();
-        $doneTasks      = $r->tasks()->where('status', 'done')->count();
-        $overdueTasks   = $r->tasks()->where('status', '!=', 'done')->whereNotNull('due_date')->where('due_date', '<', now())->count();
-        $taskPct        = $totalTasks > 0 ? round(($doneTasks / $totalTasks) * 100) : 0;
+        $totalTasks = $r->tasks()->count();
+        $doneTasks = $r->tasks()->where('status', 'done')->count();
+        $overdueTasks = $r->tasks()->where('status', '!=', 'done')->whereNotNull('due_date')->where('due_date', '<', now())->count();
+        $taskPct = $totalTasks > 0 ? round(($doneTasks / $totalTasks) * 100) : 0;
 
-        $totalDocs      = $r->documents()->count();
-        $wip            = $r->documents()->where('status', 'S0')->count();
-        $approved       = $r->documents()->whereIn('status', ['S4', 'S6', 'S7'])->count();
+        $totalDocs = $r->documents()->count();
+        $wip = $r->documents()->where('status', 'S0')->count();
+        $approved = $r->documents()->whereIn('status', ['S4', 'S6', 'S7'])->count();
 
-        $openRfis       = $r->rfis()->whereIn('status', ['open', 'submitted'])->count();
-        $totalRfis      = $r->rfis()->count();
+        $openRfis = $r->rfis()->whereIn('status', ['open', 'submitted'])->count();
+        $totalRfis = $r->rfis()->count();
 
-        $openIncidents  = $r->safetyIncidents()->whereNotIn('status', ['closed', 'resolved'])->count();
-        $critIncidents  = $r->safetyIncidents()->whereIn('severity', ['critical', 'fatal'])->whereNotIn('status', ['closed', 'resolved'])->count();
+        $openIncidents = $r->safetyIncidents()->whereNotIn('status', ['closed', 'resolved'])->count();
+        $critIncidents = $r->safetyIncidents()->whereIn('severity', ['critical', 'fatal'])->whereNotIn('status', ['closed', 'resolved'])->count();
 
         $contractOriginal = (float) $r->contracts()->sum('original_value');
-        $contractRevised  = (float) $r->contracts()->sum('revised_value');
-        $costVariancePct  = $contractOriginal > 0 ? round((($contractRevised - $contractOriginal) / $contractOriginal) * 100, 1) : 0;
+        $contractRevised = (float) $r->contracts()->sum('revised_value');
+        $costVariancePct = $contractOriginal > 0 ? round((($contractRevised - $contractOriginal) / $contractOriginal) * 100, 1) : 0;
 
-        $invoiced   = (float) Invoice::where('cde_project_id', $r->id)->sum('total_amount');
-        $received   = (float) InvoicePayment::where('cde_project_id', $r->id)->sum('amount');
-        $expenses   = (float) Expense::where('cde_project_id', $r->id)->where('status', '!=', 'rejected')->sum('amount');
+        $invoiced = (float) Invoice::where('cde_project_id', $r->id)->sum('total_amount');
+        $received = (float) InvoicePayment::where('cde_project_id', $r->id)->sum('amount');
+        $expenses = (float) Expense::where('cde_project_id', $r->id)->where('status', '!=', 'rejected')->sum('amount');
 
-        $openSnags  = $r->snagItems()->whereIn('status', ['open', 'in_progress'])->count();
-        $totalMilestones  = $r->milestones()->count();
-        $lateMilestones   = $r->milestones()->where('status', '!=', 'completed')->whereNotNull('target_date')->where('target_date', '<', now())->count();
+        $openSnags = $r->snagItems()->whereIn('status', ['open', 'in_progress'])->count();
+        $totalMilestones = $r->milestones()->count();
+        $lateMilestones = $r->milestones()->where('status', '!=', 'completed')->whereNotNull('target_date')->where('target_date', '<', now())->count();
 
         $kpis = [
-            'overall_task_completion'   => "{$taskPct}% ({$doneTasks}/{$totalTasks} tasks done)",
-            'overdue_tasks'             => $overdueTasks,
-            'total_documents'           => $totalDocs . " ({$wip} WIP, {$approved} approved/published)",
-            'open_rfis'                 => "{$openRfis} of {$totalRfis} total",
-            'open_safety_incidents'     => "{$openIncidents}" . ($critIncidents > 0 ? " (⚠️ {$critIncidents} critical)" : ''),
-            'contract_cost_variance'    => ($costVariancePct >= 0 ? '+' : '') . "{$costVariancePct}%",
-            'total_invoiced'            => CurrencyHelper::formatCompact($invoiced),
-            'total_received'            => CurrencyHelper::formatCompact($received),
-            'total_expenses'            => CurrencyHelper::formatCompact($expenses),
-            'open_snags_defects'        => $openSnags,
-            'milestone_delays'          => "{$lateMilestones} of {$totalMilestones} milestones behind schedule",
+            'overall_task_completion' => "{$taskPct}% ({$doneTasks}/{$totalTasks} tasks done)",
+            'overdue_tasks' => $overdueTasks,
+            'total_documents' => $totalDocs." ({$wip} WIP, {$approved} approved/published)",
+            'open_rfis' => "{$openRfis} of {$totalRfis} total",
+            'open_safety_incidents' => "{$openIncidents}".($critIncidents > 0 ? " (⚠️ {$critIncidents} critical)" : ''),
+            'contract_cost_variance' => ($costVariancePct >= 0 ? '+' : '')."{$costVariancePct}%",
+            'total_invoiced' => CurrencyHelper::formatCompact($invoiced),
+            'total_received' => CurrencyHelper::formatCompact($received),
+            'total_expenses' => CurrencyHelper::formatCompact($expenses),
+            'open_snags_defects' => $openSnags,
+            'milestone_delays' => "{$lateMilestones} of {$totalMilestones} milestones behind schedule",
         ];
 
         $this->aiPulse = $ai->generateProjectSummary($r->name, $kpis);
@@ -139,25 +142,26 @@ class ReportingPage extends BaseModulePage
         $this->aiAnswerLoading = true;
         $this->aiAnswer = '';
 
-        $r  = $this->record;
+        $r = $this->record;
         $ai = app(AiAssistantService::class);
 
-        if (!$ai->isAvailable()) {
+        if (! $ai->isAvailable()) {
             $this->aiAnswer = '⚠️ AI is not configured. Add your GEMINI_API_KEY to .env.';
             $this->aiAnswerLoading = false;
+
             return;
         }
 
         // Build live context snapshot
-        $totalTasks   = $r->tasks()->count();
-        $doneTasks    = $r->tasks()->where('status', 'done')->count();
+        $totalTasks = $r->tasks()->count();
+        $doneTasks = $r->tasks()->where('status', 'done')->count();
         $overdueTasks = $r->tasks()->where('status', '!=', 'done')->whereNotNull('due_date')->where('due_date', '<', now())->count();
-        $openRfis     = $r->rfis()->whereIn('status', ['open', 'submitted'])->count();
+        $openRfis = $r->rfis()->whereIn('status', ['open', 'submitted'])->count();
         $openIncidents = $r->safetyIncidents()->whereNotIn('status', ['closed', 'resolved'])->count();
         $critIncidents = $r->safetyIncidents()->whereIn('severity', ['critical', 'fatal'])->whereNotIn('status', ['closed', 'resolved'])->count();
-        $invoiced     = (float) Invoice::where('cde_project_id', $r->id)->sum('total_amount');
-        $received     = (float) InvoicePayment::where('cde_project_id', $r->id)->sum('amount');
-        $openSnags    = $r->snagItems()->whereIn('status', ['open', 'in_progress'])->count();
+        $invoiced = (float) Invoice::where('cde_project_id', $r->id)->sum('total_amount');
+        $received = (float) InvoicePayment::where('cde_project_id', $r->id)->sum('amount');
+        $openSnags = $r->snagItems()->whereIn('status', ['open', 'in_progress'])->count();
 
         $context = <<<CONTEXT
 You are the AI Project Intelligence assistant for Infrahub, a construction management platform.
@@ -182,12 +186,11 @@ CONTEXT;
         $this->aiAnswerLoading = false;
     }
 
-
-
     private function from(): Carbon
     {
         return Carbon::parse($this->dateFrom ?? now()->startOfYear());
     }
+
     private function to(): Carbon
     {
         return Carbon::parse($this->dateTo ?? now())->endOfDay();
@@ -206,10 +209,10 @@ CONTEXT;
         $contractValue = $r->contracts()->sum('original_value');
 
         return [
-            ['label' => 'Progress', 'value' => $progress . '%', 'sub' => $doneTasks . '/' . $totalTasks . ' tasks', 'sub_type' => $progress >= 75 ? 'success' : ($progress >= 40 ? 'warning' : 'neutral'), 'primary' => true, 'icon' => 'heroicon-o-chart-bar'],
-            ['label' => 'BOQ Value', 'value' => CurrencyHelper::formatCompact($boqValue), 'full_value' => CurrencyHelper::format($boqValue, 0), 'sub' => $r->boqs()->count() . ' BOQs', 'icon' => 'heroicon-o-currency-dollar', 'icon_color' => '#059669', 'icon_bg' => '#ecfdf5'],
-            ['label' => 'Contract Value', 'value' => CurrencyHelper::formatCompact($contractValue), 'full_value' => CurrencyHelper::format($contractValue, 0), 'sub' => $r->contracts()->where('status', 'active')->count() . ' active', 'icon' => 'heroicon-o-document-text', 'icon_color' => '#2563eb', 'icon_bg' => '#eff6ff'],
-            ['label' => 'Safety Incidents', 'value' => $r->safetyIncidents()->count(), 'sub' => $r->safetyIncidents()->whereNotIn('status', ['closed', 'resolved'])->count() . ' open', 'sub_type' => $r->safetyIncidents()->whereNotIn('status', ['closed', 'resolved'])->count() > 0 ? 'danger' : 'success', 'icon' => 'heroicon-o-shield-exclamation', 'icon_color' => '#d97706', 'icon_bg' => '#fffbeb'],
+            ['label' => 'Progress', 'value' => $progress.'%', 'sub' => $doneTasks.'/'.$totalTasks.' tasks', 'sub_type' => $progress >= 75 ? 'success' : ($progress >= 40 ? 'warning' : 'neutral'), 'primary' => true, 'icon' => 'heroicon-o-chart-bar'],
+            ['label' => 'BOQ Value', 'value' => CurrencyHelper::formatCompact($boqValue), 'full_value' => CurrencyHelper::format($boqValue, 0), 'sub' => $r->boqs()->count().' BOQs', 'icon' => 'heroicon-o-currency-dollar', 'icon_color' => '#059669', 'icon_bg' => '#ecfdf5'],
+            ['label' => 'Contract Value', 'value' => CurrencyHelper::formatCompact($contractValue), 'full_value' => CurrencyHelper::format($contractValue, 0), 'sub' => $r->contracts()->where('status', 'active')->count().' active', 'icon' => 'heroicon-o-document-text', 'icon_color' => '#2563eb', 'icon_bg' => '#eff6ff'],
+            ['label' => 'Safety Incidents', 'value' => $r->safetyIncidents()->count(), 'sub' => $r->safetyIncidents()->whereNotIn('status', ['closed', 'resolved'])->count().' open', 'sub_type' => $r->safetyIncidents()->whereNotIn('status', ['closed', 'resolved'])->count() > 0 ? 'danger' : 'success', 'icon' => 'heroicon-o-shield-exclamation', 'icon_color' => '#d97706', 'icon_bg' => '#fffbeb'],
         ];
     }
 
@@ -248,12 +251,12 @@ CONTEXT;
             'task_breakdown' => $taskBreakdown,
             'total_tasks' => array_sum($taskBreakdown),
             'health' => $health,
-            'milestones' => $milestones->map(fn($m) => [
+            'milestones' => $milestones->map(fn ($m) => [
                 'title' => $m->name,
                 'target' => $m->target_date?->format('M d'),
                 'actual' => $m->actual_date?->format('M d'),
                 'status' => $m->status,
-                'is_late' => $m->target_date && !$m->actual_date && $m->target_date->isPast(),
+                'is_late' => $m->target_date && ! $m->actual_date && $m->target_date->isPast(),
             ])->toArray(),
             'module_summary' => $moduleSummary,
             'trend' => $trend,
@@ -281,14 +284,14 @@ CONTEXT;
         // Invoices by status
         $byStatus = Invoice::where('cde_project_id', $pid)->where('company_id', $cid)->whereBetween('issue_date', [$from, $to])
             ->selectRaw('status, count(*) as cnt, sum(total_amount) as total')
-            ->groupBy('status')->get()->map(fn($r) => ['status' => $r->status, 'count' => $r->cnt, 'total' => (float) $r->total])->toArray();
+            ->groupBy('status')->get()->map(fn ($r) => ['status' => $r->status, 'count' => $r->cnt, 'total' => (float) $r->total])->toArray();
 
         // Monthly cash flow
         $cashFlow = [];
         for ($i = 5; $i >= 0; $i--) {
             $m = now()->subMonths($i);
             $cashFlow[] = [
-                'label'    => $m->format('M'),
+                'label' => $m->format('M'),
                 'invoiced' => (float) Invoice::where('cde_project_id', $pid)->where('company_id', $cid)->whereYear('issue_date', $m->year)->whereMonth('issue_date', $m->month)->sum('total_amount'),
                 'received' => (float) InvoicePayment::where('cde_project_id', $pid)->whereYear('payment_date', $m->year)->whereMonth('payment_date', $m->month)->sum('amount'),
                 'expenses' => (float) Expense::where('cde_project_id', $pid)->where('company_id', $cid)->where('status', '!=', 'rejected')->whereYear('expense_date', $m->year)->whereMonth('expense_date', $m->month)->sum('amount'),
@@ -300,11 +303,10 @@ CONTEXT;
             ->whereBetween('expense_date', [$from, $to])
             ->selectRaw('category, SUM(amount) as total, COUNT(*) as cnt')
             ->groupBy('category')->orderByDesc('total')->get()
-            ->map(fn($r) => ['category' => ucfirst(str_replace('_', ' ', $r->category)), 'total' => (float) $r->total, 'total_fmt' => CurrencyHelper::format($r->total, 0), 'count' => $r->cnt])->toArray();
+            ->map(fn ($r) => ['category' => ucfirst(str_replace('_', ' ', $r->category)), 'total' => (float) $r->total, 'total_fmt' => CurrencyHelper::format($r->total, 0), 'count' => $r->cnt])->toArray();
 
         return compact('invoiced', 'received', 'expenses', 'outstanding', 'overdue', 'byStatus', 'cashFlow', 'expenseBreakdown');
     }
-
 
     // ═══════════════════════════════════════════
     // Report: Tasks
@@ -318,14 +320,14 @@ CONTEXT;
         $tasks = $r->tasks()->whereBetween('created_at', [$from, $to])->with('assignee')->get();
         $byStatus = $tasks->groupBy('status')->map->count()->toArray();
         $byPriority = $tasks->groupBy('priority')->map->count()->toArray();
-        $byAssignee = $tasks->groupBy(fn($t) => $t->assignee?->name ?? 'Unassigned')
-            ->map(fn($group) => ['total' => $group->count(), 'done' => $group->where('status', 'done')->count()])
+        $byAssignee = $tasks->groupBy(fn ($t) => $t->assignee?->name ?? 'Unassigned')
+            ->map(fn ($group) => ['total' => $group->count(), 'done' => $group->where('status', 'done')->count()])
             ->sortByDesc('total')->take(15)->toArray();
 
         $overdue = $r->tasks()->where('status', '!=', 'done')
             ->whereNotNull('due_date')->where('due_date', '<', now())
             ->with('assignee')->limit(20)->get()
-            ->map(fn($t) => [
+            ->map(fn ($t) => [
                 'title' => $t->title,
                 'assignee' => $t->assignee?->name ?? '—',
                 'due' => $t->due_date?->format('M d, Y'),
@@ -356,7 +358,7 @@ CONTEXT;
 
         $recentUploads = $r->documents()->whereBetween('created_at', [$from, $to])
             ->with('uploadedBy')->latest()->limit(15)->get()
-            ->map(fn($d) => [
+            ->map(fn ($d) => [
                 'title' => $d->title,
                 'doc_number' => $d->document_number,
                 'status' => $d->status,
@@ -390,7 +392,7 @@ CONTEXT;
         $totalPaid = $contracts->sum('amount_paid');
         $variance = $totalRevised - $totalOriginal;
 
-        $details = $contracts->map(fn($c) => [
+        $details = $contracts->map(fn ($c) => [
             'number' => $c->contract_number,
             'title' => $c->title,
             'vendor' => $c->vendor?->name ?? '—',
@@ -419,7 +421,7 @@ CONTEXT;
         $byStatus = $incidents->groupBy('status')->map->count()->toArray();
         $byType = $incidents->groupBy('type')->map->count()->toArray();
 
-        $details = $incidents->sortByDesc('created_at')->take(20)->map(fn($i) => [
+        $details = $incidents->sortByDesc('created_at')->take(20)->map(fn ($i) => [
             'title' => $i->title,
             'type' => $i->type,
             'severity' => $i->severity,
@@ -452,9 +454,9 @@ CONTEXT;
 
         $rfis = $r->rfis()->whereBetween('created_at', [$from, $to])->with('assignee')->get();
         $byStatus = $rfis->groupBy('status')->map->count()->toArray();
-        $avgResponseDays = $rfis->filter(fn($r) => $r->responded_at)->avg(fn($r) => $r->created_at->diffInDays($r->responded_at));
+        $avgResponseDays = $rfis->filter(fn ($r) => $r->responded_at)->avg(fn ($r) => $r->created_at->diffInDays($r->responded_at));
 
-        $details = $rfis->sortByDesc('created_at')->take(20)->map(fn($r) => [
+        $details = $rfis->sortByDesc('created_at')->take(20)->map(fn ($r) => [
             'number' => $r->rfi_number ?? '—',
             'subject' => $r->subject,
             'status' => $r->status,
@@ -471,24 +473,24 @@ CONTEXT;
     // ═══════════════════════════════════════════
     public function exportReport(string $reportType): \Symfony\Component\HttpFoundation\StreamedResponse
     {
-        $filename = $this->record->name . '_' . $reportType . '_' . now()->format('Y-m-d') . '.csv';
+        $filename = $this->record->name.'_'.$reportType.'_'.now()->format('Y-m-d').'.csv';
 
         return response()->streamDownload(function () use ($reportType) {
             $handle = fopen('php://output', 'w');
 
             match ($reportType) {
-                'financial'          => $this->exportFinancialCsv($handle),
-                'tasks'              => $this->exportTasksCsv($handle),
-                'documents'          => $this->exportDocumentsCsv($handle),
-                'contracts'          => $this->exportContractsCsv($handle),
-                'safety'             => $this->exportSafetyCsv($handle),
-                'rfis'               => $this->exportRfisCsv($handle),
-                'stock_valuation'    => $this->exportStockValuationCsv($handle),
-                'slow_moving'        => $this->exportSlowMovingCsv($handle),
-                'expiry'             => $this->exportExpiryCsv($handle),
-                'inventory_audit'    => $this->exportInventoryAuditCsv($handle),
-                'procurement'        => $this->exportProcurementCsv($handle),
-                default              => $this->exportSummaryCsv($handle),
+                'financial' => $this->exportFinancialCsv($handle),
+                'tasks' => $this->exportTasksCsv($handle),
+                'documents' => $this->exportDocumentsCsv($handle),
+                'contracts' => $this->exportContractsCsv($handle),
+                'safety' => $this->exportSafetyCsv($handle),
+                'rfis' => $this->exportRfisCsv($handle),
+                'stock_valuation' => $this->exportStockValuationCsv($handle),
+                'slow_moving' => $this->exportSlowMovingCsv($handle),
+                'expiry' => $this->exportExpiryCsv($handle),
+                'inventory_audit' => $this->exportInventoryAuditCsv($handle),
+                'procurement' => $this->exportProcurementCsv($handle),
+                default => $this->exportSummaryCsv($handle),
             };
 
             fclose($handle);
@@ -497,12 +499,12 @@ CONTEXT;
 
     private function exportFinancialCsv($handle): void
     {
-        $r    = $this->record;
-        $pid  = $r->id;
-        $cid  = $r->company_id;
+        $r = $this->record;
+        $pid = $r->id;
+        $cid = $r->company_id;
         $from = $this->from();
-        $to   = $this->to();
-        fputcsv($handle, ['Financial Report - ' . $r->name, 'From: ' . $from->format('M d, Y'), 'To: ' . $to->format('M d, Y')]);
+        $to = $this->to();
+        fputcsv($handle, ['Financial Report - '.$r->name, 'From: '.$from->format('M d, Y'), 'To: '.$to->format('M d, Y')]);
         fputcsv($handle, []);
 
         // Invoices
@@ -523,13 +525,12 @@ CONTEXT;
         }
     }
 
-
     private function exportTasksCsv($handle): void
     {
         $r = $this->record;
         $from = $this->from();
         $to = $this->to();
-        fputcsv($handle, ['Task Report - ' . $r->name, 'From: ' . $from->format('M d, Y'), 'To: ' . $to->format('M d, Y')]);
+        fputcsv($handle, ['Task Report - '.$r->name, 'From: '.$from->format('M d, Y'), 'To: '.$to->format('M d, Y')]);
         fputcsv($handle, []);
         fputcsv($handle, ['Title', 'Status', 'Priority', 'Assignee', 'Due Date', 'Created', 'Completed']);
         $tasks = $r->tasks()->whereBetween('created_at', [$from, $to])->with('assignee')->get();
@@ -543,7 +544,7 @@ CONTEXT;
         $r = $this->record;
         $from = $this->from();
         $to = $this->to();
-        fputcsv($handle, ['Document Report - ' . $r->name, 'From: ' . $from->format('M d, Y'), 'To: ' . $to->format('M d, Y')]);
+        fputcsv($handle, ['Document Report - '.$r->name, 'From: '.$from->format('M d, Y'), 'To: '.$to->format('M d, Y')]);
         fputcsv($handle, []);
         fputcsv($handle, ['Doc #', 'Title', 'Discipline', 'Status', 'Suitability', 'Revision', 'Uploaded By', 'Date']);
         $docs = $r->documents()->whereBetween('created_at', [$from, $to])->with('uploadedBy')->get();
@@ -555,12 +556,12 @@ CONTEXT;
     private function exportContractsCsv($handle): void
     {
         $r = $this->record;
-        fputcsv($handle, ['Contract Report - ' . $r->name]);
+        fputcsv($handle, ['Contract Report - '.$r->name]);
         fputcsv($handle, []);
         fputcsv($handle, ['Contract #', 'Title', 'Vendor', 'Type', 'Status', 'Original Value', 'Revised Value', 'Paid', '% Paid']);
         $contracts = $r->contracts()->with('vendor')->get();
         foreach ($contracts as $c) {
-            fputcsv($handle, [$c->contract_number, $c->title, $c->vendor?->name, $c->type, $c->status, $c->original_value, $c->revised_value, $c->amount_paid, $c->revised_value > 0 ? round(($c->amount_paid / $c->revised_value) * 100) . '%' : '0%']);
+            fputcsv($handle, [$c->contract_number, $c->title, $c->vendor?->name, $c->type, $c->status, $c->original_value, $c->revised_value, $c->amount_paid, $c->revised_value > 0 ? round(($c->amount_paid / $c->revised_value) * 100).'%' : '0%']);
         }
     }
 
@@ -569,7 +570,7 @@ CONTEXT;
         $r = $this->record;
         $from = $this->from();
         $to = $this->to();
-        fputcsv($handle, ['Safety Report - ' . $r->name, 'From: ' . $from->format('M d, Y'), 'To: ' . $to->format('M d, Y')]);
+        fputcsv($handle, ['Safety Report - '.$r->name, 'From: '.$from->format('M d, Y'), 'To: '.$to->format('M d, Y')]);
         fputcsv($handle, []);
         fputcsv($handle, ['Title', 'Type', 'Severity', 'Status', 'Date', 'Location']);
         $incidents = $r->safetyIncidents()->whereBetween('created_at', [$from, $to])->get();
@@ -583,7 +584,7 @@ CONTEXT;
         $r = $this->record;
         $from = $this->from();
         $to = $this->to();
-        fputcsv($handle, ['RFI Report - ' . $r->name, 'From: ' . $from->format('M d, Y'), 'To: ' . $to->format('M d, Y')]);
+        fputcsv($handle, ['RFI Report - '.$r->name, 'From: '.$from->format('M d, Y'), 'To: '.$to->format('M d, Y')]);
         fputcsv($handle, []);
         fputcsv($handle, ['RFI #', 'Subject', 'Status', 'Assignee', 'Created', 'Response Days']);
         $rfis = $r->rfis()->whereBetween('created_at', [$from, $to])->with('assignee')->get();
@@ -595,7 +596,7 @@ CONTEXT;
     private function exportSummaryCsv($handle): void
     {
         $r = $this->record;
-        fputcsv($handle, ['Project Summary - ' . $r->name]);
+        fputcsv($handle, ['Project Summary - '.$r->name]);
         fputcsv($handle, []);
         $summary = $this->getModuleSummary();
         fputcsv($handle, ['Module', 'Total', 'Open/Active']);
@@ -651,9 +652,9 @@ CONTEXT;
     // ── Inventory CSV Exports ──
     private function exportStockValuationCsv($handle): void
     {
-        $r   = $this->record;
+        $r = $this->record;
         $rep = $this->getStockValuationReport();
-        fputcsv($handle, ['Stock Valuation Report - ' . $r->name, 'Generated: ' . now()->format('Y-m-d H:i')]);
+        fputcsv($handle, ['Stock Valuation Report - '.$r->name, 'Generated: '.now()->format('Y-m-d H:i')]);
         fputcsv($handle, []);
         fputcsv($handle, ['Product', 'SKU', 'Category', 'Unit', 'Unit Cost (UGX)', 'Total Units', 'Total Value (UGX)', 'Min Level', 'Max Level', 'Status']);
         foreach ($rep['by_product'] as $item) {
@@ -666,9 +667,9 @@ CONTEXT;
 
     private function exportSlowMovingCsv($handle): void
     {
-        $r   = $this->record;
+        $r = $this->record;
         $rep = $this->getSlowMovingReport();
-        fputcsv($handle, ['Slow-Moving Items Report - ' . $r->name, 'Threshold: ' . $rep['days_threshold'] . ' days']);
+        fputcsv($handle, ['Slow-Moving Items Report - '.$r->name, 'Threshold: '.$rep['days_threshold'].' days']);
         fputcsv($handle, []);
         fputcsv($handle, ['Product', 'SKU', 'Stock', 'Unit Cost (UGX)', 'Locked Value (UGX)', 'Last Movement', 'Days Static']);
         foreach ($rep['items'] as $item) {
@@ -680,9 +681,9 @@ CONTEXT;
 
     private function exportExpiryCsv($handle): void
     {
-        $r   = $this->record;
+        $r = $this->record;
         $rep = $this->getExpiryReport();
-        fputcsv($handle, ['Expiry Tracking Report - ' . $r->name, 'Generated: ' . now()->format('Y-m-d')]);
+        fputcsv($handle, ['Expiry Tracking Report - '.$r->name, 'Generated: '.now()->format('Y-m-d')]);
         fputcsv($handle, []);
 
         foreach (['expired' => 'EXPIRED', 'expiring_soon' => 'EXPIRING SOON (30 days)', 'safe' => 'SAFE'] as $key => $label) {
@@ -697,9 +698,9 @@ CONTEXT;
 
     private function exportInventoryAuditCsv($handle): void
     {
-        $r   = $this->record;
+        $r = $this->record;
         $rep = $this->getInventoryAuditTrail(5000); // URA may need full history
-        fputcsv($handle, ['Inventory Audit Trail - ' . $r->name, 'From: ' . $this->from()->format('Y-m-d'), 'To: ' . $this->to()->format('Y-m-d'), 'URA COMPLIANCE EXPORT']);
+        fputcsv($handle, ['Inventory Audit Trail - '.$r->name, 'From: '.$this->from()->format('Y-m-d'), 'To: '.$this->to()->format('Y-m-d'), 'URA COMPLIANCE EXPORT']);
         fputcsv($handle, []);
         fputcsv($handle, ['Date/Time', 'Event Type', 'Reference', 'Product', 'Location/Warehouse', 'Qty Before', 'Qty Change', 'Qty After', 'Unit Cost (UGX)', 'Total Value (UGX)', 'Description', 'Performed By', 'IP Address']);
         foreach ($rep['events'] as $e) {
@@ -709,9 +710,9 @@ CONTEXT;
 
     private function exportProcurementCsv($handle): void
     {
-        $r   = $this->record;
+        $r = $this->record;
         $rep = $this->getProcurementReport();
-        fputcsv($handle, ['Procurement Report - ' . $r->name, 'From: ' . $this->from()->format('Y-m-d'), 'To: ' . $this->to()->format('Y-m-d')]);
+        fputcsv($handle, ['Procurement Report - '.$r->name, 'From: '.$this->from()->format('Y-m-d'), 'To: '.$this->to()->format('Y-m-d')]);
         fputcsv($handle, []);
         fputcsv($handle, ['PO #', 'Supplier', 'Status', 'Order Date', 'Expected Delivery', 'Total (UGX)', 'Items', 'Created By', 'Quarter']);
         foreach ($rep['pos'] as $po) {
@@ -747,15 +748,16 @@ CONTEXT;
 
         return [
             ['dimension' => 'Schedule', 'status' => $scheduleStatus, 'detail' => "$overdueTasks overdue / $totalTasks tasks ({$taskPct}% done)"],
-            ['dimension' => 'Cost', 'status' => $costStatus, 'detail' => 'Variance: ' . ($costVariance >= 0 ? '+' : '') . round($costVariance, 1) . '%'],
+            ['dimension' => 'Cost', 'status' => $costStatus, 'detail' => 'Variance: '.($costVariance >= 0 ? '+' : '').round($costVariance, 1).'%'],
             ['dimension' => 'Quality', 'status' => $qualityStatus, 'detail' => "$openSnags open snags/defects"],
-            ['dimension' => 'Safety', 'status' => $safetyStatus, 'detail' => "$openIncidents open incidents" . ($criticalIncidents > 0 ? " ($criticalIncidents critical)" : '')],
+            ['dimension' => 'Safety', 'status' => $safetyStatus, 'detail' => "$openIncidents open incidents".($criticalIncidents > 0 ? " ($criticalIncidents critical)" : '')],
         ];
     }
 
     public function getModuleSummary(): array
     {
         $r = $this->record;
+
         return [
             ['module' => 'Tasks', 'icon' => '📋', 'total' => $r->tasks()->count(), 'open' => $r->tasks()->whereNotIn('status', ['done'])->count()],
             ['module' => 'Documents', 'icon' => '📁', 'total' => $r->documents()->count(), 'open' => $r->documents()->where('status', 'draft')->count()],

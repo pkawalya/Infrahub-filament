@@ -2,40 +2,42 @@
 
 namespace App\Console\Commands;
 
-use App\Models\{
-    Company,
-    CdeProject,
-    User,
-    Warehouse,
-    Supplier,
-    Product,
-    PurchaseOrder,
-    PurchaseOrderItem,
-    GoodsReceivedNote,
-    GrnItem,
-    MaterialRequisition,
-    MaterialRequisitionItem,
-    MaterialIssuance,
-    MaterialIssuanceItem,
-    StockLevel,
-    StockAdjustment,
-    StockTransfer,
-    StockTransferItem,
-    DeliveryNote,
-    DeliveryNoteItem,
-    ProductTracking
-};
+use App\Models\CdeProject;
+use App\Models\Company;
+use App\Models\DeliveryNote;
+use App\Models\DeliveryNoteItem;
+use App\Models\GoodsReceivedNote;
+use App\Models\GrnItem;
+use App\Models\MaterialIssuance;
+use App\Models\MaterialIssuanceItem;
+use App\Models\MaterialRequisition;
+use App\Models\MaterialRequisitionItem;
+use App\Models\Product;
+use App\Models\ProductTracking;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseOrderItem;
+use App\Models\StockAdjustment;
+use App\Models\StockLevel;
+use App\Models\StockTransfer;
+use App\Models\StockTransferItem;
+use App\Models\Supplier;
+use App\Models\User;
+use App\Models\Warehouse;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
 class TestInventoryWorkflow extends Command
 {
     protected $signature = 'inventory:test-workflow {--cleanup : Clean up test data after run}';
+
     protected $description = 'Run a full end-to-end inventory workflow test (PR → PO → GRN → Issuance → Delivery)';
 
     private int $cid;
+
     private int $pid;
+
     private int $uid;
+
     private array $createdIds = [];
 
     public function handle(): int
@@ -51,8 +53,9 @@ class TestInventoryWorkflow extends Command
         $project = CdeProject::first();
         $user = User::first();
 
-        if (!$company || !$project || !$user) {
+        if (! $company || ! $project || ! $user) {
             $this->error('No company, project or user found. Please seed the database first.');
+
             return 1;
         }
 
@@ -111,12 +114,13 @@ class TestInventoryWorkflow extends Command
         } catch (\Throwable $e) {
             DB::rollBack();
             $this->error('');
-            $this->error('❌ WORKFLOW FAILED: ' . $e->getMessage());
-            $this->error('File: ' . $e->getFile() . ':' . $e->getLine());
+            $this->error('❌ WORKFLOW FAILED: '.$e->getMessage());
+            $this->error('File: '.$e->getFile().':'.$e->getLine());
             $this->error('');
             if ($this->option('verbose')) {
                 $this->error($e->getTraceAsString());
             }
+
             return 1;
         }
     }
@@ -133,6 +137,7 @@ class TestInventoryWorkflow extends Command
 
         $this->createdIds['warehouse'] = $warehouse->id;
         $this->ok("Warehouse: {$warehouse->name} (ID:{$warehouse->id})");
+
         return $warehouse;
     }
 
@@ -144,6 +149,7 @@ class TestInventoryWorkflow extends Command
         );
         $this->createdIds['warehouse2'] = $w2->id;
         $this->ok("Second Warehouse: {$w2->name} (ID:{$w2->id})");
+
         return $w2;
     }
 
@@ -159,6 +165,7 @@ class TestInventoryWorkflow extends Command
 
         $this->createdIds['supplier'] = $supplier->id;
         $this->ok("Supplier: {$supplier->name} (ID:{$supplier->id})");
+
         return $supplier;
     }
 
@@ -182,7 +189,8 @@ class TestInventoryWorkflow extends Command
         );
 
         $this->createdIds['product'] = $product->id;
-        $this->ok("Product 1: {$product->name} | Cost: " . number_format((float) $product->cost_price) . " | Reorder: {$product->reorder_level}");
+        $this->ok("Product 1: {$product->name} | Cost: ".number_format((float) $product->cost_price)." | Reorder: {$product->reorder_level}");
+
         return $product;
     }
 
@@ -202,7 +210,8 @@ class TestInventoryWorkflow extends Command
             ]
         );
         $this->createdIds['product2'] = $p2->id;
-        $this->ok("Product 2: {$p2->name} | Cost: " . number_format((float) $p2->cost_price));
+        $this->ok("Product 2: {$p2->name} | Cost: ".number_format((float) $p2->cost_price));
+
         return $p2;
     }
 
@@ -217,7 +226,7 @@ class TestInventoryWorkflow extends Command
         $po = PurchaseOrder::create([
             'company_id' => $this->cid,
             'cde_project_id' => $this->pid,
-            'po_number' => 'TST-PO-' . $suffix,
+            'po_number' => 'TST-PO-'.$suffix,
             'supplier_id' => $supplier->id,
             'status' => 'draft',
             'order_date' => now()->format('Y-m-d'),
@@ -260,15 +269,15 @@ class TestInventoryWorkflow extends Command
                 'stage' => 'ordered',
                 'purchase_order_id' => $po->id,
                 'quantity' => $pId === $product->id ? 50 : 20,
-                'notes' => 'Ordered via ' . $po->po_number,
+                'notes' => 'Ordered via '.$po->po_number,
                 'recorded_by' => $this->uid,
             ]);
         }
 
-        $this->ok("PO: {$po->po_number} | Total: UGX " . number_format((float) $po->total_amount) . " | Items: 2");
+        $this->ok("PO: {$po->po_number} | Total: UGX ".number_format((float) $po->total_amount).' | Items: 2');
         $this->ok("  ↳ Item 1: 50× {$product->name} @ UGX 15,000");
         $this->ok("  ↳ Item 2: 20× {$product2->name} @ UGX 45,000");
-        $this->ok("  ↳ ProductTracking [ordered] for both products");
+        $this->ok('  ↳ ProductTracking [ordered] for both products');
 
         return $po;
     }
@@ -278,7 +287,7 @@ class TestInventoryWorkflow extends Command
     {
         $this->section('STEP 5', 'Submit PO for Approval');
 
-        if (!$po->canBeSubmitted()) {
+        if (! $po->canBeSubmitted()) {
             throw new \RuntimeException("PO {$po->po_number} cannot be submitted (status: {$po->status})");
         }
 
@@ -294,7 +303,7 @@ class TestInventoryWorkflow extends Command
     {
         $this->section('STEP 6', 'Approve Purchase Order');
 
-        if (!$po->canBeApproved()) {
+        if (! $po->canBeApproved()) {
             throw new \RuntimeException("PO cannot be approved (status: {$po->status})");
         }
 
@@ -313,7 +322,7 @@ class TestInventoryWorkflow extends Command
 
         $po->update(['status' => 'ordered']);
         $this->assertField('PO status', $po->fresh()->status, 'ordered');
-        $this->ok("PO is now in transit with supplier");
+        $this->ok('PO is now in transit with supplier');
     }
 
     // ── STEP 8 ─────────────────────────────────────────────────────────────────
@@ -326,7 +335,7 @@ class TestInventoryWorkflow extends Command
         $grn = GoodsReceivedNote::create([
             'company_id' => $this->cid,
             'cde_project_id' => $this->pid,
-            'grn_number' => 'TST-GRN-' . $suffix,
+            'grn_number' => 'TST-GRN-'.$suffix,
             'purchase_order_id' => $po->id,
             'supplier_id' => $po->supplier_id,
             'warehouse_id' => $warehouse->id,
@@ -389,16 +398,16 @@ class TestInventoryWorkflow extends Command
                 'purchase_order_id' => $po->id,
                 'quantity' => $qtyCR,
                 'location' => $warehouse->name,
-                'notes' => 'Received via GRN ' . $grn->grn_number,
+                'notes' => 'Received via GRN '.$grn->grn_number,
                 'recorded_by' => $this->uid,
             ]);
         }
 
         // Update PO status
         $po->load('items');
-        $allReceived = $po->items->every(fn($i) => $i->fresh()->quantity_received >= $i->quantity_ordered);
-        $anyReceived = $po->items->contains(fn($i) => $i->fresh()->quantity_received > 0);
-        $newStatus = $anyReceived && !$allReceived ? 'partially_received' : ($allReceived ? 'received' : $po->status);
+        $allReceived = $po->items->every(fn ($i) => $i->fresh()->quantity_received >= $i->quantity_ordered);
+        $anyReceived = $po->items->contains(fn ($i) => $i->fresh()->quantity_received > 0);
+        $newStatus = $anyReceived && ! $allReceived ? 'partially_received' : ($allReceived ? 'received' : $po->status);
         $po->update(['status' => $newStatus]);
 
         $stock1 = StockLevel::where('product_id', $product->id)->where('warehouse_id', $warehouse->id)->first();
@@ -407,7 +416,7 @@ class TestInventoryWorkflow extends Command
         $this->ok("GRN: {$grn->grn_number}");
         $this->ok("  ↳ {$product->name}: 50/50 received → Stock: {$stock1?->quantity_on_hand}");
         $this->ok("  ↳ {$product2->name}: 18/20 accepted (2 rejected) → Stock: {$stock2?->quantity_on_hand}");
-        $this->ok("  ↳ PO Status → " . $po->fresh()->status);
+        $this->ok('  ↳ PO Status → '.$po->fresh()->status);
 
         return $grn;
     }
@@ -422,7 +431,7 @@ class TestInventoryWorkflow extends Command
         $req = MaterialRequisition::create([
             'company_id' => $this->cid,
             'cde_project_id' => $this->pid,
-            'requisition_number' => 'TST-REQ-' . $suffix,
+            'requisition_number' => 'TST-REQ-'.$suffix,
             'requester_id' => $this->uid,
             'warehouse_id' => $warehouse->id,
             'status' => 'pending',
@@ -474,7 +483,7 @@ class TestInventoryWorkflow extends Command
 
         $fresh = $req->fresh()->load('items');
         $this->assertField('REQ status', $fresh->status, 'approved');
-        $this->ok("All items approved for full quantities");
+        $this->ok('All items approved for full quantities');
     }
 
     // ── STEP 11 ────────────────────────────────────────────────────────────────
@@ -484,7 +493,7 @@ class TestInventoryWorkflow extends Command
 
         // Validate requisition is approved
         $req->load('items');
-        if (!in_array($req->status, ['approved', 'partially_issued'])) {
+        if (! in_array($req->status, ['approved', 'partially_issued'])) {
             throw new \RuntimeException("Cannot issue against REQ with status: {$req->status}");
         }
 
@@ -493,7 +502,7 @@ class TestInventoryWorkflow extends Command
         $issuance = MaterialIssuance::create([
             'company_id' => $this->cid,
             'cde_project_id' => $this->pid,
-            'issuance_number' => 'TST-ISS-' . $suffix,
+            'issuance_number' => 'TST-ISS-'.$suffix,
             'warehouse_id' => $warehouse->id,
             'material_requisition_id' => $req->id,
             'issued_to' => $this->uid,
@@ -513,8 +522,8 @@ class TestInventoryWorkflow extends Command
 
         // Validate stock
         $stock = StockLevel::where('product_id', $product->id)->where('warehouse_id', $warehouse->id)->first();
-        if (!$stock || $stock->quantity_available < $issueQty) {
-            throw new \RuntimeException("Insufficient stock: available=" . ($stock?->quantity_available ?? 0) . ", requested={$issueQty}");
+        if (! $stock || $stock->quantity_available < $issueQty) {
+            throw new \RuntimeException('Insufficient stock: available='.($stock?->quantity_available ?? 0).", requested={$issueQty}");
         }
 
         $issuance->items()->create([
@@ -546,13 +555,13 @@ class TestInventoryWorkflow extends Command
         $reqItem1->refresh();
 
         $req->load('items');
-        $allIssued = $req->items->every(fn($i) => $i->quantity_issued >= ($i->quantity_approved ?? $i->quantity_requested));
+        $allIssued = $req->items->every(fn ($i) => $i->quantity_issued >= ($i->quantity_approved ?? $i->quantity_requested));
         $req->update(['status' => $allIssued ? 'issued' : 'partially_issued']);
 
         $freshStock = $stock->fresh();
         $this->ok("Issuance: {$issuance->issuance_number}");
         $this->ok("  ↳ 25× {$product->name} issued to site");
-        $this->ok("  ↳ REQ {$req->fresh()->requisition_number} status → " . $req->fresh()->status);
+        $this->ok("  ↳ REQ {$req->fresh()->requisition_number} status → ".$req->fresh()->status);
         $this->ok("  ↳ Stock: available={$freshStock->quantity_available}, reserved={$freshStock->quantity_reserved}");
 
         return $issuance;
@@ -568,7 +577,7 @@ class TestInventoryWorkflow extends Command
         $dn = DeliveryNote::create([
             'company_id' => $this->cid,
             'cde_project_id' => $this->pid,
-            'dn_number' => 'TST-DN-' . $suffix,
+            'dn_number' => 'TST-DN-'.$suffix,
             'destination' => 'Site Camp — Pump Room',
             'destination_contact' => 'Site Engineer',
             'destination_phone' => '+256700000002',
@@ -609,7 +618,7 @@ class TestInventoryWorkflow extends Command
         $this->ok("Delivery Note: {$dn->dn_number}");
         $this->ok("  ↳ 20× {$product->name} | 8× {$product2->name}");
         $this->ok("  ↳ Driver: {$dn->driver_name} | Vehicle: {$dn->vehicle_number}");
-        $this->ok("  ↳ ProductTracking [in_transit] for both products");
+        $this->ok('  ↳ ProductTracking [in_transit] for both products');
 
         return $dn;
     }
@@ -653,7 +662,7 @@ class TestInventoryWorkflow extends Command
         $transfer = StockTransfer::create([
             'company_id' => $this->cid,
             'cde_project_id' => $this->pid,
-            'transfer_number' => 'TST-TRF-' . $suffix,
+            'transfer_number' => 'TST-TRF-'.$suffix,
             'from_warehouse_id' => $from->id,
             'to_warehouse_id' => $to->id,
             'status' => 'received',
@@ -696,8 +705,8 @@ class TestInventoryWorkflow extends Command
         $to->refresh();
         $this->ok("Transfer: {$transfer->transfer_number}");
         $this->ok("  ↳ {$qty}× {$product->name}: {$from->name} → {$to->name}");
-        $this->ok("  ↳ {$from->name} stock: on_hand=" . $fromStock?->fresh()->quantity_on_hand);
-        $this->ok("  ↳ {$to->name} stock: on_hand=" . $toStock->fresh()->quantity_on_hand);
+        $this->ok("  ↳ {$from->name} stock: on_hand=".$fromStock?->fresh()->quantity_on_hand);
+        $this->ok("  ↳ {$to->name} stock: on_hand=".$toStock->fresh()->quantity_on_hand);
     }
 
     // ── STEP 15 ────────────────────────────────────────────────────────────────
@@ -715,7 +724,7 @@ class TestInventoryWorkflow extends Command
         StockAdjustment::create([
             'company_id' => $this->cid,
             'cde_project_id' => $this->pid,
-            'adjustment_number' => 'TST-ADJ-' . $suffix,
+            'adjustment_number' => 'TST-ADJ-'.$suffix,
             'warehouse_id' => $warehouse->id,
             'product_id' => $product->id,
             'type' => 'count',
@@ -751,11 +760,11 @@ class TestInventoryWorkflow extends Command
         $this->ok("ProductTracking entries for {$product->name}: {$timeline->count()}");
 
         $stages = $timeline->pluck('stage')->unique()->values()->toArray();
-        $this->ok("  ↳ Stages: " . implode(' → ', $stages));
+        $this->ok('  ↳ Stages: '.implode(' → ', $stages));
 
         $expectedStages = ['ordered', 'received', 'issued', 'in_transit', 'delivered'];
         foreach ($expectedStages as $stage) {
-            if (!in_array($stage, $stages)) {
+            if (! in_array($stage, $stages)) {
                 $this->warn("  ⚠ Missing stage: {$stage}");
             } else {
                 $this->ok("  ✓ Stage [{$stage}]: ✅");
@@ -771,9 +780,9 @@ class TestInventoryWorkflow extends Command
         $stock = StockLevel::where('product_id', $product->id)->where('warehouse_id', $warehouse->id)->first();
 
         $this->ok("{$product->name} @ {$warehouse->name}:");
-        $this->ok("  ↳ on_hand:   " . ($stock?->quantity_on_hand ?? 'N/A'));
-        $this->ok("  ↳ reserved:  " . ($stock?->quantity_reserved ?? 'N/A'));
-        $this->ok("  ↳ available: " . ($stock?->quantity_available ?? 'N/A'));
+        $this->ok('  ↳ on_hand:   '.($stock?->quantity_on_hand ?? 'N/A'));
+        $this->ok('  ↳ reserved:  '.($stock?->quantity_reserved ?? 'N/A'));
+        $this->ok('  ↳ available: '.($stock?->quantity_available ?? 'N/A'));
 
         if ($stock && $stock->quantity_on_hand < 0) {
             throw new \RuntimeException("INVALID: quantity_on_hand is negative ({$stock->quantity_on_hand})");
@@ -782,7 +791,7 @@ class TestInventoryWorkflow extends Command
             throw new \RuntimeException("INVALID: quantity_available is negative ({$stock->quantity_available})");
         }
 
-        $this->ok("  ✅ All stock levels are non-negative — integrity OK");
+        $this->ok('  ✅ All stock levels are non-negative — integrity OK');
     }
 
     // ── CLEANUP ────────────────────────────────────────────────────────────────
@@ -829,10 +838,11 @@ class TestInventoryWorkflow extends Command
 
         foreach (['supplier', 'warehouse', 'warehouse2'] as $key) {
             if (isset($this->createdIds[$key])) {
-                if ($key === 'supplier')
+                if ($key === 'supplier') {
                     Supplier::destroy($this->createdIds[$key]);
-                else
+                } else {
                     Warehouse::destroy($this->createdIds[$key]);
+                }
             }
         }
 
@@ -843,7 +853,7 @@ class TestInventoryWorkflow extends Command
     private function section(string $step, string $title): void
     {
         $this->info('');
-        $this->line("── {$step}: {$title} " . str_repeat('─', max(0, 58 - strlen($step) - strlen($title))));
+        $this->line("── {$step}: {$title} ".str_repeat('─', max(0, 58 - strlen($step) - strlen($title))));
     }
 
     private function ok(string $msg): void

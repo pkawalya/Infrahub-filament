@@ -2,6 +2,7 @@
 
 namespace App\Filament\App\Resources\CdeProjectResource\Pages\Modules;
 
+use App\Filament\App\Concerns\ExportsTableCsv;
 use App\Filament\App\Resources\CdeProjectResource\Pages\BaseModulePage;
 use App\Models\CdeActivityLog;
 use App\Models\Rfi;
@@ -14,20 +15,22 @@ use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Section;
 use Filament\Tables;
-use Filament\Tables\Table;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
 
-use App\Filament\App\Concerns\ExportsTableCsv;
-
-class RfiSubmittalPage extends BaseModulePage implements HasTable, HasForms
+class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
 {
-    use InteractsWithTable, InteractsWithForms, ExportsTableCsv;
+    use ExportsTableCsv, InteractsWithForms, InteractsWithTable;
 
     protected static string $moduleCode = 'cde';
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-question-mark-circle';
+
     protected static ?string $navigationLabel = 'RFIs & Submittals';
+
     protected static ?string $title = 'RFIs & Submittals';
+
     protected string $view = 'filament.app.pages.modules.rfi-submittals';
 
     public string $activeTab = 'rfis';
@@ -38,6 +41,7 @@ class RfiSubmittalPage extends BaseModulePage implements HasTable, HasForms
     {
         return $this->record->id;
     }
+
     private function cid(): int
     {
         return $this->record->company_id;
@@ -52,13 +56,15 @@ class RfiSubmittalPage extends BaseModulePage implements HasTable, HasForms
     private function nextRfiNumber(): string
     {
         $count = Rfi::where('cde_project_id', $this->pid())->count();
-        return 'RFI-' . str_pad($count + 1, 4, '0', STR_PAD_LEFT);
+
+        return 'RFI-'.str_pad($count + 1, 4, '0', STR_PAD_LEFT);
     }
 
     private function nextSubmittalNumber(): string
     {
         $count = Submittal::where('cde_project_id', $this->pid())->count();
-        return 'SUB-' . str_pad($count + 1, 4, '0', STR_PAD_LEFT);
+
+        return 'SUB-'.str_pad($count + 1, 4, '0', STR_PAD_LEFT);
     }
 
     /* ────────────── stat cards ────────────── */
@@ -82,7 +88,7 @@ class RfiSubmittalPage extends BaseModulePage implements HasTable, HasForms
             [
                 'label' => 'Total RFIs',
                 'value' => $totalRfis,
-                'sub' => $openRfis . ' open',
+                'sub' => $openRfis.' open',
                 'sub_type' => $openRfis > 0 ? 'warning' : 'success',
                 'primary' => true,
                 'icon_svg' => '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:1.125rem;height:1.125rem;color:white;"><path stroke-linecap="round" stroke-linejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9 5.25h.008v.008H12v-.008z" /></svg>',
@@ -92,12 +98,12 @@ class RfiSubmittalPage extends BaseModulePage implements HasTable, HasForms
                 'value' => $overdueRfis,
                 'sub' => $overdueRfis > 0 ? 'Needs attention' : 'All on track',
                 'sub_type' => $overdueRfis > 0 ? 'danger' : 'success',
-                'icon_svg' => '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="' . ($overdueRfis > 0 ? '#ef4444' : '#10b981') . '" style="width:1.125rem;height:1.125rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>',
+                'icon_svg' => '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="'.($overdueRfis > 0 ? '#ef4444' : '#10b981').'" style="width:1.125rem;height:1.125rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>',
                 'icon_bg' => $overdueRfis > 0 ? '#fef2f2' : '#ecfdf5',
             ],
             [
                 'label' => 'Avg Response',
-                'value' => $avgResponse ? round($avgResponse, 1) . ' days' : '—',
+                'value' => $avgResponse ? round($avgResponse, 1).' days' : '—',
                 'sub' => 'RFI turnaround',
                 'icon_svg' => '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#6366f1" style="width:1.125rem;height:1.125rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" /></svg>',
                 'icon_bg' => '#eef2ff',
@@ -105,7 +111,7 @@ class RfiSubmittalPage extends BaseModulePage implements HasTable, HasForms
             [
                 'label' => 'Submittals',
                 'value' => $totalSubs,
-                'sub' => $pendingSubs . ' pending review',
+                'sub' => $pendingSubs.' pending review',
                 'sub_type' => $pendingSubs > 3 ? 'warning' : 'neutral',
                 'icon_svg' => '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#0ea5e9" style="width:1.125rem;height:1.125rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" /></svg>',
                 'icon_bg' => '#f0f9ff',
@@ -116,6 +122,7 @@ class RfiSubmittalPage extends BaseModulePage implements HasTable, HasForms
     public function getRfiPipeline(): array
     {
         $rfis = Rfi::where('cde_project_id', $this->pid());
+
         return [
             ['label' => 'Open', 'count' => (clone $rfis)->where('status', 'open')->count(), 'bg' => '#dbeafe', 'color' => '#2563eb'],
             ['label' => 'Review', 'count' => (clone $rfis)->where('status', 'under_review')->count(), 'bg' => '#fef3c7', 'color' => '#d97706'],
@@ -127,6 +134,7 @@ class RfiSubmittalPage extends BaseModulePage implements HasTable, HasForms
     public function getSubmittalPipeline(): array
     {
         $subs = Submittal::where('cde_project_id', $this->pid());
+
         return [
             ['label' => 'Pending', 'count' => (clone $subs)->where('status', 'pending')->count(), 'bg' => '#fef3c7', 'color' => '#d97706'],
             ['label' => 'Review', 'count' => (clone $subs)->where('status', 'under_review')->count(), 'bg' => '#dbeafe', 'color' => '#2563eb'],
@@ -288,11 +296,11 @@ class RfiSubmittalPage extends BaseModulePage implements HasTable, HasForms
                 Tables\Columns\TextColumn::make('subject')->toggleable()
                     ->searchable()
                     ->limit(40)
-                    ->tooltip(fn($record) => $record->subject),
+                    ->tooltip(fn ($record) => $record->subject),
 
                 Tables\Columns\TextColumn::make('priority')->toggleable()
                     ->badge()
-                    ->color(fn(string $state) => match ($state) {
+                    ->color(fn (string $state) => match ($state) {
                         'urgent' => 'danger',
                         'high' => 'warning',
                         'medium' => 'info',
@@ -302,7 +310,7 @@ class RfiSubmittalPage extends BaseModulePage implements HasTable, HasForms
 
                 Tables\Columns\TextColumn::make('status')->toggleable()
                     ->badge()
-                    ->color(fn(string $state) => match ($state) {
+                    ->color(fn (string $state) => match ($state) {
                         'open' => 'warning',
                         'under_review' => 'info',
                         'answered' => 'success',
@@ -327,8 +335,8 @@ class RfiSubmittalPage extends BaseModulePage implements HasTable, HasForms
                 Tables\Columns\TextColumn::make('due_date')->toggleable()
                     ->label('Due')
                     ->date()
-                    ->color(fn($record) => $record->due_date && $record->due_date->isPast()
-                        && !in_array($record->status, ['answered', 'closed']) ? 'danger' : null)
+                    ->color(fn ($record) => $record->due_date && $record->due_date->isPast()
+                        && ! in_array($record->status, ['answered', 'closed']) ? 'danger' : null)
                     ->placeholder('—'),
 
                 Tables\Columns\TextColumn::make('created_at')->toggleable()
@@ -344,7 +352,7 @@ class RfiSubmittalPage extends BaseModulePage implements HasTable, HasForms
                     ->options(Rfi::$priorities),
                 Tables\Filters\Filter::make('overdue')
                     ->label('Overdue Only')
-                    ->query(fn($query) => $query
+                    ->query(fn ($query) => $query
                         ->whereIn('status', ['open', 'under_review'])
                         ->where('due_date', '<', now())),
             ])
@@ -353,17 +361,16 @@ class RfiSubmittalPage extends BaseModulePage implements HasTable, HasForms
                     \Filament\Actions\Action::make('view_rfi')
                         ->label('View')
                         ->icon('heroicon-o-eye')
-                        ->modalHeading(fn($record) => $record->rfi_number . ' — ' . $record->subject)
-                        ->modalContent(fn($record) => view('filament.app.pages.modules.partials.rfi-detail', ['rfi' => $record]))
+                        ->modalHeading(fn ($record) => $record->rfi_number.' — '.$record->subject)
+                        ->modalContent(fn ($record) => view('filament.app.pages.modules.partials.rfi-detail', ['rfi' => $record]))
                         ->modalSubmitAction(false)
                         ->modalCancelActionLabel('Close'),
 
                     \Filament\Actions\Action::make('workflow_approve')
-                        ->label(fn($record) => $record->workflowInstance?->currentStep()?->name ?? 'Approve Step')
+                        ->label(fn ($record) => $record->workflowInstance?->currentStep()?->name ?? 'Approve Step')
                         ->icon('heroicon-o-shield-check')
                         ->color('success')
-                        ->visible(fn($record) => 
-                            $record->workflowInstance && 
+                        ->visible(fn ($record) => $record->workflowInstance &&
                             $record->workflowInstance->status === 'pending' &&
                             $record->workflowInstance->canUserApprove(auth()->user())
                         )
@@ -376,7 +383,7 @@ class RfiSubmittalPage extends BaseModulePage implements HasTable, HasForms
                                 ->required(),
                             Forms\Components\Textarea::make('comments')
                                 ->label('Comments')
-                                ->placeholder('Add comments...')
+                                ->placeholder('Add comments...'),
                         ])
                         ->action(function (array $data, Rfi $record): void {
                             $instance = $record->workflowInstance;
@@ -418,14 +425,14 @@ class RfiSubmittalPage extends BaseModulePage implements HasTable, HasForms
                                     ->send();
                             }
 
-                            CdeActivityLog::record($record, 'status_changed', "RFI {$record->rfi_number} workflow step {$currentStep->name} processed: " . $data['decision']);
+                            CdeActivityLog::record($record, 'status_changed', "RFI {$record->rfi_number} workflow step {$currentStep->name} processed: ".$data['decision']);
                         }),
 
                     \Filament\Actions\Action::make('answer_rfi')
                         ->label('Answer')
                         ->icon('heroicon-o-chat-bubble-left-right')
                         ->color('success')
-                        ->visible(fn($record) => in_array($record->status, ['open', 'under_review']))
+                        ->visible(fn ($record) => in_array($record->status, ['open', 'under_review']))
                         ->schema([
                             Forms\Components\RichEditor::make('answer')
                                 ->label('Response')
@@ -445,7 +452,7 @@ class RfiSubmittalPage extends BaseModulePage implements HasTable, HasForms
                         ->label('Edit')
                         ->icon('heroicon-o-pencil-square')
                         ->schema($this->rfiFormSchema())
-                        ->fillForm(fn(Rfi $record) => $record->toArray())
+                        ->fillForm(fn (Rfi $record) => $record->toArray())
                         ->action(function (array $data, Rfi $record): void {
                             $record->update($data);
                             CdeActivityLog::record($record, 'updated', "RFI {$record->rfi_number} updated");
@@ -456,7 +463,7 @@ class RfiSubmittalPage extends BaseModulePage implements HasTable, HasForms
                         ->label('Close')
                         ->icon('heroicon-o-x-circle')
                         ->color('gray')
-                        ->visible(fn($record) => $record->status === 'answered')
+                        ->visible(fn ($record) => $record->status === 'answered')
                         ->requiresConfirmation()
                         ->action(function (Rfi $record): void {
                             $record->update(['status' => 'closed']);
@@ -466,7 +473,7 @@ class RfiSubmittalPage extends BaseModulePage implements HasTable, HasForms
                 ]),
             ])
             ->toolbarActions([
-                $this->exportCsvAction('rfis', fn() => Rfi::query()->where('cde_project_id', $this->pid()), [
+                $this->exportCsvAction('rfis', fn () => Rfi::query()->where('cde_project_id', $this->pid()), [
                     'rfi_number' => 'RFI #',
                     'subject' => 'Subject',
                     'priority' => 'Priority',
@@ -483,8 +490,8 @@ class RfiSubmittalPage extends BaseModulePage implements HasTable, HasForms
                         ->icon('heroicon-o-x-circle')
                         ->requiresConfirmation()
                         ->action(function ($records) {
-                            $records->each(fn($r) => $r->update(['status' => 'closed']));
-                            Notification::make()->title($records->count() . ' RFIs closed')->success()->send();
+                            $records->each(fn ($r) => $r->update(['status' => 'closed']));
+                            Notification::make()->title($records->count().' RFIs closed')->success()->send();
                         }),
                 ]),
             ])
@@ -510,10 +517,10 @@ class RfiSubmittalPage extends BaseModulePage implements HasTable, HasForms
                 Tables\Columns\TextColumn::make('title')->toggleable()
                     ->searchable()
                     ->limit(40)
-                    ->tooltip(fn($record) => $record->title),
+                    ->tooltip(fn ($record) => $record->title),
 
                 Tables\Columns\TextColumn::make('type')->toggleable()
-                    ->formatStateUsing(fn(?string $state) => Submittal::$types[$state] ?? $state)
+                    ->formatStateUsing(fn (?string $state) => Submittal::$types[$state] ?? $state)
                     ->badge()
                     ->color('info'),
 
@@ -523,7 +530,7 @@ class RfiSubmittalPage extends BaseModulePage implements HasTable, HasForms
 
                 Tables\Columns\TextColumn::make('status')->toggleable()
                     ->badge()
-                    ->color(fn(string $state) => match ($state) {
+                    ->color(fn (string $state) => match ($state) {
                         'pending' => 'warning',
                         'under_review' => 'info',
                         'approved' => 'success',
@@ -540,7 +547,7 @@ class RfiSubmittalPage extends BaseModulePage implements HasTable, HasForms
                 Tables\Columns\TextColumn::make('due_date')->toggleable()
                     ->label('Due')
                     ->date()
-                    ->color(fn($record) => $record->due_date && $record->due_date->isPast()
+                    ->color(fn ($record) => $record->due_date && $record->due_date->isPast()
                         && in_array($record->status, ['pending', 'under_review']) ? 'danger' : null)
                     ->placeholder('—'),
 
@@ -562,7 +569,7 @@ class RfiSubmittalPage extends BaseModulePage implements HasTable, HasForms
                         ->label('Review')
                         ->icon('heroicon-o-clipboard-document-check')
                         ->color('info')
-                        ->visible(fn($record) => in_array($record->status, ['pending', 'under_review']))
+                        ->visible(fn ($record) => in_array($record->status, ['pending', 'under_review']))
                         ->schema([
                             Forms\Components\Select::make('status')
                                 ->label('Decision')
@@ -592,7 +599,7 @@ class RfiSubmittalPage extends BaseModulePage implements HasTable, HasForms
                         ->label('Edit')
                         ->icon('heroicon-o-pencil-square')
                         ->schema($this->submittalFormSchema())
-                        ->fillForm(fn(Submittal $record) => $record->toArray())
+                        ->fillForm(fn (Submittal $record) => $record->toArray())
                         ->action(function (array $data, Submittal $record): void {
                             $record->update($data);
                             CdeActivityLog::record($record, 'updated', "Submittal {$record->submittal_number} updated");
@@ -603,7 +610,7 @@ class RfiSubmittalPage extends BaseModulePage implements HasTable, HasForms
                         ->label('Resubmit')
                         ->icon('heroicon-o-arrow-path')
                         ->color('warning')
-                        ->visible(fn($record) => $record->status === 'revise_resubmit')
+                        ->visible(fn ($record) => $record->status === 'revise_resubmit')
                         ->requiresConfirmation()
                         ->modalDescription('This will increment the revision and reset the status to Pending.')
                         ->action(function (Submittal $record): void {
@@ -615,12 +622,12 @@ class RfiSubmittalPage extends BaseModulePage implements HasTable, HasForms
                                 'review_comments' => null,
                             ]);
                             CdeActivityLog::record($record, 'submitted', "Submittal {$record->submittal_number} Rev {$rev} resubmitted");
-                            Notification::make()->title('Submittal resubmitted as Rev ' . $rev)->success()->send();
+                            Notification::make()->title('Submittal resubmitted as Rev '.$rev)->success()->send();
                         }),
                 ]),
             ])
             ->toolbarActions([
-                $this->exportCsvAction('submittals', fn() => Submittal::query()->where('cde_project_id', $this->pid())->with(['reviewer']), [
+                $this->exportCsvAction('submittals', fn () => Submittal::query()->where('cde_project_id', $this->pid())->with(['reviewer']), [
                     'submittal_number' => 'Submittal #',
                     'title' => 'Title',
                     'type' => 'Type',

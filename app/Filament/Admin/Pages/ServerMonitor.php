@@ -3,8 +3,8 @@
 namespace App\Filament\Admin\Pages;
 
 use App\Filament\Admin\Widgets\ServerMonitorWidget;
-use Filament\Pages\Page;
 use BackedEnum;
+use Filament\Pages\Page;
 use UnitEnum;
 
 class ServerMonitor extends Page

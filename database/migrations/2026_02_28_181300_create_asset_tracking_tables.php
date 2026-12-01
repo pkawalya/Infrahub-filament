@@ -4,11 +4,12 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         // Add is_asset flag to products
-        if (!Schema::hasColumn('products', 'is_asset')) {
+        if (! Schema::hasColumn('products', 'is_asset')) {
             Schema::table('products', function (Blueprint $table) {
                 $table->boolean('is_asset')->default(false)->after('track_inventory');
                 $table->string('warranty_period')->nullable()->after('condition');
@@ -17,51 +18,51 @@ return new class extends Migration {
 
         // ── Expand existing assets table with new columns ──
         Schema::table('assets', function (Blueprint $table) {
-            if (!Schema::hasColumn('assets', 'product_id')) {
+            if (! Schema::hasColumn('assets', 'product_id')) {
                 $table->unsignedBigInteger('product_id')->nullable()->after('company_id');
                 $table->foreign('product_id')->references('id')->on('products')->nullOnDelete();
             }
-            if (!Schema::hasColumn('assets', 'cde_project_id')) {
+            if (! Schema::hasColumn('assets', 'cde_project_id')) {
                 $table->unsignedBigInteger('cde_project_id')->nullable()->after('product_id');
                 $table->foreign('cde_project_id')->references('id')->on('cde_projects')->nullOnDelete();
             }
-            if (!Schema::hasColumn('assets', 'asset_tag')) {
+            if (! Schema::hasColumn('assets', 'asset_tag')) {
                 $table->string('asset_tag')->nullable()->after('cde_project_id');
             }
-            if (!Schema::hasColumn('assets', 'current_holder_id')) {
+            if (! Schema::hasColumn('assets', 'current_holder_id')) {
                 $table->unsignedBigInteger('current_holder_id')->nullable()->after('condition');
                 $table->foreign('current_holder_id')->references('id')->on('users')->nullOnDelete();
             }
-            if (!Schema::hasColumn('assets', 'current_location')) {
+            if (! Schema::hasColumn('assets', 'current_location')) {
                 $table->string('current_location')->nullable()->after('current_holder_id');
             }
-            if (!Schema::hasColumn('assets', 'warehouse_id')) {
+            if (! Schema::hasColumn('assets', 'warehouse_id')) {
                 $table->unsignedBigInteger('warehouse_id')->nullable()->after('current_location');
                 $table->foreign('warehouse_id')->references('id')->on('warehouses')->nullOnDelete();
             }
-            if (!Schema::hasColumn('assets', 'warranty_expiry')) {
+            if (! Schema::hasColumn('assets', 'warranty_expiry')) {
                 $table->date('warranty_expiry')->nullable()->after('purchase_cost');
             }
-            if (!Schema::hasColumn('assets', 'depreciation_method')) {
+            if (! Schema::hasColumn('assets', 'depreciation_method')) {
                 $table->string('depreciation_method')->default('straight_line')->after('warranty_expiry');
             }
-            if (!Schema::hasColumn('assets', 'useful_life_years')) {
+            if (! Schema::hasColumn('assets', 'useful_life_years')) {
                 $table->integer('useful_life_years')->default(5)->after('depreciation_method');
             }
-            if (!Schema::hasColumn('assets', 'salvage_value')) {
+            if (! Schema::hasColumn('assets', 'salvage_value')) {
                 $table->decimal('salvage_value', 12, 2)->default(0)->after('useful_life_years');
             }
-            if (!Schema::hasColumn('assets', 'qr_code')) {
+            if (! Schema::hasColumn('assets', 'qr_code')) {
                 $table->string('qr_code')->nullable()->after('salvage_value');
             }
-            if (!Schema::hasColumn('assets', 'created_by')) {
+            if (! Schema::hasColumn('assets', 'created_by')) {
                 $table->unsignedBigInteger('created_by')->nullable()->after('notes');
                 $table->foreign('created_by')->references('id')->on('users')->nullOnDelete();
             }
         });
 
         // ── Asset Assignment History ──
-        if (!Schema::hasTable('asset_assignments')) {
+        if (! Schema::hasTable('asset_assignments')) {
             Schema::create('asset_assignments', function (Blueprint $table) {
                 $table->id();
                 $table->foreignId('asset_id')->constrained()->cascadeOnDelete();
@@ -88,7 +89,7 @@ return new class extends Migration {
         }
 
         // ── Asset Maintenance Log ──
-        if (!Schema::hasTable('asset_maintenance_logs')) {
+        if (! Schema::hasTable('asset_maintenance_logs')) {
             Schema::create('asset_maintenance_logs', function (Blueprint $table) {
                 $table->id();
                 $table->foreignId('asset_id')->constrained()->cascadeOnDelete();

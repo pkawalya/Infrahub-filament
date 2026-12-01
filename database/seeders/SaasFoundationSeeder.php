@@ -7,7 +7,6 @@ use App\Models\Module;
 use App\Models\Subscription;
 use App\Models\User;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class SaasFoundationSeeder extends Seeder
@@ -170,7 +169,7 @@ class SaasFoundationSeeder extends Seeder
 
         $this->command->info('✅ SaaS foundation seeded:');
         $this->command->info('   • 3 subscription plans (Starter, Professional, Enterprise)');
-        $this->command->info('   • ' . count(Module::$availableModules) . ' modules registered');
+        $this->command->info('   • '.count(Module::$availableModules).' modules registered');
         $this->command->info('   • Super Admin: admin@infrahub.io / password');
         $this->command->info('   • Demo Company: Acme Field Services');
         $this->command->info('   • Company Admin: admin@acme-fs.com / password');

@@ -6,14 +6,13 @@ use App\Filament\App\Resources\EquipmentFuelLogs\Pages\ManageEquipmentFuelLogs;
 use App\Models\Asset;
 use App\Models\EquipmentFuelLog;
 use App\Support\CurrencyHelper;
-use App\Support\StoragePath;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Resources\Resource;
-use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,10 +22,15 @@ class EquipmentFuelLogResource extends Resource
     protected static ?string $model = EquipmentFuelLog::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-fire';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Company';
+
     protected static ?string $navigationLabel = 'Fuel Logs';
+
     protected static ?string $modelLabel = 'Fuel Log';
+
     protected static ?string $pluralModelLabel = 'Fuel Logs';
+
     protected static ?int $navigationSort = 4;
 
     public static function getEloquentQuery(): Builder
@@ -44,7 +48,7 @@ class EquipmentFuelLogResource extends Resource
                         Forms\Components\Select::make('asset_id')
                             ->label('Equipment / Asset')
                             ->relationship('asset', 'name')
-                            ->getOptionLabelFromRecordUsing(fn(Asset $record) => "{$record->asset_tag} — {$record->display_name}")
+                            ->getOptionLabelFromRecordUsing(fn (Asset $record) => "{$record->asset_tag} — {$record->display_name}")
                             ->searchable()
                             ->preload()
                             ->required()
@@ -56,14 +60,14 @@ class EquipmentFuelLogResource extends Resource
                                     ->options(['hours' => 'Hours', 'km' => 'Kilometers', 'miles' => 'Miles'])
                                     ->label('Meter Unit')->default('hours'),
                             ])
-                            ->createOptionUsing(fn(array $data) => Asset::create(array_merge($data, [
+                            ->createOptionUsing(fn (array $data) => Asset::create(array_merge($data, [
                                 'company_id' => auth()->user()->company_id,
-                                'status'     => 'in_use',
-                                'condition'  => 'good',
+                                'status' => 'in_use',
+                                'condition' => 'good',
                             ]))->id),
                         Forms\Components\Select::make('cde_project_id')
                             ->label('Project (if on-site)')
-                            ->relationship('project', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id))
+                            ->relationship('project', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))
                             ->searchable()
                             ->preload()
                             ->nullable(),
@@ -96,8 +100,8 @@ class EquipmentFuelLogResource extends Resource
                         Forms\Components\TextInput::make('cost_per_liter')
                             ->label('Unit Cost')
                             ->numeric()
-                            ->prefix(fn() => CurrencyHelper::prefix())
-                            ->suffix(fn() => CurrencyHelper::suffix())
+                            ->prefix(fn () => CurrencyHelper::prefix())
+                            ->suffix(fn () => CurrencyHelper::suffix())
                             ->reactive()
                             ->afterStateUpdated(function ($state, Set $set, Get $get) {
                                 $liters = $get('liters');
@@ -108,8 +112,8 @@ class EquipmentFuelLogResource extends Resource
                         Forms\Components\TextInput::make('total_cost')
                             ->label('Total Cost')
                             ->numeric()
-                            ->prefix(fn() => CurrencyHelper::prefix())
-                            ->suffix(fn() => CurrencyHelper::suffix())
+                            ->prefix(fn () => CurrencyHelper::prefix())
+                            ->suffix(fn () => CurrencyHelper::suffix())
                             ->helperText('Auto-calculated from qty × unit cost'),
                     ])->columns(3),
 
@@ -144,7 +148,7 @@ class EquipmentFuelLogResource extends Resource
                 Tables\Columns\TextColumn::make('asset.display_name')
                     ->label('Equipment')
                     ->searchable(['name', 'asset_tag'])
-                    ->description(fn(EquipmentFuelLog $r) => $r->asset?->asset_tag)
+                    ->description(fn (EquipmentFuelLog $r) => $r->asset?->asset_tag)
                     ->weight('bold'),
                 Tables\Columns\TextColumn::make('project.name')
                     ->label('Project')
@@ -186,7 +190,7 @@ class EquipmentFuelLogResource extends Resource
                     ->relationship('asset', 'name'),
                 Tables\Filters\SelectFilter::make('cde_project_id')
                     ->label('Project')
-                    ->relationship('project', 'name', fn($q) => $q?->where('company_id', auth()->user()?->company_id)),
+                    ->relationship('project', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id)),
             ])
             ->recordActions([
                 Actions\EditAction::make(),

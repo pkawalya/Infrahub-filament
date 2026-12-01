@@ -6,11 +6,11 @@ use App\Filament\App\Resources\ClientResource\Pages;
 use App\Filament\Concerns\UIStandards;
 use App\Models\Client;
 use Filament\Actions;
-use Filament\Infolists;
-use Filament\Schemas;
 use Filament\Forms;
-use Filament\Schemas\Schema;
+use Filament\Infolists;
 use Filament\Resources\Resource;
+use Filament\Schemas;
+use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,9 +18,13 @@ use Illuminate\Database\Eloquent\Builder;
 class ClientResource extends Resource
 {
     protected static ?string $model = Client::class;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-user-group';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Company';
+
     protected static ?string $navigationLabel = 'Clients';
+
     protected static ?int $navigationSort = 1;
 
     public static function getEloquentQuery(): Builder
@@ -82,9 +86,9 @@ class ClientResource extends Resource
                 Forms\Components\TextInput::make('email')
                     ->email()
                     ->maxLength(255)
-                    ->required(fn(string $operation, $get) => $operation === 'create' && $get('create_portal_account'))
-                    ->unique(table: 'users', column: 'email', ignoreRecord: true, modifyRuleUsing: fn($rule, $get) => $get('create_portal_account') ? $rule : $rule->ignore(0))
-                    ->helperText(fn($get) => $get('create_portal_account') ? 'This email will be used for portal login.' : null),
+                    ->required(fn (string $operation, $get) => $operation === 'create' && $get('create_portal_account'))
+                    ->unique(table: 'users', column: 'email', ignoreRecord: true, modifyRuleUsing: fn ($rule, $get) => $get('create_portal_account') ? $rule : $rule->ignore(0))
+                    ->helperText(fn ($get) => $get('create_portal_account') ? 'This email will be used for portal login.' : null),
                 Forms\Components\TextInput::make('phone')->maxLength(50),
                 Forms\Components\TextInput::make('company_name')->label('Company'),
                 Forms\Components\TextInput::make('tax_id')->label('Tax ID'),
@@ -105,14 +109,14 @@ class ClientResource extends Resource
                         ->label('Temporary Password')
                         ->password()
                         ->revealable()
-                        ->default(fn() => \Illuminate\Support\Str::random(10))
+                        ->default(fn () => \Illuminate\Support\Str::random(10))
                         ->helperText('The client will be asked to change this on first login.')
-                        ->visible(fn($get) => $get('create_portal_account'))
-                        ->required(fn($get) => $get('create_portal_account'))
+                        ->visible(fn ($get) => $get('create_portal_account'))
+                        ->required(fn ($get) => $get('create_portal_account'))
                         ->dehydrated(false),
                 ])
                 ->collapsible()
-                ->visible(fn(string $operation) => $operation === 'create'),
+                ->visible(fn (string $operation) => $operation === 'create'),
 
             Schemas\Components\Section::make('Address')->schema([
                 Forms\Components\Textarea::make('address')->rows(2)->columnSpanFull(),
@@ -141,7 +145,7 @@ class ClientResource extends Resource
                 Tables\Columns\IconColumn::make('user_id')
                     ->label('Portal')
                     ->boolean()
-                    ->getStateUsing(fn($record) => !empty($record->user_id))
+                    ->getStateUsing(fn ($record) => ! empty($record->user_id))
                     ->trueIcon('heroicon-o-check-circle')
                     ->falseIcon('heroicon-o-x-circle')
                     ->trueColor('success')

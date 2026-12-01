@@ -4,6 +4,7 @@ namespace App\Filament\App\Resources;
 
 use App\Filament\App\Resources\CompanyEmailTemplateResource\Pages;
 use App\Models\EmailTemplate;
+use BackedEnum;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Infolists;
@@ -13,17 +14,22 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use BackedEnum;
 use UnitEnum;
 
 class CompanyEmailTemplateResource extends Resource
 {
     protected static ?string $model = EmailTemplate::class;
+
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-envelope';
+
     protected static string|UnitEnum|null $navigationGroup = 'Settings';
+
     protected static ?int $navigationSort = 3;
+
     protected static ?string $navigationLabel = 'Email Templates';
+
     protected static ?string $modelLabel = 'Email Template';
+
     protected static ?string $slug = 'email-templates';
 
     public static function getEloquentQuery(): Builder
@@ -112,6 +118,7 @@ class CompanyEmailTemplateResource extends Resource
                     Forms\Components\CheckboxList::make('available_variables')
                         ->options(function (\Filament\Schemas\Components\Utilities\Get $get) {
                             $category = $get('category') ?? 'general';
+
                             return EmailTemplate::variablesForCategory($category);
                         })
                         ->columns(3)
@@ -133,7 +140,7 @@ class CompanyEmailTemplateResource extends Resource
                 Infolists\Components\TextEntry::make('company.name')->label('Scope')
                     ->placeholder('Global (System)')
                     ->badge()
-                    ->color(fn(EmailTemplate $record) => $record->isGlobal() ? 'success' : 'warning'),
+                    ->color(fn (EmailTemplate $record) => $record->isGlobal() ? 'success' : 'warning'),
             ])->columns(3),
 
             Schemas\Components\Section::make('Email Content')->schema([
@@ -145,9 +152,8 @@ class CompanyEmailTemplateResource extends Resource
                 Infolists\Components\TextEntry::make('available_variables')
                     ->label('Available Merge Fields')
                     ->getStateUsing(
-                        fn(EmailTemplate $record) =>
-                        $record->available_variables
-                        ? collect($record->available_variables)->map(fn($v) => "{{" . $v . "}}")->join(', ')
+                        fn (EmailTemplate $record) => $record->available_variables
+                        ? collect($record->available_variables)->map(fn ($v) => '{{'.$v.'}}')->join(', ')
                         : 'None'
                     )
                     ->columnSpanFull(),
@@ -169,7 +175,7 @@ class CompanyEmailTemplateResource extends Resource
                 Tables\Columns\TextColumn::make('name')
                     ->searchable()
                     ->sortable()
-                    ->description(fn(EmailTemplate $record) => $record->slug),
+                    ->description(fn (EmailTemplate $record) => $record->slug),
                 Tables\Columns\TextColumn::make('subject')
                     ->searchable()
                     ->limit(50),
@@ -179,9 +185,9 @@ class CompanyEmailTemplateResource extends Resource
                     ->sortable(),
                 Tables\Columns\TextColumn::make('scope')
                     ->label('Scope')
-                    ->getStateUsing(fn(EmailTemplate $record) => $record->isGlobal() ? 'Global' : 'Company')
+                    ->getStateUsing(fn (EmailTemplate $record) => $record->isGlobal() ? 'Global' : 'Company')
                     ->badge()
-                    ->color(fn(EmailTemplate $record) => $record->isGlobal() ? 'success' : 'warning'),
+                    ->color(fn (EmailTemplate $record) => $record->isGlobal() ? 'success' : 'warning'),
                 Tables\Columns\IconColumn::make('is_active')
                     ->boolean()
                     ->label('Active'),
@@ -199,12 +205,12 @@ class CompanyEmailTemplateResource extends Resource
             ->actions([
                 Actions\ViewAction::make(),
                 Actions\EditAction::make()
-                    ->visible(fn(EmailTemplate $record) => !$record->isGlobal()),
+                    ->visible(fn (EmailTemplate $record) => ! $record->isGlobal()),
                 Actions\Action::make('override')
                     ->label('Customize')
                     ->icon('heroicon-o-pencil-square')
                     ->color('warning')
-                    ->visible(fn(EmailTemplate $record) => $record->isGlobal())
+                    ->visible(fn (EmailTemplate $record) => $record->isGlobal())
                     ->requiresConfirmation()
                     ->modalHeading('Create Company Override')
                     ->modalDescription('This will create a company-specific copy of this global template that you can customize.')
@@ -212,7 +218,7 @@ class CompanyEmailTemplateResource extends Resource
                         $user = auth()->user();
                         $clone = $record->replicate();
                         $clone->company_id = $user->company_id;
-                        $clone->name = $record->name . ' (Custom)';
+                        $clone->name = $record->name.' (Custom)';
                         $clone->created_by = $user->id;
                         $clone->updated_by = $user->id;
                         $clone->save();

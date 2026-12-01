@@ -3,26 +3,29 @@
 namespace App\Filament\App\Pages;
 
 use App\Rules\StrongPassword;
+use BackedEnum;
 use Filament\Forms;
-use Filament\Forms\Contracts\HasForms;
 use Filament\Forms\Concerns\InteractsWithForms;
+use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use BackedEnum;
-use UnitEnum;
 
 class ChangePassword extends Page implements HasForms
 {
     use InteractsWithForms;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-key';
+
     protected static ?string $title = 'Change Password';
+
     protected static ?string $navigationLabel = 'Change Password';
+
     protected static ?string $slug = 'change-password';
+
     protected string $view = 'filament.app.pages.change-password';
 
     // Hide from navigation — only shown when forced
@@ -40,8 +43,9 @@ class ChangePassword extends Page implements HasForms
         $user = auth()->user();
 
         // If user doesn't need to change password, redirect to dashboard
-        if (!$user->must_change_password) {
+        if (! $user->must_change_password) {
             $this->redirect('/app');
+
             return;
         }
 
@@ -68,9 +72,9 @@ class ChangePassword extends Page implements HasForms
         $preventReuse = $config['prevent_reuse'] ?? 5;
 
         $description = match ($this->reason) {
-            'expired' => "Your password is older than " . config('security.password.max_age_days', 90) . " days. For security, please choose a new password.",
-            'admin_forced' => "Your administrator has required you to change your password before continuing.",
-            default => "Your account was recently created. For security, please set a new password before continuing.",
+            'expired' => 'Your password is older than '.config('security.password.max_age_days', 90).' days. For security, please choose a new password.',
+            'admin_forced' => 'Your administrator has required you to change your password before continuing.',
+            default => 'Your account was recently created. For security, please set a new password before continuing.',
         };
 
         return $schema
@@ -90,7 +94,7 @@ class ChangePassword extends Page implements HasForms
                             ->password()
                             ->required()
                             ->revealable()
-                            ->rule(new StrongPassword())
+                            ->rule(new StrongPassword)
                             ->different('current_password')
                             ->helperText("Min {$minLength} chars with uppercase, lowercase, number, and symbol. Cannot reuse your last {$preventReuse} passwords."),
 
@@ -111,12 +115,13 @@ class ChangePassword extends Page implements HasForms
         $user = auth()->user();
 
         // ── Verify current password ───────────────────────
-        if (!Hash::check($data['current_password'], $user->password)) {
+        if (! Hash::check($data['current_password'], $user->password)) {
             Notification::make()
                 ->title('Current password is incorrect')
                 ->body('Please enter your existing password.')
                 ->danger()
                 ->send();
+
             return;
         }
 
@@ -128,6 +133,7 @@ class ChangePassword extends Page implements HasForms
                 ->body("For security, you cannot reuse any of your last {$preventReuse} passwords. Please choose a different one.")
                 ->danger()
                 ->send();
+
             return;
         }
 

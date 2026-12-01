@@ -7,7 +7,6 @@ use App\Models\User;
 use App\Models\WorkflowTemplate;
 use Filament\Actions;
 use Filament\Forms;
-use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -18,10 +17,15 @@ use Illuminate\Database\Eloquent\Builder;
 class WorkflowTemplateResource extends Resource
 {
     protected static ?string $model = WorkflowTemplate::class;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-queue-list';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Company';
+
     protected static ?int $navigationSort = 5;
+
     protected static ?string $navigationLabel = 'Workflow Templates';
+
     protected static ?string $modelLabel = 'Workflow Template';
 
     public static array $moduleTypes = [
@@ -98,7 +102,7 @@ class WorkflowTemplateResource extends Resource
 
                             Forms\Components\Select::make('assigned_user_id')
                                 ->label('Specific Approver (Optional)')
-                                ->options(fn() => User::where('company_id', auth()->user()?->company_id)
+                                ->options(fn () => User::where('company_id', auth()->user()?->company_id)
                                     ->where('is_active', true)
                                     ->pluck('name', 'id'))
                                 ->searchable()
@@ -113,7 +117,7 @@ class WorkflowTemplateResource extends Resource
                 ]),
 
             Forms\Components\Hidden::make('company_id')
-                ->default(fn() => auth()->user()?->company_id),
+                ->default(fn () => auth()->user()?->company_id),
         ]);
     }
 
@@ -130,7 +134,7 @@ class WorkflowTemplateResource extends Resource
                 Tables\Columns\TextColumn::make('module_type')
                     ->label('Module')
                     ->badge()
-                    ->formatStateUsing(fn(string $state) => self::$moduleTypes[$state] ?? $state)
+                    ->formatStateUsing(fn (string $state) => self::$moduleTypes[$state] ?? $state)
                     ->color('info'),
 
                 Tables\Columns\TextColumn::make('steps_count')

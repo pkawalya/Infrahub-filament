@@ -3,7 +3,6 @@
 namespace App\Filament\App\Resources\CdeProjectResource\Pages;
 
 use App\Filament\App\Resources\CdeProjectResource;
-use App\Models\CdeProject;
 use App\Models\Module;
 use App\Models\ProjectInvitation;
 use App\Models\User;
@@ -16,8 +15,11 @@ use Filament\Resources\Pages\ViewRecord;
 class ViewCdeProject extends ViewRecord
 {
     protected static string $resource = CdeProjectResource::class;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-home';
+
     protected static ?string $navigationLabel = 'Overview';
+
     protected string $view = 'filament.app.pages.view-cde-project';
 
     protected function getHeaderActions(): array
@@ -27,7 +29,7 @@ class ViewCdeProject extends ViewRecord
                 ->label('Invite People')
                 ->icon('heroicon-o-user-plus')
                 ->color('primary')
-                ->modalHeading('Invite People to ' . $this->record->name)
+                ->modalHeading('Invite People to '.$this->record->name)
                 ->modalDescription('Invite team members by email. One person can be invited to multiple projects.')
                 ->modalIcon('heroicon-o-user-plus')
                 ->form([
@@ -66,6 +68,7 @@ class ViewCdeProject extends ViewRecord
 
                         if ($existingUser && $project->members()->where('user_id', $existingUser->id)->exists()) {
                             $skipped++;
+
                             continue;
                         }
 
@@ -78,6 +81,7 @@ class ViewCdeProject extends ViewRecord
                                 ],
                             ]);
                             $sent++;
+
                             continue;
                         }
 
@@ -135,13 +139,13 @@ class ViewCdeProject extends ViewRecord
                 ->label('Team')
                 ->icon('heroicon-o-users')
                 ->color('gray')
-                ->modalHeading('Project Team — ' . $this->record->name)
+                ->modalHeading('Project Team — '.$this->record->name)
                 ->modalContent(function () {
                     $project = $this->record;
                     $members = $project->members()->with('company')->get();
                     $pendingInvites = $project->invitations()
                         ->where('status', 'pending')
-                        ->where(fn($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+                        ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
                         ->get();
 
                     return view('filament.app.pages.partials.project-team', [
@@ -173,13 +177,13 @@ class ViewCdeProject extends ViewRecord
         ", [$now, $pid]);
 
         // Single query for document/folder/rfi stats
-        $docStats = \DB::selectOne("
+        $docStats = \DB::selectOne('
             SELECT
                 (SELECT COUNT(*) FROM cde_documents WHERE cde_project_id = ?) as documents,
                 (SELECT COUNT(*) FROM cde_documents WHERE cde_project_id = ? AND created_at >= ?) as docs_this_week,
                 (SELECT COUNT(*) FROM cde_folders WHERE cde_project_id = ?) as folders,
                 (SELECT COUNT(*) FROM rfis WHERE cde_project_id = ?) as rfis
-        ", [$pid, $pid, $weekStart, $pid, $pid]);
+        ', [$pid, $pid, $weekStart, $pid, $pid]);
 
         // Single query for incident stats
         $incidentStats = \DB::selectOne("
@@ -207,7 +211,7 @@ class ViewCdeProject extends ViewRecord
         return $this->record->tasks()
             ->with('assignee')
             ->whereNotIn('status', ['done', 'cancelled'])
-            ->orderByRaw("CASE WHEN due_date < NOW() THEN 0 ELSE 1 END")
+            ->orderByRaw('CASE WHEN due_date < NOW() THEN 0 ELSE 1 END')
             ->orderBy('due_date')
             ->limit(5)
             ->get();
@@ -227,7 +231,7 @@ class ViewCdeProject extends ViewRecord
         $modules = Module::$availableModules;
 
         return collect($enabled)
-            ->map(fn($code) => $modules[$code] ?? null)
+            ->map(fn ($code) => $modules[$code] ?? null)
             ->filter()
             ->values()
             ->toArray();

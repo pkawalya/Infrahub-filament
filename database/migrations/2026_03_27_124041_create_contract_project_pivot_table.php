@@ -31,12 +31,12 @@ return new class extends Migration
         });
 
         // 2. Migrate existing cde_project_id data into the new pivot table
-        DB::statement("
+        DB::statement('
             INSERT INTO contract_project (contract_id, cde_project_id, created_at, updated_at)
             SELECT id, cde_project_id, NOW(), NOW()
             FROM contracts
             WHERE cde_project_id IS NOT NULL AND deleted_at IS NULL
-        ");
+        ');
 
         // 3. Drop the old cde_project_id column from contracts
         Schema::table('contracts', function (Blueprint $table) {
@@ -56,16 +56,15 @@ return new class extends Migration
         });
 
         // Restore the first linked project for each contract
-        DB::statement("
+        DB::statement('
             UPDATE contracts c
             JOIN contract_project cp ON cp.contract_id = c.id
             SET c.cde_project_id = cp.cde_project_id
             WHERE cp.id = (
                 SELECT MIN(id) FROM contract_project WHERE contract_id = c.id
             )
-        ");
+        ');
 
         Schema::dropIfExists('contract_project');
     }
 };
-

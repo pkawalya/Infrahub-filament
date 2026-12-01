@@ -24,10 +24,10 @@ class TenderStage extends Model
     ];
 
     protected $casts = [
-        'sort_order'  => 'integer',
-        'is_default'  => 'boolean',
+        'sort_order' => 'integer',
+        'is_default' => 'boolean',
         'is_terminal' => 'boolean',
-        'is_active'   => 'boolean',
+        'is_active' => 'boolean',
     ];
 
     // ─── Relationships ───────────────────────────────────────
@@ -65,6 +65,7 @@ class TenderStage extends Model
     public static function getDefault(?int $companyId = null): ?self
     {
         $companyId = $companyId ?? auth()->user()?->company_id;
+
         return static::where('company_id', $companyId)
             ->where('is_default', true)
             ->where('is_active', true)

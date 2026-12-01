@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class CdeDocument extends Model
 {
-    use SoftDeletes, BelongsToCompany, LogsActivity;
+    use BelongsToCompany, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -54,62 +54,77 @@ class CdeDocument extends Model
     {
         return $this->belongsTo(CdeProject::class);
     }
+
     public function folder()
     {
         return $this->belongsTo(CdeFolder::class, 'cde_folder_id');
     }
+
     public function uploadedBy()
     {
         return $this->belongsTo(User::class, 'uploaded_by');
     }
+
     public function previousVersion()
     {
         return $this->belongsTo(CdeDocument::class, 'previous_version_id');
     }
+
     public function nextVersions()
     {
         return $this->hasMany(CdeDocument::class, 'previous_version_id');
     }
+
     public function shares()
     {
         return $this->hasMany(DocumentShare::class, 'cde_document_id');
     }
+
     public function activeShares()
     {
         return $this->shares()->where('is_active', true);
     }
+
     public function rfis()
     {
         return $this->hasMany(Rfi::class, 'cde_document_id');
     }
+
     public function submittals()
     {
         return $this->hasMany(Submittal::class, 'cde_document_id');
     }
+
     public function documentSubmissions()
     {
         return $this->hasMany(DocumentSubmission::class, 'cde_document_id');
     }
+
     public function safetyIncidents()
     {
         return $this->hasMany(SafetyIncident::class, 'cde_document_id');
     }
+
     public function safetyInspections()
     {
         return $this->hasMany(SafetyInspection::class, 'cde_document_id');
     }
+
     public function snagItems()
     {
         return $this->hasMany(SnagItem::class, 'cde_document_id');
     }
+
     public function ncrs()
     {
         return $this->hasMany(Ncr::class, 'cde_document_id');
     }
+
     public function comments()
     {
         return $this->hasMany(CdeDocumentComment::class, 'cde_document_id')->orderBy('created_at', 'desc');
     }
+
     public function versions()
     {
         return $this->hasMany(CdeDocumentVersion::class, 'cde_document_id')->orderBy('created_at', 'desc');
@@ -143,10 +158,10 @@ class CdeDocument extends Model
 
     public function transitionTo(string $newStatus): bool
     {
-        if (!$this->canTransitionTo($newStatus)) {
+        if (! $this->canTransitionTo($newStatus)) {
             throw new \InvalidArgumentException(
-                "Cannot transition document '{$this->document_number}' from '{$this->status}' to '{$newStatus}'. " .
-                "Allowed transitions: " . implode(', ', static::$validTransitions[$this->status] ?? [])
+                "Cannot transition document '{$this->document_number}' from '{$this->status}' to '{$newStatus}'. ".
+                'Allowed transitions: '.implode(', ', static::$validTransitions[$this->status] ?? [])
             );
         }
 
@@ -157,7 +172,7 @@ class CdeDocument extends Model
     {
         $user = $user ?? auth()->user();
 
-        if (!$user) {
+        if (! $user) {
             return false;
         }
 
@@ -170,12 +185,16 @@ class CdeDocument extends Model
 
     public function formattedSize(): string
     {
-        if (!$this->file_size)
+        if (! $this->file_size) {
             return '—';
-        if ($this->file_size < 1024)
-            return $this->file_size . ' B';
-        if ($this->file_size < 1048576)
-            return round($this->file_size / 1024, 1) . ' KB';
-        return round($this->file_size / 1048576, 1) . ' MB';
+        }
+        if ($this->file_size < 1024) {
+            return $this->file_size.' B';
+        }
+        if ($this->file_size < 1048576) {
+            return round($this->file_size / 1024, 1).' KB';
+        }
+
+        return round($this->file_size / 1048576, 1).' MB';
     }
 }

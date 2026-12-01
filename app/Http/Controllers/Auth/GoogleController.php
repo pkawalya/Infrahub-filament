@@ -20,4 +20,3 @@ class GoogleController extends Controller
         abort(403, 'Google authentication is disabled.');
     }
 }
-

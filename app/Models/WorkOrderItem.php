@@ -22,6 +22,7 @@ class WorkOrderItem extends Model
     {
         return $this->belongsTo(WorkOrder::class);
     }
+
     public function servicePart()
     {
         return $this->belongsTo(ServicePart::class);

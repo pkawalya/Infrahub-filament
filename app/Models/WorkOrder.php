@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Models\CdeActivityLog;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Concerns\HasHashedRouteKey;
 use App\Models\Concerns\LogsActivity;
@@ -11,7 +10,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class WorkOrder extends Model
 {
-    use SoftDeletes, BelongsToCompany, HasHashedRouteKey, LogsActivity;
+    use BelongsToCompany, HasHashedRouteKey, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -113,11 +112,11 @@ class WorkOrder extends Model
 
     public function transitionTo(string $newStatus): bool
     {
-        if (!$this->canTransitionTo($newStatus)) {
+        if (! $this->canTransitionTo($newStatus)) {
             $allowed = static::$validTransitions[$this->status] ?? [];
             throw new \InvalidArgumentException(
-                "Cannot transition work order '{$this->wo_number}' from '{$this->status}' to '{$newStatus}'. " .
-                "Allowed transitions: " . implode(', ', $allowed)
+                "Cannot transition work order '{$this->wo_number}' from '{$this->status}' to '{$newStatus}'. ".
+                'Allowed transitions: '.implode(', ', $allowed)
             );
         }
 
@@ -170,18 +169,18 @@ class WorkOrder extends Model
 
     public static array $commissioningPhases = [
         // ── Overhead Line (OHL) / Energy Line construction stages ──
-        'smoking'             => 'Smoking',
-        'bald_pt'             => 'Bald / Pt (Excavation)',
-        'pole_erection'       => 'Pole (Erection)',
-        'pole_dressing'       => 'Pole (Dressing)',
-        'pole_stringing'      => 'Pole (Stringing)',
+        'smoking' => 'Smoking',
+        'bald_pt' => 'Bald / Pt (Excavation)',
+        'pole_erection' => 'Pole (Erection)',
+        'pole_dressing' => 'Pole (Dressing)',
+        'pole_stringing' => 'Pole (Stringing)',
         'transformer_install' => 'Transformer / Switchgear (Installation)',
-        'pre_commissioning'   => 'Pre-Commissioning',
+        'pre_commissioning' => 'Pre-Commissioning',
         // ── Generic commissioning stages ──
         'mechanical_completion' => 'Mechanical Completion',
-        'energization'          => 'Energization',
-        'hot_commissioning'     => 'Hot Commissioning',
-        'performance_test'      => 'Performance Testing',
+        'energization' => 'Energization',
+        'hot_commissioning' => 'Hot Commissioning',
+        'performance_test' => 'Performance Testing',
     ];
 
     public static array $roadTestTypes = [
@@ -203,46 +202,57 @@ class WorkOrder extends Model
     {
         return $this->belongsTo(CdeProject::class, 'cde_project_id');
     }
+
     public function type()
     {
         return $this->belongsTo(WorkOrderType::class, 'work_order_type_id');
     }
+
     public function client()
     {
         return $this->belongsTo(Client::class);
     }
+
     public function asset()
     {
         return $this->belongsTo(Asset::class);
     }
+
     public function request()
     {
         return $this->belongsTo(WorkOrderRequest::class, 'work_order_request_id');
     }
+
     public function assignee()
     {
         return $this->belongsTo(User::class, 'assigned_to');
     }
+
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
     }
+
     public function items()
     {
         return $this->hasMany(WorkOrderItem::class);
     }
+
     public function tasks()
     {
         return $this->hasMany(WorkOrderTask::class);
     }
+
     public function appointments()
     {
         return $this->hasMany(WorkOrderAppointment::class);
     }
+
     public function invoice()
     {
         return $this->hasOne(Invoice::class);
     }
+
     public function feedback()
     {
         return $this->hasMany(Feedback::class);

@@ -133,7 +133,7 @@ class RolesAndPermissionsSeeder extends Seeder
 
             $roleName = $roleMap[$user->user_type] ?? 'member';
 
-            if (!$user->hasRole($roleName)) {
+            if (! $user->hasRole($roleName)) {
                 $user->syncRoles([$roleName]);
             }
         });

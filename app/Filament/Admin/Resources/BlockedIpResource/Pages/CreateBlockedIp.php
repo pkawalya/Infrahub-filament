@@ -13,6 +13,7 @@ class CreateBlockedIp extends CreateRecord
     protected function mutateFormDataBeforeCreate(array $data): array
     {
         $data['blocked_by'] = auth()->user()?->name ?? 'admin';
+
         return $data;
     }
 

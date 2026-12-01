@@ -3,8 +3,8 @@
 namespace App\Services;
 
 use App\Models\BillingRecord;
-use App\Models\Company;
 use App\Models\CdeProject;
+use App\Models\Company;
 use Carbon\Carbon;
 
 class BillingService
@@ -52,7 +52,7 @@ class BillingService
         if ($baseFee > 0) {
             $lineItems[] = [
                 'type' => 'platform',
-                'description' => ($plan?->name ?? 'Platform') . ' — Base Fee',
+                'description' => ($plan?->name ?? 'Platform').' — Base Fee',
                 'amount' => $baseFee,
             ];
         }

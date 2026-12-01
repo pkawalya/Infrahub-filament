@@ -1,22 +1,24 @@
 <?php
+
 /**
  * GitHub Webhook handler for auto-deployment.
- * 
+ *
  * Place this file at /var/www/infrahub.click/public/deploy-webhook.php
  * Configure GitHub webhook to POST to: https://infrahub.click/deploy-webhook.php
- * 
+ *
  * Set your webhook secret in .env as DEPLOY_WEBHOOK_SECRET
  */
 
 // Load the .env manually to get the secret (avoid bootstrapping entire Laravel)
-$envFile = __DIR__ . '/../.env';
+$envFile = __DIR__.'/../.env';
 $secret = null;
 
 if (file_exists($envFile)) {
     $lines = file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
     foreach ($lines as $line) {
-        if (strpos($line, '#') === 0)
+        if (strpos($line, '#') === 0) {
             continue;
+        }
         if (strpos($line, 'DEPLOY_WEBHOOK_SECRET=') === 0) {
             $secret = trim(substr($line, strlen('DEPLOY_WEBHOOK_SECRET=')));
             break;
@@ -41,9 +43,9 @@ if (empty($signature)) {
     exit;
 }
 
-$expected = 'sha256=' . hash_hmac('sha256', $payload, $secret);
+$expected = 'sha256='.hash_hmac('sha256', $payload, $secret);
 
-if (!hash_equals($expected, $signature)) {
+if (! hash_equals($expected, $signature)) {
     http_response_code(403);
     echo json_encode(['error' => 'Invalid signature']);
     exit;
@@ -60,9 +62,9 @@ if ($ref !== 'refs/heads/main') {
 }
 
 // Trigger deploy script in the background
-$deployScript = __DIR__ . '/../deploy.sh';
+$deployScript = __DIR__.'/../deploy.sh';
 
-if (!file_exists($deployScript)) {
+if (! file_exists($deployScript)) {
     http_response_code(500);
     echo json_encode(['error' => 'Deploy script not found']);
     exit;

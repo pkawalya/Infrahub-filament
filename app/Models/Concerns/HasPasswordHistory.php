@@ -61,12 +61,12 @@ trait HasPasswordHistory
     /**
      * Check whether a plaintext password has been used before by this user.
      *
-     * @param string $newPassword Plaintext password to check
+     * @param  string  $newPassword  Plaintext password to check
      * @return bool True if the password was previously used
      */
     public function wasPasswordUsedBefore(string $newPassword): bool
     {
-        if (!Schema::hasTable('password_history')) {
+        if (! Schema::hasTable('password_history')) {
             return false;
         }
 

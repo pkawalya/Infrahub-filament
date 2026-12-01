@@ -2,20 +2,17 @@
 
 namespace App\Observers;
 
-use App\Models\DocumentSubmission;
-use App\Models\User;
 use App\Models\CdeActivityLog;
+use App\Models\DocumentSubmission;
 use App\Services\ModuleNotificationService;
 
 class DocumentSubmissionObserver
 {
-    public function __construct(protected ModuleNotificationService $notifications)
-    {
-    }
+    public function __construct(protected ModuleNotificationService $notifications) {}
 
     public function created(DocumentSubmission $submission): void
     {
-        if (!$submission->submitter) {
+        if (! $submission->submitter) {
             return;
         }
 
@@ -30,7 +27,7 @@ class DocumentSubmissionObserver
 
     public function updated(DocumentSubmission $submission): void
     {
-        if (!$submission->isDirty('status')) {
+        if (! $submission->isDirty('status')) {
             return;
         }
 

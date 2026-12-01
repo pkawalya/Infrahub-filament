@@ -24,8 +24,8 @@ class ClientOverview extends StatsOverviewWidget
 
         // Count projects accessible to this client
         $projectQuery = CdeProject::where(function (Builder $q) use ($user) {
-            $q->whereHas('client', fn(Builder $c) => $c->where('user_id', $user?->id))
-                ->orWhereHas('members', fn(Builder $m) => $m->where('users.id', $user?->id));
+            $q->whereHas('client', fn (Builder $c) => $c->where('user_id', $user?->id))
+                ->orWhereHas('members', fn (Builder $m) => $m->where('users.id', $user?->id));
         });
 
         $projects = (clone $projectQuery)->count();

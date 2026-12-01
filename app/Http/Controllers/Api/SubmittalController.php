@@ -16,10 +16,12 @@ class SubmittalController extends BaseApiController
 
         $query = $project->submittals()->with(['submitter:id,name', 'reviewer:id,name', 'document:id,document_number,title']);
 
-        if ($request->filled('status'))
+        if ($request->filled('status')) {
             $query->where('status', $request->status);
-        if ($request->filled('type'))
+        }
+        if ($request->filled('type')) {
             $query->where('type', $request->type);
+        }
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
                 $q->where('title', 'like', "%{$request->search}%")
@@ -40,7 +42,7 @@ class SubmittalController extends BaseApiController
             'submittal_number' => 'nullable|string|max:50',
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
-            'type' => 'required|string|in:' . implode(',', array_keys(Submittal::$types)),
+            'type' => 'required|string|in:'.implode(',', array_keys(Submittal::$types)),
             'reviewer_id' => 'nullable|exists:users,id',
             'due_date' => 'nullable|date',
             'cde_document_id' => 'nullable|exists:cde_documents,id',
@@ -49,7 +51,7 @@ class SubmittalController extends BaseApiController
         $count = $project->submittals()->count();
         $sub = Submittal::create([
             ...$data,
-            'submittal_number' => $data['submittal_number'] ?? 'SUB-' . str_pad($count + 1, 4, '0', STR_PAD_LEFT),
+            'submittal_number' => $data['submittal_number'] ?? 'SUB-'.str_pad($count + 1, 4, '0', STR_PAD_LEFT),
             'company_id' => $request->user()->company_id,
             'cde_project_id' => $project->id,
             'submitted_by' => $request->user()->id,
@@ -76,7 +78,7 @@ class SubmittalController extends BaseApiController
         $data = $request->validate([
             'title' => 'sometimes|string|max:255',
             'description' => 'nullable|string',
-            'type' => 'sometimes|string|in:' . implode(',', array_keys(Submittal::$types)),
+            'type' => 'sometimes|string|in:'.implode(',', array_keys(Submittal::$types)),
             'reviewer_id' => 'nullable|exists:users,id',
             'due_date' => 'nullable|date',
             'cde_document_id' => 'nullable|exists:cde_documents,id',
@@ -105,7 +107,7 @@ class SubmittalController extends BaseApiController
         $this->authorizeProject($request, $project);
         $this->authorizeSubmittal($project, $submittal);
 
-        if (!in_array($submittal->status, ['pending', 'under_review'])) {
+        if (! in_array($submittal->status, ['pending', 'under_review'])) {
             return $this->error("Cannot review a submittal with status '{$submittal->status}'", 422);
         }
 

@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Product extends Model
 {
-    use SoftDeletes, BelongsToCompany;
+    use BelongsToCompany, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -41,12 +41,12 @@ class Product extends Model
     ];
 
     protected $casts = [
-        'cost_price'              => 'decimal:2',
-        'selling_price'           => 'decimal:2',
-        'is_active'               => 'boolean',
-        'track_inventory'         => 'boolean',
+        'cost_price' => 'decimal:2',
+        'selling_price' => 'decimal:2',
+        'is_active' => 'boolean',
+        'track_inventory' => 'boolean',
         'expiry_tracking_enabled' => 'boolean',
-        'expiry_date'             => 'date',
+        'expiry_date' => 'date',
     ];
 
     public static array $conditions = [
@@ -113,7 +113,7 @@ class Product extends Model
     public function getTotalStockValueAttribute(): float
     {
         return (float) $this->stockLevels->reduce(
-            fn($carry, $sl) => $carry + ($sl->quantity_on_hand * (float) $this->cost_price),
+            fn ($carry, $sl) => $carry + ($sl->quantity_on_hand * (float) $this->cost_price),
             0.0
         );
     }
@@ -130,17 +130,19 @@ class Product extends Model
 
     public function isExpiringSoon(int $days = 30): bool
     {
-        if (!$this->expiry_tracking_enabled || !$this->expiry_date) {
+        if (! $this->expiry_tracking_enabled || ! $this->expiry_date) {
             return false;
         }
+
         return \Carbon\Carbon::parse($this->expiry_date)->lte(now()->addDays($days));
     }
 
     public function isExpired(): bool
     {
-        if (!$this->expiry_tracking_enabled || !$this->expiry_date) {
+        if (! $this->expiry_tracking_enabled || ! $this->expiry_date) {
             return false;
         }
+
         return \Carbon\Carbon::parse($this->expiry_date)->isPast();
     }
 
@@ -168,6 +170,7 @@ class Product extends Model
     public function getQrCodeUrlAttribute(): string
     {
         $data = urlencode($this->qr_payload);
+
         return "https://api.qrserver.com/v1/create-qr-code/?size=200x200&data={$data}";
     }
 }

@@ -2,17 +2,18 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Asset;
 use App\Models\Company;
 use App\Models\Subcontractor;
 use App\Models\Tender;
 use App\Models\WorkerCertification;
-use App\Models\Asset;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Notification;
 
 class SendComplianceAlerts extends Command
 {
     protected $signature = 'alerts:compliance {--dry-run : Show what would be sent without sending}';
+
     protected $description = 'Send daily notifications for expiring certifications, insurance, overdue tenders, and equipment maintenance';
 
     public function handle(): int
@@ -46,10 +47,10 @@ class SendComplianceAlerts extends Command
                 $issues[] = "License expires in {$days} days ({$sub->license_expiry->format('M d')})";
             }
 
-            $message = "Subcontractor '{$sub->name}': " . implode(', ', $issues);
+            $message = "Subcontractor '{$sub->name}': ".implode(', ', $issues);
             $this->warn("  ⚠ {$message}");
 
-            if (!$dryRun) {
+            if (! $dryRun) {
                 $this->sendDatabaseNotification(
                     $sub->company,
                     'Subcontractor Compliance Alert',
@@ -73,7 +74,7 @@ class SendComplianceAlerts extends Command
             $message = "{$cert->worker?->name}'s '{$cert->certification_name}' expires in {$days} days";
             $this->warn("  ⚠ {$message}");
 
-            if (!$dryRun) {
+            if (! $dryRun) {
                 $this->sendDatabaseNotification(
                     $cert->company,
                     'Certification Expiry Warning',
@@ -99,7 +100,7 @@ class SendComplianceAlerts extends Command
             $message = "Tender '{$tender->title}' deadline in {$days} day(s) — {$tender->submission_deadline->format('M d')}";
             $this->warn("  📋 {$message}");
 
-            if (!$dryRun) {
+            if (! $dryRun) {
                 $this->sendDatabaseNotification(
                     $tender->company,
                     'Tender Deadline Approaching',
@@ -125,7 +126,7 @@ class SendComplianceAlerts extends Command
             $message = "Equipment '{$asset->display_name}' service overdue by {$days} days";
             $this->warn("  🔧 {$message}");
 
-            if (!$dryRun) {
+            if (! $dryRun) {
                 $this->sendDatabaseNotification(
                     $asset->company,
                     'Equipment Maintenance Overdue',
@@ -153,8 +154,9 @@ class SendComplianceAlerts extends Command
         string $icon,
         string $color
     ): void {
-        if (!$company || !($company instanceof Company))
+        if (! $company || ! ($company instanceof Company)) {
             return;
+        }
 
         $users = $company->users()->limit(10)->get();
 
@@ -168,4 +170,3 @@ class SendComplianceAlerts extends Command
         }
     }
 }
-

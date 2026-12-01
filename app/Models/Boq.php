@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Boq extends Model
 {
-    use SoftDeletes, BelongsToCompany;
+    use BelongsToCompany, SoftDeletes;
 
     public static array $statuses = [
         'draft' => 'Draft',
@@ -40,26 +40,32 @@ class Boq extends Model
     {
         return $this->belongsTo(CdeProject::class, 'cde_project_id');
     }
+
     public function contract()
     {
         return $this->belongsTo(Contract::class);
     }
+
     public function items()
     {
         return $this->hasMany(BoqItem::class);
     }
+
     public function revisions()
     {
         return $this->hasMany(BoqRevision::class);
     }
+
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
     }
+
     public function varianceAlerts()
     {
         return $this->hasMany(BoqVarianceAlert::class);
     }
+
     public function materialUsages()
     {
         return $this->hasManyThrough(BoqMaterialUsage::class, BoqItem::class);

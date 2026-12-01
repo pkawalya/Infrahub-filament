@@ -106,7 +106,7 @@ class CdeDocumentSeeder extends Seeder
                     [
                         'company_id' => $project->company_id,
                         'cde_project_id' => $project->id,
-                        'document_number' => $doc['document_number'] . '-P' . $project->id,
+                        'document_number' => $doc['document_number'].'-P'.$project->id,
                     ],
                     [
                         'cde_folder_id' => $folder->id,

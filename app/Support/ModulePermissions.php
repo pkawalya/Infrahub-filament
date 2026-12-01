@@ -112,6 +112,7 @@ class ModulePermissions
         foreach (static::modules() as $module) {
             $perms = array_merge($perms, $module['permissions']);
         }
+
         return $perms;
     }
 

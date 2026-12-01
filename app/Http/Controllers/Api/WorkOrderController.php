@@ -15,10 +15,12 @@ class WorkOrderController extends BaseApiController
 
         $query = $project->workOrders()->with(['assignee:id,name', 'creator:id,name']);
 
-        if ($request->filled('status'))
+        if ($request->filled('status')) {
             $query->where('status', $request->status);
-        if ($request->filled('priority'))
+        }
+        if ($request->filled('priority')) {
             $query->where('priority', $request->priority);
+        }
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
                 $q->where('title', 'like', "%{$request->search}%")
@@ -47,7 +49,7 @@ class WorkOrderController extends BaseApiController
         $count = $project->workOrders()->count();
         $wo = WorkOrder::create([
             ...$data,
-            'wo_number' => 'WO-' . str_pad($count + 1, 4, '0', STR_PAD_LEFT),
+            'wo_number' => 'WO-'.str_pad($count + 1, 4, '0', STR_PAD_LEFT),
             'company_id' => $request->user()->company_id,
             'cde_project_id' => $project->id,
             'created_by' => $request->user()->id,

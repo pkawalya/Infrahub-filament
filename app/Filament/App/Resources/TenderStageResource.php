@@ -4,12 +4,11 @@ namespace App\Filament\App\Resources;
 
 use App\Filament\App\Resources\TenderStageResource\Pages;
 use App\Models\TenderStage;
-use App\Models\TenderStageTransition;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Resources\Resource;
-use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,9 +18,13 @@ class TenderStageResource extends Resource
     protected static ?string $model = TenderStage::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-queue-list';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Company';
+
     protected static ?string $navigationLabel = 'Tender Stages';
+
     protected static ?int $navigationSort = 7;
+
     protected static ?string $navigationParentItem = 'Tenders & Bids';
 
     public static function getEloquentQuery(): Builder
@@ -40,19 +43,19 @@ class TenderStageResource extends Resource
                         ->required()
                         ->maxLength(100)
                         ->live(onBlur: true)
-                        ->afterStateUpdated(fn($state, Forms\Set $set) => $set('slug', \Illuminate\Support\Str::slug($state))),
+                        ->afterStateUpdated(fn ($state, Forms\Set $set) => $set('slug', \Illuminate\Support\Str::slug($state))),
                     Forms\Components\TextInput::make('slug')
                         ->required()
                         ->maxLength(100)
-                        ->unique(ignoreRecord: true, modifyRuleUsing: fn($rule) => $rule->where('company_id', auth()->user()?->company_id)),
+                        ->unique(ignoreRecord: true, modifyRuleUsing: fn ($rule) => $rule->where('company_id', auth()->user()?->company_id)),
                     Forms\Components\Select::make('color')
                         ->options([
-                            'gray'    => '⬜ Gray',
-                            'info'    => '🟦 Blue (Info)',
+                            'gray' => '⬜ Gray',
+                            'info' => '🟦 Blue (Info)',
                             'primary' => '🟪 Purple (Primary)',
                             'warning' => '🟨 Yellow (Warning)',
                             'success' => '🟩 Green (Success)',
-                            'danger'  => '🟥 Red (Danger)',
+                            'danger' => '🟥 Red (Danger)',
                         ])
                         ->default('gray')
                         ->required(),
@@ -88,6 +91,7 @@ class TenderStageResource extends Resource
                                 ->label('Target Stage')
                                 ->options(function () {
                                     $companyId = auth()->user()?->company_id;
+
                                     return $companyId
                                         ? TenderStage::where('company_id', $companyId)->where('is_active', true)->orderBy('sort_order')->pluck('name', 'id')
                                         : [];
@@ -106,6 +110,7 @@ class TenderStageResource extends Resource
                         ->columns(4)
                         ->mutateRelationshipDataBeforeCreateUsing(function (array $data): array {
                             $data['company_id'] = auth()->user()->company_id;
+
                             return $data;
                         })
                         ->columnSpanFull(),
@@ -128,7 +133,7 @@ class TenderStageResource extends Resource
                     ->sortable()
                     ->weight('bold')
                     ->badge()
-                    ->color(fn(TenderStage $r) => $r->color),
+                    ->color(fn (TenderStage $r) => $r->color),
                 Tables\Columns\TextColumn::make('slug')
                     ->fontFamily('mono')
                     ->color('gray'),
@@ -170,9 +175,9 @@ class TenderStageResource extends Resource
     public static function getPages(): array
     {
         return [
-            'index'  => Pages\ListTenderStages::route('/'),
+            'index' => Pages\ListTenderStages::route('/'),
             'create' => Pages\CreateTenderStage::route('/create'),
-            'edit'   => Pages\EditTenderStage::route('/{record}/edit'),
+            'edit' => Pages\EditTenderStage::route('/{record}/edit'),
         ];
     }
 }

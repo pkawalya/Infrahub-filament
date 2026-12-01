@@ -49,7 +49,7 @@ class CdeDocumentModuleTest extends TestCase
 
         $this->actingAs($user);
 
-        $page = new CdePage();
+        $page = new CdePage;
         $page->record = $project;
 
         return [$company, $user, $project, $page];
@@ -66,7 +66,7 @@ class CdeDocumentModuleTest extends TestCase
         $project = CdeProject::withoutGlobalScopes()->create([
             'name' => "Metro Rail Line {$suffix}",
             'company_id' => $company->id,
-            'code' => "MRL03",
+            'code' => 'MRL03',
             'status' => 'active',
         ]);
 
@@ -114,7 +114,7 @@ class CdeDocumentModuleTest extends TestCase
         $project = CdeProject::withoutGlobalScopes()->create([
             'name' => "Highway Interchange {$suffix}",
             'company_id' => $company->id,
-            'code' => "HWY02",
+            'code' => 'HWY02',
             'status' => 'active',
         ]);
 
@@ -545,7 +545,7 @@ class CdeDocumentModuleTest extends TestCase
         // 5. Sorting by flag (P column)
         $page->setSort('flag');
         $sortedFlag = $page->getDocuments()->items();
-        $this->assertTrue((bool)$sortedFlag[0]->is_flagged);
+        $this->assertTrue((bool) $sortedFlag[0]->is_flagged);
         $this->assertEquals('BEX-STR-CAL-002', $sortedFlag[0]->document_number);
 
         // Sorting by document reference asc / desc
@@ -601,9 +601,9 @@ class CdeDocumentModuleTest extends TestCase
 
         // 1. Toggle individual flag
         $page->toggleFlag($d1->id);
-        $this->assertTrue((bool)$d1->fresh()->is_flagged);
+        $this->assertTrue((bool) $d1->fresh()->is_flagged);
         $page->toggleFlag($d1->id);
-        $this->assertFalse((bool)$d1->fresh()->is_flagged);
+        $this->assertFalse((bool) $d1->fresh()->is_flagged);
 
         // 2. Toggle single doc selection
         $page->toggleSelectDoc($d1->id);
@@ -619,8 +619,8 @@ class CdeDocumentModuleTest extends TestCase
 
         // 4. Batch flag
         $page->batchFlag();
-        $this->assertTrue((bool)$d1->fresh()->is_flagged);
-        $this->assertTrue((bool)$d2->fresh()->is_flagged);
+        $this->assertTrue((bool) $d1->fresh()->is_flagged);
+        $this->assertTrue((bool) $d2->fresh()->is_flagged);
 
         // 5. Batch download ZIP generation
         $downloadResponse = $page->batchDownload();
@@ -809,9 +809,9 @@ class CdeDocumentModuleTest extends TestCase
 
         // 4. Toggle resolve/reopen
         $page->toggleCommentResolved($docComment->id);
-        $this->assertTrue((bool)$docComment->fresh()->is_resolved);
+        $this->assertTrue((bool) $docComment->fresh()->is_resolved);
         $page->toggleCommentResolved($docComment->id);
-        $this->assertFalse((bool)$docComment->fresh()->is_resolved);
+        $this->assertFalse((bool) $docComment->fresh()->is_resolved);
 
         // 5. Query project comments with filters
         $page->commentFilterStatus = 'open';

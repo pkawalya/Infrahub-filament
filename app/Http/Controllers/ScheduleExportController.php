@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\CdeProject;
 use App\Services\MsProjectService;
-use Illuminate\Http\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ScheduleExportController extends Controller
@@ -26,7 +25,7 @@ class ScheduleExportController extends Controller
             projectStart: $project->start_date ?? null,
         );
 
-        $filename = 'project-' . str($project->name)->slug() . '-' . now()->format('Ymd') . '.xml';
+        $filename = 'project-'.str($project->name)->slug().'-'.now()->format('Ymd').'.xml';
 
         return response()->streamDownload(
             function () use ($xml) {
@@ -35,7 +34,7 @@ class ScheduleExportController extends Controller
             $filename,
             [
                 'Content-Type' => 'application/xml',
-                'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+                'Content-Disposition' => 'attachment; filename="'.$filename.'"',
             ]
         );
     }

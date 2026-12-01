@@ -85,7 +85,7 @@ class ProjectFolder extends Model
     {
         $user = $user ?? auth()->user();
 
-        if (!$user) {
+        if (! $user) {
             return false;
         }
 
@@ -148,16 +148,16 @@ class ProjectFolder extends Model
 
         $folders = static::where('project_id', $projectId)
             ->where('parent_id', $parentId)
-            ->when($excludeId, fn($q) => $q->where('id', '!=', $excludeId))
+            ->when($excludeId, fn ($q) => $q->where('id', '!=', $excludeId))
             ->orderBy('sort_order')
             ->orderBy('name')
             ->get();
 
         foreach ($folders as $folder) {
-            $options[$folder->id] = $prefix . $folder->name;
+            $options[$folder->id] = $prefix.$folder->name;
 
             // Get children recursively
-            $childOptions = static::getNestedOptions($projectId, $excludeId, $folder->id, $prefix . '— ');
+            $childOptions = static::getNestedOptions($projectId, $excludeId, $folder->id, $prefix.'— ');
             $options = $options + $childOptions;
         }
 

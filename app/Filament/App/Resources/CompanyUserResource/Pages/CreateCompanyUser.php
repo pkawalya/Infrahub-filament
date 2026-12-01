@@ -17,6 +17,7 @@ class CreateCompanyUser extends CreateRecord
      * so the UserObserver can send it in the welcome email.
      */
     private ?string $capturedPassword = null;
+
     private bool $isExistingUserAttached = false;
 
     protected function handleRecordCreation(array $data): Model
@@ -37,7 +38,7 @@ class CreateCompanyUser extends CreateRecord
                 ]);
             }
 
-            if (!empty($data['roles'])) {
+            if (! empty($data['roles'])) {
                 $existingUser->assignRole($data['roles']);
             }
 
@@ -60,7 +61,7 @@ class CreateCompanyUser extends CreateRecord
         $company = auth()->user()->company;
 
         // Enforce user limit
-        if ($company && !$company->canAddUser()) {
+        if ($company && ! $company->canAddUser()) {
             $effectiveMax = $company->getEffectiveMaxUsers();
             Notification::make()
                 ->danger()
@@ -90,7 +91,7 @@ class CreateCompanyUser extends CreateRecord
     protected function afterCreate(): void
     {
         // Attach the plain password so the Observer can send the welcome email
-        if ($this->capturedPassword && $this->record instanceof User && !$this->isExistingUserAttached) {
+        if ($this->capturedPassword && $this->record instanceof User && ! $this->isExistingUserAttached) {
             $this->record->plainPassword = $this->capturedPassword;
             // Re-trigger the observer logic manually since `created` already fired
             app(\App\Observers\UserObserver::class)->created($this->record);

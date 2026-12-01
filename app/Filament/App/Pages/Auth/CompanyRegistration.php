@@ -4,8 +4,8 @@ namespace App\Filament\App\Pages\Auth;
 
 use App\Models\Company;
 use App\Models\User;
-use Filament\Auth\Pages\Register as BaseRegister;
 use Filament\Auth\Http\Responses\Contracts\RegistrationResponse;
+use Filament\Auth\Pages\Register as BaseRegister;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Wizard;
@@ -194,7 +194,7 @@ class CompanyRegistration extends BaseRegister
                 'login_url' => url('/app/login'),
             ], $company->id, sync: true);
         } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning('Failed to send registration welcome email: ' . $e->getMessage());
+            \Illuminate\Support\Facades\Log::warning('Failed to send registration welcome email: '.$e->getMessage());
         }
 
         // Notify the InfraHub team about the new signup
@@ -204,29 +204,29 @@ class CompanyRegistration extends BaseRegister
                     '🏗️ NEW COMPANY SIGNUP (Self-Registration)',
                     str_repeat('─', 40),
                     '',
-                    'Company: ' . $data['company_name'],
-                    'Industry: ' . $data['industry'],
-                    'Team Size: ' . ($data['team_size'] ?? 'N/A'),
-                    'Country: ' . $data['company_country'],
+                    'Company: '.$data['company_name'],
+                    'Industry: '.$data['industry'],
+                    'Team Size: '.($data['team_size'] ?? 'N/A'),
+                    'Country: '.$data['company_country'],
                     '',
-                    'Admin: ' . $data['name'],
-                    'Email: ' . $data['email'],
-                    'Phone: ' . ($data['phone'] ?? 'N/A'),
-                    'Title: ' . ($data['job_title'] ?? 'N/A'),
+                    'Admin: '.$data['name'],
+                    'Email: '.$data['email'],
+                    'Phone: '.($data['phone'] ?? 'N/A'),
+                    'Title: '.($data['job_title'] ?? 'N/A'),
                     '',
                     str_repeat('─', 40),
                     'Trial started: 14 days',
-                    config('app.url') . '/admin/companies',
+                    config('app.url').'/admin/companies',
                 ]),
                 function ($message) use ($data) {
                     $message->to('info@infrahub.click')
                         ->cc('appcellon@gmail.com')
                         ->replyTo($data['email'], $data['name'])
-                        ->subject('🏗️ New Company Signup — ' . $data['company_name']);
+                        ->subject('🏗️ New Company Signup — '.$data['company_name']);
                 }
             );
         } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::error('Failed to send signup notification: ' . $e->getMessage());
+            \Illuminate\Support\Facades\Log::error('Failed to send signup notification: '.$e->getMessage());
         }
 
         auth()->login($user);

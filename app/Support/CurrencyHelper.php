@@ -18,10 +18,12 @@ class CurrencyHelper
         if ($project) {
             $symbol = $project->getCurrencySymbol();
             $position = $project->getCurrencyPosition();
+
             return ['symbol' => $symbol, 'position' => $position];
         }
 
         $company = static::company();
+
         return [
             'symbol' => $company?->currency_symbol ?? $company?->currency ?? '$',
             'position' => $company?->currency_position ?? 'before',
@@ -36,8 +38,9 @@ class CurrencyHelper
         static $cached = null;
         static $resolved = false;
 
-        if ($resolved)
+        if ($resolved) {
             return $cached;
+        }
         $resolved = true;
 
         try {
@@ -46,10 +49,12 @@ class CurrencyHelper
                 $record = $route->parameter('record');
                 if ($record instanceof CdeProject) {
                     $cached = $record;
+
                     return $cached;
                 }
                 if (is_numeric($record)) {
                     $cached = CdeProject::find($record);
+
                     return $cached;
                 }
             }
@@ -65,6 +70,7 @@ class CurrencyHelper
     protected static function company(): ?Company
     {
         $user = auth()->user();
+
         return $user?->company;
     }
 
@@ -90,8 +96,10 @@ class CurrencyHelper
     public static function code(): string
     {
         $project = static::project();
-        if ($project?->currency)
+        if ($project?->currency) {
             return $project->currency;
+        }
+
         return static::company()?->currency ?? 'USD';
     }
 
@@ -105,6 +113,7 @@ class CurrencyHelper
         if ($config['position'] === 'before') {
             return $config['symbol'];
         }
+
         return null;
     }
 
@@ -118,6 +127,7 @@ class CurrencyHelper
         if ($config['position'] === 'after') {
             return $config['symbol'];
         }
+
         return null;
     }
 
@@ -135,8 +145,8 @@ class CurrencyHelper
         $formatted = number_format($amount, $decimals);
 
         return $config['position'] === 'after'
-            ? $formatted . ' ' . $config['symbol']
-            : $config['symbol'] . $formatted;
+            ? $formatted.' '.$config['symbol']
+            : $config['symbol'].$formatted;
     }
 
     /**
@@ -155,18 +165,18 @@ class CurrencyHelper
         $sign = $amount < 0 ? '-' : '';
 
         if ($abs >= 1_000_000_000) {
-            $num = $sign . round($abs / 1_000_000_000, $precision) . 'B';
+            $num = $sign.round($abs / 1_000_000_000, $precision).'B';
         } elseif ($abs >= 1_000_000) {
-            $num = $sign . round($abs / 1_000_000, $precision) . 'M';
+            $num = $sign.round($abs / 1_000_000, $precision).'M';
         } elseif ($abs >= 10_000) {
-            $num = $sign . round($abs / 1_000, $precision) . 'K';
+            $num = $sign.round($abs / 1_000, $precision).'K';
         } else {
-            $num = $sign . number_format($abs, 0);
+            $num = $sign.number_format($abs, 0);
         }
 
         return $config['position'] === 'after'
-            ? $num . ' ' . $config['symbol']
-            : $config['symbol'] . $num;
+            ? $num.' '.$config['symbol']
+            : $config['symbol'].$num;
     }
 
     /**
@@ -174,7 +184,7 @@ class CurrencyHelper
      */
     public static function formatter(int $decimals = 2): \Closure
     {
-        return fn($state) => static::format($state, $decimals);
+        return fn ($state) => static::format($state, $decimals);
     }
 
     /**
@@ -182,6 +192,6 @@ class CurrencyHelper
      */
     public static function compactFormatter(int $precision = 1): \Closure
     {
-        return fn($state) => static::formatCompact($state, $precision);
+        return fn ($state) => static::formatCompact($state, $precision);
     }
 }

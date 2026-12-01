@@ -34,6 +34,7 @@ class SyncBoqVariance extends Command
                 SyncBoqVarianceProjectJob::dispatch((int) $projectId);
                 $this->info("✓ Dispatched BOQ variance sync job for project #{$projectId}");
             }
+
             return 0;
         }
 
@@ -56,10 +57,12 @@ class SyncBoqVariance extends Command
                 ? '✓ All projects synced.'
                 : "✓ Dispatched {$projectIds->count()} variance sync job(s) to queue."
             );
+
             return 0;
         }
 
         $this->error('Please specify --project=ID or --all');
+
         return 1;
     }
 }

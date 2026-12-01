@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Log;
 class ProcessFinancialAlerts extends Command
 {
     protected $signature = 'financial:process-alerts';
+
     protected $description = 'Flag overdue invoices and send subscription expiry warnings';
 
     public function handle(): int
@@ -51,11 +52,12 @@ class ProcessFinancialAlerts extends Command
 
             foreach ($overdueInvoices->groupBy('company_id') as $companyId => $invoices) {
                 $company = $invoices->first()->company;
-                if (!$company)
+                if (! $company) {
                     continue;
+                }
 
                 // Try to send an overdue notification email to the company admin
-                $admins = $company->users()->whereHas('roles', fn($q) => $q->where('name', 'like', '%admin%'))->get();
+                $admins = $company->users()->whereHas('roles', fn ($q) => $q->where('name', 'like', '%admin%'))->get();
 
                 foreach ($admins as $admin) {
                     $emailService->send('invoice-overdue', $admin, [
@@ -77,8 +79,9 @@ class ProcessFinancialAlerts extends Command
     {
         $warned = 0;
 
-        if (!DB::getSchemaBuilder()->hasTable('company_subscriptions')) {
+        if (! DB::getSchemaBuilder()->hasTable('company_subscriptions')) {
             $this->line('  ℹ company_subscriptions table not found — skipping.');
+
             return 0;
         }
 
@@ -90,6 +93,7 @@ class ProcessFinancialAlerts extends Command
 
         if ($expiringCompanies->isEmpty()) {
             $this->line('  ✓ No expiring subscriptions.');
+
             return 0;
         }
 
@@ -97,13 +101,14 @@ class ProcessFinancialAlerts extends Command
 
         foreach ($expiringCompanies as $sub) {
             $company = Company::find($sub->company_id);
-            if (!$company)
+            if (! $company) {
                 continue;
+            }
 
             $daysLeft = now()->diffInDays($sub->ends_at, false);
 
             // Send to company admins
-            $admins = $company->users()->whereHas('roles', fn($q) => $q->where('name', 'like', '%admin%'))->get();
+            $admins = $company->users()->whereHas('roles', fn ($q) => $q->where('name', 'like', '%admin%'))->get();
 
             foreach ($admins as $admin) {
                 $sent = $emailService->send('subscription-expiring', $admin, [
@@ -112,8 +117,9 @@ class ProcessFinancialAlerts extends Command
                     'plan_name' => $sub->plan_name ?? 'Current Plan',
                 ], $company->id);
 
-                if ($sent)
+                if ($sent) {
                     $warned++;
+                }
             }
 
             $this->line("  📧 Warned company '{$company->name}' — {$daysLeft} days left.");

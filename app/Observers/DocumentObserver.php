@@ -2,21 +2,18 @@
 
 namespace App\Observers;
 
-use App\Models\CdeDocument;
-use App\Models\User;
 use App\Models\CdeActivityLog;
+use App\Models\CdeDocument;
 use App\Services\ModuleNotificationService;
 
 class DocumentObserver
 {
-    public function __construct(protected ModuleNotificationService $notifications)
-    {
-    }
+    public function __construct(protected ModuleNotificationService $notifications) {}
 
     public function created(CdeDocument $document): void
     {
         $project = $document->project;
-        if (!$project) {
+        if (! $project) {
             return;
         }
 
@@ -30,7 +27,7 @@ class DocumentObserver
 
     public function updated(CdeDocument $document): void
     {
-        if (!$document->isDirty('status')) {
+        if (! $document->isDirty('status')) {
             return;
         }
 
@@ -90,7 +87,7 @@ class DocumentObserver
     public function deleted(CdeDocument $document): void
     {
         $project = $document->project;
-        if (!$project) {
+        if (! $project) {
             return;
         }
 
@@ -134,7 +131,7 @@ class DocumentObserver
 
     protected function bumpRevision(?string $revision): string
     {
-        if (!$revision || !preg_match('/^([A-Za-z]*)(\d+)$/', $revision, $m)) {
+        if (! $revision || ! preg_match('/^([A-Za-z]*)(\d+)$/', $revision, $m)) {
             // If no revision or non-standard format, start at P01
             return 'P01';
         }
@@ -142,6 +139,6 @@ class DocumentObserver
         $prefix = $m[1];
         $number = (int) $m[2] + 1;
 
-        return $prefix . str_pad((string) $number, 2, '0', STR_PAD_LEFT);
+        return $prefix.str_pad((string) $number, 2, '0', STR_PAD_LEFT);
     }
 }

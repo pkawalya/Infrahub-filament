@@ -4,14 +4,14 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Concerns\HasHashedRouteKey;
-use App\Models\Concerns\LogsActivity;
 use App\Models\Concerns\HasWorkflow;
+use App\Models\Concerns\LogsActivity;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class SafetyIncident extends Model
 {
-    use BelongsToCompany, HasHashedRouteKey, LogsActivity, SoftDeletes, HasWorkflow;
+    use BelongsToCompany, HasHashedRouteKey, HasWorkflow, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',

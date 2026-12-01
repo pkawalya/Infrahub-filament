@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class CdeProject extends Model
 {
-    use SoftDeletes, BelongsToCompany, HasHashedRouteKey;
+    use BelongsToCompany, HasHashedRouteKey, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -151,16 +151,16 @@ class CdeProject extends Model
     ];
 
     public static array $commissioningStatuses = [
-        'smoking'                      => '1. Smoking (Route Survey & Pegging)',
-        'bald_pt'                      => '2. Bald / PT (Excavation)',
-        'pole_erection'                => '3. Pole Erection',
-        'pole_dressing'                => '4. Pole Dressing',
-        'pole_stringing'               => '5. Pole Stringing',
-        'transformer_switchgear'       => '6. Transformer / Switchgear Installation',
-        'pre_commissioning'            => '7. Pre-Commissioning',
-        'commissioned'                 => 'Commissioned',
-        'pac'                          => 'PAC (Provisional Acceptance)',
-        'fac'                          => 'FAC (Final Acceptance)',
+        'smoking' => '1. Smoking (Route Survey & Pegging)',
+        'bald_pt' => '2. Bald / PT (Excavation)',
+        'pole_erection' => '3. Pole Erection',
+        'pole_dressing' => '4. Pole Dressing',
+        'pole_stringing' => '5. Pole Stringing',
+        'transformer_switchgear' => '6. Transformer / Switchgear Installation',
+        'pre_commissioning' => '7. Pre-Commissioning',
+        'commissioned' => 'Commissioned',
+        'pac' => 'PAC (Provisional Acceptance)',
+        'fac' => 'FAC (Final Acceptance)',
     ];
 
     public static array $billingStatuses = [
@@ -199,11 +199,13 @@ class CdeProject extends Model
      */
     public function getCurrencySymbol(): string
     {
-        if ($this->currency_symbol)
+        if ($this->currency_symbol) {
             return $this->currency_symbol;
+        }
         if ($this->currency && isset(self::$currencies[$this->currency])) {
             return self::$currencies[$this->currency]['symbol'];
         }
+
         return $this->company?->currency_symbol ?? $this->company?->currency ?? '$';
     }
 
@@ -212,11 +214,13 @@ class CdeProject extends Model
      */
     public function getCurrencyPosition(): string
     {
-        if ($this->currency_position)
+        if ($this->currency_position) {
             return $this->currency_position;
+        }
         if ($this->currency && isset(self::$currencies[$this->currency])) {
             return self::$currencies[$this->currency]['position'];
         }
+
         return $this->company?->currency_position ?? 'before';
     }
 
@@ -225,94 +229,115 @@ class CdeProject extends Model
      */
     public function formatCurrency(float|int|null $amount, int $decimals = 2): string
     {
-        if (is_null($amount))
+        if (is_null($amount)) {
             return '—';
+        }
         $symbol = $this->getCurrencySymbol();
         $position = $this->getCurrencyPosition();
         $formatted = number_format($amount, $decimals);
+
         return $position === 'after'
-            ? $formatted . ' ' . $symbol
-            : $symbol . $formatted;
+            ? $formatted.' '.$symbol
+            : $symbol.$formatted;
     }
 
     public function client()
     {
         return $this->belongsTo(Client::class);
     }
+
     public function manager()
     {
         return $this->belongsTo(User::class, 'manager_id');
     }
+
     public function folders()
     {
         return $this->hasMany(CdeFolder::class);
     }
+
     public function documents()
     {
         return $this->hasMany(CdeDocument::class);
     }
+
     public function rfis()
     {
         return $this->hasMany(Rfi::class);
     }
+
     public function tasks()
     {
         return $this->hasMany(Task::class);
     }
+
     public function contracts()
     {
         return $this->belongsToMany(Contract::class, 'contract_project', 'cde_project_id', 'contract_id')
             ->withPivot('budget_allocation', 'notes')
             ->withTimestamps();
     }
+
     public function boqs()
     {
         return $this->hasMany(Boq::class);
     }
+
     public function safetyIncidents()
     {
         return $this->hasMany(SafetyIncident::class);
     }
+
     public function dailySiteLogs()
     {
         return $this->hasMany(DailySiteLog::class);
     }
+
     public function milestones()
     {
         return $this->hasMany(Milestone::class);
     }
+
     public function workOrders()
     {
         return $this->hasMany(WorkOrder::class, 'cde_project_id');
     }
+
     public function purchaseOrders()
     {
         return $this->hasMany(PurchaseOrder::class, 'cde_project_id');
     }
+
     public function submittals()
     {
         return $this->hasMany(Submittal::class);
     }
+
     public function documentSubmissions()
     {
         return $this->hasMany(DocumentSubmission::class);
     }
+
     public function transmittals()
     {
         return $this->hasMany(Transmittal::class);
     }
+
     public function safetyInspections()
     {
         return $this->hasMany(SafetyInspection::class);
     }
+
     public function snagItems()
     {
         return $this->hasMany(SnagItem::class);
     }
+
     public function ncrs()
     {
         return $this->hasMany(Ncr::class);
     }
+
     public function activityLogs()
     {
         return $this->morphMany(CdeActivityLog::class, 'loggable');
@@ -347,7 +372,6 @@ class CdeProject extends Model
 
     // ─── Module Access ───────────────────────────────────────────
 
-
     public function moduleAccess()
     {
         return $this->hasMany(ProjectModuleAccess::class);
@@ -370,7 +394,7 @@ class CdeProject extends Model
     public function enableModule(string $code, $by = null): bool
     {
         // Guard: only allow modules the parent company has enabled
-        if (!$this->company || !$this->company->hasModule($code)) {
+        if (! $this->company || ! $this->company->hasModule($code)) {
             return false;
         }
 
@@ -417,6 +441,7 @@ class CdeProject extends Model
             ->toArray();
 
         $this->attributes['_cached_enabled_modules'] = $modules;
+
         return $modules;
     }
 
@@ -437,7 +462,7 @@ class CdeProject extends Model
         $allModules = Module::$availableModules;
 
         return collect($allModules)
-            ->filter(fn($def, $code) => in_array($code, $companyModules))
+            ->filter(fn ($def, $code) => in_array($code, $companyModules))
             ->toArray();
     }
 
@@ -447,7 +472,7 @@ class CdeProject extends Model
     public function syncModules(array $moduleCodes, $by = null): void
     {
         // Guard: if this project has no company (e.g. SuperAdmin context), skip silently
-        if (!$this->company) {
+        if (! $this->company) {
             return;
         }
 

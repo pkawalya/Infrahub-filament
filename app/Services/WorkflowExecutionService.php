@@ -15,7 +15,7 @@ class WorkflowExecutionService
      */
     public function getCurrentStep(WorkflowInstance $instance): ?WorkflowStep
     {
-        if (!$instance->template) {
+        if (! $instance->template) {
             return null;
         }
 
@@ -30,7 +30,7 @@ class WorkflowExecutionService
     public function canUserApprove(WorkflowInstance $instance, ?User $user = null): bool
     {
         $user = $user ?? auth()->user();
-        if (!$user) {
+        if (! $user) {
             return false;
         }
 
@@ -39,7 +39,7 @@ class WorkflowExecutionService
         }
 
         $step = $this->getCurrentStep($instance);
-        if (!$step) {
+        if (! $step) {
             return false;
         }
 
@@ -57,7 +57,7 @@ class WorkflowExecutionService
         }
 
         // If step has required role/permission
-        if (!empty($approverRole)) {
+        if (! empty($approverRole)) {
             return $user->hasRole($approverRole) || $user->user_type === $approverRole;
         }
 
@@ -160,7 +160,7 @@ class WorkflowExecutionService
      */
     public function getStepTimeline(WorkflowInstance $instance): array
     {
-        if (!$instance->template) {
+        if (! $instance->template) {
             return [];
         }
 
@@ -169,7 +169,7 @@ class WorkflowExecutionService
 
         return $steps->map(function (WorkflowStep $step) use ($instance, $auditLogs) {
             $log = $auditLogs->firstWhere('step_sequence', $step->step_sequence);
-            
+
             $status = 'pending';
             if ($log) {
                 $status = $log['action'];
@@ -197,7 +197,9 @@ class WorkflowExecutionService
     protected function notifyNextApprovers(WorkflowInstance $instance, int $nextSequence): void
     {
         $nextStep = $instance->template?->steps()->where('step_sequence', $nextSequence)->first();
-        if (!$nextStep) return;
+        if (! $nextStep) {
+            return;
+        }
 
         $query = User::where('company_id', $instance->company_id)->where('is_active', true);
 
@@ -206,22 +208,22 @@ class WorkflowExecutionService
         } elseif ($nextStep->approver_role) {
             $query->where(function ($q) use ($nextStep) {
                 $q->where('user_type', $nextStep->approver_role)
-                  ->orWhere('user_type', 'company_admin');
+                    ->orWhere('user_type', 'company_admin');
             });
         }
 
         $recipients = $query->get();
         foreach ($recipients as $recipient) {
             Notification::create([
-                'id'              => (string) \Illuminate\Support\Str::uuid(),
+                'id' => (string) \Illuminate\Support\Str::uuid(),
                 'notifiable_type' => User::class,
-                'notifiable_id'   => $recipient->id,
-                'type'            => 'App\\Notifications\\WorkflowApprovalRequired',
-                'data'            => [
-                    'title'       => "Approval Required: Step {$nextSequence}",
-                    'message'     => "An item requires your review for step \"{$nextStep->name}\".",
+                'notifiable_id' => $recipient->id,
+                'type' => 'App\\Notifications\\WorkflowApprovalRequired',
+                'data' => [
+                    'title' => "Approval Required: Step {$nextSequence}",
+                    'message' => "An item requires your review for step \"{$nextStep->name}\".",
                     'instance_id' => $instance->id,
-                    'module'      => $instance->approvable_type,
+                    'module' => $instance->approvable_type,
                     'approvable_id' => $instance->approvable_id,
                 ],
             ]);

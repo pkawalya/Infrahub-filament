@@ -10,18 +10,28 @@ use Filament\Pages\Page;
 class UpgradePlan extends Page
 {
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-arrow-trending-up';
+
     protected static ?string $navigationLabel = 'Upgrade Plan';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Settings';
+
     protected static ?int $navigationSort = 99;
+
     protected static ?string $title = 'Upgrade Your Plan';
+
     protected static ?string $slug = 'settings/upgrade';
+
     protected string $view = 'filament.app.pages.upgrade-plan';
+
     protected static bool $shouldRegisterNavigation = false;
 
     // Livewire properties
     public int $extraUsers = 0;
+
     public int $extraProjects = 0;
+
     public int $extraStorage = 0;
+
     public ?int $selectedPlanId = null;
 
     public function mount(): void
@@ -67,12 +77,14 @@ class UpgradePlan extends Page
     public function switchPlan(int $planId): void
     {
         $company = auth()->user()?->company;
-        if (!$company)
+        if (! $company) {
             return;
+        }
 
         $plan = Subscription::find($planId);
-        if (!$plan || !$plan->is_active) {
+        if (! $plan || ! $plan->is_active) {
             Notification::make()->danger()->title('Invalid plan')->send();
+
             return;
         }
 
@@ -90,6 +102,7 @@ class UpgradePlan extends Page
                 ->body("You currently have {$userCount} users but this plan only supports {$effectiveUsers} (incl. addons). Remove users first or add more extra users.")
                 ->persistent()
                 ->send();
+
             return;
         }
 
@@ -100,6 +113,7 @@ class UpgradePlan extends Page
                 ->body("You currently have {$projectCount} projects but this plan only supports {$effectiveProjects} (incl. addons). Remove projects first or add more extra projects.")
                 ->persistent()
                 ->send();
+
             return;
         }
 
@@ -119,8 +133,9 @@ class UpgradePlan extends Page
     public function applyAddons(): void
     {
         $company = auth()->user()?->company;
-        if (!$company)
+        if (! $company) {
             return;
+        }
 
         $company->update([
             'extra_users' => max(0, $this->extraUsers),

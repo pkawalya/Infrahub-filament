@@ -2,16 +2,16 @@
 
 namespace App\Listeners;
 
+use App\Models\User;
 use Illuminate\Auth\Events\Failed;
+use Illuminate\Auth\Events\Lockout;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
-use Illuminate\Auth\Events\Lockout;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
-use App\Models\User;
 
 class AuthSecurityListener
 {
@@ -52,8 +52,8 @@ class AuthSecurityListener
 
         // ── Detect new IP for this user ───────────────────
         $knownIps = Cache::get("user_ips:{$user->id}", []);
-        if (!in_array($ip, $knownIps)) {
-            if (!empty($knownIps)) {
+        if (! in_array($ip, $knownIps)) {
+            if (! empty($knownIps)) {
                 Log::channel('security')->warning('NEW_IP_LOGIN', [
                     'user_id' => $user->id,
                     'email' => $user->email,
@@ -63,7 +63,7 @@ class AuthSecurityListener
                 // ── Alert super admin about new IP login ──────
                 $this->alertSuperAdmins(
                     '⚠️ New IP Login Detected',
-                    "User {$user->email} logged in from a new IP address: {$ip}. Previous known IPs: " . implode(', ', $knownIps)
+                    "User {$user->email} logged in from a new IP address: {$ip}. Previous known IPs: ".implode(', ', $knownIps)
                 );
             }
             $knownIps[] = $ip;
@@ -86,11 +86,11 @@ class AuthSecurityListener
         // Determine the reason for failure
         $reason = 'wrong_password';
         $user = User::withoutGlobalScopes()->where('email', $email)->first();
-        if (!$user) {
+        if (! $user) {
             $reason = 'user_not_found';
-        } elseif (!$user->is_active) {
+        } elseif (! $user->is_active) {
             $reason = 'user_disabled';
-        } elseif ($user->company_id && $user->company && !$user->company->is_active) {
+        } elseif ($user->company_id && $user->company && ! $user->company->is_active) {
             $reason = 'company_suspended';
         }
 
@@ -207,7 +207,7 @@ class AuthSecurityListener
             }
         } catch (\Throwable $e) {
             // Silently fail — never break login flow for audit logging
-            Log::error('Failed to record login activity: ' . $e->getMessage());
+            Log::error('Failed to record login activity: '.$e->getMessage());
         }
     }
 
@@ -223,10 +223,12 @@ class AuthSecurityListener
                 ->pluck('email')
                 ->toArray();
 
-            if (empty($admins)) return;
+            if (empty($admins)) {
+                return;
+            }
 
             $fromAddress = config('mail.from.address', 'noreply@infrahub.click');
-            $fromName    = config('mail.from.name', 'InfraHub Security');
+            $fromName = config('mail.from.name', 'InfraHub Security');
 
             Mail::send([], [], function ($mail) use ($admins, $subject, $message, $fromAddress, $fromName) {
                 $mail->to($admins)
@@ -234,17 +236,17 @@ class AuthSecurityListener
                     ->subject($subject)
                     ->html(
                         '<div style="font-family:sans-serif;max-width:600px;margin:auto;padding:24px;">'
-                        . '<div style="background:#dc2626;padding:16px 24px;border-radius:8px 8px 0 0;">'
-                        . '<h2 style="color:#fff;margin:0;">' . htmlspecialchars($subject) . '</h2>'
-                        . '</div>'
-                        . '<div style="background:#f9fafb;padding:24px;border:1px solid #e5e7eb;border-radius:0 0 8px 8px;">'
-                        . '<p style="color:#374151;line-height:1.7;">' . nl2br(htmlspecialchars($message)) . '</p>'
-                        . '<p style="color:#9ca3af;font-size:12px;margin-top:24px;">Timestamp: ' . now()->toDateTimeString() . '</p>'
-                        . '</div></div>'
+                        .'<div style="background:#dc2626;padding:16px 24px;border-radius:8px 8px 0 0;">'
+                        .'<h2 style="color:#fff;margin:0;">'.htmlspecialchars($subject).'</h2>'
+                        .'</div>'
+                        .'<div style="background:#f9fafb;padding:24px;border:1px solid #e5e7eb;border-radius:0 0 8px 8px;">'
+                        .'<p style="color:#374151;line-height:1.7;">'.nl2br(htmlspecialchars($message)).'</p>'
+                        .'<p style="color:#9ca3af;font-size:12px;margin-top:24px;">Timestamp: '.now()->toDateTimeString().'</p>'
+                        .'</div></div>'
                     );
             });
         } catch (\Throwable $e) {
-            Log::error('Failed to send security alert email: ' . $e->getMessage());
+            Log::error('Failed to send security alert email: '.$e->getMessage());
         }
     }
 

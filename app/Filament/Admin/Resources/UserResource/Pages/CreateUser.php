@@ -13,6 +13,7 @@ class CreateUser extends CreateRecord
     protected static string $resource = UserResource::class;
 
     private ?string $capturedPassword = null;
+
     private bool $isExistingUserAttached = false;
 
     protected function handleRecordCreation(array $data): Model
@@ -32,7 +33,7 @@ class CreateUser extends CreateRecord
                 ]);
             }
 
-            if (!empty($data['roles'])) {
+            if (! empty($data['roles'])) {
                 $existingUser->assignRole($data['roles']);
             }
 
@@ -65,7 +66,7 @@ class CreateUser extends CreateRecord
 
     protected function afterCreate(): void
     {
-        if ($this->capturedPassword && $this->record instanceof User && !$this->isExistingUserAttached) {
+        if ($this->capturedPassword && $this->record instanceof User && ! $this->isExistingUserAttached) {
             $this->record->plainPassword = $this->capturedPassword;
             app(\App\Observers\UserObserver::class)->created($this->record);
         }

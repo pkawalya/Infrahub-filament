@@ -21,8 +21,7 @@ class ResetPasswordNotification extends Notification implements ShouldQueue
 
     public function __construct(
         public string $token,
-    ) {
-    }
+    ) {}
 
     public function via(object $notifiable): array
     {
@@ -54,11 +53,11 @@ class ResetPasswordNotification extends Notification implements ShouldQueue
         Log::info('ResetPasswordNotification: No branded template found, using default.');
 
         return (new \Illuminate\Notifications\Messages\MailMessage)
-            ->subject('Reset Your Password — ' . config('app.name'))
-            ->greeting('Hello ' . $notifiable->name . '!')
+            ->subject('Reset Your Password — '.config('app.name'))
+            ->greeting('Hello '.$notifiable->name.'!')
             ->line('You are receiving this email because we received a password reset request for your account.')
             ->action('Reset Password', $resetUrl)
-            ->line('This password reset link will expire in ' . config('auth.passwords.users.expire', 60) . ' minutes.')
+            ->line('This password reset link will expire in '.config('auth.passwords.users.expire', 60).' minutes.')
             ->line('If you did not request a password reset, no further action is required.');
     }
 
@@ -72,11 +71,13 @@ class ResetPasswordNotification extends Notification implements ShouldQueue
 
         try {
             $panel = \Filament\Facades\Filament::getPanel($panelId);
+
             return $panel->getPasswordResetUrl($this->token, $notifiable);
         } catch (\Exception $e) {
             // Fallback — build URL manually
             $path = $panelId === 'admin' ? 'admin' : 'app';
-            return url("/{$path}/password-reset/reset?token={$this->token}&email=" . urlencode($notifiable->email));
+
+            return url("/{$path}/password-reset/reset?token={$this->token}&email=".urlencode($notifiable->email));
         }
     }
 }

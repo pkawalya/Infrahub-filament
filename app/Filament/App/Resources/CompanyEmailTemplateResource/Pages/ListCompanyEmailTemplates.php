@@ -3,8 +3,8 @@
 namespace App\Filament\App\Resources\CompanyEmailTemplateResource\Pages;
 
 use App\Filament\App\Resources\CompanyEmailTemplateResource;
-use Filament\Resources\Pages\ListRecords;
 use Filament\Actions;
+use Filament\Resources\Pages\ListRecords;
 
 class ListCompanyEmailTemplates extends ListRecords
 {

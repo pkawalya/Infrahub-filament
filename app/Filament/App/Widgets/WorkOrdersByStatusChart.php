@@ -8,14 +8,15 @@ use Filament\Widgets\ChartWidget;
 class WorkOrdersByStatusChart extends ChartWidget
 {
     protected ?string $heading = 'Work Orders by Status';
+
     protected static ?int $sort = 2;
 
     protected function getData(): array
     {
         $companyId = auth()->user()?->company_id;
-        $statuses  = WorkOrder::$statuses;
-        $counts    = [];
-        $labels    = [];
+        $statuses = WorkOrder::$statuses;
+        $counts = [];
+        $labels = [];
 
         foreach ($statuses as $key => $label) {
             $labels[] = $label;

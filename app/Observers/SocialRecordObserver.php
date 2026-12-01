@@ -9,9 +9,7 @@ use App\Services\ModuleNotificationService;
 
 class SocialRecordObserver
 {
-    public function __construct(protected ModuleNotificationService $notifications)
-    {
-    }
+    public function __construct(protected ModuleNotificationService $notifications) {}
 
     public function created(SocialRecord $record): void
     {
@@ -32,7 +30,7 @@ class SocialRecordObserver
 
     public function updated(SocialRecord $record): void
     {
-        if (!$record->isDirty('status') && !$record->isDirty('assigned_to')) {
+        if (! $record->isDirty('status') && ! $record->isDirty('assigned_to')) {
             return;
         }
 

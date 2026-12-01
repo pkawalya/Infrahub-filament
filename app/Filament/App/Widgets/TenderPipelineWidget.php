@@ -2,7 +2,6 @@
 
 namespace App\Filament\App\Widgets;
 
-use App\Models\BidStage;
 use App\Models\Tender;
 use App\Models\TenderBid;
 use App\Models\TenderStage;
@@ -12,14 +11,15 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 class TenderPipelineWidget extends StatsOverviewWidget
 {
     protected ?string $pollingInterval = '30s';
+
     protected static ?int $sort = 5;
 
-    protected int | string | array $columnSpan = 'full';
+    protected int|string|array $columnSpan = 'full';
 
     protected function getStats(): array
     {
         $companyId = auth()->user()?->company_id;
-        if (!$companyId) {
+        if (! $companyId) {
             return [];
         }
 
@@ -75,6 +75,7 @@ class TenderPipelineWidget extends StatsOverviewWidget
     public static function canView(): bool
     {
         $user = auth()->user();
+
         return $user && $user->company_id && in_array($user->user_type, ['super_admin', 'company_admin', 'manager']);
     }
 }

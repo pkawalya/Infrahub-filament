@@ -25,7 +25,7 @@ Route::get('/', function (\Illuminate\Http\Request $request) {
     $userAgent = $request->header('User-Agent', '');
     $isMobile = (bool) preg_match('/(android|bb\d+|meego).+mobile|avail-site|ios|iphone|ipad|ipod|windows phone|iemobile|opera mini|mobile/i', $userAgent);
 
-    if ($request->has('mobile') || ($isMobile && !$request->has('desktop') && !$request->has('welcome'))) {
+    if ($request->has('mobile') || ($isMobile && ! $request->has('desktop') && ! $request->has('welcome'))) {
         return redirect('/mobile');
     }
 
@@ -78,16 +78,18 @@ Route::get('/login', function () {
 })->name('login');
 
 Route::get('/docs', function () {
-    if (!Illuminate\Support\Facades\Auth::check()) {
+    if (! Illuminate\Support\Facades\Auth::check()) {
         return view('docs-access-gate');
     }
     $groupedSections = App\Support\UserManualHelper::getGroupedSections();
+
     return view('user-manual', ['groupedSections' => $groupedSections]);
 })->name('docs');
 
 // Landing Page Pages (Navbar items based on User Manual)
 Route::get('/products', function () {
     $groupedSections = App\Support\UserManualHelper::getGroupedSections();
+
     return view('pages.products', ['groupedSections' => $groupedSections]);
 })->name('products');
 

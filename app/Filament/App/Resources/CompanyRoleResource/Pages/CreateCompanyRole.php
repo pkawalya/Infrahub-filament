@@ -13,7 +13,7 @@ class CreateCompanyRole extends CreateRecord
     {
         // Always set company_id for company admins
         $user = auth()->user();
-        if ($user && $user->isCompanyAdmin() && !$user->isSuperAdmin()) {
+        if ($user && $user->isCompanyAdmin() && ! $user->isSuperAdmin()) {
             $data['company_id'] = $user->company_id;
         }
 
