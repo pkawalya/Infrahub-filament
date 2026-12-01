@@ -118,7 +118,7 @@ class FilamentUserSettings
     private function setContentWidth($userId): void
     {
         try {
-            $savedWidth = Setting::getUserValue('filament_content_width', '7xl', $userId);
+            $savedWidth = Setting::getUserValue('filament_content_width', ContentWidthOptions::DEFAULT, $userId);
 
             $panel = Filament::getCurrentPanel();
 
@@ -127,7 +127,7 @@ class FilamentUserSettings
                 $panel->maxContentWidth($widthEnum);
             }
         } catch (\Exception $e) {
-            // default — Filament uses 7xl by default
+            // keep the panel default (PanelStandards: full width)
         }
     }
 }

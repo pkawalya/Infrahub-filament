@@ -37,7 +37,7 @@ class SystemSettings extends Page implements HasForms
         $this->form->fill([
             'navigation_style' => Setting::getUserValue('filament_navigation_style', 'sidebar', $userId),
             'panel_color' => Setting::getUserValue('filament_primary_color', 'blue', $userId),
-            'content_width' => Setting::getUserValue('filament_content_width', '7xl', $userId),
+            'content_width' => Setting::getUserValue('filament_content_width', ContentWidthOptions::DEFAULT, $userId),
         ]);
     }
 
@@ -92,7 +92,7 @@ class SystemSettings extends Page implements HasForms
     {
         $validWidths = array_keys(ContentWidthOptions::options());
         if (! in_array($width, $validWidths)) {
-            $width = '7xl';
+            $width = ContentWidthOptions::DEFAULT;
         }
 
         Setting::setUserValue('filament_content_width', $width, 'ui', auth()->id());

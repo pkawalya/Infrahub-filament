@@ -362,7 +362,7 @@
             $labels = \App\Support\ColorPalette::options();
             $current = $this->data['panel_color'] ?? 'blue';
             $navStyle = $this->data['navigation_style'] ?? 'sidebar';
-            $contentWidth = $this->data['content_width'] ?? '7xl';
+            $contentWidth = $this->data['content_width'] ?? \App\Support\ContentWidthOptions::DEFAULT;
             $widthOptions = \App\Support\ContentWidthOptions::options();
             $widthDescriptions = \App\Support\ContentWidthOptions::descriptions();
             $widthPreviews = \App\Support\ContentWidthOptions::previewPercentages();

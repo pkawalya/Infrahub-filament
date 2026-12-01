@@ -7,6 +7,13 @@ use Filament\Support\Enums\Width;
 class ContentWidthOptions
 {
     /**
+     * Default for every user who hasn't chosen a width: edge-to-edge.
+     * Construction data (BOQs, schedules, registers) is wide; a boxed
+     * layout wastes the sides of the screen and forces table scrolling.
+     */
+    public const DEFAULT = 'full';
+
+    /**
      * User-facing content width options with labels.
      * We expose the most practical subset of Filament's Width enum.
      */
@@ -19,8 +26,8 @@ class ContentWidthOptions
             '4xl' => '4 Extra Large',
             '5xl' => '5 Extra Large',
             '6xl' => '6 Extra Large',
-            '7xl' => '7 Extra Large (Default)',
-            'full' => 'Full Width',
+            '7xl' => '7 Extra Large',
+            'full' => 'Full Width (Default)',
         ];
     }
 
@@ -37,8 +44,7 @@ class ContentWidthOptions
             '5xl' => Width::FiveExtraLarge,
             '6xl' => Width::SixExtraLarge,
             '7xl' => Width::SevenExtraLarge,
-            'full' => Width::Full,
-            default => Width::SevenExtraLarge,
+            default => Width::Full,
         };
     }
 
@@ -54,7 +60,7 @@ class ContentWidthOptions
             '4xl' => 'Standard — comfortable data view',
             '5xl' => 'Wide — spacious layout',
             '6xl' => 'Extra wide — room for large tables',
-            '7xl' => 'Maximum boxed — Filament default',
+            '7xl' => 'Maximum boxed',
             'full' => 'Edge-to-edge — uses all screen space',
         ];
     }
