@@ -17,6 +17,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * The first parent that is set wins (e.g. a comment on a document OR a folder).
  *
+ * Other links into company data (a BOQ line's product, a transmittal item's
+ * document, a task dependency's predecessor) go in:
+ *
+ *     protected static array $companyReferences = ['product'];
+ *
+ * Every parent and reference that is set must belong to the same company,
+ * so a forged id can never pull another company's record into this one.
+ *
  * Why: before this, a child row carried no company_id at all, so any query
  * that loaded children directly (API, exports, widgets) could return rows of
  * another company. And without the match check, a forged parent id would
@@ -27,39 +35,71 @@ trait InheritsCompanyFromParent
     public static function bootInheritsCompanyFromParent(): void
     {
         static::saving(function ($model) {
-            $parentCompanyId = $model->resolveParentCompanyId();
+            $companies = $model->linkedCompanyIds();
 
-            if ($parentCompanyId === null) {
-                return; // parent not set; BelongsToCompany fills from the acting user
+            if ($companies === []) {
+                return; // nothing linked yet; BelongsToCompany fills from the acting user
+            }
+
+            $owner = reset($companies);
+
+            if (count(array_unique($companies)) > 1) {
+                throw new AuthorizationException('This record links to data from another company.');
             }
 
             $user = Tenancy::currentUser();
-            if ($user && ! $user->isSuperAdmin() && (int) $user->company_id !== (int) $parentCompanyId) {
+            if ($user && ! $user->isSuperAdmin() && (int) $user->company_id !== $owner) {
                 throw new AuthorizationException('This record belongs to another company.');
             }
 
-            $model->company_id = $parentCompanyId;
+            // Company comes from the parent; a reference alone never decides it.
+            $model->company_id = $model->resolveParentCompanyId() ?? $owner;
         });
+    }
+
+    /**
+     * Company of every set parent/reference, keyed by relation.
+     *
+     * @return array<string, int>
+     */
+    protected function linkedCompanyIds(): array
+    {
+        $companies = [];
+
+        foreach ([...static::$companyParents, ...(static::$companyReferences ?? [])] as $relation) {
+            $companyId = $this->companyOfRelation($relation);
+            if ($companyId !== null) {
+                $companies[$relation] = $companyId;
+            }
+        }
+
+        return $companies;
+    }
+
+    protected function companyOfRelation(string $relation): ?int
+    {
+        /** @var BelongsTo $belongsTo */
+        $belongsTo = $this->{$relation}();
+        $foreignKey = $belongsTo->getForeignKeyName();
+
+        if (empty($this->{$foreignKey})) {
+            return null;
+        }
+
+        // Bypass scopes: we need the row's real owner, not "is it visible to me".
+        $companyId = $belongsTo->getRelated()->newQueryWithoutScopes()
+            ->where($belongsTo->getOwnerKeyName(), $this->{$foreignKey})
+            ->value('company_id');
+
+        return $companyId === null ? null : (int) $companyId;
     }
 
     protected function resolveParentCompanyId(): ?int
     {
         foreach (static::$companyParents as $relation) {
-            /** @var BelongsTo $belongsTo */
-            $belongsTo = $this->{$relation}();
-            $foreignKey = $belongsTo->getForeignKeyName();
-
-            if (empty($this->{$foreignKey})) {
-                continue;
-            }
-
-            // Bypass scopes: we need the parent's real owner, not "is it visible to me".
-            $companyId = $belongsTo->getRelated()->newQueryWithoutScopes()
-                ->where($belongsTo->getOwnerKeyName(), $this->{$foreignKey})
-                ->value('company_id');
-
+            $companyId = $this->companyOfRelation($relation);
             if ($companyId !== null) {
-                return (int) $companyId;
+                return $companyId;
             }
         }
 

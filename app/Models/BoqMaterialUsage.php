@@ -12,6 +12,9 @@ class BoqMaterialUsage extends Model
     /** Company comes from the parent record (see InheritsCompanyFromParent). */
     protected static array $companyParents = ['boqItem'];
 
+    /** Other company-owned links that must match (see InheritsCompanyFromParent). */
+    protected static array $companyReferences = ['product'];
+
     protected $fillable = [
         'boq_item_id',
         'product_id',

@@ -25,6 +25,9 @@ class BoqItem extends Model
     /** Company comes from the parent record (see InheritsCompanyFromParent). */
     protected static array $companyParents = ['boq'];
 
+    /** Other company-owned links that must match (see InheritsCompanyFromParent). */
+    protected static array $companyReferences = ['product'];
+
     public static array $categories = [
         'material' => 'Material',
         'labor' => 'Labor',

@@ -12,6 +12,9 @@ class TaskDependency extends Model
     /** Company comes from the parent record (see InheritsCompanyFromParent). */
     protected static array $companyParents = ['task'];
 
+    /** Other company-owned links that must match (see InheritsCompanyFromParent). */
+    protected static array $companyReferences = ['predecessor'];
+
     protected $fillable = [
         'task_id',
         'depends_on_id',

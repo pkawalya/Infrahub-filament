@@ -12,6 +12,9 @@ class WorkflowLog extends Model
     /** Company comes from the parent record (see InheritsCompanyFromParent). */
     protected static array $companyParents = ['instance'];
 
+    /** Other company-owned links that must match (see InheritsCompanyFromParent). */
+    protected static array $companyReferences = ['step'];
+
     protected $table = 'workflow_logs';
 
     protected $fillable = [

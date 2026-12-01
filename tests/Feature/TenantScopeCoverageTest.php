@@ -138,6 +138,19 @@ class TenantScopeCoverageTest extends TestCase
         $item->update(['boq_id' => $boqB->id]);
     }
 
+    public function test_child_rows_cannot_reference_another_companys_records(): void
+    {
+        [, $userA, $boqA] = $this->companyWithBoq('A');
+        [$companyB] = $this->companyWithBoq('B');
+        $productB = \DB::table('products')->insertGetId(['company_id' => $companyB->id, 'name' => 'B cement', 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->actingAs($userA);
+
+        // Own BOQ, but a forged product id from company B.
+        $this->expectException(AuthorizationException::class);
+        BoqItem::create(['boq_id' => $boqA->id, 'product_id' => $productB, 'item_code' => '1', 'description' => 'x', 'unit' => 't', 'quantity' => 1, 'unit_rate' => 1, 'amount' => 1]);
+    }
+
     public function test_backfill_fills_legacy_child_rows_from_their_parents(): void
     {
         [$companyA, , $boqA] = $this->companyWithBoq('A');

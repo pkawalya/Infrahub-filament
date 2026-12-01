@@ -12,6 +12,9 @@ class TransmittalItem extends Model
     /** Company comes from the parent record (see InheritsCompanyFromParent). */
     protected static array $companyParents = ['transmittal'];
 
+    /** Other company-owned links that must match (see InheritsCompanyFromParent). */
+    protected static array $companyReferences = ['document'];
+
     protected $fillable = [
         'transmittal_id',
         'cde_document_id',

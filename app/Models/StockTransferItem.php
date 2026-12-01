@@ -12,6 +12,9 @@ class StockTransferItem extends Model
     /** Company comes from the parent record (see InheritsCompanyFromParent). */
     protected static array $companyParents = ['stockTransfer'];
 
+    /** Other company-owned links that must match (see InheritsCompanyFromParent). */
+    protected static array $companyReferences = ['product'];
+
     protected $fillable = [
         'stock_transfer_id',
         'product_id',

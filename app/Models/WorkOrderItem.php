@@ -12,6 +12,9 @@ class WorkOrderItem extends Model
     /** Company comes from the parent record (see InheritsCompanyFromParent). */
     protected static array $companyParents = ['workOrder'];
 
+    /** Other company-owned links that must match (see InheritsCompanyFromParent). */
+    protected static array $companyReferences = ['servicePart'];
+
     protected $fillable = [
         'work_order_id',
         'service_part_id',

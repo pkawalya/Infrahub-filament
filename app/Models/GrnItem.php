@@ -12,6 +12,9 @@ class GrnItem extends Model
     /** Company comes from the parent record (see InheritsCompanyFromParent). */
     protected static array $companyParents = ['goodsReceivedNote'];
 
+    /** Other company-owned links that must match (see InheritsCompanyFromParent). */
+    protected static array $companyReferences = ['product', 'purchaseOrderItem'];
+
     protected $fillable = [
         'goods_received_note_id',
         'purchase_order_item_id',

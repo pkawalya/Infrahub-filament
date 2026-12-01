@@ -12,6 +12,9 @@ class MaterialRequisitionItem extends Model
     /** Company comes from the parent record (see InheritsCompanyFromParent). */
     protected static array $companyParents = ['requisition'];
 
+    /** Other company-owned links that must match (see InheritsCompanyFromParent). */
+    protected static array $companyReferences = ['product'];
+
     protected $fillable = [
         'material_requisition_id',
         'product_id',

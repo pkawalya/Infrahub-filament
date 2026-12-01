@@ -12,6 +12,9 @@ class AssetAssignment extends Model
     /** Company comes from the parent record (see InheritsCompanyFromParent). */
     protected static array $companyParents = ['asset'];
 
+    /** Other company-owned links that must match (see InheritsCompanyFromParent). */
+    protected static array $companyReferences = ['project'];
+
     protected $fillable = [
         'asset_id',
         'action',

@@ -12,6 +12,9 @@ class DailySiteLogTask extends Model
     /** Company comes from the parent record (see InheritsCompanyFromParent). */
     protected static array $companyParents = ['siteLog'];
 
+    /** Other company-owned links that must match (see InheritsCompanyFromParent). */
+    protected static array $companyReferences = ['task'];
+
     protected $fillable = [
         'daily_site_log_id',
         'task_id',

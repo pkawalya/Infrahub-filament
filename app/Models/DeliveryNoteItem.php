@@ -12,6 +12,9 @@ class DeliveryNoteItem extends Model
     /** Company comes from the parent record (see InheritsCompanyFromParent). */
     protected static array $companyParents = ['deliveryNote'];
 
+    /** Other company-owned links that must match (see InheritsCompanyFromParent). */
+    protected static array $companyReferences = ['product'];
+
     protected $fillable = [
         'delivery_note_id',
         'product_id',
