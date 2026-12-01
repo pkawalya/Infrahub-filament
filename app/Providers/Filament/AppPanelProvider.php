@@ -75,8 +75,9 @@ class AppPanelProvider extends PanelProvider
             ])
             ->plugins([
                 // Companies manage roles via Admin → Roles (CompanyRoleResource, company-scoped);
-                // Shield's own screen stays reachable by URL but out of the menu.
-                FilamentShieldPlugin::make()->registerNavigation(false),
+                // Shield's own screen stays reachable by URL but out of the menu and
+                // out of global search (its roles are not company-scoped).
+                FilamentShieldPlugin::make()->registerNavigation(false)->globallySearchable(false),
             ])
             ->userMenuItems([
                 'ui-settings' => \Filament\Navigation\MenuItem::make()
@@ -115,8 +116,7 @@ class AppPanelProvider extends PanelProvider
                 'Projects',
                 'Site',
                 'Commercial',
-                'AI',
-                'Configuration',
+                'Setup',
                 'Admin',
             ])
             ->globalSearch()

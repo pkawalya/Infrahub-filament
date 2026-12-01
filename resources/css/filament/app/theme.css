@@ -36,3 +36,62 @@
 .dark .fi-btn-primary:hover {
     box-shadow: 0 0.25rem 0.75rem rgba(56, 189, 248, 0.25);
 }
+
+/* ── Top navigation: keep the menu on ONE line from 1280px up ──────────
+      Seven menu entries + project selector + search did not fit below
+      1920px and wrapped onto a second row. Tighter spacing, a narrower
+      search (widens while typing on wide screens) and an icon-only Dashboard link on
+      laptop widths keep it to one row. ── */
+.fi-topbar-nav-groups {
+    column-gap: 0.25rem;
+    margin-inline: 0.75rem;
+}
+
+.fi-topbar-item-btn {
+    padding-inline: 0.625rem;
+}
+
+.fi-topbar .fi-global-search-ctn {
+    width: 11rem;
+    transition: width 0.2s ease;
+}
+
+/* Wide screens only: there is room for the search to grow while typing.
+   (Below 1600px growing would push the menu onto a second row.) */
+@media (min-width: 1600px) {
+    .fi-topbar .fi-global-search-ctn {
+        width: 16rem;
+    }
+
+    .fi-topbar .fi-global-search-ctn:focus-within {
+        width: 20rem;
+    }
+}
+
+/* Small laptops (1280px): tighten one more step. */
+@media (max-width: 1365px) {
+    .fi-topbar-nav-groups {
+        margin-inline: 0.5rem;
+    }
+
+    .fi-topbar-item-btn {
+        padding-inline: 0.5rem;
+    }
+
+    .fi-topbar .fi-global-search-ctn {
+        width: 8.5rem;
+    }
+}
+
+/* Laptop widths: the Dashboard link shows its icon only (label stays
+   available to screen readers). */
+@media (max-width: 1439px) {
+    .fi-topbar-nav-groups > .fi-topbar-item:first-child .fi-topbar-item-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
+}

@@ -46,7 +46,9 @@ class PanelStandards
                 'success' => Color::Emerald,
                 'warning' => Color::Amber,
             ])
-            ->font('Inter')
+            // Inter is served from our own server (Filament ships it under
+            // /fonts/filament). No external font CDN: the CSP blocks it anyway.
+            ->font('Inter', provider: \Filament\FontProviders\LocalFontProvider::class)
             ->darkMode(true)
             ->favicon(asset('favicon.png'))
             ->brandLogo(asset('logo/infrahub-logo-light.png'))

@@ -9,13 +9,14 @@ class AiAssistant extends Page
 {
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-sparkles';
 
-    protected static ?string $navigationLabel = 'AI Assistant';
+    protected static ?string $navigationLabel = 'AI';
 
     protected static ?string $title = 'AI Assistant';
 
     protected static ?int $navigationSort = -1;
 
-    protected static string|\UnitEnum|null $navigationGroup = 'AI';
+    // Single page: a plain top-level link, not a one-item dropdown.
+    protected static string|\UnitEnum|null $navigationGroup = null;
 
     protected string $view = 'filament.app.pages.ai-assistant';
 

@@ -49,10 +49,10 @@
             }[s] || 'bg-gray-50 text-gray-600'; 
         }
     }" @click.outside="open = false" @keydown.escape.window="open = false"
-    class="relative h-9 mr-4 hidden md:flex items-center">
+    class="fi-project-selector relative h-9 mr-2 hidden md:flex items-center">
     <!-- Trigger Button -->
     <button @click="open = !open" type="button"
-        class="group flex items-center justify-between w-64 h-full px-3 text-sm text-gray-950 bg-white border border-gray-200 rounded-lg shadow-sm transition-all hover:bg-gray-50 hover:border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary-500 dark:bg-gray-900 dark:border-gray-700 dark:text-white dark:hover:bg-gray-800"
+        class="group flex items-center justify-between w-36 min-[1366px]:w-44 min-[1600px]:w-64 h-full px-3 text-sm text-gray-950 bg-white border border-gray-200 rounded-lg shadow-sm transition-all hover:bg-gray-50 hover:border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary-500 dark:bg-gray-900 dark:border-gray-700 dark:text-white dark:hover:bg-gray-800"
         :class="{ 'ring-2 ring-primary-500 border-primary-500': open }">
         <div class="flex items-center gap-2.5 truncate">
             <!-- Project Icon -->
@@ -71,7 +71,7 @@
                     <span class="font-medium truncate block" x-text="current.name"></span>
                 </template>
                 <template x-if="!current">
-                    <span class="text-gray-500 dark:text-gray-400">Select project...</span>
+                    <span class="text-gray-500 dark:text-gray-400"><span class="hidden min-[1366px]:inline">Select project…</span><span class="min-[1366px]:hidden">Project…</span></span>
                 </template>
             </div>
         </div>

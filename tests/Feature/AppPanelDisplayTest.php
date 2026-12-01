@@ -131,7 +131,7 @@ class AppPanelDisplayTest extends TestCase
             ->mapWithKeys(fn ($group) => [(string) $group->getLabel() => count($group->getItems())]);
 
         $order = $groups->keys()->filter()->values()->all();
-        $expected = array_values(array_intersect(['Dashboard', 'Projects', 'Site', 'Commercial', 'AI', 'Configuration', 'Admin'], $order));
+        $expected = array_values(array_intersect(['Dashboard', 'Projects', 'Site', 'Commercial', 'Setup', 'Admin'], $order));
         $this->assertSame($expected, $order, 'Navigation groups must follow the declared order');
 
         foreach ($groups as $label => $count) {
@@ -150,6 +150,13 @@ class AppPanelDisplayTest extends TestCase
         $titles = collect($results?->getCategories() ?? [])->flatten()->map(fn ($r) => (string) $r->title)->all();
 
         $this->assertContains("{$term} Bridge", $titles);
+
+        // Every searchable resource must be company-scoped (Shield's global roles are not).
+        foreach (Filament::getPanel('app')->getResources() as $resource) {
+            if ($resource::canGloballySearch()) {
+                $this->assertContains(\App\Models\Concerns\BelongsToCompany::class, class_uses_recursive($resource::getModel()), class_basename($resource).' is globally searchable but its model is not company-scoped');
+            }
+        }
         $this->assertNotContains("{$term} Tunnel", $titles);
     }
 }

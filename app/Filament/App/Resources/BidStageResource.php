@@ -19,7 +19,7 @@ class BidStageResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-list-bullet';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Configuration';
+    protected static string|\UnitEnum|null $navigationGroup = 'Setup';
 
     protected static ?string $navigationLabel = 'Bid Stages';
 
