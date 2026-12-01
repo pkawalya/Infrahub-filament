@@ -47,11 +47,11 @@ class FloatingSuggestionBox extends Component
         $user = auth()->user();
         $companyId = $user?->company_id;
 
-        if (! $companyId) {
+        if (! $companyId || ! ProjectSuggestion::availableTo($user)) {
             \Filament\Notifications\Notification::make()
                 ->danger()
-                ->title('Company account required')
-                ->body('Your user account must belong to a company to submit suggestions.')
+                ->title('Suggestion box unavailable')
+                ->body('The suggestion box is not enabled for your company.')
                 ->send();
 
             return;

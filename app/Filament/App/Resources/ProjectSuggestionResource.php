@@ -35,6 +35,11 @@ class ProjectSuggestionResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Suggestions';
 
+    public static function canAccess(): bool
+    {
+        return ProjectSuggestion::availableTo(auth()->user()) && parent::canAccess();
+    }
+
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()

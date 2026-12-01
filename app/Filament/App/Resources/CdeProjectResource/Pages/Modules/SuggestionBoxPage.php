@@ -63,7 +63,7 @@ class SuggestionBoxPage extends BaseModulePage implements HasTable
                 SUM(upvotes) as total_votes,
                 SUM(CASE WHEN priority = 'urgent' THEN 1 ELSE 0 END) as urgent_count,
                 SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as this_week
-            FROM project_suggestions WHERE (cde_project_id = ? OR (cde_project_id IS NULL AND company_id = ?))
+            FROM project_suggestions WHERE deleted_at IS NULL AND (cde_project_id = ? OR (cde_project_id IS NULL AND company_id = ?))
         ", [now()->startOfWeek(), $pid, $cid]);
 
         $total = (int) $stats->total;

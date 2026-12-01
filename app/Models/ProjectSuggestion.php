@@ -117,4 +117,18 @@ class ProjectSuggestion extends Model
             default => 'gray',
         };
     }
+
+    /**
+     * The suggestion box belongs to a company: it is available only to
+     * users of a company that has the Suggestion Box module enabled.
+     * Platform staff (no company) never see it.
+     */
+    public static function availableTo(?User $user): bool
+    {
+        if (! $user || ! $user->company_id || $user->isSuperAdmin()) {
+            return false;
+        }
+
+        return (bool) $user->company?->hasModule('suggestion_box');
+    }
 }

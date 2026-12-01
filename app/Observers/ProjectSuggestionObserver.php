@@ -13,19 +13,21 @@ class ProjectSuggestionObserver
     public function created(ProjectSuggestion $suggestion): void
     {
         $project = $suggestion->project;
-        if (! $project) {
-            return;
-        }
 
         $vars = [
             'category' => ProjectSuggestion::$categories[$suggestion->category] ?? $suggestion->category ?? '',
             'author' => $suggestion->is_anonymous ? 'Anonymous' : ($suggestion->author?->name ?? 'Unknown'),
-            'project_name' => $project->name ?? '',
+            'project_name' => $project?->name ?? 'Company-wide',
         ];
 
         $url = url("/app/project-suggestions/{$suggestion->id}");
 
-        $this->notifications->notifyProjectTeam('project-suggestion-created', $project->id, $vars, $url, $suggestion->author_id);
+        if ($project) {
+            $this->notifications->notifyProjectTeam('project-suggestion-created', $project->id, $vars, $url, $suggestion->author_id);
+        } else {
+            // Company-wide suggestion (no project): tell that company's admins.
+            $this->notifications->notifyCompanyAdmins('project-suggestion-created', $suggestion->company_id, $vars, $url);
+        }
 
         CdeActivityLog::log('suggestion_created', $suggestion, $vars);
     }

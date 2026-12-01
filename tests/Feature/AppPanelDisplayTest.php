@@ -34,6 +34,11 @@ class AppPanelDisplayTest extends TestCase
         $this->companyB = Company::create(['name' => "Display B {$s}", 'code' => "DB{$s}", 'status' => 'active', 'is_active' => true]);
         $this->adminA = User::create(['name' => 'Display admin', 'email' => "display_{$s}@test.com", 'password' => bcrypt('x'), 'company_id' => $this->companyA->id, 'user_type' => 'company_admin', 'is_active' => true, 'email_verified_at' => now()]);
 
+        // A fully-provisioned company: every module enabled, so every page is reachable.
+        foreach (array_keys(\App\Models\Module::$availableModules) as $code) {
+            $this->companyA->enableModule($code);
+        }
+
         Filament::setCurrentPanel('app');
         $this->actingAs($this->adminA);
     }

@@ -182,7 +182,7 @@ class AppPanelProvider extends PanelProvider
             )
             ->renderHook(
                 \Filament\View\PanelsRenderHook::BODY_END,
-                fn () => auth()->check() ? \Illuminate\Support\Facades\Blade::render('@livewire(\'floating-suggestion-box\')') : '',
+                fn () => \App\Models\ProjectSuggestion::availableTo(auth()->user()) ? \Illuminate\Support\Facades\Blade::render('@livewire(\'floating-suggestion-box\')') : '',
             )
             ->viteTheme('resources/css/filament/app/theme.css');
     }
