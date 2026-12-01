@@ -28,3 +28,6 @@ frankenphp-worker.php
 
 # Google Cloud Storage key (NEVER commit this)
 storage/gcs-key.json
+
+# AI assistant session logs (may contain code and secrets)
+.kilocode/
