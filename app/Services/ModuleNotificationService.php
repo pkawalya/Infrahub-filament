@@ -72,7 +72,7 @@ class ModuleNotificationService
 
                 if ($actionUrl) {
                     $notification->actions([
-                        \Filament\Notifications\Actions\Action::make('view')
+                        \Filament\Actions\Action::make('view')
                             ->label('View')
                             ->url($actionUrl),
                     ]);

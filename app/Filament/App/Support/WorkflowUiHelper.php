@@ -6,9 +6,9 @@ use Filament\Actions\Action as HeaderAction;
 use Filament\Actions\Action as TableAction;
 use Filament\Forms;
 use Filament\Infolists\Components\RepeatableEntry;
-use Filament\Infolists\Components\Section as InfolistSection;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Section as InfolistSection;
 
 class WorkflowUiHelper
 {
