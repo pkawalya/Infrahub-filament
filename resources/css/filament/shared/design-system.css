@@ -252,6 +252,7 @@
 .dark .fi-ta-row.fi-clickable:hover,
 .dark .fi-ta-row:hover {
     background-color: var(--fi-accent-soft);
+}
 
 /* ════════════════════════════════════════════════════════════════════
    5. CARDS / SECTIONS — unified light + dark treatment
@@ -426,6 +427,8 @@
 }
 
 .dark .mod-stat-card:not(.primary) .mod-stat-icon-wrap {
+    background: rgba(255, 255, 255, 0.08);
+}
 
 /* Linked stat cards */
 a.mod-stat-card--link {
@@ -702,9 +705,6 @@ a.mod-stat-card--link:hover .mod-stat-card__arrow {
     color: var(--fi-accent);
 }
 
-    background: rgba(255, 255, 255, 0.08);
-}
-
 .mod-stat-card.primary .mod-stat-icon-wrap {
     background: rgba(255, 255, 255, 0.15);
 }
@@ -720,6 +720,3 @@ a.mod-stat-card--link:hover .mod-stat-card__arrow {
         grid-template-columns: 1fr;
     }
 }
-
-}
-
