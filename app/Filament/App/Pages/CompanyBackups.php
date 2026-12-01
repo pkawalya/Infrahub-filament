@@ -93,8 +93,9 @@ class CompanyBackups extends Page implements HasTable
                 ->schema([
                     FileUpload::make('archive')
                         ->label('Backup file (.zip)')
-                        ->disk('local')
-                        ->directory('tmp/company-backup-uploads')
+                        ->disk(config('company_backups.disk'))
+                        ->directory(fn () => config('company_backups.upload_dir').'/'.$this->companyId())
+                        ->visibility('private')
                         ->acceptedFileTypes(['application/zip', 'application/x-zip-compressed'])
                         ->maxSize((int) config('company_backups.max_upload_mb') * 1024)
                         ->required(),
@@ -189,30 +190,49 @@ class CompanyBackups extends Page implements HasTable
             ->emptyStateDescription('Automatic backups run every night. You can also back up now.');
     }
 
-    protected function registerUpload(string $tempPath): void
+    protected function registerUpload(string $uploadedPath): void
     {
         $company = auth()->user()->company;
-        $local = Storage::disk('local');
+        $diskName = config('company_backups.disk');
+        $disk = Storage::disk($diskName);
 
-        try {
-            [$zip] = app(CompanyRestoreService::class)->open($local->path($tempPath), $company);
-            $zip->close();
-        } catch (RestoreException $e) {
-            $local->delete($tempPath);
-            Notification::make()->danger()->title('Backup rejected')->body($e->getMessage())->send();
+        // The path comes back from the client-side form state: only accept
+        // a plain path inside this company's own upload folder.
+        $expected = config('company_backups.upload_dir')."/{$company->id}/";
+        if (\App\Services\CompanyBackup\PathGuard::normalize($uploadedPath) !== $uploadedPath
+            || ! str_starts_with($uploadedPath, $expected)
+            || ! $disk->exists($uploadedPath)) {
+            Notification::make()->danger()->title('Upload not found')->send();
 
             return;
         }
 
-        $disk = config('company_backups.disk');
-        $path = config('company_backups.root')."/{$company->id}/".now()->format('Ymd-His').'-uploaded-'.Str::random(6).'.zip';
+        $tmp = null;
+        try {
+            if (config("filesystems.disks.{$diskName}.driver") === 'local') {
+                $localPath = $disk->path($uploadedPath);
+            } else {
+                $tmp = tempnam(sys_get_temp_dir(), 'cbk');
+                file_put_contents($tmp, $disk->readStream($uploadedPath));
+                $localPath = $tmp;
+            }
 
-        $stream = $local->readStream($tempPath);
-        Storage::disk($disk)->writeStream($path, $stream);
-        if (is_resource($stream)) {
-            fclose($stream);
+            [$zip] = app(CompanyRestoreService::class)->open($localPath, $company);
+            $zip->close();
+        } catch (RestoreException $e) {
+            $disk->delete($uploadedPath);
+            Notification::make()->danger()->title('Backup rejected')->body($e->getMessage())->send();
+
+            return;
+        } finally {
+            if ($tmp) {
+                @unlink($tmp);
+            }
         }
-        $local->delete($tempPath);
+
+        $path = config('company_backups.root')."/{$company->id}/".now()->format('Ymd-His').'-uploaded-'.Str::random(6).'.zip';
+        $disk->move($uploadedPath, $path);
+        $disk = $diskName;
 
         CompanyBackup::create([
             'company_id' => $company->id,

@@ -39,7 +39,7 @@ class PathGuard
     /** Is the (normalised) path inside one of the legacy shared upload folders? */
     public static function inSharedUploadDir(string $path): bool
     {
-        foreach (config('company_backups.shared_upload_dirs', []) as $dir) {
+        foreach (config('company_backups.shared_upload_columns', []) as $dir) {
             if (str_starts_with($path, rtrim($dir, '/').'/')) {
                 return true;
             }

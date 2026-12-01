@@ -1337,9 +1337,31 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
         $this->showShareModal = true;
     }
 
+    /**
+     * Guard for share actions. $sharingDocumentId is a public Livewire
+     * property (client-tamperable), so every call re-checks the document,
+     * the recipient's company and the permission value.
+     */
+    protected function canShare(?int $docId, string $permission, ?int $userId = null): bool
+    {
+        $ok = $docId
+            && $this->documentBelongsToProject($docId)
+            && array_key_exists($permission, DocumentShare::$permissions)
+            && ($userId === null || \App\Models\User::whereKey($userId)
+                ->where('company_id', $this->record->company_id)
+                ->where('is_active', true)
+                ->exists());
+
+        if (! $ok) {
+            Notification::make()->title('This document cannot be shared that way.')->danger()->send();
+        }
+
+        return (bool) $ok;
+    }
+
     public function shareWithUser(int $userId, string $permission = 'download'): void
     {
-        if (! $this->sharingDocumentId) {
+        if (! $this->canShare($this->sharingDocumentId, $permission, $userId)) {
             return;
         }
 
@@ -1363,6 +1385,12 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
     public function generateShareLink(int $docId, string $permission = 'download', int $expiryDays = 7): string
     {
+        if (! $this->canShare($docId, $permission)) {
+            return '';
+        }
+
+        $expiryDays = max(0, min($expiryDays, 365));
+
         $share = DocumentShare::create([
             'cde_document_id' => $docId,
             'shared_by' => auth()->id(),

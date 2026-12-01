@@ -52,7 +52,7 @@ class CompanyBackupRestoreTest extends TestCase
 
         Storage::fake('documents');
         Storage::fake('public');
-        Storage::fake('local');
+        Storage::fake('company_backups');
 
         $s = uniqid();
 
@@ -68,10 +68,10 @@ class CompanyBackupRestoreTest extends TestCase
         // A: one file in the company folder, one in a shared legacy folder.
         $pathA = "companies/{$this->companyA->id}/projects/{$this->projectA->id}/documents/spec-{$s}.pdf";
         Storage::disk('documents')->put($pathA, 'A-SPEC-CONTENT');
-        Storage::disk('public')->put("drawings/legacy-{$s}.pdf", 'A-LEGACY-DRAWING');
+        Storage::disk('public')->put("assets/images/legacy-{$s}.png", 'A-LEGACY-IMAGE');
 
         $this->docA = CdeDocument::create(['company_id' => $this->companyA->id, 'cde_project_id' => $this->projectA->id, 'cde_folder_id' => $folderA->id, 'title' => 'A Spec', 'document_number' => "A-{$s}", 'status' => 'S0', 'revision' => 'P01', 'file_path' => $pathA]);
-        CdeDocument::create(['company_id' => $this->companyA->id, 'cde_project_id' => $this->projectA->id, 'cde_folder_id' => $folderA->id, 'title' => 'A Legacy', 'document_number' => "AL-{$s}", 'status' => 'S0', 'revision' => 'P01', 'file_path' => "drawings/legacy-{$s}.pdf"]);
+        DB::table('assets')->insert(['company_id' => $this->companyA->id, 'name' => 'A Excavator', 'image' => "assets/images/legacy-{$s}.png", 'created_at' => now(), 'updated_at' => now()]);
 
         Storage::disk('documents')->put("companies/{$this->companyB->id}/secret-{$s}.pdf", 'B-SECRET');
         $this->docB = CdeDocument::create(['company_id' => $this->companyB->id, 'cde_project_id' => $projectB->id, 'cde_folder_id' => $folderB->id, 'title' => 'B Secret', 'document_number' => "B-{$s}", 'status' => 'S0', 'revision' => 'P01', 'file_path' => "companies/{$this->companyB->id}/secret-{$s}.pdf"]);
@@ -123,12 +123,12 @@ class CompanyBackupRestoreTest extends TestCase
         $manifest = $this->manifestOf($backup);
 
         $this->assertSame(CompanyBackup::STATUS_COMPLETED, $backup->status);
-        $this->assertSame(2, $manifest['tables']['cde_documents']['rows']);
+        $this->assertSame(1, $manifest['tables']['cde_documents']['rows']);
         $this->assertSame(1, $manifest['tables']['boq_items']['rows']);
 
         $paths = array_column($manifest['files'], 'path');
         $this->assertContains($this->docA->file_path, $paths);
-        $this->assertContains(DB::table('cde_documents')->where('title', 'A Legacy')->value('file_path'), $paths, 'files in shared folders are included when referenced');
+        $this->assertContains(DB::table('assets')->where('company_id', $this->companyA->id)->value('image'), $paths, 'legacy shared-folder uploads are included via their upload column');
         $this->assertNotContains($this->docB->file_path, $paths);
 
         // Password hashes and tokens never leave the platform.
@@ -141,9 +141,14 @@ class CompanyBackupRestoreTest extends TestCase
     {
         $folderA = DB::table('cde_folders')->where('company_id', $this->companyA->id)->value('id');
 
-        // B owns a file in a shared legacy folder.
+        // B owns files in shared legacy folders (referenced from B's upload columns).
         Storage::disk('public')->put('drawings/b-only.pdf', 'B-SHARED-DRAWING');
+        Storage::disk('public')->put('assets/images/b-truck.png', 'B-TRUCK');
         DB::table('cde_documents')->where('id', $this->docB->id)->update(['file_path' => 'drawings/b-only.pdf']);
+        DB::table('assets')->insert(['company_id' => $this->companyB->id, 'name' => 'B Truck', 'image' => 'assets/images/b-truck.png', 'created_at' => now(), 'updated_at' => now()]);
+
+        // A points its OWN upload column at B's shared file (tampered form state).
+        DB::table('assets')->insert(['company_id' => $this->companyA->id, 'name' => 'A Steal', 'image' => 'assets/images/b-truck.png', 'created_at' => now(), 'updated_at' => now()]);
         Storage::disk('documents')->put("companies/{$this->companyB->id}/other.pdf", 'B-PRIVATE');
 
         // A user in company A types B's paths into A's own records.
@@ -155,6 +160,7 @@ class CompanyBackupRestoreTest extends TestCase
 
         $this->assertNotContains("companies/{$this->companyB->id}/other.pdf", $paths);
         $this->assertNotContains('drawings/b-only.pdf', $paths);
+        $this->assertNotContains('assets/images/b-truck.png', $paths, 'a file another company references is never collected');
         $this->assertNotContains('manual-images/x.png', $paths);
         $this->assertContains($this->docA->file_path, $paths, 'own files are still backed up');
     }

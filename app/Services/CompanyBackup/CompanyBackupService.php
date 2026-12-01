@@ -225,7 +225,8 @@ class CompanyBackupService
         // one), so a reference alone never proves ownership:
         //  - companies/{this}/…   already collected above by prefix;
         //  - companies/{other}/…  never;
-        //  - shared legacy dirs   only if no other company references it;
+        //  - shared legacy dirs   only via their own upload column, and only
+        //                         if no other company references the file;
         //  - anything else        never.
         foreach ($referencedPaths as $path => $sources) {
             if (str_starts_with($path, 'companies/')) {
@@ -238,7 +239,7 @@ class CompanyBackupService
                 continue;
             }
 
-            if (! PathGuard::inSharedUploadDir($path) || $this->referencedByOtherCompany($company, $path, $sources)) {
+            if (! $this->isOwnedSharedFile($company, $path, $sources)) {
                 continue;
             }
 
@@ -293,41 +294,56 @@ class CompanyBackupService
     }
 
     /**
-     * Does any row NOT owned by $company reference $path in one of the
-     * columns it was found in? Fail closed when ownership can't be checked.
+     * Is a file in a legacy shared folder provably this company's?
      *
-     * @param  array<string, array{0: string, 1: string}>  $sources
+     *  (a) It is referenced from the exact upload column that writes to its
+     *      folder (config company_backups.shared_upload_columns) — a path
+     *      typed into any other field never counts; and
+     *  (b) no row outside this company references it in ANY of those upload
+     *      columns. Fails closed when ownership cannot be checked.
+     *
+     * @param  array<string, array{0: string, 1: string}>  $sources  keyed "table.column"
      */
-    protected function referencedByOtherCompany(Company $company, string $path, array $sources): bool
+    protected function isOwnedSharedFile(Company $company, string $path, array $sources): bool
     {
+        $uploadColumns = config('company_backups.shared_upload_columns', []);
+
+        $viaUploadColumn = collect(array_keys($sources))->contains(
+            fn (string $key) => isset($uploadColumns[$key]) && str_starts_with($path, rtrim($uploadColumns[$key], '/').'/')
+        );
+
+        if (! $viaUploadColumn) {
+            return false;
+        }
+
         $like = fn (string $s) => '%"'.addcslashes($s, '%_\\').'"%';
         $variants = [$path, str_replace('/', '\\/', $path)]; // JSON may escape slashes
 
-        foreach ($sources as [$table, $column]) {
-            if (! in_array('id', $this->map->columns($table), true)) {
-                return true;
+        foreach (array_keys($uploadColumns) as $key) {
+            [$table, $column] = explode('.', $key, 2);
+
+            if (! Schema::hasColumn($table, $column)) {
+                continue;
             }
 
-            $owned = $table === 'users'
-                ? $this->map->usersQuery($company->id)->select('users.id')
-                : $this->map->ownedQuery($table, $company->id)->select("{$table}.id");
+            $references = DB::table($table)->where(function ($q) use ($table, $column, $path, $variants, $like) {
+                $q->where("{$table}.{$column}", $path);
+                foreach ($variants as $v) {
+                    $q->orWhere("{$table}.{$column}", 'like', $like($v));
+                }
+            });
 
-            $foreign = DB::table($table)
-                ->where(function ($q) use ($table, $column, $path, $variants, $like) {
-                    $q->where("{$table}.{$column}", $path);
-                    foreach ($variants as $v) {
-                        $q->orWhere("{$table}.{$column}", 'like', $like($v));
-                    }
-                })
-                ->whereNotIn("{$table}.id", $owned)
-                ->exists();
+            // Can't attribute rows of this table to companies → any reference is foreign.
+            if ($this->map->owns($table) && in_array('id', $this->map->columns($table), true)) {
+                $references->whereNotIn("{$table}.id", $this->map->ownedQuery($table, $company->id)->select("{$table}.id"));
+            }
 
-            if ($foreign) {
-                return true;
+            if ($references->exists()) {
+                return false;
             }
         }
 
-        return false;
+        return true;
     }
 
     /** Extract relative storage paths from a column value (string or JSON list). */

@@ -39,10 +39,36 @@ class DocumentStorage
     }
 
     /**
+     * Only plain relative document paths are served: no traversal, no
+     * absolute paths, and never internal areas that share the disk root
+     * (temporary uploads, platform backups).
+     */
+    public static function guard(?string $path): ?string
+    {
+        $path = \App\Services\CompanyBackup\PathGuard::normalize($path);
+
+        if ($path === null) {
+            return null;
+        }
+
+        $internal = ['livewire-tmp/', 'tmp/', 'company-backups/', trim((string) config('backup.backup.name'), '/').'/'];
+
+        foreach ($internal as $prefix) {
+            if ($prefix !== '/' && str_starts_with($path, $prefix)) {
+                return null;
+            }
+        }
+
+        return $path;
+    }
+
+    /**
      * Does the file exist on the documents disk (or legacy public disk)?
      */
     public static function exists(?string $path): bool
     {
+        $path = static::guard($path);
+
         if (blank($path)) {
             return false;
         }
@@ -59,6 +85,8 @@ class DocumentStorage
      */
     public static function size(?string $path): ?int
     {
+        $path = static::guard($path);
+
         if (blank($path)) {
             return null;
         }
@@ -81,6 +109,8 @@ class DocumentStorage
      */
     public static function mimeType(?string $path): ?string
     {
+        $path = static::guard($path);
+
         if (blank($path) || ! static::exists($path)) {
             return null;
         }
@@ -103,6 +133,8 @@ class DocumentStorage
      */
     public static function absolutePath(?string $path): ?string
     {
+        $path = static::guard($path);
+
         if (blank($path)) {
             return null;
         }
@@ -128,6 +160,8 @@ class DocumentStorage
      */
     public static function streamDownload(?string $path, string $filename, ?string $mimeType = null): StreamedResponse
     {
+        $path = static::guard($path);
+
         $mimeType ??= static::mimeType($path) ?? 'application/octet-stream';
 
         return response()->streamDownload(
@@ -159,6 +193,8 @@ class DocumentStorage
      */
     public static function readStream(?string $path)
     {
+        $path = static::guard($path);
+
         if (blank($path)) {
             return null;
         }
@@ -183,6 +219,8 @@ class DocumentStorage
      */
     public static function delete(?string $path): void
     {
+        $path = static::guard($path);
+
         if (blank($path)) {
             return;
         }

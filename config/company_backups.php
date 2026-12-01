@@ -14,10 +14,13 @@
 return [
 
     // Disk where archives are kept. Private — never web-served.
-    'disk' => env('COMPANY_BACKUP_DISK', 'local'),
+    'disk' => env('COMPANY_BACKUP_DISK', 'company_backups'),
 
     // Folder on that disk; archives land in {root}/{company_id}/.
-    'root' => 'company-backups',
+    'root' => 'archives',
+
+    // Folder on that disk for archives uploaded by company admins.
+    'upload_dir' => 'incoming',
 
     // Disks scanned for tenant files (uploads use `documents` and `public`).
     'file_disks' => ['documents', 'public'],
@@ -58,8 +61,11 @@ return [
         // Billing & entitlements — set by the platform, not the tenant
         'billing_records', 'company_module_access',
 
-        // Audit trails must not be rewritable by the audited party
-        'api_audit_logs',
+        // Audit trails must not be rewritable by the audited party: a restore
+        // neither deletes nor re-inserts them, so the history of what happened
+        // after the backup (including the restore itself) survives.
+        'api_audit_logs', 'cde_activity_logs', 'stage_audit_logs', 'inventory_audit_logs',
+        'workflow_logs', 'bid_stage_transitions', 'tender_stage_transitions',
     ],
 
     // User columns never written into an archive.
@@ -74,13 +80,20 @@ return [
     'file_column_pattern' => '/(^|_)(file|files|file_path|path|image|images|photo|photos|attachment|attachments|logo|avatar|receipt|signature|thumbnail)$/',
 
     /*
-    | Legacy upload folders shared by all companies (files not yet under
-    | companies/{id}/). A file here is backed up only if the company's rows
-    | reference it AND no other company's row does. Restore never writes
-    | outside companies/{id}/ and these folders.
+    | Legacy upload folders shared by all companies, keyed by the ONE column
+    | that writes there ("table.column" => folder). A file in these folders is
+    | backed up only when (a) it is referenced from that exact column of a
+    | row this company owns and (b) no row of any other company references it
+    | in any of these columns. Restore never writes outside companies/{id}/
+    | and these folders. `company-files:relocate-shared` moves the files under
+    | companies/{id}/, after which this list can be emptied.
     */
-    'shared_upload_dirs' => [
-        'assets/images', 'bid-documents', 'drawings', 'fuel-receipts',
-        'site-diary-photos', 'tender-documents',
+    'shared_upload_columns' => [
+        'assets.image' => 'assets/images',
+        'tender_bids.document_path' => 'bid-documents',
+        'drawing_revisions.file_path' => 'drawings',
+        'equipment_fuel_logs.receipt_path' => 'fuel-receipts',
+        'daily_site_diaries.photos' => 'site-diary-photos',
+        'tenders.document_path' => 'tender-documents',
     ],
 ];

@@ -230,6 +230,63 @@ class TenantIsolationTest extends TestCase
         $this->assertNull($page->selectedDocId);
     }
 
+    public function test_cde_page_sharing_rejects_foreign_documents_users_and_permissions(): void
+    {
+        $this->actingAs($this->userB);
+
+        $page = new CdePage;
+        $page->record = $this->projectB;
+
+        // Tampered Livewire property: share company A's document.
+        $page->sharingDocumentId = $this->documentA->id;
+        $page->shareWithUser($this->userB->id);
+
+        // Public link for company A's document.
+        $this->assertSame('', $page->generateShareLink($this->documentA->id));
+
+        $this->assertSame(0, \App\Models\DocumentShare::where('cde_document_id', $this->documentA->id)->count());
+
+        // Own document, but recipient from another company / bogus permission.
+        $folderB = CdeFolder::create([
+            'company_id' => $this->companyB->id,
+            'cde_project_id' => $this->projectB->id,
+            'name' => 'B Folder',
+            'created_by' => $this->userB->id,
+        ]);
+        $docB = CdeDocument::create([
+            'company_id' => $this->companyB->id,
+            'cde_project_id' => $this->projectB->id,
+            'cde_folder_id' => $folderB->id,
+            'title' => 'B doc',
+            'document_number' => 'B-'.uniqid(),
+            'status' => 'S0',
+            'revision' => 'P01',
+        ]);
+        $page->sharingDocumentId = $docB->id;
+        $page->shareWithUser($this->userA->id);
+        $page->shareWithUser($this->userB->id, 'owner');
+        $this->assertSame('', $page->generateShareLink($docB->id, 'owner'));
+
+        $this->assertSame(0, \App\Models\DocumentShare::where('cde_document_id', $docB->id)->count());
+
+        // The legitimate path still works.
+        $page->shareWithUser($this->userB->id, 'view');
+        $this->assertSame(1, \App\Models\DocumentShare::where('cde_document_id', $docB->id)->count());
+    }
+
+    public function test_document_storage_refuses_traversal_and_internal_paths(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('documents');
+        \Illuminate\Support\Facades\Storage::disk('documents')->put('livewire-tmp/secret.zip', 'x');
+        \Illuminate\Support\Facades\Storage::disk('documents')->put('companies/1/a.pdf', 'x');
+
+        $this->assertFalse(\App\Services\DocumentStorage::exists('livewire-tmp/secret.zip'));
+        $this->assertFalse(\App\Services\DocumentStorage::exists('companies/1/../../.env'));
+        $this->assertFalse(\App\Services\DocumentStorage::exists('/etc/passwd'));
+        $this->assertNull(\App\Services\DocumentStorage::readStream('company-backups/1/x.zip'));
+        $this->assertTrue(\App\Services\DocumentStorage::exists('companies/1/a.pdf'));
+    }
+
     public function test_cde_page_get_selected_document_scopes_to_project(): void
     {
         $this->actingAs($this->userB);

@@ -41,7 +41,7 @@ return [
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
-            'url' => env('APP_URL') . '/storage',
+            'url' => env('APP_URL').'/storage',
             'visibility' => 'public',
             'throw' => false,
             'report' => false,
@@ -64,6 +64,18 @@ return [
         'documents' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
+            'throw' => true,
+            'report' => true,
+        ],
+
+        /*
+        | Company backup archives (PRIVATE). Own root, deliberately NOT under
+        | the `documents`/`local` root, so no document path can ever resolve
+        | to another company's archive. Point at GCS/S3 in production.
+        */
+        'company_backups' => [
+            'driver' => 'local',
+            'root' => storage_path('app/company-backups'),
             'throw' => true,
             'report' => true,
         ],
