@@ -310,10 +310,25 @@ class CompanyBackupRestoreTest extends TestCase
         $newPath = "companies/{$this->companyA->id}/{$image}";
         $this->assertSame($newPath, DB::table('assets')->where('company_id', $this->companyA->id)->value('image'));
         $this->assertTrue(Storage::disk('public')->exists($newPath));
-        $this->assertFalse(Storage::disk('public')->exists($image));
+        $this->assertTrue(Storage::disk('public')->exists($image), 'originals are copied, never moved');
 
         // Re-running is a no-op.
         $this->artisan('company-files:relocate-shared')->assertSuccessful();
         $this->assertSame($newPath, DB::table('assets')->where('company_id', $this->companyA->id)->value('image'));
+    }
+
+    public function test_relocation_skips_files_referenced_by_another_company(): void
+    {
+        // B's own drawing in a shared folder, referenced from a non-upload column…
+        Storage::disk('public')->put('assets/images/b-plan.png', 'B-PLAN');
+        DB::table('cde_documents')->where('id', $this->docB->id)->update(['file_path' => 'assets/images/b-plan.png']);
+        // …which company A claims through its own upload column.
+        DB::table('assets')->insert(['company_id' => $this->companyA->id, 'name' => 'A claim', 'image' => 'assets/images/b-plan.png', 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->artisan('company-files:relocate-shared')->assertSuccessful();
+
+        $this->assertSame('assets/images/b-plan.png', DB::table('assets')->where('name', 'A claim')->value('image'));
+        $this->assertFalse(Storage::disk('public')->exists("companies/{$this->companyA->id}/assets/images/b-plan.png"));
+        $this->assertTrue(Storage::disk('public')->exists('assets/images/b-plan.png'));
     }
 }

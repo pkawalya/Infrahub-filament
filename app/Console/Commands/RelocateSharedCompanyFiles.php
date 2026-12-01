@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Models\Company;
 use App\Services\CompanyBackup\PathGuard;
 use App\Services\CompanyBackup\TenantDataMap;
 use Illuminate\Console\Command;
@@ -11,110 +10,168 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Moves legacy uploads out of folders shared by every company (drawings/,
- * site-diary-photos/ …) into companies/{id}/{folder}/, and rewrites the
- * referencing column. Afterwards each company's files live under its own
- * prefix, so backups and access checks no longer need ownership guesswork.
+ * Copies legacy uploads out of folders shared by every company (drawings/,
+ * site-diary-photos/ …) into companies/{id}/{folder}/ and repoints the
+ * upload column, so each company's files live under its own prefix.
  *
- * Safe to re-run: rows already pointing under companies/ are skipped.
- * A file referenced by more than one company is left in place and reported.
+ * Ownership is proven, not assumed: a file is relocated only when EVERY
+ * reference to it — in any file-like column of any table — belongs to one
+ * company. References that can't be attributed to a company count as
+ * foreign. Files are COPIED, never moved, so a mistake can't take a file
+ * away from anyone; originals can be cleaned up once verified.
+ *
+ * Safe to re-run: values already under companies/ are skipped.
  */
 class RelocateSharedCompanyFiles extends Command
 {
-    protected $signature = 'company-files:relocate-shared {--dry-run : Report what would move without changing anything}';
+    protected $signature = 'company-files:relocate-shared {--dry-run : Report what would be copied without changing anything}';
 
-    protected $description = 'Move legacy shared-folder uploads under each company\'s own storage folder';
+    protected $description = 'Copy legacy shared-folder uploads under each company\'s own storage folder';
 
-    public function handle(TenantDataMap $map): int
+    protected const UNKNOWN = '?';
+
+    public function __construct(protected TenantDataMap $map)
+    {
+        parent::__construct();
+    }
+
+    public function handle(): int
     {
         $dry = (bool) $this->option('dry-run');
         $disks = config('company_backups.file_disks', []);
-        $moved = 0;
-        $conflicts = [];
+        $index = $this->referenceIndex();
+        $copied = 0;
+        $skipped = [];
         $missing = 0;
-
-        // path => company id that references it (detect shared references first).
-        $owners = [];
-        foreach (Company::pluck('id') as $companyId) {
-            foreach (config('company_backups.shared_upload_columns', []) as $key => $dir) {
-                [$table, $column] = explode('.', $key, 2);
-                if (! Schema::hasColumn($table, $column) || ! $map->owns($table)) {
-                    continue;
-                }
-                foreach ($map->ownedQuery($table, $companyId)->whereNotNull("{$table}.{$column}")->pluck("{$table}.{$column}") as $value) {
-                    foreach ($this->paths($value) as $path) {
-                        if (str_starts_with($path, rtrim($dir, '/').'/')) {
-                            $owners[$path][$companyId] = true;
-                        }
-                    }
-                }
-            }
-        }
-
-        foreach ($owners as $path => $companies) {
-            if (count($companies) > 1) {
-                $conflicts[] = $path;
-            }
-        }
 
         foreach (config('company_backups.shared_upload_columns', []) as $key => $dir) {
             [$table, $column] = explode('.', $key, 2);
-            if (! Schema::hasColumn($table, $column) || ! $map->owns($table)) {
+            if (! Schema::hasColumn($table, $column) || ! in_array('id', $this->map->columns($table), true)) {
                 continue;
             }
 
-            foreach (Company::pluck('id') as $companyId) {
-                $rows = $map->ownedQuery($table, $companyId)
-                    ->whereNotNull("{$table}.{$column}")
-                    ->get(["{$table}.id", "{$table}.{$column}"]);
+            $owners = $this->rowOwners($table);
 
-                foreach ($rows as $row) {
-                    $original = $row->{$column};
-                    $updated = $original;
+            foreach (DB::table($table)->whereNotNull($column)->select(['id', $column])->cursor() as $row) {
+                $companyId = array_key_first($owners[$row->id] ?? []);
+                if ($companyId === null || $companyId === self::UNKNOWN || count($owners[$row->id]) !== 1) {
+                    continue;
+                }
 
-                    foreach ($this->paths($original) as $path) {
-                        if (! str_starts_with($path, rtrim($dir, '/').'/') || in_array($path, $conflicts, true)) {
-                            continue;
-                        }
+                $original = $row->{$column};
+                $updated = $original;
 
-                        $target = "companies/{$companyId}/{$path}";
-                        $disk = collect($disks)->first(fn ($d) => Storage::disk($d)->exists($path));
-
-                        if (! $disk) {
-                            $missing++;
-
-                            continue;
-                        }
-
-                        if (! $dry) {
-                            Storage::disk($disk)->move($path, $target);
-                        }
-
-                        $updated = $this->replacePath($updated, $path, $target);
-                        $moved++;
-                        $this->line(($dry ? '[dry] ' : '')."{$disk}:{$path} → {$target}");
+                foreach ($this->paths($original) as $path) {
+                    if (! str_starts_with($path, rtrim($dir, '/').'/')) {
+                        continue;
                     }
 
-                    if ($updated !== $original && ! $dry) {
-                        DB::table($table)->where('id', $row->id)->update([$column => $updated]);
+                    // Every reference anywhere must belong to this one company.
+                    if (array_keys($index[$path] ?? []) !== [$companyId]) {
+                        $skipped[$path] = true;
+
+                        continue;
                     }
+
+                    $disk = collect($disks)->first(fn ($d) => Storage::disk($d)->exists($path));
+                    if (! $disk) {
+                        $missing++;
+
+                        continue;
+                    }
+
+                    $target = "companies/{$companyId}/{$path}";
+                    if (! $dry && ! Storage::disk($disk)->exists($target)) {
+                        Storage::disk($disk)->copy($path, $target);
+                    }
+
+                    $updated = $this->replacePath($updated, $path, $target);
+                    $copied++;
+                    $this->line(($dry ? '[dry] ' : '')."{$disk}:{$path} → {$target}");
+                }
+
+                if ($updated !== $original && ! $dry) {
+                    DB::table($table)->where('id', $row->id)->update([$column => $updated]);
                 }
             }
         }
 
-        $this->info(($dry ? 'Would move' : 'Moved')." {$moved} file(s). Missing on disk: {$missing}.");
+        $this->info(($dry ? 'Would copy' : 'Copied')." {$copied} file(s). Missing on disk: {$missing}. Originals were left in place.");
 
-        foreach ($conflicts as $path) {
-            $this->warn("Left in place (referenced by more than one company): {$path}");
+        foreach (array_keys($skipped) as $path) {
+            $this->warn("Not relocated (referenced outside a single company): {$path}");
         }
 
         return self::SUCCESS;
     }
 
-    /** Paths in a column value: a plain path or a JSON list of paths. */
-    protected function paths(?string $value): array
+    /**
+     * path => [owner => true] for every shared-folder path referenced from
+     * any file-like column of any table. Owner is a company id or "?".
+     */
+    protected function referenceIndex(): array
     {
-        if ($value === null || $value === '') {
+        $pattern = config('company_backups.file_column_pattern');
+        $sharedColumns = config('company_backups.shared_upload_columns', []);
+        $index = [];
+
+        foreach (Schema::getTableListing(Schema::getCurrentSchemaListing(), false) as $table) {
+            $columns = array_values(array_filter(
+                $this->map->columns($table),
+                fn ($c) => preg_match($pattern, $c) || isset($sharedColumns["{$table}.{$c}"])
+            ));
+
+            if ($columns === []) {
+                continue;
+            }
+
+            $hasId = in_array('id', $this->map->columns($table), true);
+            $owners = $hasId ? $this->rowOwners($table) : [];
+
+            foreach (DB::table($table)->select($hasId ? ['id', ...$columns] : $columns)->cursor() as $row) {
+                $rowOwners = $hasId ? ($owners[$row->id] ?? [self::UNKNOWN => true]) : [self::UNKNOWN => true];
+
+                foreach ($columns as $column) {
+                    foreach ($this->paths($row->{$column}) as $path) {
+                        if (PathGuard::inSharedUploadDir($path)) {
+                            $index[$path] = ($index[$path] ?? []) + $rowOwners;
+                        }
+                    }
+                }
+            }
+        }
+
+        return $index;
+    }
+
+    /** row id => [company id => true] for a table. */
+    protected function rowOwners(string $table): array
+    {
+        $owners = [];
+
+        if (in_array('company_id', $this->map->columns($table), true)) {
+            foreach (DB::table($table)->select(['id', 'company_id'])->cursor() as $row) {
+                $owners[$row->id] = [$row->company_id ?? self::UNKNOWN => true];
+            }
+
+            return $owners;
+        }
+
+        if ($this->map->owns($table)) {
+            foreach (DB::table('companies')->pluck('id') as $companyId) {
+                foreach ($this->map->ownedQuery($table, $companyId)->pluck("{$table}.id") as $id) {
+                    $owners[$id][$companyId] = true;
+                }
+            }
+        }
+
+        return $owners;
+    }
+
+    /** Paths in a column value: a plain path or a JSON list of paths. */
+    protected function paths(mixed $value): array
+    {
+        if (! is_string($value) || $value === '') {
             return [];
         }
 

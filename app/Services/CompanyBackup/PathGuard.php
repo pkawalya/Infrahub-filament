@@ -48,9 +48,13 @@ class PathGuard
         return false;
     }
 
-    /** May a restore of $companyId write this path? */
+    /**
+     * May a restore of $companyId write this path? Only inside its own
+     * folder. Shared-folder files in older archives are skipped on restore
+     * (they are never deleted, so the originals are still in place).
+     */
     public static function restorableFor(string $path, int $companyId): bool
     {
-        return str_starts_with($path, "companies/{$companyId}/") || self::inSharedUploadDir($path);
+        return str_starts_with($path, "companies/{$companyId}/");
     }
 }

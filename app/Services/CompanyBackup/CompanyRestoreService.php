@@ -33,8 +33,8 @@ use ZipArchive;
  *    are recreated INACTIVE with a random password (admin re-activates).
  *  - Billing, entitlements, invitations, share links and audit logs are
  *    excluded (config/company_backups.php) and keep their live state.
- *  - Files: everything under companies/{id}/ is put back; files in shared
- *    folders are only written if missing (never overwritten).
+ *  - Files: only paths under companies/{id}/ are written. Shared-folder
+ *    files in pre-relocation archives are skipped (originals are kept).
  */
 class CompanyRestoreService
 {
@@ -152,7 +152,7 @@ class CompanyRestoreService
         foreach ($manifest['files'] as $file) {
             if (! in_array($file['disk'], $disks, true)
                 || PathGuard::normalize($file['path']) !== $file['path']
-                || ! PathGuard::restorableFor($file['path'], (int) $company->id)) {
+                || (! PathGuard::restorableFor($file['path'], (int) $company->id) && ! PathGuard::inSharedUploadDir($file['path']))) {
                 throw new RestoreException('The backup contains an invalid file path.');
             }
             if ($this->hashEntry($zip, "files/{$file['disk']}/{$file['path']}") !== $file['sha256']) {
@@ -323,15 +323,15 @@ class CompanyRestoreService
     /** @return array{0: int, 1: int} [written, kept] */
     protected function restoreFiles(ZipArchive $zip, array $manifest, Company $company): array
     {
-        $prefix = "companies/{$company->id}/";
         $written = 0;
         $kept = 0;
 
         foreach ($manifest['files'] as $file) {
             $disk = Storage::disk($file['disk']);
 
-            // Shared folders (drawings/, site-diary-photos/…): never overwrite.
-            if (! str_starts_with($file['path'], $prefix) && $disk->exists($file['path'])) {
+            // Only the company's own folder is ever written. Shared-folder
+            // files in older archives are skipped (originals are never deleted).
+            if (! PathGuard::restorableFor($file['path'], (int) $company->id)) {
                 $kept++;
 
                 continue;
