@@ -88,7 +88,7 @@ class ViewDrawing extends ViewRecord
                 ->form([
                     Forms\Components\TextInput::make('revision_code')->required()->maxLength(10),
                     Forms\Components\Textarea::make('revision_description')->rows(2),
-                    Forms\Components\FileUpload::make('file')->directory('drawings'),
+                    Forms\Components\FileUpload::make('file')->directory(fn () => \App\Support\StoragePath::companyUploads('drawings')),
                 ])
                 ->action(function (array $data): void {
                     $record = $this->record;

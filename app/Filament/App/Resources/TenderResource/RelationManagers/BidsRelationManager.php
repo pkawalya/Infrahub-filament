@@ -73,7 +73,7 @@ class BidsRelationManager extends RelationManager
                 ->columnSpanFull(),
             Forms\Components\FileUpload::make('document_path')
                 ->label('Bid Document')
-                ->directory('bid-documents')
+                ->directory(fn () => \App\Support\StoragePath::companyUploads('bid-documents'))
                 ->acceptedFileTypes(['application/pdf'])
                 ->maxSize(20480),
         ]);

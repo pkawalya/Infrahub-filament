@@ -124,7 +124,7 @@ class EquipmentFuelLogResource extends Resource
                         Forms\Components\FileUpload::make('receipt_path')
                             ->label('Receipt Photo')
                             ->image()
-                            ->directory('fuel-receipts')
+                            ->directory(fn () => \App\Support\StoragePath::companyUploads('fuel-receipts'))
                             ->maxSize(5120),
                         Forms\Components\Textarea::make('notes')
                             ->rows(2)

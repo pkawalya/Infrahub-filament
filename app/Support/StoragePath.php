@@ -37,7 +37,7 @@ class StoragePath
             $projectId = $project;
         }
 
-        return static::company($companyId) . "/projects/{$projectId}";
+        return static::company($companyId)."/projects/{$projectId}";
     }
 
     /**
@@ -45,7 +45,7 @@ class StoragePath
      */
     public static function documents(CdeProject|int $project, ?int $companyId = null): string
     {
-        return static::project($project, $companyId) . '/documents';
+        return static::project($project, $companyId).'/documents';
     }
 
     /**
@@ -53,7 +53,7 @@ class StoragePath
      */
     public static function images(CdeProject|int $project, ?int $companyId = null): string
     {
-        return static::project($project, $companyId) . '/images';
+        return static::project($project, $companyId).'/images';
     }
 
     /**
@@ -61,7 +61,7 @@ class StoragePath
      */
     public static function invoices(CdeProject|int $project, ?int $companyId = null): string
     {
-        return static::project($project, $companyId) . '/invoices';
+        return static::project($project, $companyId).'/invoices';
     }
 
     /**
@@ -69,7 +69,7 @@ class StoragePath
      */
     public static function receipts(CdeProject|int $project, ?int $companyId = null): string
     {
-        return static::project($project, $companyId) . '/receipts';
+        return static::project($project, $companyId).'/receipts';
     }
 
     /**
@@ -77,7 +77,7 @@ class StoragePath
      */
     public static function rfi(CdeProject|int $project, ?int $companyId = null): string
     {
-        return static::project($project, $companyId) . '/rfi';
+        return static::project($project, $companyId).'/rfi';
     }
 
     /**
@@ -85,7 +85,7 @@ class StoragePath
      */
     public static function boq(CdeProject|int $project, ?int $companyId = null): string
     {
-        return static::project($project, $companyId) . '/boq';
+        return static::project($project, $companyId).'/boq';
     }
 
     /**
@@ -93,7 +93,7 @@ class StoragePath
      */
     public static function reports(CdeProject|int $project, ?int $companyId = null): string
     {
-        return static::project($project, $companyId) . '/reports';
+        return static::project($project, $companyId).'/reports';
     }
 
     /**
@@ -101,7 +101,7 @@ class StoragePath
      */
     public static function companyAssets(?int $companyId = null): string
     {
-        return static::company($companyId) . '/assets';
+        return static::company($companyId).'/assets';
     }
 
     /**
@@ -109,6 +109,18 @@ class StoragePath
      */
     public static function projectCategory(CdeProject|int $project, string $category, ?int $companyId = null): string
     {
-        return static::project($project, $companyId) . '/' . $category;
+        return static::project($project, $companyId).'/'.$category;
+    }
+
+    /**
+     * Upload folder for a category of company files, e.g.
+     * companies/{id}/drawings. Falls back to the bare category for users
+     * without a company (platform staff), matching pre-tenancy behaviour.
+     */
+    public static function companyUploads(string $category): string
+    {
+        $companyId = auth()->user()?->company_id;
+
+        return $companyId ? static::company($companyId)."/{$category}" : $category;
     }
 }

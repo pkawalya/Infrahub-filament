@@ -295,7 +295,7 @@ class DailySiteDiaryResource extends Resource
                         ->label('Photos')
                         ->image()
                         ->multiple()
-                        ->directory('site-diary-photos')
+                        ->directory(fn () => \App\Support\StoragePath::companyUploads('site-diary-photos'))
                         ->maxSize(10240)
                         ->maxFiles(10)
                         ->columnSpanFull(),

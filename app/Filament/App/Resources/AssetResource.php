@@ -113,7 +113,7 @@ class AssetResource extends Resource
                 Forms\Components\DatePicker::make('purchase_date'),
                 Forms\Components\TextInput::make('purchase_cost')->numeric()->prefix(fn() => CurrencyHelper::prefix())->suffix(fn() => CurrencyHelper::suffix()),
                 Forms\Components\DatePicker::make('warranty_expires_at')->label('Warranty Expires'),
-                Forms\Components\FileUpload::make('image')->image()->directory('assets/images'),
+                Forms\Components\FileUpload::make('image')->image()->directory(fn () => \App\Support\StoragePath::companyUploads('assets/images')),
                 Forms\Components\Textarea::make('notes')->rows(3)->columnSpanFull(),
             ])->columns(2),
         ]);

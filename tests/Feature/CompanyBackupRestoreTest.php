@@ -300,4 +300,20 @@ class CompanyBackupRestoreTest extends TestCase
         \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\CreateCompanyBackupJob::class);
         $this->assertTrue(CompanyBackup::where('company_id', $this->companyA->id)->where('status', CompanyBackup::STATUS_PENDING)->exists());
     }
+
+    public function test_relocation_moves_legacy_uploads_under_the_company_folder(): void
+    {
+        $image = DB::table('assets')->where('company_id', $this->companyA->id)->value('image');
+
+        $this->artisan('company-files:relocate-shared')->assertSuccessful();
+
+        $newPath = "companies/{$this->companyA->id}/{$image}";
+        $this->assertSame($newPath, DB::table('assets')->where('company_id', $this->companyA->id)->value('image'));
+        $this->assertTrue(Storage::disk('public')->exists($newPath));
+        $this->assertFalse(Storage::disk('public')->exists($image));
+
+        // Re-running is a no-op.
+        $this->artisan('company-files:relocate-shared')->assertSuccessful();
+        $this->assertSame($newPath, DB::table('assets')->where('company_id', $this->companyA->id)->value('image'));
+    }
 }

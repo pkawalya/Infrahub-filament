@@ -149,7 +149,7 @@ class TenderResource extends Resource
                 ->schema([
                     Forms\Components\FileUpload::make('document_path')
                         ->label('Main Tender Document')
-                        ->directory('tender-documents')
+                        ->directory(fn () => \App\Support\StoragePath::companyUploads('tender-documents'))
                         ->acceptedFileTypes(['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'])
                         ->maxSize(20480),
                 ])->collapsed(),
