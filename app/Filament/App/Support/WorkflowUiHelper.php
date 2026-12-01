@@ -3,12 +3,12 @@
 namespace App\Filament\App\Support;
 
 use Filament\Actions\Action as HeaderAction;
+use Filament\Actions\Action as TableAction;
 use Filament\Forms;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\Section as InfolistSection;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
-use Filament\Tables\Actions\Action as TableAction;
 
 class WorkflowUiHelper
 {

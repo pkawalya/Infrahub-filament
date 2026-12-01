@@ -52,7 +52,7 @@ class CdeDocument extends Model
 
     public function project()
     {
-        return $this->belongsTo(CdeProject::class);
+        return $this->belongsTo(CdeProject::class, 'cde_project_id');
     }
 
     public function folder()

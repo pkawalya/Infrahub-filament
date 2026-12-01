@@ -51,6 +51,7 @@ class SuggestionBoxPage extends BaseModulePage implements HasTable
     public function getStats(): array
     {
         $pid = $this->pid();
+        $cid = $this->cid();
 
         $stats = DB::selectOne("
             SELECT
@@ -172,6 +173,7 @@ class SuggestionBoxPage extends BaseModulePage implements HasTable
     public function table(Table $table): Table
     {
         $pid = $this->pid();
+        $cid = $this->cid();
         $isManagerOrAdmin = $this->isManagerOrAdmin();
 
         // Only admins and project managers can see the submissions table

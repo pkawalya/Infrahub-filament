@@ -72,7 +72,7 @@ class ClientDocumentResource extends Resource
                 Tables\Columns\TextColumn::make('title')->searchable()->weight('bold'),
                 Tables\Columns\TextColumn::make('document_number')->badge()->color('primary'),
                 Tables\Columns\TextColumn::make('project.name')->label('Project')->limit(20),
-                Tables\Columns\TextColumn::make('type')->badge(),
+                Tables\Columns\TextColumn::make('file_type')->label('Type')->badge(),
                 Tables\Columns\TextColumn::make('revision')->badge()->color('warning'),
                 Tables\Columns\TextColumn::make('status')->badge()->color('success'),
                 Tables\Columns\TextColumn::make('updated_at')->dateTime('M d, Y')->label('Last Updated'),
