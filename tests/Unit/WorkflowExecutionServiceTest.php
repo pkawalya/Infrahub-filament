@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\CdeProject;
 use App\Models\Company;
 use App\Models\PaymentCertificate;
 use App\Models\User;
@@ -43,6 +44,16 @@ beforeEach(function () {
         'is_active' => true,
     ]);
 
+    // Real project so payment certificates satisfy their foreign key —
+    // the previous hardcoded `cde_project_id => 1` violated the FK
+    // constraint on any properly provisioned test database.
+    $this->project = CdeProject::create([
+        'company_id' => $this->company->id,
+        'name' => 'Workflow Fixture Project',
+        'code' => 'WFP'.uniqid(),
+        'status' => 'active',
+    ]);
+
     $this->step1 = WorkflowStep::create([
         'workflow_template_id' => $this->template->id,
         'step_sequence' => 1,
@@ -65,7 +76,7 @@ beforeEach(function () {
         'rejection_status' => 'rejected',
     ]);
 
-    $this->service = new WorkflowExecutionService();
+    $this->service = new WorkflowExecutionService;
 });
 
 test('service returns correct current step', function () {
@@ -86,7 +97,7 @@ test('service returns correct current step', function () {
 test('service advances step and logs audit details', function () {
     $cert = PaymentCertificate::create([
         'company_id' => $this->company->id,
-        'cde_project_id' => 1,
+        'cde_project_id' => $this->project->id,
         'certificate_number' => 'CERT-999',
         'period_from' => '2026-07-01',
         'period_to' => '2026-07-31',
@@ -116,7 +127,7 @@ test('service advances step and logs audit details', function () {
 test('service completes workflow on final approval', function () {
     $cert = PaymentCertificate::create([
         'company_id' => $this->company->id,
-        'cde_project_id' => 1,
+        'cde_project_id' => $this->project->id,
         'certificate_number' => 'CERT-1000',
         'period_from' => '2026-07-01',
         'period_to' => '2026-07-31',
@@ -144,7 +155,7 @@ test('service completes workflow on final approval', function () {
 test('service rejects workflow step and updates target status', function () {
     $cert = PaymentCertificate::create([
         'company_id' => $this->company->id,
-        'cde_project_id' => 1,
+        'cde_project_id' => $this->project->id,
         'certificate_number' => 'CERT-1001',
         'period_from' => '2026-07-01',
         'period_to' => '2026-07-31',

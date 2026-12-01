@@ -3,43 +3,59 @@
 namespace App\Models\Concerns;
 
 use App\Models\Company;
+use App\Support\Tenancy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Trait for models that belong to a company (tenant scoping).
- * Automatically scopes queries to the current user's company.
+ * Tenant scoping for models that carry a company_id.
+ *
+ * Applies a global company scope for every authenticated request context:
+ *  - Filament panel users (web session guard)
+ *  - REST API users (Sanctum Bearer tokens)                 ← was a gap
+ * Super admins bypass the scope; authenticated users without a company
+ * see nothing (fail-closed for orphaned accounts). Console, queue and
+ * scheduler contexts resolve no user, so jobs/commands remain unscoped
+ * by design (scope explicitly via `where('company_id', ...)` there).
  */
 trait BelongsToCompany
 {
     public static function bootBelongsToCompany(): void
     {
         static::creating(function ($model) {
-            if (empty($model->company_id) && auth()->check()) {
-                $model->company_id = auth()->user()->company_id;
+            if (empty($model->company_id)) {
+                $user = Tenancy::currentUser();
+
+                if ($user && $user->company_id) {
+                    $model->company_id = $user->company_id;
+                }
             }
         });
 
-        // Global scope: only show records for current company
+        // Global scope: only the acting tenant's records.
         static::addGlobalScope('company', function (Builder $builder) {
-            if (auth()->check()) {
-                $user = auth()->user();
+            $user = Tenancy::currentUser();
 
-                // Super admins can see all records across companies
-                if ($user->isSuperAdmin()) {
-                    return;
-                }
-
-                // Users WITH a company see only their company's records
-                if ($user->company_id) {
-                    $builder->where($builder->getModel()->getTable() . '.company_id', $user->company_id);
-                    return;
-                }
-
-                // Users WITHOUT a company see NOTHING (return zero results)
-                // This prevents orphaned/self-registered users from accessing any data
-                $builder->whereRaw('1 = 0');
+            // No acting user (console / queue / guest) → no scope.
+            if ($user === null) {
+                return;
             }
+
+            // Super admins see across every company (admin panel).
+            if ($user->isSuperAdmin()) {
+                return;
+            }
+
+            // Users WITH a company see only their company's records.
+            if ($user->company_id) {
+                $builder->where($builder->getModel()->getTable().'.company_id', $user->company_id);
+
+                return;
+            }
+
+            // Authenticated users WITHOUT a company see NOTHING —
+            // prevents orphaned accounts from reaching tenant data.
+            $builder->whereRaw('1 = 0');
         });
     }
 

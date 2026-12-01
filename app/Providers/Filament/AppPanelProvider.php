@@ -3,20 +3,20 @@
 namespace App\Providers\Filament;
 
 use App\Filament\App\Pages\Dashboard;
-use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
+use App\Filament\Concerns\PanelStandards;
+use App\Http\Middleware\CheckSubscription;
 use App\Http\Middleware\FilamentUserSettings;
 use App\Http\Middleware\ForcePasswordChange;
-use App\Http\Middleware\CheckSubscription;
-use App\Http\Middleware\ShareSaasLimits;
 use App\Http\Middleware\SessionSecurity;
+use App\Http\Middleware\ShareSaasLimits;
+use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
+use Filament\Auth\MultiFactor\Email\EmailAuthentication;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Panel;
 use Filament\PanelProvider;
-use Filament\Support\Colors\Color;
-use Filament\Support\Enums\Width;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
@@ -24,13 +24,13 @@ use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
-use Filament\Auth\MultiFactor\Email\EmailAuthentication;
-
 class AppPanelProvider extends PanelProvider
 {
     public function panel(Panel $panel): Panel
     {
-        return $panel
+        // Standardized design baseline — shared by all panels
+        // (palette, font, dark mode, branding, full-width layout, SPA mode).
+        return PanelStandards::apply($panel)
             ->default()
             ->id('app')
             ->path('app')
@@ -44,23 +44,7 @@ class AppPanelProvider extends PanelProvider
                     ->codeExpiryMinutes(10)
                     ->codeNotification(\App\Notifications\VerifyEmailAuthenticationNotification::class),
             )
-            ->colors([
-                'primary' => Color::hex('#1d4ed8'),   // Professional Blue (Aconex style)
-                'danger' => Color::Rose,
-                'gray' => Color::Slate,
-                'info' => Color::Sky,
-                'success' => Color::Emerald,
-                'warning' => Color::Amber,
-            ])
-            ->font('Inter')
-            ->darkMode(true)
-            ->favicon(asset('favicon.png'))
             ->brandName('InfraHub')
-            ->brandLogo(asset('logo/infrahub-logo-light.png'))
-            ->darkModeBrandLogo(asset('logo/infrahub-logo-dark.png'))
-            ->brandLogoHeight('2.5rem')
-            ->spa()
-            ->maxContentWidth(Width::Full)
             ->topNavigation()
             ->discoverResources(in: app_path('Filament/App/Resources'), for: 'App\\Filament\\App\\Resources')
             ->discoverPages(in: app_path('Filament/App/Pages'), for: 'App\\Filament\\App\\Pages')
@@ -83,6 +67,7 @@ class AppPanelProvider extends PanelProvider
             ->authMiddleware([
                 Authenticate::class,
                 SessionSecurity::class,
+                \App\Http\Middleware\BlockDuringCompanyRestore::class,
                 FilamentUserSettings::class,
                 CheckSubscription::class,
                 ShareSaasLimits::class,
@@ -95,12 +80,16 @@ class AppPanelProvider extends PanelProvider
                 'manage-plan' => \Filament\Navigation\MenuItem::make()
                     ->label(function () {
                         $company = auth()->user()?->company;
-                        if (!$company?->subscription) return 'Manage Plan';
+                        if (! $company?->subscription) {
+                            return 'Manage Plan';
+                        }
                         $planName = $company->subscription->name;
                         if ($company->subscription_expires_at?->isFuture()) {
                             $days = (int) now()->diffInDays($company->subscription_expires_at);
+
                             return "{$planName} · Renews in {$days}d";
                         }
+
                         return $planName;
                     })
                     ->icon('heroicon-o-arrow-trending-up')
@@ -117,12 +106,15 @@ class AppPanelProvider extends PanelProvider
             ->globalSearch(false)
             ->renderHook(
                 \Filament\View\PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn() => view('filament.app.components.project-selector'),
+                fn () => view('filament.app.components.project-selector'),
             )
             ->renderHook(
                 \Filament\View\PanelsRenderHook::CONTENT_START,
                 function () {
-                    if (!auth()->check()) return '';
+                    if (! auth()->check()) {
+                        return '';
+                    }
+
                     return view('filament.app.components.subscription-limit-banner');
                 },
             )
@@ -130,15 +122,11 @@ class AppPanelProvider extends PanelProvider
             ->databaseTransactions()
             ->renderHook(
                 \Filament\View\PanelsRenderHook::BODY_END,
-                fn() => view('components.loading-overlay'),
-            )
-            ->renderHook(
-                \Filament\View\PanelsRenderHook::BODY_END,
-                fn() => view('components.fullscreen-toggle'),
+                fn () => view('components.loading-overlay'),
             )
             ->renderHook(
                 \Filament\View\PanelsRenderHook::HEAD_END,
-                fn() => new \Illuminate\Support\HtmlString('
+                fn () => new \Illuminate\Support\HtmlString('
                     <link rel="manifest" href="/manifest.json?v=3">
                     <meta name="theme-color" content="#6366f1">
                     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -150,7 +138,7 @@ class AppPanelProvider extends PanelProvider
             )
             ->renderHook(
                 \Filament\View\PanelsRenderHook::BODY_END,
-                fn() => new \Illuminate\Support\HtmlString('
+                fn () => new \Illuminate\Support\HtmlString('
                     <script src="/js/offline-db.js"></script>
                     <script src="/js/offline-ui.js"></script>
                     <script>
@@ -172,11 +160,11 @@ class AppPanelProvider extends PanelProvider
             )
             ->renderHook(
                 \Filament\View\PanelsRenderHook::BODY_END,
-                fn() => view('components.pwa-install-prompt'),
+                fn () => view('components.pwa-install-prompt'),
             )
             ->renderHook(
                 \Filament\View\PanelsRenderHook::BODY_END,
-                fn() => auth()->check() ? \Illuminate\Support\Facades\Blade::render('@livewire(\'floating-suggestion-box\')') : '',
+                fn () => auth()->check() ? \Illuminate\Support\Facades\Blade::render('@livewire(\'floating-suggestion-box\')') : '',
             )
             ->viteTheme('resources/css/filament/app/theme.css');
     }

@@ -47,6 +47,27 @@ return [
             'report' => false,
         ],
 
+        /*
+        |----------------------------------------------------------------------
+        | Tenant Documents Disk (PRIVATE)
+        |----------------------------------------------------------------------
+        | The canonical home for all tenant-uploaded files (CDE documents,
+        | project documents, RFI attachments, BOQ files...). This disk is
+        | NEVER web-accessible: files are only exposed through authenticated,
+        | tenancy-checked streaming responses (see App\Services\DocumentStorage).
+        |
+        | It shares its root with the `local` disk so files uploaded before
+        | this disk existed remain resolvable. To move storage to the cloud,
+        | point this disk at GCS/S3 — the application talks to it only via
+        | the DocumentStorage service.
+        */
+        'documents' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private'),
+            'throw' => true,
+            'report' => true,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

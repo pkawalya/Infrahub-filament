@@ -206,23 +206,35 @@ Each module page includes:
 - **Color theme** — customizable primary color per user
 - **Collapsible sidebar** on desktop
 - **SPA mode** for snappy navigation
-- **Fullscreen toggle** — global fullscreen mode across all pages
+- **100% full-width layout** — content spans the entire viewport on every panel; no expand/fullscreen needed
 
-### UI Customizations (Custom CSS Theme)
+### UI Standardization (Design System)
 
-The app uses a custom CSS theme (`resources/css/filament/app/theme.css`) with:
+All three panels (App, Client Portal, Admin) share one design baseline:
+
+- **`App\Filament\Concerns\PanelStandards`** — single source of truth applied by every panel provider: palette (InfraHub blue `#1d4ed8`), Inter font, dark mode, branding, `maxContentWidth(Width::Full)`, and SPA mode.
+- **`resources/css/filament/shared/design-system.css`** — shared CSS design layer imported by every panel theme so all panels render identically.
+- Per-panel polish stays minimal, in `resources/css/filament/{app,admin,client}/theme.css`.
 
 | Customization | Details |
 |---------------|---------|
-| **Main sidebar width** | Narrowed to `13rem` (default ~16rem) |
+| **Content width** | `Width::Full` — spans 100% of the available width |
+| **Main gutters** | Tight, consistent `1rem / 1.25rem / 1.5rem` at `md / lg` breakpoints |
+| **Main sidebar width** | `13rem` (App/Client), `14rem` (Admin) |
 | **Sub-nav sidebar width** | Narrowed to `11rem` |
-| **Main content padding** | Reduced to `1rem` |
-| **Sub-nav ↔ content gap** | Reduced to `1rem` |
+| **Sub-nav ↔ content gap** | `1.25rem` |
+| **Page header padding** | `1.5rem` vertical (default `2rem`) |
 | **Table text** | `0.8125rem` font, `1.375rem` line-height |
 | **Table row padding** | `0.5rem` vertical (default `1rem`) |
 | **Table badges** | Smaller font and tighter padding |
 | **Action buttons** | `1.75rem × 1.75rem` compact icons |
-| **Actions column** | `position: sticky; right: 0` — frozen on right |
+| **Actions column** | `position: sticky; right: 0` — frozen on right, theme-aware opaque background |
+| **Active nav items** | Accent bar + label emphasis, both light and dark modes |
+
+> **Performance notes** — the design system avoids costly paint effects
+> (no `backdrop-filter` blur, no `transition: all`, no hover transforms on
+> large card grids) and uses CSS custom properties instead of hardcoded
+> colors so sticky table columns stay correct in both color schemes.
 
 ---
 

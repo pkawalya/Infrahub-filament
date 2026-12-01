@@ -2,33 +2,28 @@
 
 namespace App\Filament\Pages;
 
-use App\Models\Project;
-use App\Models\ProjectFolder;
-use App\Models\ProjectDocument;
 use App\Models\DocumentVersion;
-use Filament\Pages\Page;
-use Filament\Schemas\Schema;
+use App\Models\Project;
+use App\Models\ProjectDocument;
+use App\Models\ProjectFolder;
+use App\Services\DocumentStorage;
+use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
-use Filament\Forms\Components\Hidden;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
-use Filament\Tables\Table;
-use Filament\Tables\Columns\TextColumn;
+use Filament\Notifications\Notification;
+use Filament\Pages\Page;
 use Filament\Tables\Columns\IconColumn;
-use Filament\Tables\Columns\ImageColumn;
-use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
-use Filament\Actions\Action;
-use Filament\Actions\CreateAction;
-use Filament\Notifications\Notification;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use Illuminate\Http\UploadedFile;
 
 class ProjectDocuments extends Page implements HasForms, HasTable
 {
@@ -44,9 +39,13 @@ class ProjectDocuments extends Page implements HasForms, HasTable
     protected static bool $shouldRegisterNavigation = false;
 
     public ?int $projectId = null;
+
     public ?int $folderId = null;
+
     public ?Project $project = null;
+
     public ?ProjectFolder $currentFolder = null;
+
     public array $breadcrumbs = [];
 
     // Form state
@@ -57,8 +56,9 @@ class ProjectDocuments extends Page implements HasForms, HasTable
         $this->projectId = request()->query('project');
         $this->folderId = request()->query('folder');
 
-        if (!$this->projectId) {
+        if (! $this->projectId) {
             $this->redirect(route('filament.admin.resources.projects.index'));
+
             return;
         }
 
@@ -79,8 +79,9 @@ class ProjectDocuments extends Page implements HasForms, HasTable
     public function getSubheading(): ?string
     {
         if ($this->currentFolder) {
-            return "📁 " . $this->currentFolder->full_path;
+            return '📁 '.$this->currentFolder->full_path;
         }
+
         return '📁 Root';
     }
 
@@ -132,6 +133,7 @@ class ProjectDocuments extends Page implements HasForms, HasTable
                             'application/zip',
                         ])
                         ->directory('temp-uploads')
+                        ->disk(\App\Services\DocumentStorage::DISK)
                         ->storeFileNamesIn('original_filenames')
                         ->helperText('Max 50MB per file. Supported: PDF, Images, Word, Excel, PowerPoint, Text, CSV, ZIP')
                         ->required(),
@@ -196,8 +198,8 @@ class ProjectDocuments extends Page implements HasForms, HasTable
             ->columns([
                 IconColumn::make('file_icon')
                     ->label('')
-                    ->icon(fn(ProjectDocument $record) => $record->file_icon)
-                    ->color(fn(ProjectDocument $record) => match ($record->file_type) {
+                    ->icon(fn (ProjectDocument $record) => $record->file_icon)
+                    ->color(fn (ProjectDocument $record) => match ($record->file_type) {
                         'pdf' => 'danger',
                         'image' => 'success',
                         'document' => 'info',
@@ -211,7 +213,7 @@ class ProjectDocuments extends Page implements HasForms, HasTable
                     ->searchable()
                     ->sortable()
                     ->weight('semibold')
-                    ->description(fn(ProjectDocument $record) => $record->currentVersion?->original_filename),
+                    ->description(fn (ProjectDocument $record) => $record->currentVersion?->original_filename),
 
                 TextColumn::make('currentVersion.version_number')
                     ->label('Version')
@@ -236,7 +238,7 @@ class ProjectDocuments extends Page implements HasForms, HasTable
 
                 TextColumn::make('status')
                     ->badge()
-                    ->color(fn(ProjectDocument $record) => $record->status_color),
+                    ->color(fn (ProjectDocument $record) => $record->status_color),
 
                 TextColumn::make('creator.name')
                     ->label('Uploaded by')
@@ -272,12 +274,13 @@ class ProjectDocuments extends Page implements HasForms, HasTable
                     ->color('success')
                     ->action(function (ProjectDocument $record): ?StreamedResponse {
                         $version = $record->currentVersion;
-                        if ($version && Storage::disk('local')->exists($version->file_path)) {
+                        if ($version && DocumentStorage::exists($version->file_path)) {
                             $record->logHistory('downloaded', 'Document downloaded', null, $version->id);
-                            return response()->streamDownload(
-                                fn() => print (Storage::disk('local')->get($version->file_path)),
+
+                            return DocumentStorage::streamDownload(
+                                $version->file_path,
                                 $version->original_filename,
-                                ['Content-Type' => $version->mime_type]
+                                $version->mime_type,
                             );
                         }
 
@@ -292,12 +295,13 @@ class ProjectDocuments extends Page implements HasForms, HasTable
                     ->icon('heroicon-o-arrow-up-circle')
                     ->color('info')
                     ->modalWidth('lg')
-                    ->visible(fn(ProjectDocument $record) => $record->canEdit())
+                    ->visible(fn (ProjectDocument $record) => $record->canEdit())
                     ->form([
                         FileUpload::make('file')
                             ->label('Select New Version')
                             ->maxSize(51200)
                             ->directory('temp-uploads')
+                            ->disk(\App\Services\DocumentStorage::DISK)
                             ->storeFileNamesIn('original_filename')
                             ->required(),
 
@@ -319,16 +323,16 @@ class ProjectDocuments extends Page implements HasForms, HasTable
                     ->icon('heroicon-o-clock')
                     ->color('gray')
                     ->modalWidth('2xl')
-                    ->modalContent(fn(ProjectDocument $record) => view('filament.pages.partials.document-history', [
+                    ->modalContent(fn (ProjectDocument $record) => view('filament.pages.partials.document-history', [
                         'history' => $record->history()->with('user', 'version')->limit(50)->get(),
                     ]))
                     ->modalSubmitAction(false),
 
                 Action::make('toggleLock')
-                    ->label(fn(ProjectDocument $record) => $record->is_locked ? 'Unlock' : 'Lock')
-                    ->icon(fn(ProjectDocument $record) => $record->is_locked ? 'heroicon-o-lock-open' : 'heroicon-o-lock-closed')
-                    ->color(fn(ProjectDocument $record) => $record->is_locked ? 'success' : 'warning')
-                    ->visible(fn(ProjectDocument $record) => $record->canEdit())
+                    ->label(fn (ProjectDocument $record) => $record->is_locked ? 'Unlock' : 'Lock')
+                    ->icon(fn (ProjectDocument $record) => $record->is_locked ? 'heroicon-o-lock-open' : 'heroicon-o-lock-closed')
+                    ->color(fn (ProjectDocument $record) => $record->is_locked ? 'success' : 'warning')
+                    ->visible(fn (ProjectDocument $record) => $record->canEdit())
                     ->action(function (ProjectDocument $record): void {
                         if ($record->is_locked) {
                             $record->unlock();
@@ -343,7 +347,7 @@ class ProjectDocuments extends Page implements HasForms, HasTable
                     ->icon('heroicon-o-trash')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->visible(fn(ProjectDocument $record) => $record->canBeModifiedBy())
+                    ->visible(fn (ProjectDocument $record) => $record->canBeModifiedBy())
                     ->action(function (ProjectDocument $record): void {
                         $record->logHistory('deleted', 'Document deleted');
                         $record->delete();
@@ -402,9 +406,9 @@ class ProjectDocuments extends Page implements HasForms, HasTable
         $duplicateCount = 0;
 
         foreach ($files as $tempPath) {
-            $fullPath = Storage::disk('public')->path($tempPath);
+            $fullPath = Storage::disk('documents')->path($tempPath);
 
-            if (!file_exists($fullPath)) {
+            if (! file_exists($fullPath)) {
                 continue;
             }
 
@@ -427,7 +431,8 @@ class ProjectDocuments extends Page implements HasForms, HasTable
                     $fileHash,
                     'Duplicate file detected - uploaded as new version'
                 );
-                Storage::disk('public')->delete($tempPath);
+                Storage::disk('documents')->delete($tempPath);
+
                 continue;
             }
 
@@ -446,8 +451,8 @@ class ProjectDocuments extends Page implements HasForms, HasTable
             ]);
 
             // Create version and move file
-            $storagePath = "documents/{$this->projectId}/{$document->id}/" . time() . '_' . $originalFilename;
-            Storage::disk('local')->put($storagePath, file_get_contents($fullPath));
+            $storagePath = "documents/{$this->projectId}/{$document->id}/".time().'_'.$originalFilename;
+            Storage::disk('documents')->put($storagePath, file_get_contents($fullPath));
 
             $version = DocumentVersion::create([
                 'document_id' => $document->id,
@@ -470,7 +475,7 @@ class ProjectDocuments extends Page implements HasForms, HasTable
 
             $document->logHistory('created', 'Document uploaded', null, $version->id);
 
-            Storage::disk('public')->delete($tempPath);
+            Storage::disk('documents')->delete($tempPath);
             $uploadedCount++;
         }
 
@@ -492,10 +497,11 @@ class ProjectDocuments extends Page implements HasForms, HasTable
     protected function uploadNewVersion(ProjectDocument $document, array $data): void
     {
         $tempPath = $data['file'];
-        $fullPath = Storage::disk('public')->path($tempPath);
+        $fullPath = Storage::disk('documents')->path($tempPath);
 
-        if (!file_exists($fullPath)) {
+        if (! file_exists($fullPath)) {
             Notification::make()->title('File not found')->danger()->send();
+
             return;
         }
 
@@ -515,7 +521,7 @@ class ProjectDocuments extends Page implements HasForms, HasTable
             $data['major_version'] ?? false
         );
 
-        Storage::disk('public')->delete($tempPath);
+        Storage::disk('documents')->delete($tempPath);
 
         Notification::make()
             ->title('New version uploaded')
@@ -538,8 +544,8 @@ class ProjectDocuments extends Page implements HasForms, HasTable
     ): DocumentVersion {
         $nextVersion = DocumentVersion::getNextVersion($document->id, $majorVersion);
 
-        $storagePath = "documents/{$document->project_id}/{$document->id}/" . time() . '_' . $originalFilename;
-        Storage::disk('local')->put($storagePath, file_get_contents($filePath));
+        $storagePath = "documents/{$document->project_id}/{$document->id}/".time().'_'.$originalFilename;
+        Storage::disk('documents')->put($storagePath, file_get_contents($filePath));
 
         $version = DocumentVersion::create([
             'document_id' => $document->id,

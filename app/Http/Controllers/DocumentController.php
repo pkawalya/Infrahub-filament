@@ -4,8 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\DocumentVersion;
 use App\Models\ProjectDocument;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DocumentController extends Controller
@@ -22,16 +20,12 @@ class DocumentController extends Controller
         // Log the download
         $document->logHistory('downloaded', 'Document downloaded via direct link', null, $version->id);
 
-        // Stream the file download
-        return response()->streamDownload(
-            function () use ($version) {
-                echo Storage::disk('local')->get($version->file_path);
-            },
+        // Memory-safe streaming (readStream in fixed chunks — never loads
+        // the whole file into memory, safe for large documents).
+        return \App\Services\DocumentStorage::streamDownload(
+            $version->file_path,
             $version->original_filename,
-            [
-                'Content-Type' => $version->mime_type,
-                'Content-Length' => $version->file_size,
-            ]
+            $version->mime_type,
         );
     }
 
@@ -44,7 +38,7 @@ class DocumentController extends Controller
         $document = $version->document;
         $this->authorizeAccess($document);
 
-        if (!$version->canPreview()) {
+        if (! $version->canPreview()) {
             abort(400, 'This file type cannot be previewed.');
         }
 
@@ -52,13 +46,31 @@ class DocumentController extends Controller
         $document->logHistory('viewed', 'Document previewed', null, $version->id);
 
         $mimeType = $version->mime_type;
-        $content = Storage::disk('local')->get($version->file_path);
 
-        return response($content, 200, [
-            'Content-Type' => $mimeType,
-            'Content-Disposition' => 'inline; filename="' . $version->original_filename . '"',
-            'Cache-Control' => 'private, max-age=3600',
-        ]);
+        // Memory-safe inline preview — streams the file from disk in
+        // fixed-size chunks instead of loading it into memory.
+        return response()->stream(
+            function () use ($version) {
+                $stream = \App\Services\DocumentStorage::readStream($version->file_path);
+
+                if ($stream === null) {
+                    return;
+                }
+
+                while (! feof($stream)) {
+                    echo fread($stream, 8192);
+                    flush();
+                }
+
+                fclose($stream);
+            },
+            200,
+            [
+                'Content-Type' => $mimeType,
+                'Content-Disposition' => 'inline; filename="'.$version->original_filename.'"',
+                'Cache-Control' => 'private, max-age=3600',
+            ],
+        );
     }
 
     /**
@@ -68,7 +80,7 @@ class DocumentController extends Controller
     {
         $user = auth()->user();
 
-        if (!$user) {
+        if (! $user) {
             abort(401, 'Unauthorized');
         }
 
@@ -79,7 +91,7 @@ class DocumentController extends Controller
 
         // Verify user belongs to the same company as the project
         $project = $document->project;
-        if (!$project || $project->company_id !== $user->company_id) {
+        if (! $project || $project->company_id !== $user->company_id) {
             abort(403, 'You do not have access to this document.');
         }
     }

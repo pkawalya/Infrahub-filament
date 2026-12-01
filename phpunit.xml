@@ -22,10 +22,12 @@
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="CACHE_STORE" value="array"/>
+        <!-- Isolated, disposable test database. Credentials are NOT stored
+             in this file — they resolve from the host environment (local
+             dev falls through to .env; CI injects its own service-user
+             credentials via environment variables). -->
         <env name="DB_CONNECTION" value="mysql"/>
-        <env name="DB_DATABASE" value="infrahub_projects"/>
-        <env name="DB_USERNAME" value="paul"/>
-        <env name="DB_PASSWORD" value="Magezi@12!!"/>
+        <env name="DB_DATABASE" value="infrahub_testing"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="QUEUE_CONNECTION" value="sync"/>

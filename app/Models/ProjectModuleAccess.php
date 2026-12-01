@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 
 class ProjectModuleAccess extends Model
 {
+    use BelongsToCompany;
+
     protected $table = 'project_module_access';
 
     protected $fillable = [

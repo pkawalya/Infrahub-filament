@@ -1,0 +1,60 @@
+<?php
+
+/**
+ * ╔══════════════════════════════════════════════════════════════════╗
+ * ║            INFRAHUB PANEL DESIGN STANDARDS                      ║
+ * ║            ───────────────────────────────────                  ║
+ * ║  Single source of truth for the visual baseline shared by       ║
+ * ║  every Filament panel (App, Admin, Client).                     ║
+ * ║                                                                ║
+ * ║  Any panel-level design decision (colors, font, width,         ║
+ * ║  branding, dark mode) belongs HERE — never inside an            ║
+ * ║  individual PanelProvider. This guarantees the app looks        ║
+ * ║  and behaves identically everywhere.                           ║
+ * ╚══════════════════════════════════════════════════════════════════╝
+ */
+
+namespace App\Filament\Concerns;
+
+use Filament\Panel;
+use Filament\Support\Colors\Color;
+use Filament\Support\Enums\Width;
+
+class PanelStandards
+{
+    /**
+     * InfraHub identity blue (Aconex-style professional blue).
+     * Used as the primary color on every panel.
+     */
+    public const BRAND_PRIMARY_HEX = '#1d4ed8';
+
+    /**
+     * Apply the standardized design baseline to a panel.
+     *
+     * Call first inside `panel(Panel $panel)` of every PanelProvider,
+     * then layer panel-specific configuration (id, path, login, ...) on top.
+     */
+    public static function apply(Panel $panel): Panel
+    {
+        return $panel
+            // ── Palette: one palette everywhere ─────────────────────
+            ->colors([
+                'primary' => Color::hex(self::BRAND_PRIMARY_HEX),
+                'danger' => Color::Rose,
+                'gray' => Color::Slate,
+                'info' => Color::Sky,
+                'success' => Color::Emerald,
+                'warning' => Color::Amber,
+            ])
+            ->font('Inter')
+            ->darkMode(true)
+            ->favicon(asset('favicon.png'))
+            ->brandLogo(asset('logo/infrahub-logo-light.png'))
+            ->darkModeBrandLogo(asset('logo/infrahub-logo-dark.png'))
+            ->brandLogoHeight('2.5rem')
+            // ── Layout: content always spans 100% of available width ──
+            ->maxContentWidth(Width::Full)
+            // ── Speed: SPA-mode navigation everywhere ───────────────
+            ->spa();
+    }
+}

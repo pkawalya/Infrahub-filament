@@ -1,0 +1,23 @@
+@import '../../../../vendor/filament/filament/resources/css/theme.css';
+@import '../shared/design-system.css';
+
+@source '../../../../app/Filament/**/*';
+@source '../../../../resources/views/filament/**/*';
+@source '../../../../resources/views/components/**/*';
+@source '../../../../resources/views/mobile/**/*';
+@source '../../../../resources/views/livewire/**/*';
+
+/*
+ * InfraHub Client Portal Theme
+ * ────────────────────────────
+ * All styling is standardized in `shared/design-system.css`
+ * (shared with the App and Admin panels). Client-specific
+ * customizations are intentionally kept to a minimum.
+ */
+
+/* ── Mobile/overlaid main sidebar — same compact width as the
+      App panel, keeping both tenant-facing surfaces identical ── */
+.fi-sidebar.fi-main-sidebar {
+    width: 13rem;
+    min-width: 13rem;
+}

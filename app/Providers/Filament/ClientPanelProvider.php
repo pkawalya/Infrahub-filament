@@ -2,17 +2,16 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Concerns\PanelStandards;
+use App\Http\Middleware\ForcePasswordChange;
+use App\Http\Middleware\SessionSecurity;
+use Filament\Auth\MultiFactor\Email\EmailAuthentication;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Panel;
 use Filament\PanelProvider;
-use Filament\Support\Colors\Color;
-use Filament\Support\Enums\Width;
-use Filament\Auth\MultiFactor\Email\EmailAuthentication;
-use App\Http\Middleware\ForcePasswordChange;
-use App\Http\Middleware\SessionSecurity;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
@@ -24,7 +23,9 @@ class ClientPanelProvider extends PanelProvider
 {
     public function panel(Panel $panel): Panel
     {
-        return $panel
+        // Standardized design baseline — shared by all panels
+        // (palette, font, dark mode, branding, full-width layout, SPA mode).
+        return PanelStandards::apply($panel)
             ->id('client')
             ->path('client')
             ->login(\App\Filament\Client\Pages\Auth\Login::class)
@@ -36,16 +37,7 @@ class ClientPanelProvider extends PanelProvider
                     ->codeExpiryMinutes(10)
                     ->codeNotification(\App\Notifications\VerifyEmailAuthenticationNotification::class),
             )
-            ->colors([
-                'primary' => Color::Indigo,
-                'success' => Color::Emerald,
-            ])
-            ->favicon(asset('favicon.png'))
             ->brandName('InfraHub — Client Portal')
-            ->brandLogo(asset('logo/infrahub-logo-light.png'))
-            ->darkModeBrandLogo(asset('logo/infrahub-logo-dark.png'))
-            ->brandLogoHeight('2.5rem')
-            ->maxContentWidth(Width::Full)
             ->discoverResources(in: app_path('Filament/Client/Resources'), for: 'App\\Filament\\Client\\Resources')
             ->discoverPages(in: app_path('Filament/Client/Pages'), for: 'App\\Filament\\Client\\Pages')
             ->discoverWidgets(in: app_path('Filament/Client/Widgets'), for: 'App\\Filament\\Client\\Widgets')
@@ -66,12 +58,13 @@ class ClientPanelProvider extends PanelProvider
             ->authMiddleware([
                 Authenticate::class,
                 SessionSecurity::class,
+                \App\Http\Middleware\BlockDuringCompanyRestore::class,
                 ForcePasswordChange::class,
             ])
             ->databaseNotifications()
             ->renderHook(
                 \Filament\View\PanelsRenderHook::HEAD_END,
-                fn() => new \Illuminate\Support\HtmlString('
+                fn () => new \Illuminate\Support\HtmlString('
                     <link rel="manifest" href="/manifest.json?v=3">
                     <meta name="theme-color" content="#6366f1">
                     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -83,7 +76,7 @@ class ClientPanelProvider extends PanelProvider
             )
             ->renderHook(
                 \Filament\View\PanelsRenderHook::BODY_END,
-                fn() => new \Illuminate\Support\HtmlString('
+                fn () => new \Illuminate\Support\HtmlString('
                     <script src="/js/offline-db.js"></script>
                     <script src="/js/offline-ui.js"></script>
                     <script>
@@ -104,7 +97,8 @@ class ClientPanelProvider extends PanelProvider
             )
             ->renderHook(
                 \Filament\View\PanelsRenderHook::BODY_END,
-                fn() => view('components.pwa-install-prompt'),
-            );
+                fn () => view('components.pwa-install-prompt'),
+            )
+            ->viteTheme('resources/css/filament/client/theme.css');
     }
 }

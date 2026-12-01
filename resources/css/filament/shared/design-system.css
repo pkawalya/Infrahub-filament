@@ -1,0 +1,725 @@
+/*
+ * ╔══════════════════════════════════════════════════════════════════╗
+ * ║              INFRAHUB DESIGN SYSTEM — shared layer              ║
+ * ║              ──────────────────────────────────────              ║
+ * ║  Imported by every panel theme (app / admin / client) AFTER      ║
+ * ║  the vendor theme.css, so all three panels render                ║
+ * ║  identically. All selectors below are verified against           ║
+ * ║  Filament v4 component markup.                                   ║
+ * ║                                                                  ║
+ * ║  Layout goal: content spans 100% of the available width          ║
+ * ║  with tight, consistent gutters — no "expand/fullscreen"         ║
+ * ║  needed anywhere.                                                ║
+ * ╚══════════════════════════════════════════════════════════════════╝
+ */
+
+/* ════════════════════════════════════════════════════════════════════
+   1. DESIGN TOKENS (light + dark)
+   ═══════════════════════════════════════════════════════════════════ */
+
+:root {
+    /* Brand */
+    --fi-accent: #1d4ed8;
+    --fi-accent-soft: rgba(29, 78, 216, 0.08);
+    --fi-accent-border: rgba(29, 78, 216, 0.25);
+
+    /* Opaque surfaces for sticky table columns */
+    --fi-sticky-bg: #ffffff;             /* regular row            */
+    --fi-sticky-bg-striped: #f9fafb;     /* striped row (gray-50)  */
+    --fi-sticky-bg-header: #f9fafb;      /* header strip           */
+
+    /* Dark equivalents of the same surfaces */
+    --fi-dark-bg: rgb(17 24 39);          /* gray-900                */
+    --fi-dark-bg-striped: rgb(30 41 59);  /* ≈ white/5 over gray-900 */
+}
+
+.dark {
+    --fi-accent: #38bdf8;
+    --fi-accent-soft: rgba(56, 189, 248, 0.10);
+    --fi-accent-border: rgba(56, 189, 248, 0.28);
+
+    --fi-sticky-bg: rgb(17 24 39);
+    --fi-sticky-bg-striped: rgb(30 41 59);
+    --fi-sticky-bg-header: rgb(30 41 59);
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   2. FULL-WIDTH LAYOUT SHELL
+   ─────────────────────────────────────────────────────────────────
+   maxContentWidth(Width::Full) removes the max-width cap on main.
+   These rules normalise the gutters so content runs edge-to-edge
+   with consistent spacing on every panel and breakpoint
+   (vendor default is 16 / 24 / 32px — tightened to 16 / 20 / 24px).
+   ═══════════════════════════════════════════════════════════════════ */
+
+.fi-main {
+    padding-left: 1rem;
+    padding-right: 1rem;
+}
+
+@media (min-width: 768px) {
+    .fi-main {
+        padding-left: 1.25rem;
+        padding-right: 1.25rem;
+    }
+}
+
+@media (min-width: 1024px) {
+    .fi-main {
+        padding-left: 1.5rem;
+        padding-right: 1.5rem;
+    }
+}
+
+/* Tighter page header so dense project pages start higher up */
+.fi-page-header-main-ctn {
+    padding-top: 1.5rem;
+    padding-bottom: 1.5rem;
+}
+
+/* Narrow sub-navigation rail on record pages with sub-navigation
+   (CdeProjectResource modules etc.) leaving more room for content */
+.fi-page-sub-navigation-sidebar-ctn {
+    width: 11rem;
+    min-width: 11rem;
+    flex-shrink: 0;
+}
+
+.fi-page-sub-navigation-sidebar {
+    gap: 1.25rem;
+}
+
+.fi-page-sub-navigation-sidebar-ctn .fi-sidebar-item-label {
+    font-size: 0.8125rem;
+}
+
+.fi-page-sub-navigation-sidebar-ctn .fi-sidebar-group-label {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    opacity: 0.7;
+}
+
+/* Compact gap between the sub-nav rail and the page content */
+.fi-page-has-sub-navigation .fi-page-main {
+    gap: 1.25rem;
+}
+
+/* Compact header action buttons (all module pages) */
+.fi-header-actions .fi-btn {
+    padding: 0.25rem 0.625rem;
+    font-size: 0.6875rem;
+    gap: 0.25rem;
+    min-height: 2rem;
+    line-height: 1.25rem;
+    border-radius: 0.375rem;
+}
+
+.fi-header-actions .fi-btn .fi-btn-icon {
+    width: 0.875rem;
+    height: 0.875rem;
+}
+
+.fi-header-actions .fi-btn .fi-btn-label {
+    font-size: 0.6875rem;
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   3. NAVIGATION ACCENTS (sidebar + topbar, light AND dark)
+   ─────────────────────────────────────────────────────────────────
+   Filament v4 marks the active sidebar item with `.fi-active`.
+   Standard: inset accent bar + accent icon/label everywhere,
+   in both color schemes (previously dark-mode only).
+   ═══════════════════════════════════════════════════════════════════ */
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+    /* inset accent bar on the leading edge — no extra DOM */
+    box-shadow: inset 0.1875rem 0 0 0 var(--fi-accent);
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-label {
+    font-weight: 600;
+}
+
+.dark .fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+    background-color: var(--fi-accent-soft);
+}
+
+.dark .fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-icon {
+    color: var(--fi-accent);
+}
+
+.dark .fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-label {
+    color: var(--fi-accent);
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   4. TABLES — compact enterprise density
+   ─────────────────────────────────────────────────────────────────
+   Denser rows and headers + sticky right-hand actions column.
+   Sticky cells pull opaque backgrounds from the design tokens so
+   they remain correct in both color schemes and on striped rows.
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* Compact header cells */
+.fi-ta-header-cell {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+    font-size: 0.75rem;
+}
+
+/* Compact body cells (text wrapper is the source of py-4) */
+.fi-ta-text:not(.fi-inline) {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+    font-size: 0.8125rem;
+    line-height: 1.375rem;
+}
+
+/* Match spacing on checkbox cells */
+.fi-ta-selection-cell {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+}
+
+/* Smaller badges in tables */
+.fi-ta-cell .fi-badge {
+    font-size: 0.6875rem;
+    padding: 0.125rem 0.5rem;
+}
+
+/* Compact action cells + tight icon buttons
+   (matches vendor's `:has(.fi-ta-actions)` detection exactly) */
+.fi-ta-cell:has(.fi-ta-actions) {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+}
+
+.fi-ta-actions {
+    gap: 0.25rem;
+}
+
+.fi-ta-actions .fi-icon-btn {
+    width: 1.75rem;
+    height: 1.75rem;
+    min-width: 1.75rem;
+    min-height: 1.75rem;
+}
+
+/* Sticky right-hand actions column (rows, last column only) */
+.fi-ta-cell:last-of-type:has(.fi-ta-actions) {
+    position: sticky;
+    right: 0;
+    z-index: 5;
+    background-color: var(--fi-sticky-bg);
+    box-shadow: -0.5rem 0 0.75rem -0.5rem rgba(0, 0, 0, 0.15);
+}
+
+.dark .fi-ta-cell:last-of-type:has(.fi-ta-actions) {
+    box-shadow: -0.5rem 0 0.75rem -0.5rem rgba(0, 0, 0, 0.5);
+}
+
+/* Sticky actions column must follow striped rows */
+.fi-ta-row.fi-striped .fi-ta-cell:last-of-type:has(.fi-ta-actions) {
+    background-color: var(--fi-sticky-bg-striped);
+}
+
+/* Sticky right-hand actions column (header) */
+.fi-ta-header-cell.fi-ta-actions-header-cell {
+    position: sticky;
+    right: 0;
+    z-index: 6;
+    background-color: var(--fi-sticky-bg-header);
+}
+
+/* Dark mode: crisper, readable table chrome */
+.dark .fi-ta {
+    border: 1px solid var(--fi-accent-border);
+    border-radius: 0.75rem;
+    overflow: hidden;
+}
+
+.dark .fi-ta-header-cell-label,
+.dark .fi-ta-header-cell-heading {
+    color: var(--fi-accent);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.dark .fi-ta-row.fi-clickable:hover,
+.dark .fi-ta-row:hover {
+    background-color: var(--fi-accent-soft);
+
+/* ════════════════════════════════════════════════════════════════════
+   5. CARDS / SECTIONS — unified light + dark treatment
+   ─────────────────────────────────────────────────────────────────
+   A single consistent card language: soft neutral in light mode,
+   brand-tinted border in dark mode. Cheap to paint (no blur
+   filters), transitions restricted to border/shadow only.
+   ═══════════════════════════════════════════════════════════════════ */
+
+.dark .fi-section,
+.dark .fi-card,
+.dark .fi-section-content {
+    border-color: var(--fi-accent-border);
+}
+
+.dark .fi-section:hover,
+.dark .fi-card:hover {
+    border-color: var(--fi-accent);
+}
+
+.dark .fi-modal-window {
+    border: 1px solid var(--fi-accent-border);
+}
+
+.dark .fi-dropdown-panel {
+    border-color: var(--fi-accent-border);
+}
+
+.dark .fi-stats-overview-stat {
+    border: 1px solid var(--fi-accent-border);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.dark .fi-stats-overview-stat:hover {
+    border-color: var(--fi-accent);
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   6. MODULE STAT CARDS (shared markup: stat-cards partial + dashboards)
+   ═══════════════════════════════════════════════════════════════════ */
+
+.mod-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.mod-stat-card {
+    container-type: inline-size;
+    position: relative;
+    border-radius: 1rem;
+    padding: clamp(0.75rem, 6cqw, 1.25rem) clamp(0.75rem, 6cqw, 1.5rem);
+    overflow: hidden;
+    transition: box-shadow 0.2s ease;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+}
+
+.dark .mod-stat-card {
+    background: var(--fi-dark-bg);
+    border-color: var(--fi-accent-border);
+}
+
+.mod-stat-card:hover {
+    box-shadow: 0 0.5rem 1.5rem -0.75rem rgba(0, 0, 0, 0.15);
+}
+
+.dark .mod-stat-card:hover {
+    border-color: var(--fi-accent);
+}
+
+.mod-stat-card.primary {
+    background: linear-gradient(135deg, #0f766e 0%, #14b8a6 50%, #2dd4bf 100%);
+    color: #ffffff;
+    border: none;
+}
+
+.dark .mod-stat-card.primary {
+    background: linear-gradient(135deg, rgb(30 64 175) 0%, rgb(29 78 216) 50%, rgb(37 99 235) 100%);
+    border: 1px solid var(--fi-accent-border);
+}
+
+.mod-stat-card::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    right: -30%;
+    width: 140px;
+    height: 140px;
+    border-radius: 50%;
+    opacity: 0.08;
+    background: currentColor;
+}
+
+.mod-stat-card.primary::before {
+    background: #ffffff;
+}
+
+.mod-stat-label {
+    font-size: clamp(0.5625rem, 4cqw, 0.6875rem);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: clamp(0.125rem, 1.5cqw, 0.25rem);
+    color: #6b7280;
+}
+
+.dark .mod-stat-label,
+.dark .mod-stat-sub {
+    color: #9ca3af;
+}
+
+.mod-stat-card.primary .mod-stat-label,
+.mod-stat-card.primary .mod-stat-sub {
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.mod-stat-value {
+    font-size: clamp(0.9375rem, 8cqw, 1.875rem);
+    font-weight: 800;
+    line-height: 1.1;
+    color: #111827;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+    max-width: 100%;
+    letter-spacing: -0.02em;
+}
+
+.dark .mod-stat-card:not(.primary) .mod-stat-value {
+    color: #f3f4f6;
+}
+
+.mod-stat-card.primary .mod-stat-value {
+    color: #ffffff;
+}
+
+.mod-stat-sub {
+    font-size: clamp(0.625rem, 5cqw, 0.75rem);
+    margin-top: clamp(0.125rem, 1.5cqw, 0.25rem);
+    font-weight: 500;
+    color: #6b7280;
+}
+
+.dark .mod-stat-sub {
+    color: #9ca3af;
+}
+
+.mod-stat-card.primary .mod-stat-sub.success {
+    color: rgba(255, 255, 255, 0.75);
+}
+
+.mod-stat-card.primary .mod-stat-sub.danger {
+    color: #fca5a5;
+}
+
+.mod-stat-sub.success { color: #10b981; }
+.mod-stat-sub.danger  { color: #ef4444; }
+.mod-stat-sub.warning { color: #d97706; }
+.mod-stat-sub.info    { color: #3b82f6; }
+
+.mod-stat-icon-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: clamp(1.75rem, 14cqw, 2.75rem);
+    height: clamp(1.75rem, 14cqw, 2.75rem);
+    border-radius: clamp(0.5rem, 4cqw, 0.75rem);
+    flex-shrink: 0;
+}
+
+.dark .mod-stat-card:not(.primary) .mod-stat-icon-wrap {
+
+/* Linked stat cards */
+a.mod-stat-card--link {
+    text-decoration: none;
+    cursor: pointer;
+    display: block;
+}
+
+a.mod-stat-card--link:hover {
+    box-shadow: 0 0.5rem 1.75rem -0.75rem rgba(0, 0, 0, 0.18);
+}
+
+.dark a.mod-stat-card--link:hover {
+    border-color: var(--fi-accent);
+}
+
+.mod-stat-card__arrow {
+    position: absolute;
+    bottom: 0.625rem;
+    right: 0.75rem;
+    transition: opacity 0.2s ease;
+    opacity: 0;
+    color: inherit;
+}
+
+a.mod-stat-card--link:hover .mod-stat-card__arrow {
+    opacity: 0.55;
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   7. DASHBOARD — subscription usage card + section headers
+   ═══════════════════════════════════════════════════════════════════ */
+
+.su-card {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 1rem;
+    padding: 0.875rem 1.25rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.dark .su-card {
+    background: var(--fi-dark-bg);
+    border-color: var(--fi-accent-border);
+}
+
+.su-card:hover {
+    box-shadow: 0 0.25rem 0.875rem rgba(0, 0, 0, 0.08);
+}
+
+.dark .su-card:hover {
+    border-color: var(--fi-accent);
+}
+
+.su-card__brand {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-shrink: 0;
+    min-width: 9rem;
+    border-right: 1px solid #e5e7eb;
+    padding-right: 1.25rem;
+    margin-right: 0.25rem;
+}
+
+.dark .su-card__brand {
+    border-color: rgba(255, 255, 255, 0.08);
+}
+
+.su-card__icon-wrap {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.625rem;
+    flex-shrink: 0;
+    background: #eef2ff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.dark .su-card__icon-wrap {
+    background: rgba(56, 189, 248, 0.15);
+}
+
+.su-card__title {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: #111827;
+    line-height: 1.2;
+}
+
+.su-meters { display: flex; flex: 1; gap: 1.5rem; align-items: center; min-width: 0; }
+.su-meter  { flex: 1; min-width: 0; }
+.su-meter__header  { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.3rem; }
+.su-meter__lw      { display: flex; align-items: center; gap: 0.375rem; }
+.su-meter__label   { font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #6b7280; white-space: nowrap; }
+.dark .su-meter__label { color: #9ca3af; }
+.su-meter__alert {
+    width: 0.875rem; height: 0.875rem; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 0.5625rem; font-weight: 900; flex-shrink: 0;
+}
+.su-meter__alert--over { background: #fee2e2; color: #dc2626; }
+.su-meter__alert--warn { background: #fef3c7; color: #d97706; }
+.su-meter__count  { font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
+.su-meter__max    { font-weight: 500; opacity: 0.65; margin-left: 1px; }
+.su-meter__track  { height: 6px; background: #f3f4f6; border-radius: 999px; overflow: hidden; }
+.dark .su-meter__track { background: rgba(255, 255, 255, 0.08); }
+.su-meter__fill   { height: 100%; border-radius: 999px; transition: width 0.5s ease; }
+.su-meter__footer { display: flex; align-items: center; justify-content: space-between; margin-top: 0.25rem; }
+.su-meter__pct    { font-size: 0.625rem; font-weight: 600; }
+.su-meter__left   { font-size: 0.625rem; color: #d1d5db; }
+.su-meter__up     { font-size: 0.625rem; font-weight: 700; color: #dc2626; }
+.dark .su-meter__up { color: #f87171; }
+.su-meter__pct--ok  { color: #9ca3af; }
+.su-meter__pct--warn { color: #d97706; }
+.su-meter__pct--over { color: #dc2626; }
+
+.su-card__cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    flex-shrink: 0;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    color: #6d28d9;
+    padding: 0.4rem 0.875rem;
+    border-radius: 0.625rem;
+    background: #ede9fe;
+    border: 1px solid #ddd6fe;
+    transition: background 0.2s ease;
+    white-space: nowrap;
+    text-decoration: none;
+}
+.su-card__cta:hover { background: #ddd6fe; }
+.dark .su-card__cta {
+    background: rgba(56, 189, 248, 0.12);
+    border-color: var(--fi-accent-border);
+    color: var(--fi-accent);
+}
+.dark .su-card__cta:hover { background: rgba(56, 189, 248, 0.2); }
+
+.su-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.625rem 1rem;
+    border-radius: 0.875rem;
+    border: 1px solid;
+    font-size: 0.8125rem;
+}
+.su-banner--danger { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+.su-banner--warn   { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+.su-banner--info   { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
+.dark .su-banner--danger { background: rgba(127, 29, 29, 0.3); border-color: rgba(239, 68, 68, 0.3); color: #fca5a5; }
+.dark .su-banner--warn   { background: rgba(120, 53, 15, 0.3);  border-color: rgba(251, 191, 36, 0.3); color: #fcd34d; }
+.dark .su-banner--info   { background: rgba(30, 58, 138, 0.3);  border-color: rgba(56, 189, 248, 0.3); color: #93c5fd; }
+.su-banner__body { display: flex; align-items: center; gap: 0.5rem; }
+.su-banner__action {
+    font-size: 0.75rem;
+    font-weight: 700;
+    white-space: nowrap;
+    padding: 0.25rem 0.75rem;
+    border-radius: 0.5rem;
+    border: 1px solid currentColor;
+    transition: background 0.2s ease;
+    text-decoration: none;
+    color: inherit;
+}
+.su-banner__action:hover { background: rgba(255, 255, 255, 0.25); }
+
+@media (max-width: 768px) {
+    .su-card { flex-direction: column; align-items: stretch; }
+    .su-card__brand {
+        border-right: none;
+        border-bottom: 1px solid #e5e7eb;
+        padding-right: 0;
+        padding-bottom: 0.75rem;
+        margin-right: 0;
+    }
+    .dark .su-card__brand { border-color: rgba(255, 255, 255, 0.08); }
+    .su-meters { flex-direction: column; gap: 0.75rem; }
+}
+
+/* Dashboard section headers (tenant & contractor overviews) */
+.db-section-hdr {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.625rem;
+}
+
+.db-section-hdr__inner { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; }
+
+.db-section-hdr__icon {
+    width: 1.625rem;
+    height: 1.625rem;
+    border-radius: 0.4375rem;
+    background: #f1f5f9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.dark .db-section-hdr__icon { background: rgba(255, 255, 255, 0.08); }
+
+.db-section-hdr__dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: #10b981;
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6);
+    animation: fi-pulse 2s infinite;
+}
+
+@keyframes fi-pulse {
+    0%   { box-shadow: 0 0 0 0   rgba(16, 185, 129, 0.5); }
+    70%  { box-shadow: 0 0 0 5px rgba(16, 185, 129, 0); }
+    100% { box-shadow: 0 0 0 0   rgba(16, 185, 129, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .db-section-hdr__dot { animation: none; }
+}
+
+.db-section-hdr__lbl {
+    font-size: 0.6875rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #475569;
+}
+
+.dark .db-section-hdr__lbl { color: #94a3b8; }
+
+.db-section-hdr__line {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(to right, #e2e8f0, transparent);
+}
+
+.dark .db-section-hdr__line {
+    background: linear-gradient(to right, rgba(255, 255, 255, 0.1), transparent);
+}
+
+.db-section-hdr__time { font-size: 0.6875rem; color: #94a3b8; white-space: nowrap; flex-shrink: 0; }
+
+
+.dark .su-card__title {
+    color: #f3f4f6;
+}
+
+.su-plan-badge {
+    display: inline-block;
+    font-size: 0.625rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 0.125rem 0.5rem;
+    border-radius: 999px;
+    margin-top: 0.3rem;
+    background: #ede9fe;
+    color: #6d28d9;
+}
+
+.dark .su-plan-badge {
+    background: rgba(56, 189, 248, 0.15);
+    color: var(--fi-accent);
+}
+
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.mod-stat-card.primary .mod-stat-icon-wrap {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+@media (max-width: 768px) {
+    .mod-stat-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 480px) {
+    .mod-stat-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+}
+

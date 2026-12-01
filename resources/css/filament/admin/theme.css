@@ -1,5 +1,23 @@
 @import '../../../../vendor/filament/filament/resources/css/theme.css';
+@import '../shared/design-system.css';
 
 @source '../../../../app/Filament/**/*';
 @source '../../../../resources/views/filament/**/*';
 @source '../../../../resources/views/components/**/*';
+@source '../../../../resources/views/mobile/**/*';
+@source '../../../../resources/views/livewire/**/*';
+
+/*
+ * InfraHub Admin Panel Theme
+ * --------------------------
+ * All styling is standardized in `shared/design-system.css`
+ * (shared with the App and Client panels). Admin-specific
+ * customizations are intentionally kept to a minimum.
+ */
+
+/* Desktop sidebar - slightly narrower than the default w-72 (18rem)
+   so Admin screens use the same compact density as the App panel */
+.fi-sidebar.fi-main-sidebar {
+    width: 14rem;
+    min-width: 14rem;
+}

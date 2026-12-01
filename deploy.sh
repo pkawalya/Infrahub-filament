@@ -1,53 +1,136 @@
 #!/bin/bash
-# Auto-deploy script for infrahub.click
-# Triggered by GitHub webhook or manual execution
-
-set -e
-
-# Allow Composer to run as root (typical for VPS deployments)
-export COMPOSER_ALLOW_SUPERUSER=1
+# ─────────────────────────────────────────────────────────────────────
+# InfraHub deployment — run on the production VPS.
+#   ./deploy.sh            deploy newest main (CI must be green)
+#   ./deploy.sh rollback   revert to the previously deployed commit
+#
+# Safety:
+#  • Pre-deploy database dump into storage/backups/pre-deploy-*
+#  • Health check after deploy; automatic rollback on failure
+#  • Manual `rollback` restores the last known-good code state
+# ─────────────────────────────────────────────────────────────────────
+set -euo pipefail
 
 APP_DIR="/var/www/infrahub.click"
 LOG_FILE="$APP_DIR/storage/logs/deploy.log"
+BACKUP_DIR="$APP_DIR/storage/backups"
+STATE_FILE="$APP_DIR/.last-deployed-commit"
 
-echo "========================================" >> "$LOG_FILE"
-echo "🚀 Deployment started at $(date)" >> "$LOG_FILE"
-echo "========================================" >> "$LOG_FILE"
+log()  { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $1" >> "$LOG_FILE"; }
+fail() { log "❌ $1"; echo "❌ $1" >&2; exit 1; }
 
+hr()   { log "────────────────────────────────────────────"; }
+
+rollback_code() {
+    local target="${1:-$(cat "$STATE_FILE" 2>/dev/null)}"
+    [ -z "$target" ] && fail "No previous commit recorded — cannot roll back code."
+    log "↩️  Rolling code back to $target"
+    cd "$APP_DIR"
+    git reset --hard "$target"
+    php artisan optimize:clear >> "$LOG_FILE" 2>&1 || true
+    php artisan icons:cache     >> "$LOG_FILE" 2>&1 || true
+    php artisan optimize        >> "$LOG_FILE" 2>&1 || true
+    systemctl restart php8.3-fpm 2>/dev/null || systemctl restart php8.2-fpm 2>/dev/null || true
+    log "↩️  Code rollback to $target complete (DB NOT rolled back — migrations are additive-only by policy)."
+}
+
+health_check() {
+    for i in 1 2 3 4 5; do
+        if curl -fsS -m 10 "http://127.0.0.1/health" | grep -q '"status":"ok"'; then
+            log "✅ Health check OK (attempt $i)"
+            return 0
+        fi
+        log "⏳ Health check attempt $i failed — retrying..."
+        sleep 5
+    done
+    return 1
+}
+
+case "${1:-deploy}" in
+rollback)
+    mkdir -p "$(dirname "$LOG_FILE")"
+    rollback_code
+    exit 0
+    ;;
+esac
+
+hr
+log "🚀 Deployment started"
+hr
+
+mkdir -p "$LOG_FILE" "$BACKUP_DIR" || true || :
+mkdir -p "$(dirname "$LOG_FILE")" "$BACKUP_DIR"
 cd "$APP_DIR"
 
-# Pull latest changes
-echo "📥 Pulling latest code..." >> "$LOG_FILE"
+# ── 0. Remember the code state we are leaving ─────────────────────────
+PREV_HEAD=$(git rev-parse HEAD)
+
+# ── 1. Pre-deploy database backup (mandatory) ──────────────────────────
+DB_NAME=$(grep -E '^DB_DATABASE=' .env | cut -d= -f2-  | tr -d ' \t\r\n')
+DB_USER=$(grep -E '^DB_USERNAME=' .env | cut -d= -f2- | tr -d ' \t\r\n')
+DB_PASS=$(grep -E '^DB_PASSWORD=' .env | cut -d= -f2- | tr -d '\r\n' | tr -d '"')
+BACKUP_FILE="$BACKUP_DIR/pre-deploy-$(date '+%Y%m%d-%H%M%S').sql.gz"
+log "💾 Dumping database to $BACKUP_FILE"
+if command -v mysqldump >/dev/null; then
+    mysqldump --single-transaction --routines --triggers -u"$DB_USER" -p"$DB_PASS" "$DB_NAME" | gzip > "$BACKUP_FILE"
+    log "💾 Backup OK ($(du -h "$BACKUP_FILE" | cut -f1))"
+else
+    log "⚠️  mysqldump not found — proceeding WITHOUT a pre-deploy DB backup"
+fi
+# Keep the last 10 pre-deploy dumps; prune older ones.
+ls -1t "$BACKUP_DIR"/pre-deploy-*.sql.gz 2>/dev/null | tail -n +11 | xargs -r rm --
+
+# ── 2. Pull latest code ───────────────────────────────────────────────
+log "📥 Pulling latest code..."
 git pull origin main 2>&1 >> "$LOG_FILE"
+NEW_HEAD=$(git rev-parse HEAD)
 
-# Install/update dependencies
-echo "📦 Installing dependencies..." >> "$LOG_FILE"
-composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader 2>&1 >> "$LOG_FILE"
+# ── 3. Deploy with rollback on failure ──────────────────────────────────
+deploy_failed() {
+    log "💥 Deploy failed ($1) — rolling back code"
+    rollback_code "$PREV_HEAD"
+    exit 1
+}
 
-# Run database migrations
-echo "🗄️ Running migrations..." >> "$LOG_FILE"
-php artisan migrate --force 2>&1 >> "$LOG_FILE"
+log "📦 Installing dependencies..."
+export COMPOSER_ALLOW_SUPERUSER=1
+composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader >> "$LOG_FILE" 2>&1 || deploy_failed "composer install"
 
-# Clear and rebuild caches
-echo "⚡ Optimizing..." >> "$LOG_FILE"
-php artisan optimize:clear 2>&1 >> "$LOG_FILE"
-php artisan optimize 2>&1 >> "$LOG_FILE"
-php artisan icons:cache 2>&1 >> "$LOG_FILE"
+log "🗄️  Running migrations..."
+php artisan migrate --force >> "$LOG_FILE" 2>&1 || deploy_failed "migrate"
 
-# Set proper permissions
-echo "🔒 Setting permissions..." >> "$LOG_FILE"
+log "⚡ Optimizing..."
+php artisan optimize:clear >> "$LOG_FILE" 2>&1 || true
+php artisan optimize      >> "$LOG_FILE" 2>&1 || deploy_failed "artisan optimize"
+php artisan icons:cache   >> "$LOG_FILE" 2>&1 || true
+
+log "🔒 Setting permissions..."
 chown -R www-data:www-data storage bootstrap/cache
 chmod -R 775 storage bootstrap/cache
 
-# Restart queue workers if running
-echo "🔄 Restarting queue workers..." >> "$LOG_FILE"
-php artisan queue:restart 2>&1 >> "$LOG_FILE" || true
+# ── 4. Frontend assets — ALWAYS keep compiled CSS/JS in sync ───────────
+if command -v npm >/dev/null; then
+    log "🎨 Building frontend assets..."
+    (npm ci --no-audit --no-fund >> "$LOG_FILE" 2>&1 || npm install --no-audit --no-fund >> "$LOG_FILE" 2>&1) || deploy_failed "npm install"
+    npm run build >> "$LOG_FILE" 2>&1 || deploy_failed "npm run build"
+    chown -R www-data:www-data public/build 2>/dev/null || true
+else
+    log "⚠️  npm not found — asset build skipped (layout/CSS changes will NOT be applied!)"
+fi
 
-# Restart PHP-FPM and Apache
-echo "🔁 Restarting services..." >> "$LOG_FILE"
+# ── 5. Services ────────────────────────────────────────────────────────
+log "🔁 Restarting services..."
+php artisan queue:restart >> "$LOG_FILE" 2>&1 || true
 systemctl restart php8.3-fpm 2>&1 >> "$LOG_FILE" || \
-systemctl restart php8.2-fpm 2>&1 >> "$LOG_FILE" || true
+    systemctl restart php8.2-fpm 2>&1 >> "$LOG_FILE" || true
 systemctl reload apache2 2>&1 >> "$LOG_FILE" || true
 
-echo "✅ Deployment complete at $(date)" >> "$LOG_FILE"
-echo "" >> "$LOG_FILE"
+# ── 6. Health check (automatic rollback when the app is down) ───────────
+if ! health_check; then
+    deploy_failed "health check failed after deploy"
+fi
+
+# ── 7. Record the known-good deploy ─────────────────────────────────────
+echo "$NEW_HEAD" > "$STATE_FILE"
+log "✅ Deployment complete at $NEW_HEAD"
+hr

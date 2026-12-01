@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCompany;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Builder;
 
 class EmailTemplate extends Model
 {
+    use BelongsToCompany;
+
     protected $fillable = [
         'company_id',
         'name',
@@ -75,7 +78,7 @@ class EmailTemplate extends Model
         $body = $this->body;
 
         foreach ($data as $key => $value) {
-            $body = str_replace('{{' . $key . '}}', (string) $value, $body);
+            $body = str_replace('{{'.$key.'}}', (string) $value, $body);
         }
 
         return $body;
@@ -89,7 +92,7 @@ class EmailTemplate extends Model
         $subject = $this->subject;
 
         foreach ($data as $key => $value) {
-            $subject = str_replace('{{' . $key . '}}', (string) $value, $subject);
+            $subject = str_replace('{{'.$key.'}}', (string) $value, $subject);
         }
 
         return $subject;

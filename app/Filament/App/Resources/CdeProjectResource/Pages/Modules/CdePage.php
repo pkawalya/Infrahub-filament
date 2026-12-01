@@ -2,21 +2,22 @@
 
 namespace App\Filament\App\Resources\CdeProjectResource\Pages\Modules;
 
-use App\Filament\App\Resources\CdeProjectResource;
+use App\Filament\App\Concerns\ExportsTableCsv;
 use App\Filament\App\Resources\CdeProjectResource\Pages\BaseModulePage;
 use App\Models\CdeActivityLog;
 use App\Models\CdeDocument;
 use App\Models\CdeDocumentComment;
 use App\Models\CdeDocumentVersion;
 use App\Models\CdeFolder;
-use App\Models\CdeProject;
 use App\Models\DocumentShare;
 use App\Models\DocumentSubmission;
+use App\Models\Rfi;
 use App\Models\Transmittal;
 use App\Models\TransmittalItem;
-use App\Models\Rfi;
 use App\Models\User;
 use App\Services\CdeFolderTemplateService;
+use App\Services\DocumentStorage;
+use App\Support\StoragePath;
 use Filament\Actions\Action;
 use Filament\Forms;
 use Filament\Forms\Concerns\InteractsWithForms;
@@ -24,38 +25,43 @@ use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Section;
 use Filament\Tables;
-use Filament\Tables\Table;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
-use Illuminate\Contracts\Support\Htmlable;
-use Illuminate\Support\Facades\Storage;
-use App\Filament\App\Concerns\ExportsTableCsv;
-use App\Services\AiAssistantService;
-use App\Support\StoragePath;
+use Filament\Tables\Table;
 use ZipArchive;
 
-class CdePage extends BaseModulePage implements HasTable, HasForms
+class CdePage extends BaseModulePage implements HasForms, HasTable
 {
-    use InteractsWithTable;
-    use InteractsWithForms;
     use ExportsTableCsv;
+    use InteractsWithForms;
+    use InteractsWithTable;
 
     protected static string $moduleCode = 'cde';
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-folder-open';
+
     protected static ?string $navigationLabel = 'Documents';
+
     protected static ?string $title = 'Document Management';
+
     protected string $view = 'filament.app.pages.modules.cde';
 
     // ── Folder & Navigation State ─────────────────────────────────────
     public ?int $currentFolderId = null;
+
     public string $folderPath = 'Root';
+
     public bool $showShareModal = false;
+
     public ?int $sharingDocumentId = null;
+
     public string $activeDocTab = 'files'; // 'files', 'distribution', 'comments', 'pipeline'
 
     // ── CDE Explorer & Tree Navigation ──────────────────────────────
     public string $folderSearch = '';
+
     public array $expandedFolderIds = [];
+
     public bool $isTreeCollapsed = false;
 
     // ── CDE Quick Filter & Status Strip ─────────────────────────────────
@@ -64,42 +70,68 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
 
     // ── CDE Table Search, Filter & Sort ─────────────────────────────
     public string $searchDoc = '';
+
     public string $filterDiscipline = '';
+
     public string $filterStatus = '';
+
     public string $filterFileType = '';
+
     public string $sortBy = 'date'; // 'date', 'doc_ref', 'title'
+
     public string $sortDirection = 'desc';
-    public int $perPage = 250;
+
+    public int $perPage = 50;
+
     public int $currentPage = 1;
+
+    /** @var array<string, mixed>|null Memoized folder breadcrumb for the current request (single query). */
+    protected ?array $folderBreadcrumb = null;
 
     // ── Multi-select / Batch operations ───────────────────────────────
     public array $selectedDocIds = [];
+
     public bool $selectAll = false;
 
     // ── CDE Slide-over Document Detail Drawer ───────────────────────
     public bool $drawerOpen = false;
+
     public ?int $selectedDocId = null;
+
     public string $drawerTab = 'attributes'; // 'attributes', 'versions', 'comments', 'audit'
+
     public string $newCommentText = '';
 
     // ── Modals: New Folder & Rename Folder (Clean Design, No ISO) ──────
     public bool $showNewFolderModal = false;
+
     public ?int $newFolderParentId = null;
+
     public string $newFolderName = '';
+
     public string $newFolderDescription = ''; // Comments & purpose for this folder
 
     public bool $showRenameFolderModal = false;
+
     public ?int $renameFolderId = null;
+
     public string $renameFolderName = '';
+
     public string $renameFolderDescription = '';
 
     // ── Comments Hub & Collaboration State ────────────────────────────
     public string $commentFilterStatus = 'all'; // 'all', 'open', 'resolved'
+
     public string $commentSearch = '';
+
     public ?int $commentTargetDocId = null;
+
     public ?int $replyToCommentId = null;
+
     public string $replyCommentText = '';
+
     public bool $showNewCommentBox = false;
+
     public string $newFolderCommentText = '';
 
     public function mount(int|string $record): void
@@ -128,35 +160,71 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
         $this->expandAncestorsOfCurrentFolder();
     }
 
+    /**
+     * Folder breadcrumb for the currently selected folder, computed with
+     * a SINGLE query regardless of folder depth (the old implementation
+     * ran one query per ancestor in a loop — classic N+1).
+     *
+     * Returns: ['ancestors' => [['id' => int, 'name' => string], ...] (root → parent), 'path' => 'Root / A / B']
+     * Memoized for the duration of the current Livewire request.
+     */
+    protected function folderBreadcrumb(): array
+    {
+        if ($this->folderBreadcrumb !== null) {
+            return $this->folderBreadcrumb;
+        }
+
+        $ancestors = [];
+        $path = 'Root';
+
+        if ($this->currentFolderId !== null) {
+            // Load only the breadcrumb columns for every folder of the
+            // project in one query, then walk the parent chain in memory.
+            $foldersById = CdeFolder::where('cde_project_id', $this->record->id)
+                ->get(['id', 'parent_id', 'name'])
+                ->getDictionary();
+
+            $chain = [];
+            $folder = $foldersById[$this->currentFolderId] ?? null;
+            $guard = 0;
+
+            while ($folder !== null && $guard++ < 100) {
+                array_unshift($chain, ['id' => (int) $folder->id, 'name' => $folder->name]);
+                $folder = $folder->parent_id !== null
+                    ? ($foldersById[$folder->parent_id] ?? null)
+                    : null;
+            }
+
+            if ($chain !== []) {
+                $ancestors = $chain;
+                $path = implode(' / ', array_column($chain, 'name'));
+            }
+        }
+
+        return $this->folderBreadcrumb = ['ancestors' => $ancestors, 'path' => $path];
+    }
+
     protected function expandAncestorsOfCurrentFolder(): void
     {
-        if ($this->currentFolderId) {
-            $folder = CdeFolder::find($this->currentFolderId);
-            while ($folder) {
-                if (!in_array($folder->id, $this->expandedFolderIds, true)) {
-                    $this->expandedFolderIds[] = $folder->id;
-                }
-                $folder = $folder->parent;
+        foreach ($this->folderBreadcrumb()['ancestors'] as $ancestor) {
+            if (! in_array($ancestor['id'], $this->expandedFolderIds, true)) {
+                $this->expandedFolderIds[] = $ancestor['id'];
             }
         }
     }
 
     protected function updateFolderPath(): void
     {
-        if ($this->currentFolderId) {
-            $folder = CdeFolder::find($this->currentFolderId);
-            if ($folder) {
-                $path = [];
-                $current = $folder;
-                while ($current) {
-                    array_unshift($path, $current->name);
-                    $current = $current->parent;
-                }
-                $this->folderPath = implode(' / ', $path);
-                return;
-            }
+        // Invalidate the memoized breadcrumb — folder context changed.
+        $this->folderBreadcrumb = null;
+
+        if ($this->currentFolderId === null) {
+            $this->folderPath = 'Root';
+
+            return;
         }
-        $this->folderPath = 'Root';
+
+        $this->folderPath = $this->folderBreadcrumb()['path'];
     }
 
     // ── Header Actions ────────────────────────────────────────────────
@@ -172,6 +240,7 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
                 ->schema([
                     Forms\Components\FileUpload::make('file')
                         ->label('Select File')
+                        ->disk(DocumentStorage::DISK)
                         ->directory(StoragePath::documents($this->record))
                         ->maxSize(102400) // 100MB
                         ->required()
@@ -185,6 +254,7 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
                         ->default(function () {
                             $projCode = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $this->record->code ?: 'PRJ'));
                             $count = str_pad((string) ($this->record->documents()->count() + 1), 3, '0', STR_PAD_LEFT);
+
                             return "{$projCode}-GEN-DOC-{$count}";
                         })
                         ->placeholder('e.g. PRJ-ENG-DWG-001')
@@ -194,10 +264,10 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
                         ->placeholder('Document title'),
                     Forms\Components\Select::make('cde_folder_id')
                         ->label('Target Folder')
-                        ->options(fn() => CdeFolder::where('cde_project_id', $this->record->id)
+                        ->options(fn () => CdeFolder::where('cde_project_id', $this->record->id)
                             ->orderBy('name')
                             ->pluck('name', 'id'))
-                        ->default(fn() => $this->currentFolderId)
+                        ->default(fn () => $this->currentFolderId)
                         ->searchable()
                         ->nullable(),
                     Forms\Components\Select::make('discipline')->options([
@@ -240,7 +310,7 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
                 ])
                 ->action(function (array $data): void {
                     $filePath = $data['file'];
-                    $fileSize = Storage::disk('public')->exists($filePath) ? Storage::disk('public')->size($filePath) : 0;
+                    $fileSize = DocumentStorage::size($filePath) ?? 0;
                     $fileType = strtolower(pathinfo($filePath, PATHINFO_EXTENSION));
 
                     $targetFolder = $data['cde_folder_id'] ?? $this->currentFolderId;
@@ -277,10 +347,10 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
                         ->required()->maxLength(255),
                     Forms\Components\Select::make('parent_id')
                         ->label('Parent Folder')
-                        ->options(fn() => collect([null => '📁 Root Level'])->merge(
+                        ->options(fn () => collect([null => '📁 Root Level'])->merge(
                             CdeFolder::where('cde_project_id', $this->record->id)->orderBy('name')->pluck('name', 'id')
                         ))
-                        ->default(fn() => $this->currentFolderId)
+                        ->default(fn () => $this->currentFolderId)
                         ->searchable(),
                     Forms\Components\Textarea::make('description')
                         ->label('Comments & Purpose')
@@ -297,7 +367,7 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
                         'created_by' => auth()->id(),
                     ]);
 
-                    if (!empty($data['description'])) {
+                    if (! empty($data['description'])) {
                         CdeDocumentComment::create([
                             'cde_folder_id' => $folder->id,
                             'user_id' => auth()->id() ?? User::where('company_id', $this->record->company_id)->value('id') ?? 1,
@@ -306,7 +376,7 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
                         ]);
                     }
 
-                    if ($folder->parent_id && !in_array($folder->parent_id, $this->expandedFolderIds, true)) {
+                    if ($folder->parent_id && ! in_array($folder->parent_id, $this->expandedFolderIds, true)) {
                         $this->expandedFolderIds[] = $folder->parent_id;
                     }
 
@@ -349,7 +419,7 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
                 ->schema([
                     Section::make('Transmittal Details')->schema([
                         Forms\Components\TextInput::make('transmittal_number')->label('Transmittal #')
-                            ->default(fn() => 'TR-' . str_pad((string) (Transmittal::where('cde_project_id', $this->record->id)->count() + 1), 4, '0', STR_PAD_LEFT))
+                            ->default(fn () => 'TR-'.str_pad((string) (Transmittal::where('cde_project_id', $this->record->id)->count() + 1), 4, '0', STR_PAD_LEFT))
                             ->required()->maxLength(50),
                         Forms\Components\TextInput::make('subject')->required()->maxLength(255)->columnSpanFull(),
                         Forms\Components\TextInput::make('to_organization')->label('To Organization')->required()->maxLength(255),
@@ -361,10 +431,10 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
                         Forms\Components\CheckboxList::make('document_ids')
                             ->label('Select Documents to Transmit')
                             ->options(
-                                fn() => CdeDocument::where('cde_project_id', $this->record->id)
+                                fn () => CdeDocument::where('cde_project_id', $this->record->id)
                                     ->orderByDesc('created_at')
                                     ->get()
-                                    ->mapWithKeys(fn($doc) => [$doc->id => "{$doc->document_number} — {$doc->title} (Rev {$doc->revision})"])
+                                    ->mapWithKeys(fn ($doc) => [$doc->id => "{$doc->document_number} — {$doc->title} (Rev {$doc->revision})"])
                                     ->toArray()
                             )
                             ->searchable()
@@ -386,7 +456,7 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
                         'status' => 'draft',
                     ]);
 
-                    if (!empty($data['document_ids'])) {
+                    if (! empty($data['document_ids'])) {
                         foreach ($data['document_ids'] as $docId) {
                             TransmittalItem::create([
                                 'transmittal_id' => $transmittal->id,
@@ -396,7 +466,7 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
                         }
                     }
 
-                    Notification::make()->title('Transmittal created with ' . count($data['document_ids'] ?? []) . ' document(s)')->success()->send();
+                    Notification::make()->title('Transmittal created with '.count($data['document_ids'] ?? []).' document(s)')->success()->send();
                 }),
 
             Action::make('createRfi')
@@ -408,20 +478,20 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
                 ->schema([
                     Section::make('Request For Information')->schema([
                         Forms\Components\TextInput::make('rfi_number')->label('RFI #')
-                            ->default(fn() => 'RFI-' . str_pad((string) (Rfi::where('cde_project_id', $this->record->id)->count() + 1), 4, '0', STR_PAD_LEFT))
+                            ->default(fn () => 'RFI-'.str_pad((string) (Rfi::where('cde_project_id', $this->record->id)->count() + 1), 4, '0', STR_PAD_LEFT))
                             ->required()->maxLength(50),
                         Forms\Components\Select::make('priority')->options(Rfi::$priorities)->default('medium')->required(),
                         Forms\Components\TextInput::make('subject')->required()->maxLength(255)->columnSpanFull(),
                         Forms\Components\Textarea::make('question')->required()->rows(4)->columnSpanFull(),
                         Forms\Components\Select::make('assigned_to')->label('Assign To')
-                            ->options(fn() => User::where('company_id', $this->record->company_id)->pluck('name', 'id'))
+                            ->options(fn () => User::where('company_id', $this->record->company_id)->pluck('name', 'id'))
                             ->searchable()->nullable(),
                         Forms\Components\DatePicker::make('due_date')->label('Due Date')->nullable(),
                         Forms\Components\Select::make('cde_document_id')->label('Related Document')
-                            ->options(fn() => CdeDocument::where('cde_project_id', $this->record->id)
+                            ->options(fn () => CdeDocument::where('cde_project_id', $this->record->id)
                                 ->orderBy('document_number')
                                 ->get()
-                                ->mapWithKeys(fn($doc) => [$doc->id => "{$doc->document_number} — {$doc->title}"])
+                                ->mapWithKeys(fn ($doc) => [$doc->id => "{$doc->document_number} — {$doc->title}"])
                                 ->toArray())
                             ->searchable()->nullable()->placeholder('Select a document (optional)'),
                     ])->columns(2),
@@ -477,7 +547,7 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
 
     public function toggleTreeCollapse(): void
     {
-        $this->isTreeCollapsed = !$this->isTreeCollapsed;
+        $this->isTreeCollapsed = ! $this->isTreeCollapsed;
     }
 
     public function setQuickFilter(string $filter): void
@@ -490,7 +560,7 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
     {
         $doc = CdeDocument::where('cde_project_id', $this->record->id)->find($docId);
         if ($doc) {
-            $doc->update(['is_flagged' => !$doc->is_flagged]);
+            $doc->update(['is_flagged' => ! $doc->is_flagged]);
         }
     }
 
@@ -501,8 +571,9 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
         } else {
             $this->selectedDocIds[] = $docId;
         }
-        $docs = $this->getDocuments();
-        $this->selectAll = count($this->selectedDocIds) > 0 && count($this->selectedDocIds) >= $docs->count();
+        // Cheap COUNT on the filtered query — no model hydration.
+        $total = $this->filteredDocumentsQuery()->toBase()->count();
+        $this->selectAll = count($this->selectedDocIds) > 0 && count($this->selectedDocIds) >= $total;
     }
 
     public function toggleSelectAll(): void
@@ -511,7 +582,13 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
             $this->selectedDocIds = [];
             $this->selectAll = false;
         } else {
-            $this->selectedDocIds = $this->getDocuments()->pluck('id')->toArray();
+            // Pluck raw ids from the filtered query — previously this
+            // hydrated a full page of document models with relations.
+            $this->selectedDocIds = $this->filteredDocumentsQuery()
+                ->toBase()
+                ->pluck('cde_documents.id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
             $this->selectAll = true;
         }
     }
@@ -526,8 +603,57 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
         }
     }
 
+    // ── Project-scoped lookups (defense-in-depth tenancy) ──────────────
+    // Every wire:click action must resolve the target record THROUGH the
+    // current project, so a forged cross-project (or cross-company) id can
+    // never reach data this page does not own.
+
+    /** Documents belonging to THIS project only. */
+    protected function projectDocumentQuery()
+    {
+        return CdeDocument::where('cde_project_id', $this->record->id);
+    }
+
+    /** Folders belonging to THIS project only. */
+    protected function projectFolderQuery()
+    {
+        return CdeFolder::where('cde_project_id', $this->record->id);
+    }
+
+    /**
+     * Comments attached to documents or folders of THIS project only.
+     * (CdeDocumentComment carries no company_id column, so the scope is
+     * expressed through its parent relations.)
+     */
+    protected function projectCommentQuery()
+    {
+        return CdeDocumentComment::where(function ($q) {
+            $q->whereHas('document', fn ($d) => $d->where('cde_project_id', $this->record->id))
+                ->orWhereHas('folder', fn ($f) => $f->where('cde_project_id', $this->record->id));
+        });
+    }
+
+    /** True when the document id belongs to this project. */
+    protected function documentBelongsToProject(int $docId): bool
+    {
+        return $this->projectDocumentQuery()->whereKey($docId)->exists();
+    }
+
+    /** True when the folder id belongs to this project. */
+    protected function folderBelongsToProject(int $folderId): bool
+    {
+        return $this->projectFolderQuery()->whereKey($folderId)->exists();
+    }
+
     public function openDrawer(int $docId, string $tab = 'attributes'): void
     {
+        // Only open documents that belong to THIS project.
+        if (! $this->documentBelongsToProject($docId)) {
+            Notification::make()->title('Document not found')->danger()->send();
+
+            return;
+        }
+
         $this->selectedDocId = $docId;
         $this->drawerTab = $tab;
         $this->drawerOpen = true;
@@ -572,7 +698,7 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
         CdeDocumentVersion::create([
             'cde_document_id' => $doc->id,
             'version_number' => $oldRevision ?: 'P01.01',
-            'file_path' => $doc->file_path ?: 'documents/' . ($doc->document_number ?: 'DOC') . '.' . ($doc->file_type ?: 'pdf'),
+            'file_path' => $doc->file_path ?: 'documents/'.($doc->document_number ?: 'DOC').'.'.($doc->file_type ?: 'pdf'),
             'file_type' => $doc->file_type ?: 'pdf',
             'file_size' => $doc->file_size ?: 0,
             'change_description' => $changeDescription ?: "Archived on promotion to revision {$newRevision}",
@@ -601,18 +727,19 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
     public function getActiveFilterCount(): int
     {
         $count = 0;
-        if (!empty($this->filterDiscipline)) {
+        if (! empty($this->filterDiscipline)) {
             $count++;
         }
-        if (!empty($this->filterStatus)) {
+        if (! empty($this->filterStatus)) {
             $count++;
         }
-        if (!empty($this->filterFileType)) {
+        if (! empty($this->filterFileType)) {
             $count++;
         }
-        if (!empty(trim($this->searchDoc))) {
+        if (! empty(trim($this->searchDoc))) {
             $count++;
         }
+
         return $count;
     }
 
@@ -627,7 +754,14 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
 
     public function postComment(): void
     {
-        if (!$this->selectedDocId || empty(trim($this->newCommentText))) {
+        if (! $this->selectedDocId || empty(trim($this->newCommentText))) {
+            return;
+        }
+
+        // Never comment on documents outside THIS project.
+        if (! $this->documentBelongsToProject((int) $this->selectedDocId)) {
+            Notification::make()->title('Document not found')->danger()->send();
+
             return;
         }
 
@@ -644,9 +778,10 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
 
     public function toggleCommentResolved(int $commentId): void
     {
-        $comment = CdeDocumentComment::find($commentId);
+        $comment = $this->projectCommentQuery()->find($commentId);
+
         if ($comment) {
-            $comment->update(['is_resolved' => !$comment->is_resolved]);
+            $comment->update(['is_resolved' => ! $comment->is_resolved]);
             Notification::make()->title($comment->is_resolved ? 'Comment marked as resolved' : 'Comment reopened')->success()->send();
         }
     }
@@ -663,6 +798,7 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
     {
         if (empty(trim($this->newFolderName))) {
             Notification::make()->title('Folder name is required')->danger()->send();
+
             return;
         }
 
@@ -675,7 +811,7 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
             'created_by' => auth()->id(),
         ]);
 
-        if (!empty(trim($this->newFolderDescription))) {
+        if (! empty(trim($this->newFolderDescription))) {
             CdeDocumentComment::create([
                 'cde_folder_id' => $folder->id,
                 'user_id' => auth()->id() ?? User::where('company_id', $this->record->company_id)->value('id') ?? 1,
@@ -684,7 +820,7 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
             ]);
         }
 
-        if ($this->newFolderParentId && !in_array($this->newFolderParentId, $this->expandedFolderIds, true)) {
+        if ($this->newFolderParentId && ! in_array($this->newFolderParentId, $this->expandedFolderIds, true)) {
             $this->expandedFolderIds[] = $this->newFolderParentId;
         }
 
@@ -698,7 +834,7 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
 
     public function openRenameFolderModal(int $folderId): void
     {
-        $folder = CdeFolder::findOrFail($folderId);
+        $folder = $this->projectFolderQuery()->findOrFail($folderId);
         $this->renameFolderId = $folder->id;
         $this->renameFolderName = $folder->name;
         $this->renameFolderDescription = $folder->description ?? '';
@@ -707,11 +843,11 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
 
     public function submitRenameFolder(): void
     {
-        if (!$this->renameFolderId || empty(trim($this->renameFolderName))) {
+        if (! $this->renameFolderId || empty(trim($this->renameFolderName))) {
             return;
         }
 
-        $folder = CdeFolder::findOrFail($this->renameFolderId);
+        $folder = $this->projectFolderQuery()->findOrFail($this->renameFolderId);
         $folder->update([
             'name' => trim($this->renameFolderName),
             'description' => trim($this->renameFolderDescription) ?: null,
@@ -723,7 +859,14 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
 
     public function postFolderComment(): void
     {
-        if (!$this->currentFolderId || empty(trim($this->newFolderCommentText))) {
+        if (! $this->currentFolderId || empty(trim($this->newFolderCommentText))) {
+            return;
+        }
+
+        // Never attach comments to folders outside THIS project.
+        if (! $this->folderBelongsToProject((int) $this->currentFolderId)) {
+            Notification::make()->title('Folder not found')->danger()->send();
+
             return;
         }
 
@@ -734,7 +877,8 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
             'is_resolved' => false,
         ]);
 
-        $folder = CdeFolder::find($this->currentFolderId);
+        $folder = $this->projectFolderQuery()->find($this->currentFolderId);
+
         if ($folder && empty($folder->description)) {
             $folder->update(['description' => trim($this->newFolderCommentText)]);
         }
@@ -747,6 +891,21 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
     {
         if (empty(trim($this->newCommentText))) {
             Notification::make()->title('Please enter a comment')->warning()->send();
+
+            return;
+        }
+
+        // Validate the optional target document lives in THIS project.
+        if ($this->commentTargetDocId && ! $this->documentBelongsToProject((int) $this->commentTargetDocId)) {
+            Notification::make()->title('Document not found')->danger()->send();
+
+            return;
+        }
+
+        // Validate the folder target lives in THIS project.
+        if (! $this->commentTargetDocId && $this->currentFolderId && ! $this->folderBelongsToProject((int) $this->currentFolderId)) {
+            Notification::make()->title('Folder not found')->danger()->send();
+
             return;
         }
 
@@ -767,10 +926,11 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
     {
         if (empty(trim($this->replyCommentText))) {
             Notification::make()->title('Please enter a reply')->warning()->send();
+
             return;
         }
 
-        $parent = CdeDocumentComment::findOrFail($parentId);
+        $parent = $this->projectCommentQuery()->findOrFail($parentId);
 
         CdeDocumentComment::create([
             'cde_document_id' => $parent->cde_document_id,
@@ -788,17 +948,18 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
 
     public function deleteComment(int $commentId): void
     {
-        $comment = CdeDocumentComment::findOrFail($commentId);
+        $comment = $this->projectCommentQuery()->findOrFail($commentId);
         $comment->delete();
         Notification::make()->title('Comment deleted')->success()->send();
     }
 
     public function deleteFolder(int $folderId): void
     {
-        $folder = CdeFolder::findOrFail($folderId);
+        $folder = $this->projectFolderQuery()->findOrFail($folderId);
 
-        if (!$folder->canBeModifiedBy()) {
+        if (! $folder->canBeModifiedBy()) {
             Notification::make()->title('You do not have permission to delete this folder.')->danger()->send();
+
             return;
         }
 
@@ -807,6 +968,7 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
                 ->body('This folder contains documents or subfolders. Please move or delete them first.')
                 ->danger()
                 ->send();
+
             return;
         }
 
@@ -846,6 +1008,7 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
 
         if (empty($docIds)) {
             Notification::make()->title('No documents available to download')->warning()->send();
+
             return;
         }
 
@@ -855,6 +1018,7 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
 
         if ($docs->isEmpty()) {
             Notification::make()->title('Documents not found')->danger()->send();
+
             return;
         }
 
@@ -862,36 +1026,43 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
             return $this->downloadDocument($docs->first()->id);
         }
 
-        $zipFileName = 'Infrahub_CDE_' . ($this->record->code ?: 'Project') . '_' . now()->format('Ymd_His') . '.zip';
+        $zipFileName = 'Infrahub_CDE_'.($this->record->code ?: 'Project').'_'.now()->format('Ymd_His').'.zip';
         $tempDir = storage_path('app/temp');
-        if (!file_exists($tempDir)) {
+        if (! file_exists($tempDir)) {
             mkdir($tempDir, 0755, true);
         }
-        $tempZipPath = $tempDir . '/' . $zipFileName;
+        $tempZipPath = $tempDir.'/'.$zipFileName;
 
-        $zip = new ZipArchive();
+        $zip = new ZipArchive;
         if ($zip->open($tempZipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
             Notification::make()->title('Could not create ZIP package')->danger()->send();
+
             return;
         }
 
         foreach ($docs as $doc) {
-            $entryName = ($doc->document_number ?: 'DOC') . '.' . ($doc->file_type ?: 'bin');
+            $entryName = ($doc->document_number ?: 'DOC').'.'.($doc->file_type ?: 'bin');
             $entryName = preg_replace('/[^A-Za-z0-9_\-\.]/', '_', $entryName);
 
-            if ($doc->file_path && Storage::disk('public')->exists($doc->file_path)) {
-                $content = Storage::disk('public')->get($doc->file_path);
-                $zip->addFromString($entryName, $content);
+            // Stream the file directly from disk into the archive —
+            // ZipArchive::addFile defers reading until close(), so peak
+            // memory stays flat even for large batches (the previous
+            // implementation loaded every file into memory first).
+            $absolutePath = DocumentStorage::absolutePath($doc->file_path);
+
+            if ($absolutePath !== null) {
+                $zip->addFile($absolutePath, $entryName);
             } else {
-                // Add metadata sheet for files not stored on local disk
-                $manifest = "=== INFRAHUB CDE DOCUMENT REPOSITORY MANIFEST ===\n" .
-                    "Document Reference: {$doc->document_number}\n" .
-                    "Title: {$doc->title}\n" .
-                    "Revision: {$doc->revision}\n" .
-                    "Status / Suitability: {$doc->status}\n" .
-                    "Discipline: {$doc->discipline}\n" .
+                // Remote-backed disk (or missing file): fall back to a
+                // metadata manifest entry instead of failing the package.
+                $manifest = "=== INFRAHUB CDE DOCUMENT REPOSITORY MANIFEST ===\n".
+                    "Document Reference: {$doc->document_number}\n".
+                    "Title: {$doc->title}\n".
+                    "Revision: {$doc->revision}\n".
+                    "Status / Suitability: {$doc->status}\n".
+                    "Discipline: {$doc->discipline}\n".
                     "Created: {$doc->created_at}\n";
-                $zip->addFromString(pathinfo($entryName, PATHINFO_FILENAME) . '_manifest.txt', $manifest);
+                $zip->addFromString(pathinfo($entryName, PATHINFO_FILENAME).'_manifest.txt', $manifest);
             }
         }
 
@@ -923,31 +1094,44 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
 
         $docs = CdeDocument::whereIn('id', $this->selectedDocIds)->where('cde_project_id', $this->record->id)->get();
         foreach ($docs as $d) {
-            $d->update(['is_flagged' => !$d->is_flagged]);
+            $d->update(['is_flagged' => ! $d->is_flagged]);
         }
         Notification::make()->title('Updated flag status for selected documents')->success()->send();
     }
 
     // ── Data Providers for View ───────────────────────────────────────
+    /**
+     * Quick-filter counters. Runs as TWO queries total (documents +
+     * unread comments) instead of the previous five separate COUNTs,
+     * and shares the filter rules with filteredDocumentsQuery().
+     */
     public function getQuickFilterCounts(): array
     {
-        $base = CdeDocument::where('cde_project_id', $this->record->id);
+        $today = now()->toDateString();
 
-        $all = (clone $base)->count();
-        $incomplete = (clone $base)->whereIn('status', ['wip', 'draft', 'under_review', 'revision', 'S0', 'S1', 'S2', 'S3'])->count();
-        $overdue = (clone $base)->where('due_date', '<', now()->toDateString())->whereNotIn('status', ['approved', 'published', 'archived', 'S4', 'S7'])->count();
-        $dueToday = (clone $base)->where('due_date', now()->toDateString())->count();
+        $stats = CdeDocument::where('cde_project_id', $this->record->id)
+            ->selectRaw(
+                'COUNT(*) AS c_all, '.
+                'SUM(CASE WHEN status IN (\'wip\', \'draft\', \'under_review\', \'revision\', \'S0\', \'S1\', \'S2\', \'S3\') THEN 1 ELSE 0 END) AS c_incomplete, '.
+                'SUM(CASE WHEN due_date < ? AND status NOT IN (\'approved\', \'published\', \'archived\', \'S4\', \'S7\') THEN 1 ELSE 0 END) AS c_overdue, '.
+                'SUM(CASE WHEN due_date = ? THEN 1 ELSE 0 END) AS c_due_today',
+                [$today, $today],
+            )
+            ->first();
+
         $unreadComments = CdeDocumentComment::where(function ($q) {
-            $q->whereHas('document', fn($d) => $d->where('cde_project_id', $this->record->id))
-              ->orWhereHas('folder', fn($f) => $f->where('cde_project_id', $this->record->id));
+            $q->whereHas('document', fn ($d) => $d->where('cde_project_id', $this->record->id))
+                ->orWhereHas('folder', fn ($f) => $f->where('cde_project_id', $this->record->id));
         })->where('is_resolved', false)->count();
 
+        $clip = fn ($value) => $value > 99 ? '99+' : (string) (int) $value;
+
         return [
-            'all' => $all > 99 ? '99+' : (string)$all,
-            'incomplete' => $incomplete > 99 ? '99+' : (string)$incomplete,
-            'overdue' => $overdue > 99 ? '99+' : (string)$overdue,
-            'due_today' => (string)$dueToday,
-            'unread_comments' => $unreadComments > 99 ? '99+' : (string)$unreadComments,
+            'all' => $clip($stats->c_all ?? 0),
+            'incomplete' => $clip($stats->c_incomplete ?? 0),
+            'overdue' => $clip($stats->c_overdue ?? 0),
+            'due_today' => $clip($stats->c_due_today ?? 0),
+            'unread_comments' => $clip($unreadComments),
         ];
     }
 
@@ -958,8 +1142,9 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
             ->orderBy('sort_order')
             ->orderBy('name');
 
-        if (!empty($this->folderSearch)) {
-            $s = '%' . trim($this->folderSearch) . '%';
+        if (! empty($this->folderSearch)) {
+            $s = '%'.trim($this->folderSearch).'%';
+
             return $query->where('name', 'like', $s)->get();
         }
 
@@ -967,18 +1152,42 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
         return $query->whereNull('parent_id')->with('children.children')->get();
     }
 
+    /** @var CdeFolder|null|false Memoized current folder + comments (blade calls this twice per render). */
+    protected CdeFolder|null|false $cachedCurrentFolder = false;
+
     public function getCurrentFolder(): ?CdeFolder
     {
-        if (!$this->currentFolderId) {
-            return null;
+        // Memoized per Livewire request — the blade asks for this twice.
+        if ($this->cachedCurrentFolder !== false) {
+            return $this->cachedCurrentFolder;
         }
-        return CdeFolder::with('comments.user')->find($this->currentFolderId);
+
+        if ($this->currentFolderId === null) {
+            return $this->cachedCurrentFolder = null;
+        }
+
+        // Always resolve the folder THROUGH this project so a foreign
+        // folder id can never leak cross-project or cross-company data.
+        return $this->cachedCurrentFolder = CdeFolder::with('comments.user')
+            ->where('cde_project_id', $this->record->id)
+            ->find($this->currentFolderId);
     }
 
     public function getDocuments()
     {
-        $query = CdeDocument::where('cde_project_id', $this->record->id)
-            ->with(['uploadedBy', 'folder', 'comments']);
+        return $this->filteredDocumentsQuery()
+            ->with(['uploadedBy', 'folder', 'comments'])
+            ->paginate($this->perPage, ['*'], 'page', $this->currentPage);
+    }
+
+    /**
+     * Query builder carrying all active filters + sorting, without eager
+     * loads or pagination. Reused by getDocuments(), the batch selection
+     * toggles and the quick-filter counters so filter logic lives in ONE place.
+     */
+    protected function filteredDocumentsQuery()
+    {
+        $query = CdeDocument::where('cde_project_id', $this->record->id);
 
         // Folder filter
         if ($this->currentFolderId !== null) {
@@ -990,31 +1199,31 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
             $query->whereIn('status', ['wip', 'draft', 'under_review', 'revision', 'S0', 'S1', 'S2', 'S3']);
         } elseif ($this->quickFilter === 'overdue') {
             $query->where('due_date', '<', now()->toDateString())
-                  ->whereNotIn('status', ['approved', 'published', 'archived', 'S4', 'S7']);
+                ->whereNotIn('status', ['approved', 'published', 'archived', 'S4', 'S7']);
         } elseif ($this->quickFilter === 'due_today') {
             $query->where('due_date', now()->toDateString());
         } elseif ($this->quickFilter === 'unread_comments') {
-            $query->whereHas('comments', fn($q) => $q->where('is_resolved', false));
+            $query->whereHas('comments', fn ($q) => $q->where('is_resolved', false));
         }
 
         // Search text
-        if (!empty($this->searchDoc)) {
-            $s = '%' . trim($this->searchDoc) . '%';
+        if (! empty($this->searchDoc)) {
+            $s = '%'.trim($this->searchDoc).'%';
             $query->where(function ($q) use ($s) {
                 $q->where('document_number', 'like', $s)
-                  ->orWhere('title', 'like', $s)
-                  ->orWhere('description', 'like', $s);
+                    ->orWhere('title', 'like', $s)
+                    ->orWhere('description', 'like', $s);
             });
         }
 
         // Dropdown Filters
-        if (!empty($this->filterDiscipline)) {
+        if (! empty($this->filterDiscipline)) {
             $query->where('discipline', $this->filterDiscipline);
         }
-        if (!empty($this->filterStatus)) {
+        if (! empty($this->filterStatus)) {
             $query->where('status', $this->filterStatus);
         }
-        if (!empty($this->filterFileType)) {
+        if (! empty($this->filterFileType)) {
             $query->where('file_type', $this->filterFileType);
         }
 
@@ -1031,28 +1240,32 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
             $query->orderBy('created_at', 'desc');
         }
 
-        return $query->paginate($this->perPage, ['*'], 'page', $this->currentPage);
+        return $query;
     }
 
     public function getSelectedDocument(): ?CdeDocument
     {
-        if (!$this->selectedDocId) {
+        if (! $this->selectedDocId) {
             return null;
         }
 
+        // Resolve the drawer document THROUGH this project — never a
+        // global find() (which leaked cross-tenant documents into the
+        // drawer when a forged document id was passed).
         return CdeDocument::with(['uploadedBy', 'folder', 'versions.uploader', 'comments.user'])
+            ->where('cde_project_id', $this->record->id)
             ->find($this->selectedDocId);
     }
 
     public function getAllProjectComments()
     {
         $query = CdeDocumentComment::where(function ($q) {
-            $q->whereHas('document', fn($d) => $d->where('cde_project_id', $this->record->id))
-              ->orWhereHas('folder', fn($f) => $f->where('cde_project_id', $this->record->id));
+            $q->whereHas('document', fn ($d) => $d->where('cde_project_id', $this->record->id))
+                ->orWhereHas('folder', fn ($f) => $f->where('cde_project_id', $this->record->id));
         })
-        ->whereNull('parent_id')
-        ->with(['document', 'folder', 'user', 'replies.user'])
-        ->orderBy('created_at', 'desc');
+            ->whereNull('parent_id')
+            ->with(['document', 'folder', 'user', 'replies.user'])
+            ->orderBy('created_at', 'desc');
 
         if ($this->commentFilterStatus === 'open') {
             $query->where('is_resolved', false);
@@ -1060,12 +1273,12 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
             $query->where('is_resolved', true);
         }
 
-        if (!empty($this->commentSearch)) {
-            $s = '%' . trim($this->commentSearch) . '%';
+        if (! empty($this->commentSearch)) {
+            $s = '%'.trim($this->commentSearch).'%';
             $query->where(function ($q) use ($s) {
                 $q->where('comment', 'like', $s)
-                  ->orWhereHas('document', fn($d) => $d->where('document_number', 'like', $s)->orWhere('title', 'like', $s))
-                  ->orWhereHas('folder', fn($f) => $f->where('name', 'like', $s));
+                    ->orWhereHas('document', fn ($d) => $d->where('document_number', 'like', $s)->orWhere('title', 'like', $s))
+                    ->orWhereHas('folder', fn ($f) => $f->where('name', 'like', $s));
             });
         }
 
@@ -1075,45 +1288,58 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
     // ── File Downloads & Shares ───────────────────────────────────────
     public function downloadDocument(int $docId)
     {
-        $doc = CdeDocument::find($docId);
-        if (!$doc) {
+        // SECURITY: resolve the document THROUGH this project, never a
+        // global find() — a forged document id from another project or
+        // company must never be downloadable from this page.
+        $doc = $this->projectDocumentQuery()->find($docId);
+
+        if (! $doc) {
             Notification::make()->title('Document not found')->danger()->send();
+
             return;
         }
 
-        if ($doc->file_path && Storage::disk('public')->exists($doc->file_path)) {
-            return response()->streamDownload(
-                fn() => print (Storage::disk('public')->get($doc->file_path)),
-                ($doc->document_number ?: 'DOC') . '.' . ($doc->file_type ?: 'bin'),
-                ['Content-Type' => Storage::disk('public')->mimeType($doc->file_path)]
+        // Memory-safe streaming from the private documents disk, with a
+        // transparent fallback to the legacy public disk for historic files.
+        if ($doc->file_path && DocumentStorage::exists($doc->file_path)) {
+            return DocumentStorage::streamDownload(
+                $doc->file_path,
+                ($doc->document_number ?: 'DOC').'.'.($doc->file_type ?: 'bin'),
             );
         }
 
         // If sample file without disk content, generate manifest file
-        $content = "InfraHub CDE Document\n" .
-            "Doc Ref: {$doc->document_number}\n" .
-            "Title: {$doc->title}\n" .
-            "Revision: {$doc->revision}\n" .
-            "Status: {$doc->status}\n" .
-            "Discipline: {$doc->discipline}\n" .
+        $content = "InfraHub CDE Document\n".
+            "Doc Ref: {$doc->document_number}\n".
+            "Title: {$doc->title}\n".
+            "Revision: {$doc->revision}\n".
+            "Status: {$doc->status}\n".
+            "Discipline: {$doc->discipline}\n".
             "Date: {$doc->created_at}\n";
 
         return response()->streamDownload(
-            fn() => print ($content),
-            ($doc->document_number ?: 'DOC') . '.txt',
+            fn () => print ($content),
+            ($doc->document_number ?: 'DOC').'.txt',
             ['Content-Type' => 'text/plain']
         );
     }
 
     public function openShareModal(int $docId): void
     {
+        // Never share a document that does not belong to THIS project.
+        if (! $this->documentBelongsToProject($docId)) {
+            Notification::make()->title('Document not found')->danger()->send();
+
+            return;
+        }
+
         $this->sharingDocumentId = $docId;
         $this->showShareModal = true;
     }
 
     public function shareWithUser(int $userId, string $permission = 'download'): void
     {
-        if (!$this->sharingDocumentId) {
+        if (! $this->sharingDocumentId) {
             return;
         }
 
@@ -1188,10 +1414,10 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
         $totalRfis = Rfi::where('cde_project_id', $p->id)->count();
 
         return [
-            ['label' => 'Documents', 'value' => $totalDocs, 'sub' => $recentUploads . ' this week', 'sub_type' => 'info', 'primary' => true],
+            ['label' => 'Documents', 'value' => $totalDocs, 'sub' => $recentUploads.' this week', 'sub_type' => 'info', 'primary' => true],
             ['label' => 'Folders', 'value' => $totalFolders, 'sub' => 'Organized'],
             ['label' => 'Transmittals', 'value' => $transmittalCount, 'sub' => 'File packages', 'sub_type' => 'info'],
-            ['label' => 'Open RFIs', 'value' => $openRfis, 'sub' => $totalRfis . ' total', 'sub_type' => $openRfis > 0 ? 'warning' : 'success'],
+            ['label' => 'Open RFIs', 'value' => $openRfis, 'sub' => $totalRfis.' total', 'sub_type' => $openRfis > 0 ? 'warning' : 'success'],
         ];
     }
 
@@ -1209,7 +1435,7 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
             'S7' => ['label' => 'S7 Handover', 'color' => '#7c3aed'],
         ];
 
-        $disciplines = $docs->groupBy(fn($d) => $d->discipline ?: 'General');
+        $disciplines = $docs->groupBy(fn ($d) => $d->discipline ?: 'General');
         $matrix = [];
 
         foreach ($disciplines as $discipline => $disciplineDocs) {
@@ -1291,6 +1517,7 @@ class CdePage extends BaseModulePage implements HasTable, HasForms
                 'approved' => $subs->where('status', 'approved')->count(),
             ];
         }
+
         return $stats;
     }
 
