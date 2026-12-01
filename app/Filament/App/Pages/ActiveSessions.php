@@ -17,6 +17,9 @@ class ActiveSessions extends Page
 
     protected static ?string $title = 'Active Sessions';
 
+    /** Personal page: reached from the user (avatar) menu, not the main menu. */
+    protected static bool $shouldRegisterNavigation = false;
+
     protected string $view = 'filament.app.pages.active-sessions';
 
     public array $sessions = [];

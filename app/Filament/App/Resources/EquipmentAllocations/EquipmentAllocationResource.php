@@ -21,7 +21,7 @@ class EquipmentAllocationResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-truck';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Company';
+    protected static string|\UnitEnum|null $navigationGroup = 'Site';
 
     protected static ?string $navigationLabel = 'Plant Allocations';
 
@@ -29,7 +29,7 @@ class EquipmentAllocationResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Plant Allocations';
 
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 4;
 
     public static function getEloquentQuery(): Builder
     {

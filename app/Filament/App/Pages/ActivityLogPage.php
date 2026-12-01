@@ -22,9 +22,9 @@ class ActivityLogPage extends Page implements HasTable
 
     protected static ?string $navigationLabel = 'Activity Log';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Company';
+    protected static string|\UnitEnum|null $navigationGroup = 'Admin';
 
-    protected static ?int $navigationSort = 98;
+    protected static ?int $navigationSort = 3;
 
     protected static ?string $title = 'Activity Log';
 

@@ -20,13 +20,21 @@ class SubcontractorResource extends Resource
 {
     protected static ?string $model = Subcontractor::class;
 
+    protected static ?string $recordTitleAttribute = 'name';
+
+    /** Fields matched by the global search bar (Ctrl/⌘+K). */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['name', 'registration_number'];
+    }
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-building-storefront';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Company';
+    protected static string|\UnitEnum|null $navigationGroup = 'Commercial';
 
     protected static ?string $navigationLabel = 'Subcontractors';
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 2;
 
     public static function getEloquentQuery(): Builder
     {

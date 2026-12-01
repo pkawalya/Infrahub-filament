@@ -20,13 +20,13 @@ class ClientPortalSettings extends Page implements HasForms
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-user-circle';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Settings';
+    protected static string|UnitEnum|null $navigationGroup = 'Configuration';
 
     protected static ?string $title = 'Client Portal';
 
     protected static ?string $navigationLabel = 'Client Portal';
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 4;
 
     protected string $view = 'filament.app.pages.client-portal-settings';
 

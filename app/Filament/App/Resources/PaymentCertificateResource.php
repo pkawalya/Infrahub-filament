@@ -18,11 +18,19 @@ class PaymentCertificateResource extends Resource
 {
     protected static ?string $model = PaymentCertificate::class;
 
+    protected static ?string $recordTitleAttribute = 'certificate_number';
+
+    /** Fields matched by the global search bar (Ctrl/⌘+K). */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['certificate_number'];
+    }
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-clipboard-document-check';
 
     protected static string|\UnitEnum|null $navigationGroup = 'Projects';
 
-    protected static ?int $navigationSort = 8;
+    protected static ?int $navigationSort = 6;
 
     protected static ?string $navigationLabel = 'Payment Certs';
 

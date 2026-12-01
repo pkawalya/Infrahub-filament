@@ -21,11 +21,19 @@ class ChangeOrderResource extends Resource
 {
     protected static ?string $model = ChangeOrder::class;
 
+    protected static ?string $recordTitleAttribute = 'title';
+
+    /** Fields matched by the global search bar (Ctrl/⌘+K). */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['title', 'co_number'];
+    }
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-document-plus';
 
     protected static string|\UnitEnum|null $navigationGroup = 'Projects';
 
-    protected static ?int $navigationSort = 6;
+    protected static ?int $navigationSort = 5;
 
     protected static ?string $navigationLabel = 'Change Orders';
 

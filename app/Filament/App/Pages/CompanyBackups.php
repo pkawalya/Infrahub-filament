@@ -37,9 +37,9 @@ class CompanyBackups extends Page implements HasTable
 
     protected static ?string $navigationLabel = 'Backup & Restore';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Company';
+    protected static string|\UnitEnum|null $navigationGroup = 'Admin';
 
-    protected static ?int $navigationSort = 98;
+    protected static ?int $navigationSort = 4;
 
     protected static ?string $title = 'Backup & Restore';
 

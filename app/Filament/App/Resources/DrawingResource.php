@@ -20,11 +20,19 @@ class DrawingResource extends Resource
 {
     protected static ?string $model = Drawing::class;
 
+    protected static ?string $recordTitleAttribute = 'title';
+
+    /** Fields matched by the global search bar (Ctrl/⌘+K). */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['title', 'drawing_number'];
+    }
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-map';
 
     protected static string|\UnitEnum|null $navigationGroup = 'Projects';
 
-    protected static ?int $navigationSort = 7;
+    protected static ?int $navigationSort = 4;
 
     protected static ?string $navigationLabel = 'Drawings';
 

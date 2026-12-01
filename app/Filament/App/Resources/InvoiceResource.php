@@ -21,13 +21,21 @@ class InvoiceResource extends Resource
 {
     protected static ?string $model = Invoice::class;
 
+    protected static ?string $recordTitleAttribute = 'invoice_number';
+
+    /** Fields matched by the global search bar (Ctrl/⌘+K). */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['invoice_number'];
+    }
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-banknotes';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Work Orders';
+    protected static string|\UnitEnum|null $navigationGroup = 'Commercial';
 
     protected static ?string $navigationLabel = 'Invoices';
 
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 5;
 
     protected static bool $shouldRegisterNavigation = false;
 

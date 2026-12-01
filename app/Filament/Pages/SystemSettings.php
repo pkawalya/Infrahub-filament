@@ -26,6 +26,12 @@ class SystemSettings extends Page implements HasForms
 
     protected static ?string $title = 'UI Settings';
 
+    /** Personal preferences: in the App panel they live in the user (avatar) menu. */
+    public static function shouldRegisterNavigation(): bool
+    {
+        return \Filament\Facades\Filament::getCurrentPanel()?->getId() !== 'app';
+    }
+
     protected string $view = 'filament.pages.system-settings';
 
     public ?array $data = [];

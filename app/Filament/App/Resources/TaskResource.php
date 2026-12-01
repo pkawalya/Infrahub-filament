@@ -19,13 +19,21 @@ class TaskResource extends Resource
 {
     protected static ?string $model = Task::class;
 
+    protected static ?string $recordTitleAttribute = 'title';
+
+    /** Fields matched by the global search bar (Ctrl/⌘+K). */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['title', 'wbs_code'];
+    }
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-clipboard-document-list';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Task & Workflow';
+    protected static string|\UnitEnum|null $navigationGroup = 'Projects';
 
     protected static ?string $navigationLabel = 'Tasks';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 2;
 
     protected static bool $shouldRegisterNavigation = false;
 

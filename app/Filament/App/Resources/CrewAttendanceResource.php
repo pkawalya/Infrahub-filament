@@ -21,11 +21,11 @@ class CrewAttendanceResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-clock';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Company';
+    protected static string|\UnitEnum|null $navigationGroup = 'Site';
 
     protected static ?string $navigationLabel = 'Crew Attendance';
 
-    protected static ?int $navigationSort = 7;
+    protected static ?int $navigationSort = 1;
 
     public static function getEloquentQuery(): Builder
     {

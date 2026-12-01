@@ -13,9 +13,9 @@ class UpgradePlan extends Page
 
     protected static ?string $navigationLabel = 'Upgrade Plan';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Settings';
+    protected static string|\UnitEnum|null $navigationGroup = 'Admin';
 
-    protected static ?int $navigationSort = 99;
+    protected static ?int $navigationSort = 6;
 
     protected static ?string $title = 'Upgrade Your Plan';
 

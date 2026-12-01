@@ -26,6 +26,14 @@ class CdeProjectResource extends Resource
 {
     protected static ?string $model = CdeProject::class;
 
+    protected static ?string $recordTitleAttribute = 'name';
+
+    /** Fields matched by the global search bar (Ctrl/⌘+K). */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['name', 'code'];
+    }
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-folder-open';
 
     protected static string|\UnitEnum|null $navigationGroup = 'Projects';

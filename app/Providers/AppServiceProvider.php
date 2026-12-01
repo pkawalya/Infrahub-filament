@@ -66,6 +66,9 @@ class AppServiceProvider extends ServiceProvider
         // ── Make ALL Select dropdowns searchable by default ──
         Select::configureUsing(fn (Select $select) => $select->searchable());
 
+        // ── Table defaults: striped, remembered filters, column picker, responsive columns ──
+        \App\Filament\Concerns\TableStandards::register();
+
         // ── Admin bypass: super_admin & company_admin skip all policy checks ──
         Gate::before(function ($user, $ability) {
             if (in_array($user->user_type, ['super_admin', 'company_admin'])) {

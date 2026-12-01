@@ -74,9 +74,21 @@ class AppPanelProvider extends PanelProvider
                 ForcePasswordChange::class,
             ])
             ->plugins([
-                FilamentShieldPlugin::make(),
+                // Companies manage roles via Admin → Roles (CompanyRoleResource, company-scoped);
+                // Shield's own screen stays reachable by URL but out of the menu.
+                FilamentShieldPlugin::make()->registerNavigation(false),
             ])
             ->userMenuItems([
+                'ui-settings' => \Filament\Navigation\MenuItem::make()
+                    ->label('UI Settings')
+                    ->icon('heroicon-o-adjustments-horizontal')
+                    ->url(fn () => \App\Filament\Pages\SystemSettings::getUrl())
+                    ->sort(2),
+                'active-sessions' => \Filament\Navigation\MenuItem::make()
+                    ->label('Active Sessions')
+                    ->icon('heroicon-o-computer-desktop')
+                    ->url(fn () => \App\Filament\App\Pages\ActiveSessions::getUrl())
+                    ->sort(3),
                 'manage-plan' => \Filament\Navigation\MenuItem::make()
                     ->label(function () {
                         $company = auth()->user()?->company;
@@ -96,14 +108,20 @@ class AppPanelProvider extends PanelProvider
                     ->url(fn () => \App\Filament\App\Pages\UpgradePlan::getUrl())
                     ->sort(1),
             ])
+            // Menu order. Each group stays short enough to scan at a glance:
+            // day-to-day work first, company setup and administration last.
             ->navigationGroups([
                 'Dashboard',
                 'Projects',
-                'Company',
+                'Site',
+                'Commercial',
                 'AI',
-                'Settings',
+                'Configuration',
+                'Admin',
             ])
-            ->globalSearch(false)
+            ->globalSearch()
+            ->globalSearchKeyBindings(['command+k', 'ctrl+k'])
+            ->globalSearchDebounce('300ms')
             ->renderHook(
                 \Filament\View\PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
                 fn () => view('filament.app.components.project-selector'),

@@ -20,13 +20,21 @@ class SafetyIncidentResource extends Resource
 {
     protected static ?string $model = SafetyIncident::class;
 
+    protected static ?string $recordTitleAttribute = 'title';
+
+    /** Fields matched by the global search bar (Ctrl/⌘+K). */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['title', 'incident_number'];
+    }
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-shield-exclamation';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'SHEQ';
+    protected static string|\UnitEnum|null $navigationGroup = 'Site';
 
     protected static ?string $navigationLabel = 'Safety Incidents';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 2;
 
     protected static bool $shouldRegisterNavigation = false;
 

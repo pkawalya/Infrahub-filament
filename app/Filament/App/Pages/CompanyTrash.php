@@ -16,9 +16,9 @@ class CompanyTrash extends Page
 
     protected static ?string $navigationLabel = 'Trash';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Company';
+    protected static string|\UnitEnum|null $navigationGroup = 'Admin';
 
-    protected static ?int $navigationSort = 99;
+    protected static ?int $navigationSort = 5;
 
     protected static ?string $title = 'Company Trash';
 

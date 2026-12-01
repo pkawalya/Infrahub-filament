@@ -22,13 +22,21 @@ class TenderResource extends Resource
 {
     protected static ?string $model = Tender::class;
 
+    protected static ?string $recordTitleAttribute = 'title';
+
+    /** Fields matched by the global search bar (Ctrl/⌘+K). */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['title', 'reference', 'client_name'];
+    }
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-document-magnifying-glass';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Company';
+    protected static string|\UnitEnum|null $navigationGroup = 'Commercial';
 
     protected static ?string $navigationLabel = 'Tenders & Bids';
 
-    protected static ?int $navigationSort = 6;
+    protected static ?int $navigationSort = 3;
 
     public static function getEloquentQuery(): Builder
     {

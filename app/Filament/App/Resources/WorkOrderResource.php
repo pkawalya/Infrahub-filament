@@ -21,13 +21,21 @@ class WorkOrderResource extends Resource
 {
     protected static ?string $model = WorkOrder::class;
 
+    protected static ?string $recordTitleAttribute = 'title';
+
+    /** Fields matched by the global search bar (Ctrl/⌘+K). */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['title', 'wo_number'];
+    }
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-wrench-screwdriver';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Work Orders';
+    protected static string|\UnitEnum|null $navigationGroup = 'Commercial';
 
     protected static ?string $navigationLabel = 'Work Orders';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 4;
 
     protected static bool $shouldRegisterNavigation = false;
 
