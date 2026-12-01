@@ -6,6 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class MaterialRequisitionItem extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+    use \App\Models\Concerns\InheritsCompanyFromParent;
+
+    /** Company comes from the parent record (see InheritsCompanyFromParent). */
+    protected static array $companyParents = ['requisition'];
+
     protected $fillable = [
         'material_requisition_id',
         'product_id',

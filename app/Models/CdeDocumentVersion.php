@@ -6,6 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class CdeDocumentVersion extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+    use \App\Models\Concerns\InheritsCompanyFromParent;
+
+    /** Company comes from the parent record (see InheritsCompanyFromParent). */
+    protected static array $companyParents = ['document'];
+
     protected $fillable = [
         'cde_document_id',
         'version_number',

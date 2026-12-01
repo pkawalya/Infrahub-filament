@@ -6,6 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class DailySiteLogTask extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+    use \App\Models\Concerns\InheritsCompanyFromParent;
+
+    /** Company comes from the parent record (see InheritsCompanyFromParent). */
+    protected static array $companyParents = ['siteLog'];
+
     protected $fillable = [
         'daily_site_log_id',
         'task_id',

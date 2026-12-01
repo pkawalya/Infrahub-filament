@@ -6,6 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class QuotationItem extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+    use \App\Models\Concerns\InheritsCompanyFromParent;
+
+    /** Company comes from the parent record (see InheritsCompanyFromParent). */
+    protected static array $companyParents = ['quotation'];
+
     protected $fillable = [
         'quotation_id',
         'description',

@@ -6,6 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class DeliveryNoteItem extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+    use \App\Models\Concerns\InheritsCompanyFromParent;
+
+    /** Company comes from the parent record (see InheritsCompanyFromParent). */
+    protected static array $companyParents = ['deliveryNote'];
+
     protected $fillable = [
         'delivery_note_id',
         'product_id',

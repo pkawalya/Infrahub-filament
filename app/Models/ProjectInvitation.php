@@ -8,6 +8,8 @@ use Illuminate\Support\Str;
 
 class ProjectInvitation extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     protected $fillable = [
         'company_id',
         'cde_project_id',
@@ -45,7 +47,9 @@ class ProjectInvitation extends Model
 
     public function project(): BelongsTo
     {
-        return $this->belongsTo(CdeProject::class, 'cde_project_id');
+        // The invitation token is the authorization: the invitee may be signed
+        // in to a different company and must still see what they're joining.
+        return $this->belongsTo(CdeProject::class, 'cde_project_id')->withoutGlobalScope('company');
     }
 
     public function company(): BelongsTo
@@ -138,7 +142,9 @@ class ProjectInvitation extends Model
      */
     public static function findByToken(string $token): ?self
     {
-        return static::where('token', $token)
+        // Invitees open links while signed out or signed in to ANOTHER
+        // company (consultants), so the token alone must resolve it.
+        return static::withoutGlobalScope('company')->where('token', $token)
             ->where('status', 'pending')
             ->where(function ($q) {
                 $q->whereNull('expires_at')

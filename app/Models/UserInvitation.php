@@ -9,6 +9,8 @@ use Illuminate\Support\Str;
 
 class UserInvitation extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     protected $fillable = [
         'user_id',
         'company_id',
@@ -83,7 +85,9 @@ class UserInvitation extends Model
      */
     public static function findByToken(string $token): ?self
     {
-        return static::where('token', $token)
+        // Invitees open links while signed out or signed in to ANOTHER
+        // company (consultants), so the token alone must resolve it.
+        return static::withoutGlobalScope('company')->where('token', $token)
             ->valid()
             ->first();
     }

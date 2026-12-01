@@ -6,6 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class StockTransferItem extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+    use \App\Models\Concerns\InheritsCompanyFromParent;
+
+    /** Company comes from the parent record (see InheritsCompanyFromParent). */
+    protected static array $companyParents = ['stockTransfer'];
+
     protected $fillable = [
         'stock_transfer_id',
         'product_id',

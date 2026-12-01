@@ -76,9 +76,9 @@ class CompanyBackupRestoreTest extends TestCase
         Storage::disk('documents')->put("companies/{$this->companyB->id}/secret-{$s}.pdf", 'B-SECRET');
         $this->docB = CdeDocument::create(['company_id' => $this->companyB->id, 'cde_project_id' => $projectB->id, 'cde_folder_id' => $folderB->id, 'title' => 'B Secret', 'document_number' => "B-{$s}", 'status' => 'S0', 'revision' => 'P01', 'file_path' => "companies/{$this->companyB->id}/secret-{$s}.pdf"]);
 
-        // A child table without company_id (owned via boqs).
+        // A child table (company_id inherited from its BOQ).
         $this->boqA = DB::table('boqs')->insertGetId(['company_id' => $this->companyA->id, 'cde_project_id' => $this->projectA->id, 'name' => 'A BOQ', 'boq_number' => "BOQ-{$s}", 'created_at' => now(), 'updated_at' => now()]);
-        DB::table('boq_items')->insert(['boq_id' => $this->boqA, 'item_code' => '1.1', 'description' => 'Concrete', 'unit' => 'm3', 'quantity' => 10, 'unit_rate' => 100, 'amount' => 1000, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('boq_items')->insert(['company_id' => $this->companyA->id, 'boq_id' => $this->boqA, 'item_code' => '1.1', 'description' => 'Concrete', 'unit' => 'm3', 'quantity' => 10, 'unit_rate' => 100, 'amount' => 1000, 'created_at' => now(), 'updated_at' => now()]);
     }
 
     protected function makeCompany(string $name, string $email): array
@@ -105,12 +105,13 @@ class CompanyBackupRestoreTest extends TestCase
         return $manifest;
     }
 
-    public function test_child_tables_without_company_id_are_mapped_to_their_company(): void
+    public function test_child_tables_are_mapped_to_their_company(): void
     {
         $map = app(TenantDataMap::class);
 
         $this->assertTrue($map->owns('boq_items'));
         $this->assertTrue($map->owns('cde_document_versions'));
+        $this->assertTrue($map->owns('lookahead_items'), 'tables without company_id are still resolved through their parents');
         $this->assertFalse($map->owns('billing_records'), 'billing must stay under platform control');
         $this->assertFalse($map->owns('users'), 'users are handled separately');
         $this->assertSame(1, $map->ownedQuery('boq_items', $this->companyA->id)->count());

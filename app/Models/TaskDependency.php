@@ -6,6 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class TaskDependency extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+    use \App\Models\Concerns\InheritsCompanyFromParent;
+
+    /** Company comes from the parent record (see InheritsCompanyFromParent). */
+    protected static array $companyParents = ['task'];
+
     protected $fillable = [
         'task_id',
         'depends_on_id',

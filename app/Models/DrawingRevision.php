@@ -6,6 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class DrawingRevision extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+    use \App\Models\Concerns\InheritsCompanyFromParent;
+
+    /** Company comes from the parent record (see InheritsCompanyFromParent). */
+    protected static array $companyParents = ['drawing'];
+
     protected $fillable = [
         'drawing_id',
         'revision_code',

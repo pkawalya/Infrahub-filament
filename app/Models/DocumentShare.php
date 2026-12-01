@@ -7,6 +7,12 @@ use Illuminate\Support\Str;
 
 class DocumentShare extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+    use \App\Models\Concerns\InheritsCompanyFromParent;
+
+    /** Company comes from the parent record (see InheritsCompanyFromParent). */
+    protected static array $companyParents = ['document'];
+
     protected $fillable = [
         'cde_document_id',
         'shared_by',
