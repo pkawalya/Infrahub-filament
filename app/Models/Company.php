@@ -376,17 +376,19 @@ class Company extends Model
     /** Cached user count (60 s TTL) — call bustLimitCaches() on user created/deleted */
     public function getCachedUserCount(): int
     {
-        return (int) Cache::remember("company:{$this->id}:user_count", 60,
-            fn () => $this->allUsers()->count()
-        );
+        // Users belong to a company via users.company_id (the company_user
+        // pivot is unused and empty, so counting it always returned 0).
+        return once(fn () => (int) Cache::remember("company:{$this->id}:user_count", 60,
+            fn () => $this->users()->count()
+        ));
     }
 
     /** Cached project count (60 s TTL) */
     public function getCachedProjectCount(): int
     {
-        return (int) Cache::remember("company:{$this->id}:project_count", 60,
+        return once(fn () => (int) Cache::remember("company:{$this->id}:project_count", 60,
             fn () => $this->projects()->count()
-        );
+        ));
     }
 
     /** Call from UserObserver + CdeProjectObserver on created/deleted */
@@ -394,6 +396,7 @@ class Company extends Model
     {
         Cache::forget("company:{$this->id}:user_count");
         Cache::forget("company:{$this->id}:project_count");
+        \Illuminate\Support\Once::flush();
     }
 
     public function canAddUser(): bool

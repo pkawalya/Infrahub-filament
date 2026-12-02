@@ -11,6 +11,15 @@ class CdeProject extends Model
 {
     use BelongsToCompany, HasHashedRouteKey, SoftDeletes;
 
+    protected static function booted(): void
+    {
+        // Keep the plan-limit project count (cached 60 s) exact.
+        $bust = fn (CdeProject $project) => Company::find($project->company_id)?->bustLimitCaches();
+        static::created($bust);
+        static::deleted($bust);
+        static::restored($bust);
+    }
+
     protected $fillable = [
         'company_id',
         'name',

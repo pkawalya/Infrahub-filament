@@ -19,6 +19,11 @@ class UserObserver
             $user->attachToCompany($user->company_id);
         }
 
+        // Bust cached user count so plan limits reflect the new user
+        // immediately — first, so it also runs for users created without a
+        // signed-in admin (onboarding command, imports, invitations).
+        $user->company?->bustLimitCaches();
+
         // Only send if the user was created by an admin (not self-registration)
         // Self-registered users go through email verification instead.
         if (! auth()->check()) {
@@ -65,8 +70,6 @@ class UserObserver
             Log::warning('Failed to send welcome/invitation email to '.$user->email.': '.$e->getMessage());
         }
 
-        // Bust cached user count so plan limits reflect the new user immediately
-        $user->company?->bustLimitCaches();
     }
 
     public function deleted(User $user): void
