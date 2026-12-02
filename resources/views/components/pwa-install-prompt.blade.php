@@ -377,4 +377,4 @@
     </div>
 </div>
 
-<script src="/js/pwa-manager.js?v={{ filemtime(public_path('js/pwa-manager.js')) }}"></script>
+<script data-navigate-once src="/js/pwa-manager.js?v={{ filemtime(public_path('js/pwa-manager.js')) }}"></script>

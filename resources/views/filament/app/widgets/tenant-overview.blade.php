@@ -1,4 +1,4 @@
-<x-filament-widgets::widget wire:poll.30s>
+<x-filament-widgets::widget wire:poll.60s.visible>
     @php
         $tenantStats = [
             [

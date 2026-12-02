@@ -28,8 +28,9 @@ rollback_code() {
     cd "$APP_DIR"
     git reset --hard "$target"
     php artisan optimize:clear >> "$LOG_FILE" 2>&1 || true
-    php artisan icons:cache     >> "$LOG_FILE" 2>&1 || true
+    php artisan filament:optimize-clear >> "$LOG_FILE" 2>&1 || true
     php artisan optimize        >> "$LOG_FILE" 2>&1 || true
+    php artisan filament:optimize >> "$LOG_FILE" 2>&1 || true
     systemctl restart php8.3-fpm 2>/dev/null || systemctl restart php8.2-fpm 2>/dev/null || true
     log "↩️  Code rollback to $target complete (DB NOT rolled back — migrations are additive-only by policy)."
 }
@@ -101,8 +102,10 @@ php artisan migrate --force >> "$LOG_FILE" 2>&1 || deploy_failed "migrate"
 
 log "⚡ Optimizing..."
 php artisan optimize:clear >> "$LOG_FILE" 2>&1 || true
+php artisan filament:optimize-clear >> "$LOG_FILE" 2>&1 || true
 php artisan optimize      >> "$LOG_FILE" 2>&1 || deploy_failed "artisan optimize"
-php artisan icons:cache   >> "$LOG_FILE" 2>&1 || true
+# Filament component discovery + Blade icons (includes icons:cache).
+php artisan filament:optimize >> "$LOG_FILE" 2>&1 || true
 
 log "🔒 Setting permissions..."
 chown -R www-data:www-data storage bootstrap/cache

@@ -72,10 +72,6 @@ class AdminPanelProvider extends PanelProvider
             ->databaseNotifications()
             ->globalSearchKeyBindings(['command+k', 'ctrl+k'])
             ->renderHook(
-                \Filament\View\PanelsRenderHook::BODY_END,
-                fn () => view('components.loading-overlay'),
-            )
-            ->renderHook(
                 \Filament\View\PanelsRenderHook::HEAD_END,
                 fn () => new \Illuminate\Support\HtmlString('
                     <link rel="manifest" href="/manifest.json?v=3">

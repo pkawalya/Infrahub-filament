@@ -1,4 +1,4 @@
-<x-filament-panels::page wire:poll.30s>
+<x-filament-panels::page wire:poll.60s.visible>
 @php
     $stats = $this->getStats();
     $recentTasks = $this->getRecentTasks();

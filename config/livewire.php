@@ -128,8 +128,10 @@ return [
     */
 
     'navigate' => [
+        // Slim, non-blocking bar at the top during page changes (replaces the
+        // old full-screen "Loading…" overlay). Brand blue, see PanelStandards.
         'show_progress_bar' => true,
-        'progress_bar_color' => '#2299dd',
+        'progress_bar_color' => '#1d4ed8',
     ],
 
     /*
