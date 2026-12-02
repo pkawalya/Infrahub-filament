@@ -120,6 +120,38 @@ class FinancialsPage extends BaseModulePage implements HasForms, HasTable
         ];
     }
 
+    /** Per-request memo for monthlyTotals() (not a Livewire property). */
+    protected ?array $monthlyTotalsMemo = null;
+
+    /**
+     * Invoiced / received / expense totals for the last 12 months, keyed
+     * 'Y-m'. Three grouped queries instead of one query per month per
+     * figure (54 queries across the two charts on this page).
+     *
+     * @return array{invoiced: array<string, float>, received: array<string, float>, expenses: array<string, float>}
+     */
+    protected function monthlyTotals(): array
+    {
+        if ($this->monthlyTotalsMemo !== null) {
+            return $this->monthlyTotalsMemo;
+        }
+
+        $pid = $this->pid();
+        $since = now()->subMonths(11)->startOfMonth();
+        $byMonth = fn ($query, string $dateColumn, string $sumColumn) => $query
+            ->where($dateColumn, '>=', $since)
+            ->selectRaw("DATE_FORMAT({$dateColumn}, '%Y-%m') as ym, SUM({$sumColumn}) as total")
+            ->groupBy('ym')
+            ->pluck('total', 'ym')
+            ->all();
+
+        return $this->monthlyTotalsMemo = [
+            'invoiced' => $byMonth(Invoice::where('cde_project_id', $pid), 'issue_date', 'total_amount'),
+            'received' => $byMonth(InvoicePayment::where('cde_project_id', $pid), 'payment_date', 'amount'),
+            'expenses' => $byMonth(Expense::where('cde_project_id', $pid)->where('status', '!=', 'rejected'), 'expense_date', 'amount'),
+        ];
+    }
+
     // ─────────────────────────────────────────────
     // Financial Analytics (cash flow + expense breakdown)
     // ─────────────────────────────────────────────
@@ -133,21 +165,10 @@ class FinancialsPage extends BaseModulePage implements HasForms, HasTable
             $key = $date->format('Y-m');
             $label = $date->format('M');
 
-            $invoiced = (float) Invoice::where('cde_project_id', $pid)
-                ->whereYear('issue_date', $date->year)
-                ->whereMonth('issue_date', $date->month)
-                ->sum('total_amount');
-
-            $received = (float) InvoicePayment::where('cde_project_id', $pid)
-                ->whereYear('payment_date', $date->year)
-                ->whereMonth('payment_date', $date->month)
-                ->sum('amount');
-
-            $expenses = (float) Expense::where('cde_project_id', $pid)
-                ->where('status', '!=', 'rejected')
-                ->whereYear('expense_date', $date->year)
-                ->whereMonth('expense_date', $date->month)
-                ->sum('amount');
+            $totals = $this->monthlyTotals();
+            $invoiced = (float) ($totals['invoiced'][$key] ?? 0);
+            $received = (float) ($totals['received'][$key] ?? 0);
+            $expenses = (float) ($totals['expenses'][$key] ?? 0);
 
             $months[] = [
                 'label' => $label,
@@ -274,13 +295,11 @@ class FinancialsPage extends BaseModulePage implements HasForms, HasTable
             $yr = $month->year;
             $mo = $month->month;
 
-            $inv = (float) Invoice::where('cde_project_id', $pid)
-                ->whereYear('issue_date', $yr)->whereMonth('issue_date', $mo)->sum('total_amount');
-            $rec = (float) InvoicePayment::where('cde_project_id', $pid)
-                ->whereYear('payment_date', $yr)->whereMonth('payment_date', $mo)->sum('amount');
-            $exp = (float) Expense::where('cde_project_id', $pid)
-                ->where('status', '!=', 'rejected')
-                ->whereYear('expense_date', $yr)->whereMonth('expense_date', $mo)->sum('amount');
+            $totals = $this->monthlyTotals();
+            $key = $month->format('Y-m');
+            $inv = (float) ($totals['invoiced'][$key] ?? 0);
+            $rec = (float) ($totals['received'][$key] ?? 0);
+            $exp = (float) ($totals['expenses'][$key] ?? 0);
 
             $trend[] = [
                 'label' => $month->format('M'),

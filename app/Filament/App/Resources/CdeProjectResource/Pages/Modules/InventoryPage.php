@@ -2195,7 +2195,7 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
     private function productsTable(Table $table): Table
     {
         return $table
-            ->query(Product::query()->where('company_id', $this->cid())->with(['category', 'stockLevels']))
+            ->query(Product::query()->where('company_id', $this->cid())->with(['category', 'stockLevels'])->withSum('stockLevels', 'quantity_on_hand'))
             ->columns([
                 Tables\Columns\TextColumn::make('sku')->label('SKU')->searchable()->sortable()->weight('bold')
                     ->copyable()->toggleable(),
@@ -2203,7 +2203,9 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
                 Tables\Columns\TextColumn::make('brand')->searchable()->sortable()->placeholder('—')->toggleable(),
                 Tables\Columns\TextColumn::make('category.name')->label('Category')->sortable()->placeholder('—')->toggleable(),
                 Tables\Columns\TextColumn::make('unit_of_measure')->label('Unit')->toggleable(),
-                Tables\Columns\TextColumn::make('total_stock')->label('In Stock')->sortable()
+                // Summed in the query (withSum), so it is real SQL and sortable.
+                Tables\Columns\TextColumn::make('stock_levels_sum_quantity_on_hand')->label('In Stock')->sortable()
+                    ->formatStateUsing(fn ($state) => (int) $state)
                     ->badge()
                     ->color(fn ($record) => $record->total_stock <= 0 ? 'danger' : ($record->total_stock <= $record->reorder_level ? 'warning' : 'success'))
                     ->toggleable(),

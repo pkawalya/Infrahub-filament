@@ -1272,7 +1272,8 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
         $pid = $this->pid();
 
         $query = WorkOrder::where('cde_project_id', $pid)
-            ->with(['assignee:id,name', 'client:id,name', 'type:id,name', 'items']);
+            ->with(['assignee:id,name', 'client:id,name', 'type:id,name', 'items'])
+            ->withCount('tasks'); // was one query per work order
 
         if ($this->woSearch) {
             $s = '%'.$this->woSearch.'%';
@@ -1306,7 +1307,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
                     'completed_at' => $completedAt?->format('M d, Y'),
                     'items_count' => $wo->items->count(),
                     'items_cost' => $wo->items->sum('amount'),
-                    'tasks_count' => $wo->tasks->count(),
+                    'tasks_count' => $wo->tasks_count,
                     'notes' => $wo->notes,
                     'is_overdue' => $dueDate && $dueDate->isPast() && ! in_array($wo->status, ['completed', 'cancelled']),
                     'days_until_due' => $dueDate ? (int) now()->diffInDays($dueDate, false) : null,

@@ -4,7 +4,6 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Schema;
 
 class BlockedIp extends Model
 {
@@ -71,16 +70,19 @@ class BlockedIp extends Model
      */
     protected static function isBlockedInDb(string $ip): bool
     {
-        try {
-            if (! Schema::hasTable((new static)->getTable())) {
-                return false;
-            }
-        } catch (\Throwable $e) {
-            return false;
-        }
-
         $cacheKey = 'blocked_ip:'.md5($ip);
 
+        // Runs on every request: no information_schema lookup; a missing
+        // table (fresh install) simply means "not blocked".
+        try {
+            return static::cachedBlockCheck($cacheKey, $ip);
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    protected static function cachedBlockCheck(string $cacheKey, string $ip): bool
+    {
         return Cache::remember($cacheKey, 300, function () use ($ip) {
             // Exact IP match
             $exactMatch = static::where('ip_address', $ip)

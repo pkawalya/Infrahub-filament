@@ -46,8 +46,8 @@ class ShareSaasLimits
     {
         $plan = $company->subscription;
 
-        $userCount = $company->users()->count();
-        $projectCount = $company->projects()->count();
+        $userCount = $company->getCachedUserCount();
+        $projectCount = $company->getCachedProjectCount();
         $maxUsers = $company->getEffectiveMaxUsers();
         $maxProjects = $company->getEffectiveMaxProjects();
         $maxStorageGb = $company->getEffectiveMaxStorageGb();

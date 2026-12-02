@@ -12,7 +12,7 @@
     // ── Usage alerts ─────────────────────────────────────────────
     $maxUsers = $company->getEffectiveMaxUsers();
     if ($maxUsers > 0) {
-        $used = $company->users()->count();
+        $used = $company->getCachedUserCount();
         $pct  = round(($used / $maxUsers) * 100);
         if ($pct >= 80) {
             $bannerItems[] = [
@@ -25,7 +25,7 @@
 
     $maxProjects = $company->getEffectiveMaxProjects();
     if ($maxProjects > 0) {
-        $used = $company->projects()->count();
+        $used = $company->getCachedProjectCount();
         $pct  = round(($used / $maxProjects) * 100);
         if ($pct >= 80) {
             $bannerItems[] = [

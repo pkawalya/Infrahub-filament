@@ -214,17 +214,21 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
     public function getIncidentTrend(): array
     {
         $pid = $this->pid();
+
+        // One grouped query for all six months (was two queries per month).
+        $byMonth = SafetyIncident::where('cde_project_id', $pid)
+            ->where('incident_date', '>=', now()->subMonths(5)->startOfMonth())
+            ->selectRaw("DATE_FORMAT(incident_date, '%Y-%m') as ym, COUNT(*) as total, SUM(severity IN ('critical', 'fatal')) as critical")
+            ->groupBy('ym')
+            ->get()
+            ->keyBy('ym');
+
         $trend = [];
         for ($i = 5; $i >= 0; $i--) {
             $month = now()->subMonths($i);
-            $start = $month->copy()->startOfMonth();
-            $end = $month->copy()->endOfMonth();
-
-            $count = SafetyIncident::where('cde_project_id', $pid)
-                ->whereBetween('incident_date', [$start, $end])->count();
-            $critical = SafetyIncident::where('cde_project_id', $pid)
-                ->whereIn('severity', ['critical', 'fatal'])
-                ->whereBetween('incident_date', [$start, $end])->count();
+            $row = $byMonth->get($month->format('Y-m'));
+            $count = (int) ($row->total ?? 0);
+            $critical = (int) ($row->critical ?? 0);
 
             $trend[] = [
                 'label' => $month->format('M'),

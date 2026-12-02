@@ -107,6 +107,16 @@ class Product extends Model
 
     public function getTotalStockAttribute(): int
     {
+        // Prefer data already loaded with the query (withSum / eager load):
+        // computing this per row was one extra query per product in lists.
+        if (array_key_exists('stock_levels_sum_quantity_on_hand', $this->attributes)) {
+            return (int) $this->attributes['stock_levels_sum_quantity_on_hand'];
+        }
+
+        if ($this->relationLoaded('stockLevels')) {
+            return (int) $this->stockLevels->sum('quantity_on_hand');
+        }
+
         return (int) $this->stockLevels()->sum('quantity_on_hand');
     }
 
