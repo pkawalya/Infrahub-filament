@@ -35,9 +35,14 @@ rollback_code() {
     log "↩️  Code rollback to $target complete (DB NOT rolled back — migrations are additive-only by policy)."
 }
 
+# This server hosts several sites: a bare 127.0.0.1 request reaches the
+# default vhost (another app), so ask for InfraHub by name, over HTTPS,
+# resolved to this machine.
+APP_HOST="${APP_HOST:-infrahub.click}"
+
 health_check() {
     for i in 1 2 3 4 5; do
-        if curl -fsS -m 10 "http://127.0.0.1/health" | grep -q '"status":"ok"'; then
+        if curl -fsSk -m 10 --resolve "$APP_HOST:443:127.0.0.1" "https://$APP_HOST/health" | grep -q '"status":"ok"'; then
             log "✅ Health check OK (attempt $i)"
             return 0
         fi
@@ -54,6 +59,10 @@ rollback)
     exit 0
     ;;
 esac
+
+# One deploy at a time (CI and a manual run can overlap).
+exec 9>/var/lock/infrahub-deploy.lock
+flock -n 9 || fail "Another deploy is already running."
 
 hr
 log "🚀 Deployment started"
