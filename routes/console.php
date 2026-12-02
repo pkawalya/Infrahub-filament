@@ -106,11 +106,15 @@ Schedule::command('backup:monitor')
     ->onOneServer();
 
 // ── Security: deactivate dormant users (weekly Monday 3 AM) ──
-Schedule::command('users:deactivate-dormant --days=90')
-    ->weeklyOn(1, '03:00')
-    ->withoutOverlapping()
-    ->onOneServer()
-    ->appendOutputTo(storage_path('logs/dormant-users.log'));
+// Opt-in (DEACTIVATE_DORMANT_USERS=true): locking accounts out is a policy
+// decision. Preview with `php artisan users:deactivate-dormant --dry-run`.
+if (config('security.deactivate_dormant_users')) {
+    Schedule::command('users:deactivate-dormant --days=90')
+        ->weeklyOn(1, '03:00')
+        ->withoutOverlapping()
+        ->onOneServer()
+        ->appendOutputTo(storage_path('logs/dormant-users.log'));
+}
 
 // ── Deadline reminders + subscription limit warnings (daily 7:30 AM) ──
 Schedule::command('infrahub:deadline-reminders')

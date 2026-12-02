@@ -22,11 +22,11 @@ class DeactivateDormantUsers extends Command
 
         $query = User::where('is_active', true)
             ->whereNotIn('user_type', ['super_admin'])
-            ->where(function ($q) use ($days) {
-                $q->where('last_login_at', '<', now()->subDays($days))
-                    ->orWhereNull('last_login_at')
-                    ->where('created_at', '<', now()->subDays($days));
-            });
+            // Dormant = signed in before, but not for $days days. Accounts
+            // that have never signed in are pending invitations (people being
+            // onboarded), not dormant accounts, and are left alone.
+            ->whereNotNull('last_login_at')
+            ->where('last_login_at', '<', now()->subDays($days));
 
         $count = $query->count();
 

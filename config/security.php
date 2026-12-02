@@ -126,4 +126,9 @@ return [
         'whitelisted_ips' => array_filter(explode(',', env('WHITELISTED_IPS', '127.0.0.1'))),
     ],
 
+    /*
+    | Weekly deactivation of accounts that have not signed in for 90 days
+    | (users:deactivate-dormant). Off unless explicitly enabled.
+    */
+    'deactivate_dormant_users' => (bool) env('DEACTIVATE_DORMANT_USERS', false),
 ];
