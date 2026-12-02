@@ -31,7 +31,7 @@ class InvoiceObserver
             'client_name' => $invoice->client?->name ?? '',
         ];
 
-        $url = url("/app/invoices/{$invoice->id}");
+        $url = \App\Support\RecordUrl::for($invoice);
 
         match ($invoice->status) {
             'sent' => $this->notifications->notifyCompanyAdmins(

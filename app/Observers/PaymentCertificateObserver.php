@@ -33,7 +33,7 @@ class PaymentCertificateObserver
             'period' => ($cert->period_from?->format('M d') ?? '').' - '.($cert->period_to?->format('M d, Y') ?? ''),
         ];
 
-        $url = url("/app/payment-certificates/{$cert->id}");
+        $url = \App\Support\RecordUrl::for($cert);
 
         match ($cert->status) {
             'submitted' => $this->notifications->notifyCompanyAdmins(

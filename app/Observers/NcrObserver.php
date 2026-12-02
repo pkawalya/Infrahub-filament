@@ -23,7 +23,7 @@ class NcrObserver
                     'due_date' => $ncr->due_date?->format('M d, Y') ?? 'No deadline',
                     'project_name' => $ncr->project?->name ?? '',
                     'reported_by' => auth()->user()?->name ?? 'System',
-                ], url("/app/ncrs/{$ncr->id}"));
+                ], \App\Support\RecordUrl::for($ncr));
             }
         }
 
@@ -33,7 +33,7 @@ class NcrObserver
                 'ncr_number' => $ncr->ncr_number ?? '',
                 'ncr_title' => $ncr->title ?? '',
                 'project_name' => $ncr->project?->name ?? '',
-            ], url("/app/ncrs/{$ncr->id}"));
+            ], \App\Support\RecordUrl::for($ncr));
         }
     }
 
@@ -50,7 +50,7 @@ class NcrObserver
             'actioned_by' => auth()->user()?->name ?? 'System',
         ];
 
-        $url = url("/app/ncrs/{$ncr->id}");
+        $url = \App\Support\RecordUrl::for($ncr);
 
         // ── Notify on status transitions ──
         if ($ncr->isDirty('status')) {

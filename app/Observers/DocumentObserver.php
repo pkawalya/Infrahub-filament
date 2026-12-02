@@ -22,7 +22,7 @@ class DocumentObserver
             'document_title' => $document->title ?? '',
             'project_name' => $project->name ?? '',
             'uploaded_by' => auth()->user()?->name ?? 'System',
-        ], url("/app/cde-projects/{$project->id}/documents/{$document->id}"), auth()->id());
+        ], \App\Support\RecordUrl::for($document), auth()->id());
     }
 
     public function updated(CdeDocument $document): void
@@ -44,7 +44,7 @@ class DocumentObserver
             'actioned_by' => auth()->user()?->name ?? 'System',
         ];
 
-        $url = $project ? url("/app/cde-projects/{$project->id}/documents/{$document->id}") : null;
+        $url = $project ? \App\Support\RecordUrl::for($document) : null;
 
         // Log the status change
         CdeActivityLog::record(

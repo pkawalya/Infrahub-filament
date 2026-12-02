@@ -32,7 +32,7 @@ class PurchaseOrderObserver
             'actioned_by' => auth()->user()?->name ?? 'System',
         ];
 
-        $url = url("/app/purchase-orders/{$po->id}");
+        $url = \App\Support\RecordUrl::for($po);
 
         match ($po->status) {
             'submitted' => $this->notifications->notifyCompanyAdmins(

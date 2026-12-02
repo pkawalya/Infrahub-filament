@@ -32,7 +32,7 @@ class TaskDueSoonNotification extends Notification implements ShouldQueue
             ->line('**Project:** '.($this->task->project?->name ?? '—'))
             ->line('**Due:** '.$this->task->due_date?->format('M j, Y'))
             ->line('**Status:** '.ucfirst(str_replace('_', ' ', $this->task->status)))
-            ->action('View Task', url("/app/tasks/{$this->task->id}"))
+            ->action('View Task', \App\Support\RecordUrl::for($this->task))
             ->line('Please update the task status when complete.');
     }
 

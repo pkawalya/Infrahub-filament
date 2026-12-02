@@ -29,7 +29,7 @@ class DailySiteDiaryObserver
                 'submitted_by' => auth()->user()?->name ?? 'System',
                 'weather' => $diary->weather ?? '',
                 'total_workers' => $diary->total_workers ?? 0,
-            ], url("/app/daily-site-diaries/{$diary->id}"));
+            ], \App\Support\RecordUrl::for($diary));
         }
 
         // Notify author when diary is approved
@@ -40,7 +40,7 @@ class DailySiteDiaryObserver
                     'diary_date' => $diary->diary_date?->format('M d, Y') ?? '',
                     'project_name' => $diary->project?->name ?? '',
                     'approved_by' => auth()->user()?->name ?? 'System',
-                ], url("/app/daily-site-diaries/{$diary->id}"));
+                ], \App\Support\RecordUrl::for($diary));
             }
         }
     }

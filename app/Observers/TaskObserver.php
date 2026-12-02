@@ -28,7 +28,7 @@ class TaskObserver
             'task_due_date' => $task->end_date?->format('M d, Y') ?? 'No deadline',
             'project_name' => $task->project?->name ?? '',
             'assigned_by' => auth()->user()?->name ?? 'System',
-        ], url("/app/tasks/{$task->id}"));
+        ], \App\Support\RecordUrl::for($task));
     }
 
     public function updated(Task $task): void
@@ -50,7 +50,7 @@ class TaskObserver
                     'task_title' => $task->title,
                     'completed_by' => auth()->user()?->name ?? 'System',
                     'project_name' => $task->project?->name ?? '',
-                ], url("/app/tasks/{$task->id}"));
+                ], \App\Support\RecordUrl::for($task));
             }
         }
 
@@ -64,7 +64,7 @@ class TaskObserver
                     'task_due_date' => $task->end_date?->format('M d, Y') ?? 'No deadline',
                     'project_name' => $task->project?->name ?? '',
                     'assigned_by' => auth()->user()?->name ?? 'System',
-                ], url("/app/tasks/{$task->id}"));
+                ], \App\Support\RecordUrl::for($task));
             }
         }
     }

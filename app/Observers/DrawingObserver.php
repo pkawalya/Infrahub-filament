@@ -33,7 +33,7 @@ class DrawingObserver
             'actioned_by' => auth()->user()?->name ?? 'System',
         ];
 
-        $url = url("/app/drawings/{$drawing->id}");
+        $url = \App\Support\RecordUrl::for($drawing);
 
         match ($drawing->status) {
             'for_review' => $this->notifications->notifyProjectTeam(

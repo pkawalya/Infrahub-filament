@@ -29,7 +29,7 @@ class SubmittalObserver
             'type' => ucfirst($submittal->type ?? ''),
             'project_name' => $submittal->cdeProject?->name ?? '',
             'submitted_by' => auth()->user()?->name ?? 'System',
-        ], url("/app/submittals/{$submittal->id}"));
+        ], \App\Support\RecordUrl::for($submittal));
     }
 
     public function updated(Submittal $submittal): void
@@ -47,7 +47,7 @@ class SubmittalObserver
             'review_comments' => $submittal->review_comments ?? '',
         ];
 
-        $url = url("/app/submittals/{$submittal->id}");
+        $url = \App\Support\RecordUrl::for($submittal);
 
         // Log the status change
         CdeActivityLog::record(

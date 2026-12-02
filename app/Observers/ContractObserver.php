@@ -20,7 +20,7 @@ class ContractObserver
                 'contract_title' => $contract->title ?? '',
                 'type' => $contract->type ?? '',
                 'original_value' => number_format($contract->original_value ?? 0, 2),
-            ], url("/app/contracts/{$contract->id}"));
+            ], \App\Support\RecordUrl::for($contract));
         }
     }
 
@@ -37,7 +37,7 @@ class ContractObserver
             'actioned_by' => auth()->user()?->name ?? 'System',
         ];
 
-        $url = url("/app/contracts/{$contract->id}");
+        $url = \App\Support\RecordUrl::for($contract);
 
         CdeActivityLog::record(
             $contract,

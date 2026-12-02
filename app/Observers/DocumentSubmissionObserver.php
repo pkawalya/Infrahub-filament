@@ -22,7 +22,7 @@ class DocumentSubmissionObserver
             'stage' => DocumentSubmission::$stages[$submission->stage] ?? $submission->stage ?? '',
             'due_date' => $submission->due_date?->format('M d, Y') ?? 'No deadline',
             'project_name' => $submission->project?->name ?? '',
-        ], url("/app/document-submissions/{$submission->id}"));
+        ], \App\Support\RecordUrl::for($submission));
     }
 
     public function updated(DocumentSubmission $submission): void
@@ -41,7 +41,7 @@ class DocumentSubmissionObserver
             'actioned_by' => auth()->user()?->name ?? 'System',
         ];
 
-        $url = url("/app/document-submissions/{$submission->id}");
+        $url = \App\Support\RecordUrl::for($submission);
 
         // Log the status change
         CdeActivityLog::record(

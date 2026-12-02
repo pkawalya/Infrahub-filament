@@ -20,7 +20,7 @@ class ProjectSuggestionObserver
             'project_name' => $project?->name ?? 'Company-wide',
         ];
 
-        $url = url("/app/project-suggestions/{$suggestion->id}");
+        $url = \App\Support\RecordUrl::for($suggestion);
 
         if ($project) {
             $this->notifications->notifyProjectTeam('project-suggestion-created', $project->id, $vars, $url, $suggestion->author_id);
@@ -46,7 +46,7 @@ class ProjectSuggestionObserver
 
             $author = $suggestion->is_anonymous ? null : $suggestion->author;
             if ($author) {
-                $this->notifications->notifyUser("project-suggestion-{$new}", $author, $vars, url("/app/project-suggestions/{$suggestion->id}"));
+                $this->notifications->notifyUser("project-suggestion-{$new}", $author, $vars, \App\Support\RecordUrl::for($suggestion));
             }
 
             CdeActivityLog::log('suggestion_status_changed', $suggestion, $vars);
@@ -60,7 +60,7 @@ class ProjectSuggestionObserver
 
             $author = $suggestion->is_anonymous ? null : $suggestion->author;
             if ($author) {
-                $this->notifications->notifyUser('project-suggestion-responded', $author, $vars, url("/app/project-suggestions/{$suggestion->id}"));
+                $this->notifications->notifyUser('project-suggestion-responded', $author, $vars, \App\Support\RecordUrl::for($suggestion));
             }
 
             CdeActivityLog::log('suggestion_responded', $suggestion, $vars);

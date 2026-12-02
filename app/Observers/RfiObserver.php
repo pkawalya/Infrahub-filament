@@ -29,7 +29,7 @@ class RfiObserver
             'due_date' => $rfi->due_date?->format('M d, Y') ?? 'No deadline',
             'project_name' => $rfi->cdeProject?->name ?? '',
             'raised_by' => auth()->user()?->name ?? 'System',
-        ], url("/app/rfis/{$rfi->id}"));
+        ], \App\Support\RecordUrl::for($rfi));
     }
 
     public function updated(Rfi $rfi): void
@@ -46,7 +46,7 @@ class RfiObserver
             'actioned_by' => auth()->user()?->name ?? 'System',
         ];
 
-        $url = url("/app/rfis/{$rfi->id}");
+        $url = \App\Support\RecordUrl::for($rfi);
 
         CdeActivityLog::record(
             $rfi,

@@ -33,7 +33,7 @@ class MaterialRequisitionObserver
             'actioned_by' => auth()->user()?->name ?? 'System',
         ];
 
-        $url = url("/app/material-requisitions/{$mr->id}");
+        $url = \App\Support\RecordUrl::for($mr);
 
         match ($mr->status) {
             'submitted', 'pending_approval' => $this->notifications->notifyCompanyAdmins(

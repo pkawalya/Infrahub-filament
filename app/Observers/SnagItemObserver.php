@@ -29,7 +29,7 @@ class SnagItemObserver
             'due_date' => $snag->due_date?->format('M d, Y') ?? 'No deadline',
             'project_name' => $snag->cdeProject?->name ?? '',
             'reported_by' => auth()->user()?->name ?? 'System',
-        ], url("/app/snag-items/{$snag->id}"));
+        ], \App\Support\RecordUrl::for($snag));
     }
 
     public function updated(SnagItem $snag): void
@@ -46,7 +46,7 @@ class SnagItemObserver
             'actioned_by' => auth()->user()?->name ?? 'System',
         ];
 
-        $url = url("/app/snag-items/{$snag->id}");
+        $url = \App\Support\RecordUrl::for($snag);
 
         if ($snag->status === 'resolved' || $snag->status === 'closed') {
             // Notify the reporter

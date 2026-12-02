@@ -23,7 +23,7 @@ class SocialRecordObserver
                     'priority' => ucfirst($record->priority ?? 'normal'),
                     'project_name' => $record->project?->name ?? '',
                     'reported_by' => auth()->user()?->name ?? 'System',
-                ], url("/app/social-records/{$record->id}"));
+                ], \App\Support\RecordUrl::for($record));
             }
         }
     }
@@ -41,7 +41,7 @@ class SocialRecordObserver
             'actioned_by' => auth()->user()?->name ?? 'System',
         ];
 
-        $url = url("/app/social-records/{$record->id}");
+        $url = \App\Support\RecordUrl::for($record);
 
         if ($record->isDirty('status')) {
             $vars['status'] = SocialRecord::$statuses[$record->status] ?? ucfirst(str_replace('_', ' ', $record->status));

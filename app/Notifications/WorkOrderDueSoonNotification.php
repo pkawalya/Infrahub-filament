@@ -32,7 +32,7 @@ class WorkOrderDueSoonNotification extends Notification implements ShouldQueue
             ->line("**Title:** {$this->wo->title}")
             ->line('**Priority:** '.ucfirst($this->wo->priority ?? '—'))
             ->line('**Due:** '.($this->wo->due_date ? \Carbon\Carbon::parse($this->wo->due_date)->format('M j, Y') : '—'))
-            ->action('View Work Order', url("/app/work-orders/{$this->wo->id}"))
+            ->action('View Work Order', \App\Support\RecordUrl::for($this->wo))
             ->line('Please update the work order when complete.');
     }
 

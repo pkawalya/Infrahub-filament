@@ -25,7 +25,7 @@ class SafetyInspectionObserver
             'location' => $inspection->location ?? '',
             'project_name' => $inspection->project?->name ?? '',
             'scheduled_by' => auth()->user()?->name ?? 'System',
-        ], url("/app/safety-inspections/{$inspection->id}"));
+        ], \App\Support\RecordUrl::for($inspection));
     }
 
     public function updated(SafetyInspection $inspection): void
@@ -43,7 +43,7 @@ class SafetyInspectionObserver
             'actioned_by' => auth()->user()?->name ?? 'System',
         ];
 
-        $url = url("/app/safety-inspections/{$inspection->id}");
+        $url = \App\Support\RecordUrl::for($inspection);
 
         CdeActivityLog::record(
             $inspection,

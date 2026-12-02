@@ -29,7 +29,7 @@ class WorkOrderObserver
             'due_date' => $wo->due_date?->format('M d, Y') ?? 'No deadline',
             'project_name' => $wo->cdeProject?->name ?? '',
             'assigned_by' => auth()->user()?->name ?? 'System',
-        ], url("/app/work-orders/{$wo->id}"));
+        ], \App\Support\RecordUrl::for($wo));
     }
 
     public function updated(WorkOrder $wo): void
@@ -54,7 +54,7 @@ class WorkOrderObserver
             'actioned_by' => auth()->user()?->name ?? 'System',
         ];
 
-        $url = url("/app/work-orders/{$wo->id}");
+        $url = \App\Support\RecordUrl::for($wo);
 
         match ($wo->status) {
             'approved' => $this->notifyCreator($wo, 'work-order-approved', $vars, $url),

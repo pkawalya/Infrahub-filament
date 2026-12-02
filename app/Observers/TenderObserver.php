@@ -23,7 +23,7 @@ class TenderObserver
                     'estimated_value' => number_format($tender->estimated_value ?? 0, 2),
                     'submission_deadline' => $tender->submission_deadline?->format('M d, Y') ?? 'No deadline',
                     'created_by' => auth()->user()?->name ?? 'System',
-                ], url("/app/tenders/{$tender->id}"));
+                ], \App\Support\RecordUrl::for($tender));
             }
         }
     }
@@ -42,7 +42,7 @@ class TenderObserver
             'actioned_by' => auth()->user()?->name ?? 'System',
         ];
 
-        $url = url("/app/tenders/{$tender->id}");
+        $url = \App\Support\RecordUrl::for($tender);
 
         CdeActivityLog::record(
             $tender,

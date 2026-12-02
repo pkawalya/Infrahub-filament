@@ -436,7 +436,7 @@ class InventoryNotificationService
 
     private function projectUrl(int $projectId, string $tab): string
     {
-        return "/app/cde-projects/{$projectId}/inventory?tab={$tab}";
+        return \App\Support\RecordUrl::module($projectId, 'module-inventory', $tab);
     }
 
     private function fmt(float|string|null $amount): string

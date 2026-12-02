@@ -28,7 +28,7 @@ class EquipmentAllocationObserver
             'start_date' => $alloc->start_date?->format('M d, Y') ?? '',
             'end_date' => $alloc->end_date?->format('M d, Y') ?? 'Ongoing',
             'assigned_by' => auth()->user()?->name ?? 'System',
-        ], url("/app/equipment-allocations/{$alloc->id}"));
+        ], \App\Support\RecordUrl::for($alloc));
     }
 
     public function updated(EquipmentAllocation $alloc): void
@@ -53,7 +53,7 @@ class EquipmentAllocationObserver
                     'project_name' => $alloc->cdeProject?->name ?? '',
                     'returned_by' => auth()->user()?->name ?? 'System',
                 ],
-                url("/app/equipment-allocations/{$alloc->id}")
+                \App\Support\RecordUrl::for($alloc)
             );
         }
     }

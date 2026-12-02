@@ -28,7 +28,7 @@ class ChangeOrderObserver
                 'amount' => number_format($co->amount ?? 0, 2),
                 'requested_by' => $co->requester?->name ?? 'Unknown',
             ],
-            url("/app/change-orders/{$co->id}"),
+            \App\Support\RecordUrl::for($co),
             auth()->id(),
         );
     }
@@ -59,7 +59,7 @@ class ChangeOrderObserver
                         'co_title' => $co->title,
                         'amount' => $co->amount ? number_format($co->amount, 2) : 'N/A',
                         'actioned_by' => auth()->user()?->name ?? 'System',
-                    ], url("/app/change-orders/{$co->id}"));
+                    ], \App\Support\RecordUrl::for($co));
                 }
 
                 // Notify company admins on approval
@@ -70,7 +70,7 @@ class ChangeOrderObserver
                         'co_title' => $co->title,
                         'amount' => number_format($co->amount ?? 0, 2),
                         'project_name' => $project?->name ?? '',
-                    ], url("/app/change-orders/{$co->id}"));
+                    ], \App\Support\RecordUrl::for($co));
                 }
             }
         }

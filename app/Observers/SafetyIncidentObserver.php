@@ -24,7 +24,7 @@ class SafetyIncidentObserver
             'incident_date' => $incident->incident_date?->format('M d, Y') ?? now()->format('M d, Y'),
         ];
 
-        $url = url("/app/safety-incidents/{$incident->id}");
+        $url = \App\Support\RecordUrl::for($incident);
 
         // Critical/high severity → notify company admins + project team
         if (in_array($severity, ['critical', 'high'])) {
