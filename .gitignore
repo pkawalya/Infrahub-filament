@@ -31,3 +31,7 @@ storage/gcs-key.json
 
 # AI assistant session logs (may contain code and secrets)
 .kilocode/
+
+# Created on the server by deploy.sh
+/.last-deployed-commit
+/storage/backups/
