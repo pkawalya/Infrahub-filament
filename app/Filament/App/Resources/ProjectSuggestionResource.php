@@ -54,7 +54,7 @@ class ProjectSuggestionResource extends Resource
             Section::make('Suggestion Details')->schema([
                 Forms\Components\Select::make('cde_project_id')
                     ->label('Project Context')
-                    ->relationship('project', 'name', fn ($q) => $q->where('company_id', auth()->user()?->company_id))
+                    ->relationship('project', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id))
                     ->placeholder('🏢 General Company Suggestion')
                     ->searchable()
                     ->preload()
@@ -95,7 +95,7 @@ class ProjectSuggestionResource extends Resource
                     ->columnSpanFull(),
 
                 Forms\Components\Select::make('responded_by')
-                    ->relationship('responder', 'name', fn ($q) => $q->where('company_id', auth()->user()?->company_id))
+                    ->relationship('responder', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id))
                     ->searchable()
                     ->preload()
                     ->nullable(),

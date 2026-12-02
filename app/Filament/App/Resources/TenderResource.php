@@ -329,7 +329,7 @@ class TenderResource extends Resource
             ->filters([
                 Tables\Filters\SelectFilter::make('tender_stage_id')
                     ->label('Stage')
-                    ->relationship('stage', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id)->where('is_active', true)->orderBy('sort_order'))
+                    ->relationship('stage', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id)->where('is_active', true)->orderBy('sort_order'))
                     ->searchable()
                     ->preload(),
                 Tables\Filters\SelectFilter::make('status')

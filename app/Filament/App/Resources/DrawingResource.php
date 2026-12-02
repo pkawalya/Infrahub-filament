@@ -51,7 +51,7 @@ class DrawingResource extends Resource
                     ->unique(ignoreRecord: true, modifyRuleUsing: fn ($rule) => $rule->where('company_id', auth()->user()?->company_id)),
                 Forms\Components\TextInput::make('title')->required()->maxLength(255)->columnSpan(2),
                 Forms\Components\Select::make('cde_project_id')->label('Project')
-                    ->relationship('project', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))
+                    ->relationship('project', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id))
                     ->searchable()->preload()->required(),
                 Forms\Components\Select::make('discipline')->options(Drawing::$disciplines)->default('architectural')->required(),
                 Forms\Components\Select::make('drawing_type')->options(Drawing::$drawingTypes)->default('plan')->required(),
@@ -78,13 +78,13 @@ class DrawingResource extends Resource
 
             Section::make('Responsibility')->schema([
                 Forms\Components\Select::make('drawn_by')->label('Drawn By')
-                    ->relationship('drawnByUser', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))->searchable()->preload(),
+                    ->relationship('drawnByUser', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id))->searchable()->preload(),
                 Forms\Components\DatePicker::make('drawn_date'),
                 Forms\Components\Select::make('checked_by')->label('Checked By')
-                    ->relationship('checkedByUser', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))->searchable()->preload(),
+                    ->relationship('checkedByUser', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id))->searchable()->preload(),
                 Forms\Components\DatePicker::make('checked_date'),
                 Forms\Components\Select::make('approved_by')->label('Approved By')
-                    ->relationship('approvedByUser', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))->searchable()->preload(),
+                    ->relationship('approvedByUser', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id))->searchable()->preload(),
                 Forms\Components\DatePicker::make('approved_date'),
             ])->columns(3)->collapsed(),
 
@@ -197,7 +197,7 @@ class DrawingResource extends Resource
                 Tables\Filters\SelectFilter::make('discipline')->options(Drawing::$disciplines),
                 Tables\Filters\SelectFilter::make('status')->options(Drawing::$statuses),
                 Tables\Filters\SelectFilter::make('cde_project_id')->label('Project')
-                    ->relationship('project', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id)),
+                    ->relationship('project', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id)),
             ])
             ->actions([
                 Actions\ViewAction::make(),

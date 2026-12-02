@@ -63,6 +63,52 @@ class AppPanelDisplayTest extends TestCase
         $this->assertSame([], $failures, "List pages failing to render:\n- ".implode("\n- ", $failures));
     }
 
+    /**
+     * Create and edit forms are where components link to each other
+     * (client, asset, assignee, project pickers). Each must render, and a
+     * company's dropdowns must never offer another company's records.
+     */
+    public function test_every_create_and_edit_form_renders(): void
+    {
+        $failures = [];
+
+        foreach (Filament::getPanel('app')->getResources() as $resource) {
+            $pages = $resource::getPages();
+
+            if (isset($pages['create'])) {
+                try {
+                    Livewire::test($pages['create']->getPage())->assertOk();
+                } catch (\Throwable $e) {
+                    $failures[] = class_basename($resource).' create: '.strtok($e->getMessage(), "\n");
+                }
+            }
+
+            $record = isset($pages['edit']) ? $resource::getEloquentQuery()->first() : null;
+            if ($record) {
+                try {
+                    Livewire::test($pages['edit']->getPage(), ['record' => $record->getRouteKey()])->assertOk();
+                } catch (\Throwable $e) {
+                    $failures[] = class_basename($resource).' edit: '.strtok($e->getMessage(), "\n");
+                }
+            }
+        }
+
+        $this->assertSame([], $failures, "Forms failing to render:\n- ".implode("\n- ", $failures));
+    }
+
+    public function test_work_order_assignee_dropdown_lists_own_company_only(): void
+    {
+        $other = Company::create(['name' => 'Other '.uniqid(), 'code' => 'OT'.uniqid(), 'status' => 'active', 'is_active' => true]);
+        $outsider = User::create(['name' => 'Outsider '.uniqid(), 'email' => 'out_'.uniqid().'@test.com', 'password' => bcrypt('x'), 'company_id' => $other->id, 'user_type' => 'member', 'is_active' => true]);
+
+        $page = Livewire::test(\App\Filament\App\Resources\WorkOrderResource\Pages\CreateWorkOrder::class);
+        $field = $page->instance()->form->getComponent(fn ($c) => $c instanceof \Filament\Forms\Components\Select && $c->getName() === 'assigned_to');
+        $options = $field->getOptions();
+
+        $this->assertArrayHasKey($this->adminA->id, $options);
+        $this->assertArrayNotHasKey($outsider->id, $options, 'assignee dropdown must not list other companies\' users');
+    }
+
     public function test_admin_and_client_panel_list_pages_render(): void
     {
         $super = User::create(['name' => 'Super', 'email' => 'super_'.uniqid().'@test.com', 'password' => bcrypt('x'), 'user_type' => 'super_admin', 'is_active' => true, 'email_verified_at' => now()]);

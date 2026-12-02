@@ -83,7 +83,7 @@ abstract class BaseModulePage extends Page
                 ->label('Task')
                 ->icon('heroicon-o-clipboard-document-check')
                 ->color('primary')
-                ->url(fn () => route('filament.app.resources.cde-projects.module-task-workflow', ['record' => $r->id]));
+                ->url(fn () => route('filament.app.resources.cde-projects.module-task-workflow', ['record' => $r]));
         }
 
         if ($r->hasModule('cde')) {
@@ -91,7 +91,7 @@ abstract class BaseModulePage extends Page
                 ->label('Document')
                 ->icon('heroicon-o-document-plus')
                 ->color('info')
-                ->url(fn () => route('filament.app.resources.cde-projects.module-cde', ['record' => $r->id]));
+                ->url(fn () => route('filament.app.resources.cde-projects.module-cde', ['record' => $r]));
         }
 
         if ($r->hasModule('cde')) {
@@ -99,7 +99,7 @@ abstract class BaseModulePage extends Page
                 ->label('RFI')
                 ->icon('heroicon-o-question-mark-circle')
                 ->color('warning')
-                ->url(fn () => route('filament.app.resources.cde-projects.module-rfi-submittals', ['record' => $r->id]));
+                ->url(fn () => route('filament.app.resources.cde-projects.module-rfi-submittals', ['record' => $r]));
         }
 
         if ($r->hasModule('core')) {
@@ -107,7 +107,7 @@ abstract class BaseModulePage extends Page
                 ->label('Work Order')
                 ->icon('heroicon-o-wrench-screwdriver')
                 ->color('success')
-                ->url(fn () => route('filament.app.resources.cde-projects.module-core', ['record' => $r->id]));
+                ->url(fn () => route('filament.app.resources.cde-projects.module-core', ['record' => $r]));
         }
 
         if ($r->hasModule('financials')) {
@@ -115,7 +115,7 @@ abstract class BaseModulePage extends Page
                 ->label('Invoice')
                 ->icon('heroicon-o-banknotes')
                 ->color('danger')
-                ->url(fn () => route('filament.app.resources.cde-projects.module-financials', ['record' => $r->id]));
+                ->url(fn () => route('filament.app.resources.cde-projects.module-financials', ['record' => $r]));
         }
 
         if ($r->hasModule('sheq')) {
@@ -123,7 +123,7 @@ abstract class BaseModulePage extends Page
                 ->label('Incident')
                 ->icon('heroicon-o-shield-exclamation')
                 ->color('danger')
-                ->url(fn () => route('filament.app.resources.cde-projects.module-sheq', ['record' => $r->id]));
+                ->url(fn () => route('filament.app.resources.cde-projects.module-sheq', ['record' => $r]));
         }
 
         if (empty($quickActions)) {

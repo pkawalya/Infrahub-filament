@@ -53,10 +53,10 @@ class PaymentCertificateResource extends Resource
                 Forms\Components\Select::make('type')->options(PaymentCertificate::$types)->default('interim')->required(),
                 Forms\Components\Select::make('status')->options(PaymentCertificate::$statuses)->default('draft')->required(),
                 Forms\Components\Select::make('cde_project_id')->label('Project')
-                    ->relationship('project', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))
+                    ->relationship('project', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id))
                     ->searchable()->preload()->required(),
                 Forms\Components\Select::make('contract_id')->label('Contract')
-                    ->relationship('contract', 'title', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))
+                    ->relationship('contract', 'title', fn ($query) => $query->where('company_id', auth()->user()?->company_id))
                     ->searchable()->preload(),
                 Forms\Components\DatePicker::make('period_from')->required(),
                 Forms\Components\DatePicker::make('period_to')->required(),
@@ -96,12 +96,12 @@ class PaymentCertificateResource extends Resource
 
             Section::make('Workflow & Approvals')->schema([
                 Forms\Components\Select::make('prepared_by')
-                    ->relationship('preparedByUser', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))->searchable()->preload()
+                    ->relationship('preparedByUser', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id))->searchable()->preload()
                     ->default(fn () => auth()->id()),
                 Forms\Components\Select::make('checked_by')
-                    ->relationship('checkedByUser', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))->searchable()->preload(),
+                    ->relationship('checkedByUser', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id))->searchable()->preload(),
                 Forms\Components\Select::make('certified_by')
-                    ->relationship('certifiedByUser', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))->searchable()->preload(),
+                    ->relationship('certifiedByUser', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id))->searchable()->preload(),
                 Forms\Components\DatePicker::make('submitted_date'),
                 Forms\Components\DatePicker::make('certified_date'),
                 Forms\Components\DatePicker::make('paid_date'),

@@ -58,7 +58,7 @@ class ChangeOrderResource extends Resource
                     )),
                 Forms\Components\TextInput::make('title')->required()->maxLength(255)->columnSpan(2),
                 Forms\Components\Select::make('contract_id')->label('Contract')
-                    ->relationship('contract', 'title', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))
+                    ->relationship('contract', 'title', fn ($query) => $query->where('company_id', auth()->user()?->company_id))
                     ->searchable()->preload()->required(),
                 Forms\Components\Select::make('status')->options(ChangeOrder::$statuses)->default('draft')
                     ->disabled()->dehydrated(true)
@@ -78,10 +78,10 @@ class ChangeOrderResource extends Resource
 
             Section::make('People & Approval')->schema([
                 Forms\Components\Select::make('requested_by')
-                    ->relationship('requester', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))
+                    ->relationship('requester', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id))
                     ->searchable()->preload(),
                 Forms\Components\Select::make('approved_by')
-                    ->relationship('approver', 'name', fn ($q) => $q?->where('company_id', auth()->user()?->company_id))
+                    ->relationship('approver', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id))
                     ->searchable()->preload(),
                 Forms\Components\DateTimePicker::make('approved_at'),
             ])->columns(3)->collapsed(),

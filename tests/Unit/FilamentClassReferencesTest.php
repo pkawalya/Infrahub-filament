@@ -29,6 +29,26 @@ class FilamentClassReferencesTest extends TestCase
                     $missing[] = $name.'  ('.str_replace(base_path().'/', '', $file).')';
                 }
             }
+
+            // Used AS a class (Foo::make, new Foo, Foo::class): a folder of the
+            // same name is not enough — e.g. Filament\Forms\Components\Actions
+            // is a folder in v4, but the class moved to Filament\Schemas.
+            preg_match_all('/(?<![A-Za-z\\\\])\\\\?(Filament\\\\[A-Z][A-Za-z0-9_\\\\]*[A-Za-z0-9_])\s*::|new\s+\\\\?(Filament\\\\[A-Z][A-Za-z0-9_\\\\]*[A-Za-z0-9_])/', file_get_contents($file), $used);
+            // Short forms via a namespace import: `use Filament\Forms;` + `Forms\Components\X::make`.
+            $code = file_get_contents($file);
+            preg_match_all('/^use Filament\\\\([A-Za-z]+);/m', $code, $imports);
+            foreach ($imports[1] as $ns) {
+                preg_match_all('/(?<![\\\\\w])'.$ns.'\\\\([A-Z][\w\\\\]*\w)\s*::/', $code, $short);
+                foreach ($short[1] as $rest) {
+                    $used[1][] = "Filament\\{$ns}\\{$rest}";
+                }
+            }
+
+            foreach (array_unique(array_filter([...$used[1], ...$used[2]])) as $name) {
+                if (! (class_exists($name) || interface_exists($name) || enum_exists($name))) {
+                    $missing[] = $name.' used as a class  ('.str_replace(base_path().'/', '', $file).')';
+                }
+            }
         }
 
         $this->assertSame([], array_values(array_unique($missing)), "Unknown Filament classes:\n- ".implode("\n- ", array_unique($missing)));
