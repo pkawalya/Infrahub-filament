@@ -56,7 +56,9 @@ class PanelStandards
             ->brandLogoHeight('2.5rem')
             // ── Layout: content always spans 100% of available width ──
             ->maxContentWidth(Width::Full)
-            // ── Speed: SPA-mode navigation everywhere ───────────────
-            ->spa();
+            // ── Speed: SPA-mode navigation everywhere, and start loading a
+            //    page when the pointer rests on its link (prefetch), so the
+            //    click itself feels instant. ───────────────────────────
+            ->spa(hasPrefetching: true);
     }
 }

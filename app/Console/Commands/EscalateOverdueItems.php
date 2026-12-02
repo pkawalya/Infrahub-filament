@@ -52,7 +52,7 @@ class EscalateOverdueItems extends Command
                 'project_name' => $ncr->project?->name ?? '',
             ];
 
-            $url = url("/app/ncrs/{$ncr->id}");
+            $url = \App\Support\RecordUrl::for($ncr);
 
             // Notify assignee
             if ($ncr->assignee) {
@@ -94,7 +94,7 @@ class EscalateOverdueItems extends Command
                 'project_name' => $submission->project?->name ?? '',
             ];
 
-            $url = url("/app/document-submissions/{$submission->id}");
+            $url = \App\Support\RecordUrl::for($submission);
 
             if ($submission->submitter) {
                 $notifications->notifyUser('document-submission-overdue', $submission->submitter, $vars, $url);
@@ -132,7 +132,7 @@ class EscalateOverdueItems extends Command
                 'project_name' => $inspection->project?->name ?? '',
             ];
 
-            $url = url("/app/safety-inspections/{$inspection->id}");
+            $url = \App\Support\RecordUrl::for($inspection);
 
             if ($inspection->inspector) {
                 $notifications->notifyUser('inspection-overdue', $inspection->inspector, $vars, $url);
@@ -172,7 +172,7 @@ class EscalateOverdueItems extends Command
                 'project_name' => $snag->project?->name ?? '',
             ];
 
-            $url = url("/app/snag-items/{$snag->id}");
+            $url = \App\Support\RecordUrl::for($snag);
 
             if ($snag->assignee) {
                 $notifications->notifyUser('snag-overdue', $snag->assignee, $vars, $url);

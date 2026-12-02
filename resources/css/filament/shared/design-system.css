@@ -720,3 +720,86 @@ a.mod-stat-card--link:hover .mod-stat-card__arrow {
         grid-template-columns: 1fr;
     }
 }
+
+/* ════════════════════════════════════════════════════════════════════
+   9. LOADING & MOTION
+   ─────────────────────────────────────────────────────────────────
+   Short, calm motion that says "something is happening" without
+   slowing anyone down. Everything is disabled for users who ask their
+   system for reduced motion.
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* Lazy widgets / sections still loading: a soft shimmer instead of a
+   flat grey block (Filament's default is a plain pulse). */
+@keyframes fi-shimmer {
+    from { background-position: -480px 0; }
+    to   { background-position: 480px 0; }
+}
+
+.fi-loading-section {
+    animation: fi-shimmer 1.3s linear infinite;
+    background-color: #f3f4f6;
+    background-image: linear-gradient(90deg, #f3f4f6 0, #f9fafb 160px, #f3f4f6 320px);
+    background-size: 960px 100%;
+    border-radius: 1rem;
+}
+
+.dark .fi-loading-section {
+    background-color: #1f2937;
+    background-image: linear-gradient(90deg, #1f2937 0, #374151 160px, #1f2937 320px);
+}
+
+/* Page content fades in after each (SPA) page change.
+   Opacity only, and no lasting fill: a transform on this container —
+   even an identity one left by `fill-mode: both` — makes it the
+   containing block for position:fixed children, which confined modal
+   backdrops to the content area. */
+@keyframes fi-page-in {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+}
+
+.fi-page-content {
+    animation: fi-page-in 0.2s ease-out backwards;
+}
+
+/* Lazily loaded widgets fade in when they replace their placeholder. */
+.fi-wi-widget {
+    animation: fi-page-in 0.25s ease-out backwards;
+}
+
+/* Interactive surfaces respond immediately on hover/press. */
+.fi-btn,
+.fi-icon-btn,
+.fi-topbar-item-btn,
+.fi-dropdown-list-item {
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.fi-btn:active {
+    transform: translateY(1px);
+}
+
+.mod-stat-card,
+.fi-section {
+    transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+/* Tables being refreshed (search, filter, page change): dim the rows
+   slightly so the change is visible, instead of content just jumping. */
+.fi-ta-ctn[wire\:loading\.class],
+.fi-ta-content {
+    transition: opacity 0.15s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fi-loading-section,
+    .fi-page-content,
+    .fi-wi-widget {
+        animation: none;
+    }
+
+    .fi-btn:active {
+        transform: none;
+    }
+}
