@@ -12,7 +12,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        $middleware->trustProxies(at: '*');
+        // Only Cloudflare (+ TRUSTED_PROXIES) may set the visitor IP. Never '*':
+        // that let anyone spoof X-Forwarded-For. See App\Support\TrustedProxies.
+        $middleware->trustProxies(at: \App\Support\TrustedProxies::all());
         $middleware->statefulApi();
 
         // ── Exempt API endpoints from CSRF token checks ───
