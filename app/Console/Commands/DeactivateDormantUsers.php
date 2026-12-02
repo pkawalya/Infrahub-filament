@@ -11,6 +11,7 @@ class DeactivateDormantUsers extends Command
 {
     protected $signature = 'users:deactivate-dormant
                             {--days=90 : Number of days of inactivity before deactivation}
+                            {--pending-days=180 : Grace period for accounts that have never signed in}
                             {--dry-run : Show what would be deactivated without making changes}';
 
     protected $description = 'Deactivate users who have not logged in within the configured number of days.';
@@ -20,13 +21,19 @@ class DeactivateDormantUsers extends Command
         $days = (int) $this->option('days');
         $isDry = $this->option('dry-run');
 
+        $pendingDays = max($days, (int) $this->option('pending-days'));
+
         $query = User::where('is_active', true)
             ->whereNotIn('user_type', ['super_admin'])
-            // Dormant = signed in before, but not for $days days. Accounts
-            // that have never signed in are pending invitations (people being
-            // onboarded), not dormant accounts, and are left alone.
-            ->whereNotNull('last_login_at')
-            ->where('last_login_at', '<', now()->subDays($days));
+            ->where(function ($q) use ($days, $pendingDays) {
+                // Signed in before, but not for $days days.
+                $q->where('last_login_at', '<', now()->subDays($days))
+                    // Never signed in: a pending invitation. Give onboarding
+                    // a longer grace period, but don't leave an unused
+                    // account (whose credentials were emailed) active forever.
+                    ->orWhere(fn ($q) => $q->whereNull('last_login_at')
+                        ->where('created_at', '<', now()->subDays($pendingDays)));
+            });
 
         $count = $query->count();
 
