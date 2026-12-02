@@ -23,9 +23,16 @@ return [
                  *
                  * Directories used by the backup process will automatically be excluded.
                  */
+                // Uploaded files (storage/app/public: drawings, photos, receipts…)
+                // ARE included. Excluded: this backup's own archives (else every
+                // night would contain all previous nights), per-company backup
+                // archives (they have their own retention), and temp files.
                 'exclude' => [
                     storage_path('app/backup-temp'),
-                    storage_path('app/public'),
+                    storage_path('app/private/'.env('APP_NAME', 'laravel-backup')),
+                    storage_path('app/company-backups'),
+                    storage_path('app/tmp'),
+                    storage_path('app/private/livewire-tmp'),
                 ],
 
                 /*
