@@ -69,8 +69,8 @@
     {{-- Collapsible Contractor Operations --}}
     <div
         x-data="{
-            open: JSON.parse(localStorage.getItem('widget_contractor_open') ?? 'false'),
-            toggle() { this.open = !this.open; localStorage.setItem('widget_contractor_open', this.open); }
+            open: false,
+            toggle() { this.open = !this.open; }
         }"
     >
         {{-- Clickable Section Header --}}
