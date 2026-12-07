@@ -89,16 +89,8 @@ class PwaManager {
     }
 
     showBanner() {
-        if (!this.bannerEl || this.isStandalone()) return;
-
-        this.checkMobileNavSpacing();
-        const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
-        
-        if (isIOS && this.btnLabelEl) {
-            this.btnLabelEl.textContent = 'How to Install';
-        }
-
-        this.bannerEl.style.display = 'block';
+        // Hidden: Install Field App banner is disabled.
+        this.hideBanner();
     }
 
     hideBanner() {

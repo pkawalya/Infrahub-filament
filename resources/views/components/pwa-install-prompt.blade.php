@@ -1,6 +1,6 @@
 <style>
     .infrahub-pwa-toast {
-        display: none;
+        display: none !important;
         position: fixed;
         bottom: 1rem;
         left: 50%;
