@@ -4,7 +4,6 @@ namespace App\Filament\App\Widgets;
 
 use App\Models\CdeDocument;
 use App\Models\DocumentSubmission;
-use App\Models\Ncr;
 use App\Models\SafetyInspection;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -36,19 +35,6 @@ class WorkflowBottlenecksWidget extends StatsOverviewWidget
             $stats[] = Stat::make('Documents Stuck in Review', $stuckDocs)
                 ->description('Under review for > 7 days')
                 ->color('warning')
-                ->icon('heroicon-o-document-text');
-        }
-
-        // ── NCRs aging by status bucket ──
-        $agingNcrs = Ncr::where('company_id', $companyId)
-            ->whereIn('status', ['open', 'investigating', 'corrective_action'])
-            ->where('created_at', '<', now()->subDays(14))
-            ->count();
-
-        if ($agingNcrs > 0) {
-            $stats[] = Stat::make('Aging NCRs', $agingNcrs)
-                ->description('Open > 14 days without closure')
-                ->color('danger')
                 ->icon('heroicon-o-document-text');
         }
 
