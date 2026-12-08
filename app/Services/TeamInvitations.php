@@ -98,7 +98,14 @@ class TeamInvitations
 
             if ($isMember) {
                 $this->addToProjects($user, $projects, $inviter);
-                $result['updated'][] = $email;
+
+                // If the member has never signed in yet, resend their onboarding invitation
+                if ($user->last_login_at === null && $user->user_type !== 'client' && ! $user->isSuperAdmin()) {
+                    $this->invitations->sendInvitation($user, null, $inviter->id);
+                    $result['sent'][] = $email;
+                } else {
+                    $result['updated'][] = $email;
+                }
 
                 continue;
             }
@@ -265,6 +272,11 @@ class TeamInvitations
                     fn ($m) => $m->to($user->email)->subject("{$inviter->name} invited you to {$company->name} on InfraHub")
                 );
             }
+
+            Log::info("TeamInvitations: Dispatched company invitation email to {$user->email}", [
+                'company_id' => $company->id,
+                'invitation_id' => $invitation->id,
+            ]);
         } catch (\Throwable $e) {
             Log::warning("TeamInvitations: inviting {$user->email} failed: {$e->getMessage()}");
         }
