@@ -37,7 +37,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-3 py-2.5">
                         <div class="min-w-0">
                             <div class="text-sm font-semibold text-gray-900 dark:text-white">{{ $type['label'] ?? $item->obligation?->record_type }} · {{ $item->periodLabel() }}</div>
-                            <div class="text-xs text-gray-500">{{ $item->obligation?->party?->name ?? 'No party assigned' }} · was due {{ $item->due_date->format('d M Y') }}</div>
+                            <div class="text-xs text-gray-500 dark:text-gray-400">{{ $item->obligation?->party?->name ?? 'No party assigned' }} · was due {{ $item->due_date->format('d M Y') }}</div>
                         </div>
                         <div class="flex items-center gap-2">
                             <x-filament::button size="xs" tag="a" :href="\App\Services\Obligations\RecordTypes::addUrl($item->obligation->record_type, $record)" icon="heroicon-m-plus">Add it</x-filament::button>
@@ -67,7 +67,7 @@
                                 <span class="text-xs uppercase tracking-wide text-gray-500 mr-1.5">{{ $item['type_label'] }}</span>
                                 {{ $item['reference'] }} — {{ \Illuminate\Support\Str::limit($item['title'], 60) }}
                             </div>
-                            <div class="text-xs text-gray-500">
+                            <div class="text-xs text-gray-500 dark:text-gray-400">
                                 Turn: <b>{{ $item['party_name'] }}</b>
                                 @if($item['user_name']) ({{ $item['user_name'] }})@endif
                                 @if($item['due_date']) · Deadline {{ $item['due_date']->format('d M Y') }}@endif
@@ -94,15 +94,15 @@
                     <div class="min-w-0">
                         <div class="text-sm font-semibold text-gray-900 dark:text-white">{{ $party->name }}
                             <span class="ml-1 text-xs font-normal text-gray-500">{{ $roleLabels[$party->role] ?? $party->role }}</span></div>
-                        <div class="text-xs text-gray-500">{{ $party->member_names ? implode(', ', $party->member_names) : 'No people linked yet' }}
+                        <div class="text-xs text-gray-500 dark:text-gray-400">{{ $party->member_names ? implode(', ', $party->member_names) : 'No people linked yet' }}
                             @if ($party->lead || $party->contact_email)
                                 · Lead: {{ $party->lead?->name ?? $party->contact_email }}
                             @endif
                         </div>
                         @if ($p)
-                            <div class="mt-1 text-xs"><span class="text-emerald-600">{{ $p['met'] }} recorded</span>
-                                @if ($p['late']) · <span class="text-amber-600">{{ $p['late'] }} late</span>@endif
-                                @if ($p['missed']) · <span class="text-red-600 font-semibold">{{ $p['missed'] }} missing</span>@endif</div>
+                            <div class="mt-1 text-xs"><span class="text-emerald-600 dark:text-emerald-400">{{ $p['met'] }} recorded</span>
+                                @if ($p['late']) · <span class="text-amber-600 dark:text-amber-400">{{ $p['late'] }} late</span>@endif
+                                @if ($p['missed']) · <span class="text-red-600 dark:text-red-400 font-semibold">{{ $p['missed'] }} missing</span>@endif</div>
                         @endif
                     </div>
                     @if ($canManage)

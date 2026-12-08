@@ -9,15 +9,19 @@
             }
 
             .offline-card {
-                background: rgba(30, 41, 59, 0.6);
-                border: 1px solid rgba(99, 102, 241, 0.12);
+                background: #ffffff;
+                border: 1px solid #e5e7eb;
                 border-radius: 16px;
                 padding: 1.5rem;
                 transition: all 0.2s;
             }
+            .dark .offline-card {
+                background: rgba(30, 41, 59, 0.6);
+                border-color: rgba(99, 102, 241, 0.12);
+            }
 
             .offline-card:hover {
-                border-color: rgba(99, 102, 241, 0.3);
+                border-color: rgba(99, 102, 241, 0.35);
                 transform: translateY(-2px);
             }
 
@@ -25,16 +29,22 @@
                 font-size: 1.1rem;
                 font-weight: 700;
                 margin-bottom: 0.25rem;
-                color: #e2e8f0;
+                color: #0f172a;
                 display: flex;
                 align-items: center;
                 gap: 0.5rem;
             }
+            .dark .offline-card h3 {
+                color: #e2e8f0;
+            }
 
             .offline-card p {
                 font-size: 0.8rem;
-                color: #94a3b8;
+                color: #64748b;
                 margin-bottom: 1rem;
+            }
+            .dark .offline-card p {
+                color: #94a3b8;
             }
 
             .offline-card .icon-wrap {
@@ -70,10 +80,13 @@
                 display: block;
                 font-size: 0.75rem;
                 font-weight: 600;
-                color: #94a3b8;
+                color: #475569;
                 margin-bottom: 0.25rem;
                 text-transform: uppercase;
                 letter-spacing: 0.05em;
+            }
+            .dark .form-group label {
+                color: #94a3b8;
             }
 
             .form-group input,
@@ -82,12 +95,19 @@
                 width: 100%;
                 padding: 0.6rem 0.75rem;
                 border-radius: 10px;
-                border: 1px solid rgba(99, 102, 241, 0.15);
-                background: rgba(15, 23, 42, 0.6);
-                color: #e2e8f0;
+                border: 1px solid #cbd5e1;
+                background: #f8fafc;
+                color: #0f172a;
                 font-size: 0.85rem;
                 font-family: 'Inter', sans-serif;
                 transition: border-color 0.2s;
+            }
+            .dark .form-group input,
+            .dark .form-group select,
+            .dark .form-group textarea {
+                border-color: rgba(99, 102, 241, 0.15);
+                background: rgba(15, 23, 42, 0.6);
+                color: #e2e8f0;
             }
 
             .form-group input:focus,
@@ -102,6 +122,11 @@
                 display: grid;
                 grid-template-columns: 1fr 1fr;
                 gap: 0.75rem;
+            }
+            @media (max-width: 640px) {
+                .form-row {
+                    grid-template-columns: 1fr;
+                }
             }
 
             .btn-save {

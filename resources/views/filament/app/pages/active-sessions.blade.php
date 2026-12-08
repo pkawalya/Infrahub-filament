@@ -29,7 +29,7 @@
                                 </span>
                             </div>
 
-                            <div class="text-xs text-gray-500">
+                            <div class="text-xs text-gray-500 dark:text-gray-400">
                                 {{ $session->ip_address }} •
 
                                 @if ($session->is_current_device)
@@ -74,7 +74,7 @@
         </div>
 
         <x-slot name="footer">
-            <x-filament::button color="secondary"
+            <x-filament::button color="gray"
                 x-on:click="$dispatch('close-modal', { id: 'confirm-logout-other-browser-sessions' })">
                 Cancel
             </x-filament::button>

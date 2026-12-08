@@ -2076,7 +2076,7 @@
                 <div style="padding: 16px;">
                     <h3 style="font-size:15px;font-weight:700;margin-bottom:12px;">ISO 19650 Status Pipeline</h3>
                     @php $pipeline = $this->getStatusPipeline(); @endphp
-                    <div style="display:grid;grid-template-columns:repeat(5, 1fr);gap:10px;margin-bottom:20px;">
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 mb-5">
                         @foreach($pipeline as $stage)
                             <div style="background:{{ $stage['bg'] }};color:{{ $stage['color'] }};padding:14px;border-radius:6px;text-align:center;">
                                 <div style="font-size:24px;font-weight:800;line-height:1;">{{ $stage['count'] }}</div>
@@ -2086,14 +2086,14 @@
                     </div>
 
                     @php $docHealth = $this->getDocumentHealth(); @endphp
-                    <div style="display:flex;gap:10px;margin-bottom:20px;">
-                        <div style="flex:1;padding:12px;border-radius:6px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:12px;">
+                    <div class="flex flex-wrap gap-2.5 mb-5">
+                        <div class="flex-1 min-w-[180px] p-3 rounded-md bg-red-50 border border-red-200 text-red-800 dark:bg-red-950/40 dark:border-red-800/50 dark:text-red-300 text-xs">
                             <strong>{{ $docHealth['needs_revision'] }}</strong> documents requiring revision
                         </div>
-                        <div style="flex:1;padding:12px;border-radius:6px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:12px;">
+                        <div class="flex-1 min-w-[180px] p-3 rounded-md bg-amber-50 border border-amber-200 text-amber-800 dark:bg-amber-950/40 dark:border-amber-800/50 dark:text-amber-300 text-xs">
                             <strong>{{ $docHealth['review_backlog'] }}</strong> awaiting review
                         </div>
-                        <div style="flex:1;padding:12px;border-radius:6px;background:#f1f5f9;border:1px solid #e2e8f0;color:#475569;font-size:12px;">
+                        <div class="flex-1 min-w-[180px] p-3 rounded-md bg-slate-100 border border-slate-200 text-slate-600 dark:bg-white/5 dark:border-white/10 dark:text-slate-300 text-xs">
                             <strong>{{ $docHealth['stale'] }}</strong> stale (30+ days without update)
                         </div>
                     </div>

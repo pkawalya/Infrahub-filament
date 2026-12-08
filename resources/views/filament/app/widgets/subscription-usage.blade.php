@@ -104,8 +104,8 @@
             x-collapse
             x-cloak
         >
-            <div class="grid divide-x divide-gray-100 dark:divide-gray-800"
-                 style="grid-template-columns: repeat({{ count($usage) }}, 1fr);">
+            @php $suCols = min(4, max(1, count($usage))); @endphp
+            <div class="grid grid-cols-1 sm:grid-cols-2 {{ $suCols >= 3 ? 'lg:grid-cols-' . $suCols : '' }} divide-y sm:divide-y-0 sm:divide-x divide-gray-100 dark:divide-gray-800">
                 @foreach($usage as $item)
                     @php
                         $pct      = $item['pct'];

@@ -156,7 +156,7 @@
                             <tr>
                                 <td class="px-4 py-3">
                                     <p class="font-medium text-gray-950 dark:text-white">{{ $task['title'] ?? '' }}</p>
-                                    <p class="text-xs text-gray-500 mt-0.5">{{ $task['description'] ?? '' }}</p>
+                                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{{ $task['description'] ?? '' }}</p>
                                 </td>
                                 <td class="px-4 py-3">
                                     <span class="inline-flex items-center rounded-md bg-blue-50 dark:bg-blue-400/10 px-2 py-1 text-xs font-medium text-blue-700 dark:text-blue-400 ring-1 ring-inset ring-blue-700/10 dark:ring-blue-400/30">{{ $task['phase'] ?? '' }}</span>

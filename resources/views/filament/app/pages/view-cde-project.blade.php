@@ -48,8 +48,8 @@
     .ov-stat-primary .ov-stat-icon { background: rgba(255,255,255,.15); color: white; }
 
     .dark .ov-stat-primary {
-        background: linear-gradient(135deg, #0d9488 0%, #0f766e 50%, #134e4a 100%);
-        border-color: transparent;
+        background: linear-gradient(135deg, rgb(30 64 175) 0%, rgb(29 78 216) 50%, rgb(37 99 235) 100%);
+        border: 1px solid var(--fi-accent-border);
     }
 
     .ov-stat-icon {
@@ -199,6 +199,9 @@
     @media (max-width: 768px) {
         .ov-grid-4 { grid-template-columns: repeat(2, 1fr); }
         .ov-grid-3, .ov-grid-2-1 { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 480px) {
+        .ov-grid-4 { grid-template-columns: 1fr; }
     }
 </style>
 @endpush

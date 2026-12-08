@@ -24,10 +24,7 @@
 
     // Color logic: green if on track/ahead, brown/orange if behind, gray if not started
     $completedColor = $isDone ? '#10b981' : ($progress > 0 ? '#22c55e' : '#d1d5db');
-    $remainingColor = $isOverdue ? '#c2410c' : '#e5e7eb';
-
-    // Dark mode remaining
-    $darkRemainingColor = $isOverdue ? '#9a3412' : 'rgba(255,255,255,0.08)';
+    $remainingClass = $isOverdue ? 'bg-orange-700 dark:bg-orange-900' : 'bg-gray-200 dark:bg-white/10';
 
     // Tooltip
     $tooltip = "{$progress}% complete";
@@ -41,8 +38,7 @@
 
 <div title="{{ $tooltip }}" style="min-width: 120px; cursor: default;">
     {{-- Progress bar --}}
-    <div style="position: relative; height: 14px; border-radius: 7px; overflow: hidden; background: {{ $remainingColor }};"
-        class="dark:!bg-[{{ $darkRemainingColor }}]">
+    <div class="{{ $remainingClass }}" style="position: relative; height: 14px; border-radius: 7px; overflow: hidden;">
         {{-- Completed portion (green) --}}
         <div style="
             position: absolute; top: 0; left: 0; bottom: 0;

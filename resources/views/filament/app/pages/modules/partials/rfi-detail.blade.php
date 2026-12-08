@@ -3,32 +3,32 @@
     <div class="flex flex-wrap gap-3">
         @php
             $statusColors = [
-                'draft' => 'bg-gray-100 text-gray-700',
-                'open' => 'bg-amber-100 text-amber-800',
-                'under_review' => 'bg-blue-100 text-blue-800',
-                'answered' => 'bg-emerald-100 text-emerald-800',
-                'closed' => 'bg-gray-100 text-gray-600',
-                'void' => 'bg-red-100 text-red-800',
+                'draft' => 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
+                'open' => 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+                'under_review' => 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
+                'answered' => 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
+                'closed' => 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
+                'void' => 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
             ];
             $priorityColors = [
-                'low' => 'bg-gray-100 text-gray-600',
-                'medium' => 'bg-blue-100 text-blue-700',
-                'high' => 'bg-orange-100 text-orange-800',
-                'urgent' => 'bg-red-100 text-red-800',
+                'low' => 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
+                'medium' => 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',
+                'high' => 'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300',
+                'urgent' => 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
             ];
         @endphp
         <span
-            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold {{ $statusColors[$rfi->status] ?? 'bg-gray-100 text-gray-700' }}">
+            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold {{ $statusColors[$rfi->status] ?? 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300' }}">
             Status: {{ \App\Models\Rfi::$statuses[$rfi->status] ?? $rfi->status }}
         </span>
         <span
-            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold {{ $priorityColors[$rfi->priority] ?? 'bg-gray-100 text-gray-700' }}">
+            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold {{ $priorityColors[$rfi->priority] ?? 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300' }}">
             Priority: {{ \App\Models\Rfi::$priorities[$rfi->priority] ?? $rfi->priority }}
         </span>
         @if($rfi->due_date)
             <span
                 class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium
-                    {{ $rfi->due_date->isPast() && !in_array($rfi->status, ['answered', 'closed']) ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-600' }}">
+                    {{ $rfi->due_date->isPast() && !in_array($rfi->status, ['answered', 'closed']) ? 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300' : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400' }}">
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24"
                     stroke-width="1.5" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round"

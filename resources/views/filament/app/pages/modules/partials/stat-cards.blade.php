@@ -1,7 +1,7 @@
 {{-- Reusable stat cards row for module pages --}}
 {{-- Supports: icon (heroicon name) OR icon_svg (raw SVG), optional href for click-through --}}
 
-<div class="mod-stat-grid" style="grid-template-columns: repeat({{ count($stats) }}, 1fr);">
+<div class="mod-stat-grid" style="--mod-cols: {{ max(1, count($stats)) }};">
     @foreach($stats as $stat)
         @php $href = $stat['href'] ?? null; @endphp
 
@@ -21,7 +21,7 @@
                 </div>
                 @if(!empty($stat['icon']) || !empty($stat['icon_svg']))
                     <div class="mod-stat-icon-wrap"
-                        style="{{ (!($stat['primary'] ?? false) && !empty($stat['icon_bg'])) ? 'background: ' . $stat['icon_bg'] : '' }}">
+                        style="{{ (!($stat['primary'] ?? false) && !empty($stat['icon_bg'])) ? '--icon-bg: ' . $stat['icon_bg'] : '' }}">
                         <div style="width: 1.25rem; height: 1.25rem;">
                             @if(!empty($stat['icon']))
                                 <x-dynamic-component :component="$stat['icon']"

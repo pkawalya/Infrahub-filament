@@ -835,7 +835,7 @@
                 ->whereNotNull('due_date')->where('due_date', '<', now())->count();
         @endphp
 
-        <div class="sheq-snag-summary" style="grid-template-columns:repeat(5,1fr);">
+        <div class="sheq-snag-summary">
             <div class="sheq-snag-stat default">
                 <div class="stat-num">{{ $totalSnags }}</div>
                 <div class="stat-label sheq-muted">Total Snags</div>

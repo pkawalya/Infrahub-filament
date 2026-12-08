@@ -194,13 +194,13 @@
                                                 <div class="flex justify-between items-center">
                                                     <span class="text-gray-500">Completed</span>
                                                     <div class="flex items-center gap-2">
-                                                        <div style="width:60px;height:5px;background:#e5e7eb;border-radius:3px;overflow:hidden;">
+                                                        <div class="bg-gray-200 dark:bg-white/10" style="width:60px;height:5px;border-radius:3px;overflow:hidden;">
                                                             <div style="height:100%;width:{{ $actualPct }}%;background:{{ $theme['badge_text'] }};border-radius:3px;"></div>
                                                         </div>
                                                         <span class="font-bold" style="color: {{ $theme['badge_text'] }};">{{ $actualPct }}%</span>
                                                     </div>
                                                 </div>
-                                                <div class="flex justify-between items-center"><span class="text-gray-500">Time Spent</span><span class="font-bold text-gray-600">{{ $expectedPct }}%</span></div>
+                                                <div class="flex justify-between items-center"><span class="text-gray-500 dark:text-gray-400">Time Spent</span><span class="font-bold text-gray-600 dark:text-gray-300">{{ $expectedPct }}%</span></div>
                                                 <div class="flex justify-between items-center">
                                                     <span class="text-gray-500">Variance</span>
                                                     <span class="font-bold px-1.5 py-0.5 rounded-md text-[10px]"

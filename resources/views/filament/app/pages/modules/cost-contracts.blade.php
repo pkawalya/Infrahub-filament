@@ -165,7 +165,7 @@
         {{-- Progress Bar --}}
         <div class="cc-progress-wrap">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                <span style="font-size:12px;font-weight:700;color:#1e293b;">Payment Progress</span>
+                <span class="text-xs font-bold text-slate-800 dark:text-slate-100">Payment Progress</span>
                 <span style="font-size:18px;font-weight:800;color:#059669;">{{ $cs['paid_percent'] }}%</span>
             </div>
             <div class="cc-progress-bar">
