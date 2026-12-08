@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Widgets;
 
+use App\Filament\Admin\Resources\CompanyResource;
 use App\Models\Company;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -9,7 +10,7 @@ use Filament\Widgets\TableWidget as BaseWidget;
 
 class RecentCompaniesTable extends BaseWidget
 {
-    protected static ?int $sort = 6;
+    protected static ?int $sort = 4;
 
     protected int|string|array $columnSpan = 'full';
 
@@ -34,7 +35,8 @@ class RecentCompaniesTable extends BaseWidget
                 Tables\Columns\TextColumn::make('subscription.name')
                     ->label('Plan')
                     ->badge()
-                    ->color(fn (string $state): string => match ($state) {
+                    ->placeholder('No Plan')
+                    ->color(fn (?string $state): string => match ($state) {
                         'Enterprise' => 'primary',
                         'Professional' => 'success',
                         'Starter' => 'info',
@@ -74,6 +76,7 @@ class RecentCompaniesTable extends BaseWidget
                     ->sortable()
                     ->color('gray'),
             ])
+            ->recordUrl(fn (Company $record): string => CompanyResource::getUrl('edit', ['record' => $record]))
             ->defaultSort('created_at', 'desc')
             ->paginated(false)
             ->striped();

@@ -14,22 +14,15 @@ class Dashboard extends BaseDashboard
     public function getWidgets(): array
     {
         return [
-            // 1. Hero KPIs — the executive summary
+            // 1. Hero KPIs — executive summary
             Widgets\PlatformOverview::class,
 
-            // 2. Growth & Acquisition charts (side by side)
+            // 2. Growth & Plan distribution (side by side)
             Widgets\UserGrowthChart::class,
             Widgets\CompaniesByPlanChart::class,
 
-            // 3. Revenue & Status breakdown (side by side)
-            Widgets\RevenueByPlanChart::class,
-            Widgets\CompanyStatusChart::class,
-
-            // 4. Recent activity table
+            // 3. Recent company activity
             Widgets\RecentCompaniesTable::class,
-
-            // 5. Infrastructure health (also on dedicated page)
-            Widgets\ServerMonitorWidget::class,
         ];
     }
 
