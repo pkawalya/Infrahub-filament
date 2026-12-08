@@ -29,7 +29,7 @@ class InvitePeopleAction
             ->color('primary')
             ->visible(fn () => static::canInvite($project))
             ->modalHeading($project ? 'Invite people to '.$project->name : 'Invite people')
-            ->modalDescription('Anyone with an InfraHub account — in any company — is added straight away. New people get an email to set their password.')
+            ->modalDescription('People already in your company get access right away. Everyone else gets an email invitation to accept.')
             ->modalIcon('heroicon-o-user-plus')
             ->modalWidth('2xl')
             ->schema([
@@ -133,24 +133,22 @@ class InvitePeopleAction
 
     public static function report(array $result): void
     {
+        // Same wording whether or not an email already has an account.
         $lines = [];
-        if ($result['added']) {
-            $lines[] = count($result['added']).' added (existing accounts): '.implode(', ', $result['added']);
+        if ($result['sent']) {
+            $lines[] = count($result['sent']).' invitation(s) sent: '.implode(', ', $result['sent']);
         }
         if ($result['updated']) {
-            $lines[] = count($result['updated']).' already in the company — project access updated';
-        }
-        if ($result['invited']) {
-            $lines[] = count($result['invited']).' invited by email: '.implode(', ', $result['invited']);
+            $lines[] = count($result['updated']).' already in your company — project access updated';
         }
         if ($result['skipped']) {
-            $lines[] = 'Skipped — '.implode('; ', $result['skipped']);
+            $lines[] = 'Not sent — '.implode('; ', $result['skipped']);
         }
 
-        $done = count($result['added']) + count($result['updated']) + count($result['invited']);
+        $done = count($result['sent']) + count($result['updated']);
 
         Notification::make()
-            ->title($done ? "{$done} ".Str::plural('person', $done).' given access' : 'Nobody was added')
+            ->title($done ? 'Invitations sent' : 'Nothing was sent')
             ->body(implode("\n", $lines))
             ->{$done ? 'success' : 'warning'}()
             ->persistent((bool) $result['skipped'])

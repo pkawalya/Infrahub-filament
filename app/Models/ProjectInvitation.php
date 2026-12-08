@@ -114,6 +114,24 @@ class ProjectInvitation extends Model
             return false;
         }
 
+        // The project lives in the inviting company: make sure the person is a
+        // member there (keeps any level they already have), or they could
+        // never open the project.
+        if ($user->user_type !== 'client') {
+            $memberships = app(\App\Services\CompanyMembership::class);
+            $current = $memberships->membership($user, $this->company_id);
+
+            if (! $current || ! $current->is_active) {
+                // Joining (or re-joining) through a project invite: lowest
+                // level, and only if the company has a free seat — never
+                // restore a level from before a removal.
+                if (! \App\Models\Company::find($this->company_id)?->canAddUser()) {
+                    return false;
+                }
+                $memberships->grant($user, $this->company_id, 'member', $memberships->rolesForLevel('member', $this->company_id, []));
+            }
+        }
+
         // Add user to the project (if not already a member)
         \DB::table('cde_project_members')->updateOrInsert(
             [
@@ -127,13 +145,6 @@ class ProjectInvitation extends Model
                 'created_at' => now(),
             ]
         );
-
-        // The project lives in the inviting company: make sure the person is a
-        // member there (keeps any level they already have), or they could
-        // never open the project.
-        if ($user->user_type !== 'client') {
-            app(\App\Services\CompanyMembership::class)->grant($user, $this->company_id);
-        }
 
         // Mark invitation as accepted
         $this->update([

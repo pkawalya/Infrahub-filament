@@ -147,6 +147,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/app/schedule/{record}/export-msp', [\App\Http\Controllers\ScheduleExportController::class, 'exportMsProject'])
         ->name('filament.app.schedule.export-msp');
 
+    // Existing accounts accept an invitation to another company (consent required)
+    Route::get('/team-invite/{token}', [\App\Http\Controllers\CompanyInvitationController::class, 'show'])->name('company-invitation.show');
+    Route::post('/team-invite/{token}/accept', [\App\Http\Controllers\CompanyInvitationController::class, 'accept'])->middleware('throttle:10,1')->name('company-invitation.accept');
+    Route::post('/team-invite/{token}/decline', [\App\Http\Controllers\CompanyInvitationController::class, 'decline'])->middleware('throttle:10,1')->name('company-invitation.decline');
+
     // Work in another company the person belongs to (multi-company accounts)
     Route::post('/app/switch-company/{company}', \App\Http\Controllers\CompanySwitchController::class)
         ->whereNumber('company')

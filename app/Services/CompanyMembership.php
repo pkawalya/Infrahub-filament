@@ -118,6 +118,13 @@ class CompanyMembership
         DB::table('company_user')->where('company_id', $companyId)->where('user_id', $user->id)
             ->update(['is_active' => false, 'updated_at' => now()]);
 
+        // Withdraw pending invitations to this company, so an old link can't
+        // bring the person (or their previous level) back.
+        DB::table('company_invitations')->where('company_id', $companyId)->where('user_id', $user->id)
+            ->where('status', 'pending')->update(['status' => 'revoked', 'updated_at' => now()]);
+        DB::table('project_invitations')->where('company_id', $companyId)->where('email', $user->email)
+            ->where('status', 'pending')->update(['status' => 'revoked', 'updated_at' => now()]);
+
         DB::table('cde_project_members')
             ->where('user_id', $user->id)
             ->whereIn('cde_project_id', CdeProject::withoutGlobalScopes()->where('company_id', $companyId)->select('id'))

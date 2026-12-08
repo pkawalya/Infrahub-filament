@@ -21,7 +21,6 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 
 /**
  * Admin → Users: the people of the CURRENT company.
@@ -29,8 +28,8 @@ use Illuminate\Support\Facades\Hash;
  * Accounts are shared across companies (one email, one account), so this
  * page works on the person's MEMBERSHIP here: access level and roles in
  * this company, and this company's projects. Changing them never affects
- * the person's other companies. Identity (name, email, password) can only
- * be edited when the account belongs to this company alone.
+ * the person's other companies. Identity (name, email, password) is never
+ * editable by an admin — only a password-reset link to the owner's inbox.
  */
 class CompanyUserResource extends Resource
 {
@@ -94,22 +93,14 @@ class CompanyUserResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
-        $shared = fn (?User $record) => $record && app(CompanyMembership::class)->isShared($record);
-        $sharedHint = 'Shared account (also used by another company): only the person can change this.';
-
         return $schema->schema([
             Schemas\Components\Section::make('Person')->schema([
-                Forms\Components\TextInput::make('name')->required()->maxLength(255)
-                    ->disabled($shared)->helperText(fn (?User $record) => $shared($record) ? $sharedHint : null),
-                Forms\Components\TextInput::make('email')->email()->required()->maxLength(255)
-                    ->unique(ignoreRecord: true)->disabled($shared),
-                Forms\Components\TextInput::make('password')->password()
-                    ->label('New password')
-                    ->dehydrateStateUsing(fn ($state) => filled($state) ? Hash::make($state) : null)
-                    ->dehydrated(fn ($state) => filled($state))
-                    ->rule(new \App\Rules\StrongPassword)
-                    ->hidden($shared)
-                    ->helperText('Leave blank to keep the current password.'),
+                // Identity belongs to the person, not to any company: admins can't
+                // change someone's name, email or password (that would allow
+                // account takeover). Use "Send password reset link" instead.
+                Forms\Components\TextInput::make('name')->disabled()->dehydrated(false)
+                    ->helperText('People manage their own name, email and password from their profile.'),
+                Forms\Components\TextInput::make('email')->disabled()->dehydrated(false),
                 Forms\Components\TextInput::make('job_title')->maxLength(255),
                 Forms\Components\TextInput::make('department')->maxLength(255),
                 Forms\Components\TextInput::make('phone')->maxLength(50),

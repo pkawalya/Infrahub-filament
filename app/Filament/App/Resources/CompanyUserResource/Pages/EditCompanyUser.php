@@ -9,7 +9,7 @@ use Spatie\Permission\Models\Role;
 
 /**
  * Edits the person's membership in THIS company (level + company roles)
- * and — only for accounts not shared with another company — their identity.
+ * and their work details. Identity is never editable by an admin.
  */
 class EditCompanyUser extends \Filament\Resources\Pages\EditRecord
 {
@@ -17,7 +17,20 @@ class EditCompanyUser extends \Filament\Resources\Pages\EditRecord
 
     protected function getHeaderActions(): array
     {
-        return [CompanyUserResource::removeAction()->after(fn () => $this->redirect(CompanyUserResource::getUrl()))];
+        return [
+            \Filament\Actions\Action::make('sendPasswordReset')
+                ->label('Send password reset link')->icon('heroicon-o-key')->color('gray')
+                ->requiresConfirmation()
+                ->modalDescription(fn () => "Email {$this->record->email} a link to choose a new password. Only they can use it.")
+                ->action(function () {
+                    $status = \Illuminate\Support\Facades\Password::sendResetLink(['email' => $this->record->email]);
+                    \Filament\Notifications\Notification::make()
+                        ->{$status === \Illuminate\Support\Facades\Password::RESET_LINK_SENT ? 'success' : 'warning'}()
+                        ->title($status === \Illuminate\Support\Facades\Password::RESET_LINK_SENT ? 'Reset link sent' : 'Could not send the link right now')
+                        ->send();
+                }),
+            CompanyUserResource::removeAction()->after(fn () => $this->redirect(CompanyUserResource::getUrl())),
+        ];
     }
 
     protected function mutateFormDataBeforeFill(array $data): array
@@ -35,9 +48,8 @@ class EditCompanyUser extends \Filament\Resources\Pages\EditRecord
         $service = app(CompanyMembership::class);
         $companyId = (int) auth()->user()->company_id;
 
-        // Identity fields: never for accounts shared with another company.
-        $identity = $service->isShared($record) ? [] : array_intersect_key($data, array_flip(['name', 'email', 'password']));
-        $record->fill($identity + array_intersect_key($data, array_flip(['job_title', 'department', 'phone'])))->save();
+        // Never identity (name, email, password): only work details.
+        $record->fill(array_intersect_key($data, array_flip(['job_title', 'department', 'phone'])))->save();
 
         if ($record->id !== auth()->id() && isset($data['company_level'])) {
             $level = $data['company_level'];

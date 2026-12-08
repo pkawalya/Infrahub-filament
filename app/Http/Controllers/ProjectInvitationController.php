@@ -74,7 +74,15 @@ class ProjectInvitationController extends Controller
                 ->with('error', 'This invitation was sent to a different email address.');
         }
 
-        $invitation->accept($user);
+        if (! $invitation->accept($user)) {
+            return redirect()->route('project-invitation.accept', $token)
+                ->with('error', 'This invitation can no longer be accepted (it expired, or the company has no free seats). Ask them to invite you again.');
+        }
+
+        // Open the inviting company, where the project lives.
+        if ($user->user_type !== 'client') {
+            app(\App\Services\CompanyMembership::class)->switchTo($user, $invitation->company_id);
+        }
 
         $redirectUrl = $user->user_type === 'client' ? '/client' : '/app';
 

@@ -63,13 +63,27 @@ class MultiCompanyMembershipTest extends TestCase
         return app(TeamInvitations::class)->invite($this->a, array_map(fn ($e) => ['email' => $e], $emails), $level, $projects, $this->adminA);
     }
 
-    public function test_an_existing_account_from_another_company_is_added_and_keeps_its_company(): void
+    /** Invite an existing account and accept as that person (consent step). */
+    protected function inviteAndAccept(User $person, string $level = 'member', array $projects = []): void
+    {
+        $this->invite([$person->email], $level, $projects);
+        $invitation = \App\Models\CompanyInvitation::withoutGlobalScopes()->where('user_id', $person->id)->where('company_id', $this->a->id)->where('status', 'pending')->firstOrFail();
+        $this->assertTrue(app(TeamInvitations::class)->accept($invitation, $person->fresh()));
+    }
+
+    public function test_an_existing_account_is_only_added_after_accepting(): void
     {
         $consultant = $this->person($this->b, 'manager');
 
         $result = $this->invite([$consultant->email], 'member', [$this->projectA->id => 'engineer']);
 
-        $this->assertSame([$consultant->email], $result['added']);
+        $this->assertSame([$consultant->email], $result['sent']);
+        $this->assertFalse(DB::table('company_user')->where(['company_id' => $this->a->id, 'user_id' => $consultant->id])->exists(), 'no membership without consent');
+        $this->assertFalse(DB::table('cde_project_members')->where(['cde_project_id' => $this->projectA->id, 'user_id' => $consultant->id])->exists());
+
+        $invitation = \App\Models\CompanyInvitation::withoutGlobalScopes()->where('user_id', $consultant->id)->firstOrFail();
+        $this->assertTrue(app(TeamInvitations::class)->accept($invitation, $consultant->fresh()));
+
         $consultant->refresh();
         $this->assertSame($this->b->id, (int) $consultant->company_id, 'still working in their own company');
         $this->assertSame('manager', $consultant->user_type, 'level in their own company unchanged');
@@ -78,11 +92,56 @@ class MultiCompanyMembershipTest extends TestCase
         $this->assertSame(1, User::where('email', $consultant->email)->count(), 'one account, not a duplicate');
     }
 
+    public function test_only_the_invited_person_can_accept(): void
+    {
+        $consultant = $this->person($this->b, 'manager');
+        $intruder = $this->person($this->b, 'member');
+        $this->invite([$consultant->email]);
+        $invitation = \App\Models\CompanyInvitation::withoutGlobalScopes()->where('user_id', $consultant->id)->firstOrFail();
+
+        $this->assertFalse(app(TeamInvitations::class)->accept($invitation, $intruder));
+        $this->actingAs($intruder)->get(route('company-invitation.show', $invitation->token))->assertNotFound();
+        $this->actingAs($intruder)->post(route('company-invitation.accept', $invitation->token))->assertNotFound();
+    }
+
+    public function test_invite_results_do_not_reveal_whether_an_account_exists(): void
+    {
+        $existing = $this->person($this->b, 'member');
+
+        $result = $this->invite([$existing->email, 'nobody-yet@example.com']);
+
+        $this->assertEqualsCanonicalizing([$existing->email, 'nobody-yet@example.com'], $result['sent']);
+        $this->assertSame([], $result['updated']);
+    }
+
+    public function test_removal_withdraws_pending_invitations_and_old_links_cannot_restore_access(): void
+    {
+        $consultant = $this->person($this->b, 'member');
+        $this->inviteAndAccept($consultant, 'company_admin');
+        $this->invite([$consultant->email]); // already a member: nothing pending
+        \App\Models\ProjectInvitation::withoutGlobalScopes()->create([
+            'company_id' => $this->a->id, 'cde_project_id' => $this->projectA->id, 'email' => $consultant->email,
+            'role' => 'member', 'token' => \Illuminate\Support\Str::random(40), 'status' => 'pending', 'expires_at' => now()->addWeek(),
+        ]);
+
+        app(CompanyMembership::class)->revoke($consultant->fresh(), $this->a->id);
+
+        $this->assertSame(0, \App\Models\ProjectInvitation::withoutGlobalScopes()->where('email', $consultant->email)->where('status', 'pending')->count());
+
+        // A project invite accepted later (re-invited) joins at the LOWEST level, never the old admin level.
+        $fresh = \App\Models\ProjectInvitation::withoutGlobalScopes()->create([
+            'company_id' => $this->a->id, 'cde_project_id' => $this->projectA->id, 'email' => $consultant->email,
+            'role' => 'member', 'token' => \Illuminate\Support\Str::random(40), 'status' => 'pending', 'expires_at' => now()->addWeek(),
+        ]);
+        $this->assertTrue($fresh->accept($consultant->fresh()));
+        $this->assertSame('member', DB::table('company_user')->where(['company_id' => $this->a->id, 'user_id' => $consultant->id])->value('user_type'));
+    }
+
     public function test_switching_company_applies_that_companys_level_roles_and_projects(): void
     {
         $consultant = $this->person($this->b, 'manager');
         DB::table('cde_project_members')->insert(['cde_project_id' => $this->projectB->id, 'user_id' => $consultant->id, 'role' => 'member', 'created_at' => now(), 'updated_at' => now()]);
-        $this->invite([$consultant->email], 'member', [$this->projectA->id => 'engineer']);
+        $this->inviteAndAccept($consultant, 'member', [$this->projectA->id => 'engineer']);
 
         $this->assertTrue($consultant->fresh()->hasRole('manager'));
 
@@ -107,7 +166,7 @@ class MultiCompanyMembershipTest extends TestCase
     {
         $result = $this->invite(['Newbie@Example.com'], 'technician', [$this->projectA->id => 'supervisor']);
 
-        $this->assertSame(['newbie@example.com'], $result['invited']);
+        $this->assertSame(['newbie@example.com'], $result['sent']);
         $user = User::where('email', 'newbie@example.com')->firstOrFail();
         $this->assertSame($this->a->id, (int) $user->company_id);
         $this->assertSame('technician', $user->user_type);
@@ -139,7 +198,7 @@ class MultiCompanyMembershipTest extends TestCase
     public function test_removing_someone_only_affects_this_company(): void
     {
         $consultant = $this->person($this->b, 'manager');
-        $this->invite([$consultant->email], 'member', [$this->projectA->id => 'member']);
+        $this->inviteAndAccept($consultant, 'member', [$this->projectA->id => 'member']);
         app(CompanyMembership::class)->switchTo($consultant->fresh(), $this->a->id);
 
         app(CompanyMembership::class)->revoke($consultant->fresh(), $this->a->id);
@@ -163,7 +222,7 @@ class MultiCompanyMembershipTest extends TestCase
     {
         $consultant = $this->person($this->b, 'manager');
         $stranger = $this->person($this->b, 'member');
-        $this->invite([$consultant->email]);
+        $this->inviteAndAccept($consultant);
 
         $this->actingAs($this->adminA);
         $ids = CompanyUserResource::getEloquentQuery()->pluck('users.id')->all();
@@ -173,22 +232,29 @@ class MultiCompanyMembershipTest extends TestCase
         $this->assertSame('member', CompanyUserResource::getEloquentQuery()->find($consultant->id)->company_level);
     }
 
-    public function test_an_admin_cannot_change_the_identity_of_a_shared_account(): void
+    public function test_admins_never_change_someones_identity(): void
     {
         $consultant = $this->person($this->b, 'manager');
-        $this->invite([$consultant->email]);
-        $originalEmail = $consultant->email;
+        $this->inviteAndAccept($consultant);
+        app(CompanyMembership::class)->revoke($consultant->fresh(), $this->b->id); // now ONLY in Alpha
+        $own = $this->person($this->a, 'member');
+        $originalPasswordHash = $own->password;
 
         $this->actingAs($this->adminA);
-        \Livewire\Livewire::test(CompanyUserResource\Pages\EditCompanyUser::class, ['record' => $consultant->getRouteKey()])
-            ->set('data.email', 'hijack@evil.test')
-            ->set('data.company_level', 'technician')
-            ->call('save');
+        foreach ([$consultant, $own] as $person) {
+            $original = $person->email;
+            \Livewire\Livewire::test(CompanyUserResource\Pages\EditCompanyUser::class, ['record' => $person->getRouteKey()])
+                ->set('data.email', 'hijack@evil.test')
+                ->set('data.name', 'Hijacked')
+                ->set('data.company_level', 'technician')
+                ->call('save');
 
-        $consultant->refresh();
-        $this->assertSame($originalEmail, $consultant->email, 'shared identity is the person\'s own');
-        $this->assertSame('technician', DB::table('company_user')->where(['company_id' => $this->a->id, 'user_id' => $consultant->id])->value('user_type'));
-        $this->assertSame('manager', $consultant->user_type, 'their level in Beta is untouched');
+            $person->refresh();
+            $this->assertSame($original, $person->email, 'email is the person\'s own');
+            $this->assertNotSame('Hijacked', $person->name);
+            $this->assertSame('technician', DB::table('company_user')->where(['company_id' => $this->a->id, 'user_id' => $person->id])->value('user_type'));
+        }
+        $this->assertSame($originalPasswordHash, $own->fresh()->password);
     }
 
     public function test_company_admins_working_elsewhere_still_get_their_companys_notifications(): void
