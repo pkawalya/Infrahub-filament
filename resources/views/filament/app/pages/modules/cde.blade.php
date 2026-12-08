@@ -1107,57 +1107,7 @@
 
     <div class="cde-explorer">
 
-        {{-- ── COLUMN 1: LEFT QUICK TASK STRIP (~76px) ────────────────── --}}
-        <div class="cde-strip">
-            {{-- All --}}
-            <button type="button"
-                    wire:click="setQuickFilter('all')"
-                    class="cde-strip-item {{ $this->quickFilter === 'all' ? 'is-active' : '' }}"
-                    title="All Documents in Folder">
-                <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor">
-                    <path fill-rule="evenodd" d="M3 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clip-rule="evenodd" />
-                </svg>
-                <span class="cde-strip-label" style="margin-top:4px;">All</span>
-            </button>
-
-            {{-- Incomplete Tasks --}}
-            <button type="button"
-                    wire:click="setQuickFilter('incomplete')"
-                    class="cde-strip-item {{ $this->quickFilter === 'incomplete' ? 'is-active' : '' }}"
-                    title="Incomplete Tasks / WIP / Under Review">
-                <span class="cde-strip-count">{{ $counts['incomplete'] }}</span>
-                <span class="cde-strip-label">Incomplete Tasks</span>
-            </button>
-
-            {{-- Overdue Tasks --}}
-            <button type="button"
-                    wire:click="setQuickFilter('overdue')"
-                    class="cde-strip-item {{ $this->quickFilter === 'overdue' ? 'is-active' : '' }}"
-                    title="Overdue Tasks">
-                <span class="cde-strip-count count-danger">{{ $counts['overdue'] }}</span>
-                <span class="cde-strip-label">Overdue Tasks</span>
-            </button>
-
-            {{-- Due Today --}}
-            <button type="button"
-                    wire:click="setQuickFilter('due_today')"
-                    class="cde-strip-item {{ $this->quickFilter === 'due_today' ? 'is-active' : '' }}"
-                    title="Tasks Due Today">
-                <span class="cde-strip-count count-warning">{{ $counts['due_today'] }}</span>
-                <span class="cde-strip-label">Due Today</span>
-            </button>
-
-            {{-- Unread Comments --}}
-            <button type="button"
-                    wire:click="setQuickFilter('unread_comments')"
-                    class="cde-strip-item {{ $this->quickFilter === 'unread_comments' ? 'is-active' : '' }}"
-                    title="Unread Document Comments">
-                <span class="cde-strip-count count-neutral">{{ $counts['unread_comments'] }}</span>
-                <span class="cde-strip-label">Unread Comments</span>
-            </button>
-        </div>
-
-        {{-- ── COLUMN 2: CENTER FOLDER TREE PANEL (~320px) ────────────── --}}
+        {{-- ── COLUMN 1: FOLDER TREE PANEL (~320px) ────────────────────── --}}
         <div class="cde-tree-panel {{ $this->isTreeCollapsed ? 'is-collapsed' : '' }}">
             {{-- Search Folders Input --}}
             <div class="cde-tree-search">
