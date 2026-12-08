@@ -48,6 +48,7 @@ class DataHealthPage extends BaseModulePage
     protected function getHeaderActions(): array
     {
         return [
+            $this->projectSettingsAction(),
             $this->standardSetupAction(),
             $this->addPartyAction(),
             $this->requireRecordAction(),
@@ -70,6 +71,8 @@ class DataHealthPage extends BaseModulePage
                 ->where('cde_project_members.cde_project_id', $this->record->id)->whereNull('cde_project_members.project_party_id')
                 ->pluck('users.name')->all(),
             'canManage' => $this->canManage(),
+            'roleLabels' => app(\App\Services\ProjectStandards::class)->roleOptions($this->record->company),
+            'standards' => app(\App\Services\ProjectStandards::class)->forProject($this->record),
         ];
     }
 
@@ -78,7 +81,7 @@ class DataHealthPage extends BaseModulePage
     protected function partyOptions(): array
     {
         return ProjectParty::where('cde_project_id', $this->record->id)->orderBy('name')->get()
-            ->mapWithKeys(fn ($p) => [$p->id => $p->label()])->all();
+            ->mapWithKeys(fn ($p) => [$p->id => $p->name.' ('.app(\App\Services\ProjectStandards::class)->roleLabel($p->role, $this->record->company).')'])->all();
     }
 
     protected function memberOptions(): array
@@ -97,7 +100,7 @@ class DataHealthPage extends BaseModulePage
             ->schema([
                 Forms\Components\TextInput::make('name')->label('Organisation')->required()->maxLength(255)
                     ->placeholder('e.g. Kolin Construction'),
-                Forms\Components\Select::make('role')->options(ProjectParty::ROLES)->required(),
+                Forms\Components\Select::make('role')->options(fn () => app(\App\Services\ProjectStandards::class)->roleOptions($this->record->company))->required(),
                 Forms\Components\Select::make('member_ids')->label('People representing them')->multiple()
                     ->options(fn () => $this->memberOptions())
                     ->helperText('Project members. Invite people to the project first if they are missing.'),
@@ -121,7 +124,7 @@ class DataHealthPage extends BaseModulePage
             })
             ->schema([
                 Forms\Components\TextInput::make('name')->label('Organisation')->required()->maxLength(255),
-                Forms\Components\Select::make('role')->options(ProjectParty::ROLES)->required(),
+                Forms\Components\Select::make('role')->options(fn () => app(\App\Services\ProjectStandards::class)->roleOptions($this->record->company))->required(),
                 Forms\Components\Select::make('member_ids')->label('People representing them')->multiple()
                     ->options(fn () => $this->memberOptions()),
             ])
@@ -184,6 +187,43 @@ class DataHealthPage extends BaseModulePage
             });
     }
 
+    /** This project's contract and working days, when they differ from the company standard. */
+    public function projectSettingsAction(): Action
+    {
+        $company = fn () => app(\App\Services\ProjectStandards::class)->company($this->record->company);
+
+        return Action::make('projectSettings')
+            ->label('Project settings')->icon('heroicon-o-cog-6-tooth')->color('gray')
+            ->visible(fn () => $this->canManage())
+            ->modalHeading('Project standards')
+            ->modalDescription('Leave anything blank to follow the company standard (Setup → Project standards).')
+            ->fillForm(fn () => [
+                'contract_form' => $this->record->standards['contract_form'] ?? null,
+                'time_limits' => $this->record->standards['time_limits'] ?? [],
+                'working_days' => $this->record->standards['working_days'] ?? [],
+            ])
+            ->schema(fn () => [
+                Forms\Components\Select::make('contract_form')->label('Contract form for this project')
+                    ->options(collect(\App\Services\ProjectStandards::CONTRACT_FORMS)->map(fn ($f) => $f['label']))
+                    ->placeholder('Company standard: '.(\App\Services\ProjectStandards::CONTRACT_FORMS[$company()['contract_form']]['label'] ?? '—')),
+                ...collect(\App\Services\ProjectStandards::TIME_LIMITS)->map(fn ($meta, $key) => Forms\Components\TextInput::make("time_limits.{$key}")
+                    ->label($meta['label'])->numeric()->minValue(0)->maxValue(365)->suffix('days')
+                    ->placeholder((string) ($company()['time_limits'][$key] ?? '')))->values()->all(),
+                Forms\Components\CheckboxList::make('working_days')->label('Working days on this site')
+                    ->options([1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'])->columns(7)
+                    ->helperText('None ticked = company working days.'),
+            ])
+            ->action(function (array $data) {
+                $this->record->update(['standards' => [
+                    'contract_form' => $data['contract_form'] ?: null,
+                    'time_limits' => array_map(fn ($v) => ($v === null || $v === '') ? null : (int) $v, $data['time_limits'] ?? []),
+                    'working_days' => array_map('intval', $data['working_days'] ?? []),
+                ]]);
+                app(ObligationTracker::class)->sync($this->record);
+                Notification::make()->success()->title('Project settings saved')->send();
+            });
+    }
+
     /** One click: require the usual records for the modules this project uses. */
     public function standardSetupAction(): Action
     {
@@ -192,16 +232,21 @@ class DataHealthPage extends BaseModulePage
             ->visible(fn () => $this->canManage())
             ->requiresConfirmation()
             ->modalHeading('Apply the standard requirements?')
-            ->modalDescription('Adds the usual records for this project (daily diary, weekly safety inspection, monthly payment certificate…), each assigned to the party with the matching role. Existing requirements are kept. Tracking starts today.')
+            ->modalDescription('Adds the records in your company template (Setup → Project standards), each assigned to the party with the matching role. Existing requirements are kept. Tracking starts today.')
             ->action(function () {
                 $parties = ProjectParty::where('cde_project_id', $this->record->id)->get();
+                $template = app(\App\Services\ProjectStandards::class)->forProject($this->record)['records_template'];
                 $added = 0;
                 foreach (RecordTypes::options() as $key => $label) {
+                    $rule = $template[$key] ?? null;
+                    if (! ($rule['enabled'] ?? false)) {
+                        continue; // switched off in Setup → Project standards
+                    }
                     $type = RecordTypes::get($key);
                     $party = $parties->firstWhere('role', $type['role']) ?? $parties->firstWhere('role', 'main_contractor');
                     $o = ProjectObligation::firstOrCreate(
                         ['cde_project_id' => $this->record->id, 'record_type' => $key, 'project_party_id' => $party?->id],
-                        ['frequency' => $type['frequency'], 'grace_days' => $type['frequency'] === 'daily' ? 1 : 3, 'starts_on' => today(), 'is_active' => true]
+                        ['frequency' => $rule['frequency'] ?? $type['frequency'], 'grace_days' => (int) ($rule['grace_days'] ?? 1), 'starts_on' => today(), 'is_active' => true]
                     );
                     $added += (int) $o->wasRecentlyCreated;
                 }

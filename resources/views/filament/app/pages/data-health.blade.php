@@ -12,7 +12,6 @@
             ['label' => 'Due now', 'value' => $s['due'], 'sub' => 'Current period, not yet recorded',
              'sub_type' => 'neutral', 'icon' => 'heroicon-o-calendar-days', 'icon_bg' => '#e0f2fe', 'icon_color' => '#0284c7'],
         ];
-        $roleLabels = \App\Models\ProjectParty::ROLES;
         $freq = \App\Models\ProjectObligation::FREQUENCIES;
     @endphp
 
@@ -85,6 +84,11 @@
 
         {{-- Required records --}}
         <x-filament::section heading="Required records" description="What InfraHub expects, from whom and how often.">
+            @php $form = \App\Services\ProjectStandards::CONTRACT_FORMS[$standards['contract_form']]['label'] ?? 'Own conditions'; $tl = $standards['time_limits']; @endphp
+            <p class="mb-2 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600 dark:bg-white/5 dark:text-gray-300">
+                <b>{{ $form }}</b> · RFI {{ $tl['rfi_response'] }}d · Submittal review {{ $tl['submittal_review'] }}d · NCR close-out {{ $tl['ncr_closeout'] }}d · Claim notice {{ $tl['claim_notice'] }}d
+                · Working days {{ collect($standards['working_days'])->map(fn ($d) => ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][$d] ?? $d)->implode(', ') }}
+            </p>
             @forelse ($obligations as $o)
                 <div class="flex items-start justify-between gap-3 py-2.5 border-b border-gray-100 last:border-0 dark:border-white/5 {{ $o->is_active ? '' : 'opacity-50' }}">
                     <div class="min-w-0">

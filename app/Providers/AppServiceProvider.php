@@ -66,6 +66,17 @@ class AppServiceProvider extends ServiceProvider
         // ── Make ALL Select dropdowns searchable by default ──
         Select::configureUsing(fn (Select $select) => $select->searchable());
 
+        // ── Contract time limits → default due dates (Setup → Project standards) ──
+        // Calendar days, as FIDIC and NEC count them. A due date someone typed is kept.
+        foreach ([\App\Models\Rfi::class => 'rfi_response', \App\Models\Submittal::class => 'submittal_review', \App\Models\Ncr::class => 'ncr_closeout'] as $model => $limit) {
+            $model::creating(function ($record) use ($limit) {
+                if (empty($record->due_date) && $record->cde_project_id
+                    && ($project = \App\Models\CdeProject::withoutGlobalScopes()->find($record->cde_project_id))) {
+                    $record->due_date = now()->addDays(app(\App\Services\ProjectStandards::class)->timeLimit($project, $limit))->toDateString();
+                }
+            });
+        }
+
         // ── Table defaults: striped, remembered filters, column picker, responsive columns ──
         \App\Filament\Concerns\TableStandards::register();
 

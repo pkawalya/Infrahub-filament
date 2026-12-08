@@ -21,6 +21,7 @@ class CdeProject extends Model
     }
 
     protected $fillable = [
+        'standards',
         'company_id',
         'name',
         'code',
@@ -67,6 +68,7 @@ class CdeProject extends Model
     ];
 
     protected $casts = [
+        'standards' => 'array',
         'start_date' => 'date',
         'end_date' => 'date',
         'budget' => 'decimal:2',

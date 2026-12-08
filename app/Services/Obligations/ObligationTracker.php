@@ -46,7 +46,9 @@ class ObligationTracker
                 continue;
             }
 
+            $this->standards = $this->standardsFor($obligation);
             $stats['created'] += $this->generate($obligation, $today);
+            $this->waiveHolidays($obligation);
             [$met, $missed] = $this->evaluate($obligation, $type, $today);
             $stats['met'] += $met;
             $stats['missed'] += $missed;
@@ -79,12 +81,42 @@ class ObligationTracker
     }
 
     /** @return iterable<array{0: CarbonImmutable, 1: CarbonImmutable, 2: CarbonImmutable}> */
+    /** Project standards in effect for the obligation being processed. */
+    protected array $standards = [];
+
+    protected function standardsFor(ProjectObligation $o): array
+    {
+        $project = CdeProject::withoutGlobalScopes()->find($o->cde_project_id);
+
+        return $project ? app(\App\Services\ProjectStandards::class)->forProject($project) : \App\Services\ProjectStandards::defaults();
+    }
+
+    /** Daily entries falling on a public holiday need no record. */
+    protected function waiveHolidays(ProjectObligation $o): void
+    {
+        if ($o->frequency !== 'daily' || empty($this->standards['holidays'])) {
+            return;
+        }
+
+        foreach ($this->standards['holidays'] as $holiday) {
+            if (empty($holiday['date'])) {
+                continue;
+            }
+            ProjectObligationItem::withoutGlobalScopes()
+                ->where('project_obligation_id', $o->id)
+                ->where('period_start', $holiday['date'])
+                ->whereIn('status', ['due', 'missed'])
+                ->update(['status' => 'waived', 'waived_reason' => 'Public holiday: '.($holiday['name'] ?: $holiday['date']), 'updated_at' => now()]);
+        }
+    }
+
     public function periods(ProjectObligation $o, CarbonImmutable $from, CarbonImmutable $until): iterable
     {
         $grace = (int) $o->grace_days;
 
         if ($o->frequency === 'daily') {
-            $days = $o->weekdays ?: [1, 2, 3, 4, 5, 6];
+            // The requirement's own days, else the project's working days.
+            $days = $o->weekdays ?: ($this->standards['working_days'] ?? [1, 2, 3, 4, 5, 6]);
             for ($d = $from; $d->lte($until); $d = $d->addDay()) {
                 if (in_array($d->isoWeekday(), $days, true)) {
                     yield [$d, $d, $d->addDays($grace)];
@@ -154,16 +186,17 @@ class ObligationTracker
         $recent = $items->filter(fn ($i) => $i->due_date->gte($today->subDays(self::NOTIFY_WINDOW_DAYS)));
         ProjectObligationItem::withoutGlobalScopes()->whereIn('id', $items->pluck('id'))->update(['missed_notified_at' => now()]);
 
-        if ($recent->isEmpty()) {
+        if ($recent->isEmpty() || ! ($this->standards['notify_missed'] ?? true)) {
             return 0;
         }
 
         $project = CdeProject::withoutGlobalScopes()->find($o->cde_project_id);
         $recipients = User::query()
-            ->whereIn('id', DB::table('cde_project_members')->where('cde_project_id', $o->cde_project_id)
-                ->when($o->project_party_id, fn ($q) => $q->where('project_party_id', $o->project_party_id))->pluck('user_id'))
-            ->when($project?->manager_id, fn ($q) => $q->orWhere('id', $project->manager_id))
-            ->where('is_active', true)
+            ->where(fn ($q) => $q
+                ->whereIn('id', DB::table('cde_project_members')->where('cde_project_id', $o->cde_project_id)
+                    ->when($o->project_party_id, fn ($m) => $m->where('project_party_id', $o->project_party_id))->pluck('user_id'))
+                ->when($project?->manager_id && ($this->standards['notify_project_manager'] ?? true), fn ($m) => $m->orWhere('id', $project->manager_id)))
+            ->where('is_active', true) // (party members OR manager) AND active
             ->get();
 
         $periods = $recent->map(fn ($i) => $i->periodLabel())->implode(', ');
