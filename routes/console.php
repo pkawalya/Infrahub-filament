@@ -84,6 +84,12 @@ Schedule::command('backup:run')
     ->onOneServer()
     ->appendOutputTo(storage_path('logs/backup.log'));
 
+// ── Projects: required records — mark met/missed and notify (daily 6 AM) ──
+Schedule::command('obligations:track')
+    ->dailyAt('06:00')
+    ->withoutOverlapping()
+    ->onOneServer();
+
 // ── Backup: per-company self-service snapshots (daily 2 AM) ──
 // Each company can download or restore these from Company → Backup & Restore.
 if (config('company_backups.scheduled')) {

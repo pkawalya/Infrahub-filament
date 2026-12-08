@@ -1,0 +1,262 @@
+<?php
+
+namespace App\Filament\App\Resources\CdeProjectResource\Pages;
+
+use App\Models\ProjectObligation;
+use App\Models\ProjectObligationItem;
+use App\Models\ProjectParty;
+use App\Services\Obligations\ObligationTracker;
+use App\Services\Obligations\RecordTypes;
+use Filament\Actions\Action;
+use Filament\Forms;
+use Filament\Notifications\Notification;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Project → Data health: who is on the project (parties), which records
+ * each party must produce, and what is missing — so gaps are named, dated
+ * and owned instead of silently absent.
+ */
+class DataHealthPage extends BaseModulePage
+{
+    protected static string $moduleCode = '';
+
+    protected static ?string $title = 'Data health';
+
+    protected static ?string $navigationLabel = 'Data health';
+
+    protected string $view = 'filament.app.pages.data-health';
+
+    public function mount(int|string $record): void
+    {
+        parent::mount($record);
+
+        // Always show the current picture.
+        app(ObligationTracker::class)->sync($this->record);
+    }
+
+    /** Company admins/managers and the project's manager configure; everyone on the project sees. */
+    public function canManage(): bool
+    {
+        $user = auth()->user();
+
+        return $user->canManageCompany()
+            || $user->user_type === 'manager'
+            || (int) $this->record->manager_id === (int) $user->id;
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            $this->standardSetupAction(),
+            $this->addPartyAction(),
+            $this->requireRecordAction(),
+        ];
+    }
+
+    public function getViewData(): array
+    {
+        $summary = app(ObligationTracker::class)->summary($this->record);
+
+        return [
+            'summary' => $summary,
+            'parties' => ProjectParty::where('cde_project_id', $this->record->id)->withCount(['obligations'])->orderBy('name')->get()
+                ->map(fn ($p) => $p->setAttribute('member_names', DB::table('cde_project_members')
+                    ->join('users', 'users.id', '=', 'cde_project_members.user_id')
+                    ->where('cde_project_members.cde_project_id', $this->record->id)
+                    ->where('cde_project_members.project_party_id', $p->id)->pluck('users.name')->all())),
+            'obligations' => ProjectObligation::where('cde_project_id', $this->record->id)->with('party')->orderBy('record_type')->get(),
+            'unassignedMembers' => DB::table('cde_project_members')->join('users', 'users.id', '=', 'cde_project_members.user_id')
+                ->where('cde_project_members.cde_project_id', $this->record->id)->whereNull('cde_project_members.project_party_id')
+                ->pluck('users.name')->all(),
+            'canManage' => $this->canManage(),
+        ];
+    }
+
+    // ─── Actions ────────────────────────────────────────────────────
+
+    protected function partyOptions(): array
+    {
+        return ProjectParty::where('cde_project_id', $this->record->id)->orderBy('name')->get()
+            ->mapWithKeys(fn ($p) => [$p->id => $p->label()])->all();
+    }
+
+    protected function memberOptions(): array
+    {
+        return DB::table('cde_project_members')->join('users', 'users.id', '=', 'cde_project_members.user_id')
+            ->where('cde_project_members.cde_project_id', $this->record->id)
+            ->orderBy('users.name')->pluck('users.name', 'users.id')->all();
+    }
+
+    public function addPartyAction(): Action
+    {
+        return Action::make('addParty')
+            ->label('Add party')->icon('heroicon-o-building-office')->color('gray')
+            ->visible(fn () => $this->canManage())
+            ->modalDescription('An organisation on this project — the client, the consultant, each contractor, the auditor…')
+            ->schema([
+                Forms\Components\TextInput::make('name')->label('Organisation')->required()->maxLength(255)
+                    ->placeholder('e.g. Kolin Construction'),
+                Forms\Components\Select::make('role')->options(ProjectParty::ROLES)->required(),
+                Forms\Components\Select::make('member_ids')->label('People representing them')->multiple()
+                    ->options(fn () => $this->memberOptions())
+                    ->helperText('Project members. Invite people to the project first if they are missing.'),
+            ])
+            ->action(function (array $data) {
+                $party = ProjectParty::create(['cde_project_id' => $this->record->id, 'name' => trim($data['name']), 'role' => $data['role']]);
+                $this->assignMembers($party, $data['member_ids'] ?? []);
+                Notification::make()->success()->title("{$party->name} added")->send();
+            });
+    }
+
+    public function editPartyAction(): Action
+    {
+        return Action::make('editParty')
+            ->visible(fn () => $this->canManage())
+            ->fillForm(function (array $arguments) {
+                $party = $this->party($arguments['party'] ?? 0);
+
+                return ['name' => $party->name, 'role' => $party->role, 'member_ids' => DB::table('cde_project_members')
+                    ->where('cde_project_id', $this->record->id)->where('project_party_id', $party->id)->pluck('user_id')->all()];
+            })
+            ->schema([
+                Forms\Components\TextInput::make('name')->label('Organisation')->required()->maxLength(255),
+                Forms\Components\Select::make('role')->options(ProjectParty::ROLES)->required(),
+                Forms\Components\Select::make('member_ids')->label('People representing them')->multiple()
+                    ->options(fn () => $this->memberOptions()),
+            ])
+            ->action(function (array $data, array $arguments) {
+                $party = $this->party($arguments['party'] ?? 0);
+                $party->update(['name' => trim($data['name']), 'role' => $data['role']]);
+                $this->assignMembers($party, $data['member_ids'] ?? []);
+                Notification::make()->success()->title('Party saved')->send();
+            });
+    }
+
+    public function requireRecordAction(): Action
+    {
+        return Action::make('requireRecord')
+            ->label('Require a record')->icon('heroicon-o-clipboard-document-check')
+            ->visible(fn () => $this->canManage())
+            ->modalDescription('InfraHub will expect this record every period and flag anything missing.')
+            ->schema($this->obligationSchema())
+            ->action(function (array $data) {
+                ProjectObligation::updateOrCreate(
+                    ['cde_project_id' => $this->record->id, 'record_type' => $data['record_type'], 'project_party_id' => $data['project_party_id'] ?? null],
+                    $this->obligationAttributes($data) + ['is_active' => true]
+                );
+                app(ObligationTracker::class)->sync($this->record);
+                Notification::make()->success()->title('Requirement saved')->send();
+            });
+    }
+
+    public function editObligationAction(): Action
+    {
+        return Action::make('editObligation')
+            ->visible(fn () => $this->canManage())
+            ->fillForm(function (array $arguments) {
+                $o = $this->obligation($arguments['obligation'] ?? 0);
+
+                return $o->only(['record_type', 'project_party_id', 'frequency', 'weekdays', 'grace_days', 'is_active'])
+                    + ['starts_on' => $o->starts_on?->toDateString(), 'ends_on' => $o->ends_on?->toDateString()];
+            })
+            ->schema([...$this->obligationSchema(), Forms\Components\Toggle::make('is_active')->label('Active')])
+            ->action(function (array $data, array $arguments) {
+                $this->obligation($arguments['obligation'] ?? 0)->update($this->obligationAttributes($data) + [
+                    'record_type' => $data['record_type'], 'project_party_id' => $data['project_party_id'] ?? null, 'is_active' => (bool) ($data['is_active'] ?? true),
+                ]);
+                app(ObligationTracker::class)->sync($this->record);
+                Notification::make()->success()->title('Requirement saved')->send();
+            });
+    }
+
+    public function waiveAction(): Action
+    {
+        return Action::make('waive')
+            ->visible(fn () => $this->canManage())
+            ->modalHeading('Mark as not needed')
+            ->modalDescription('For example a public holiday or site shutdown. The reason is kept in the history.')
+            ->schema([Forms\Components\TextInput::make('reason')->required()->maxLength(255)->placeholder('Public holiday')])
+            ->action(function (array $data, array $arguments) {
+                $item = ProjectObligationItem::where('cde_project_id', $this->record->id)->findOrFail($arguments['item'] ?? 0);
+                $item->update(['status' => 'waived', 'waived_reason' => $data['reason'], 'waived_by' => auth()->id()]);
+                Notification::make()->success()->title('Marked as not needed')->send();
+            });
+    }
+
+    /** One click: require the usual records for the modules this project uses. */
+    public function standardSetupAction(): Action
+    {
+        return Action::make('standardSetup')
+            ->label('Standard setup')->icon('heroicon-o-sparkles')->color('gray')
+            ->visible(fn () => $this->canManage())
+            ->requiresConfirmation()
+            ->modalHeading('Apply the standard requirements?')
+            ->modalDescription('Adds the usual records for this project (daily diary, weekly safety inspection, monthly payment certificate…), each assigned to the party with the matching role. Existing requirements are kept. Tracking starts today.')
+            ->action(function () {
+                $parties = ProjectParty::where('cde_project_id', $this->record->id)->get();
+                $added = 0;
+                foreach (RecordTypes::options() as $key => $label) {
+                    $type = RecordTypes::get($key);
+                    $party = $parties->firstWhere('role', $type['role']) ?? $parties->firstWhere('role', 'main_contractor');
+                    $o = ProjectObligation::firstOrCreate(
+                        ['cde_project_id' => $this->record->id, 'record_type' => $key, 'project_party_id' => $party?->id],
+                        ['frequency' => $type['frequency'], 'grace_days' => $type['frequency'] === 'daily' ? 1 : 3, 'starts_on' => today(), 'is_active' => true]
+                    );
+                    $added += (int) $o->wasRecentlyCreated;
+                }
+                app(ObligationTracker::class)->sync($this->record);
+                Notification::make()->success()->title("{$added} requirements added")->send();
+            });
+    }
+
+    // ─── Helpers ────────────────────────────────────────────────────
+
+    protected function obligationSchema(): array
+    {
+        return [
+            Forms\Components\Select::make('record_type')->label('Record')->options(RecordTypes::options())->required()->live()
+                ->afterStateUpdated(fn ($state, $set) => $set('frequency', RecordTypes::get((string) $state)['frequency'] ?? 'weekly')),
+            Forms\Components\Select::make('project_party_id')->label('Responsible party')->options(fn () => $this->partyOptions())
+                ->placeholder('Not assigned yet'),
+            Forms\Components\Select::make('frequency')->options(ProjectObligation::FREQUENCIES)->default('daily')->required()->live(),
+            Forms\Components\CheckboxList::make('weekdays')->label('Working days')
+                ->options([1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'])
+                ->default([1, 2, 3, 4, 5, 6])->columns(7)
+                ->visible(fn ($get) => $get('frequency') === 'daily'),
+            Forms\Components\TextInput::make('grace_days')->label('Days allowed after the period ends')->numeric()->minValue(0)->maxValue(31)->default(1)->required(),
+            Forms\Components\DatePicker::make('starts_on')->label('Track from')->default(today())->required()
+                ->helperText('Earlier dates also report what was missed back then.'),
+            Forms\Components\DatePicker::make('ends_on')->label('Until (optional)'),
+        ];
+    }
+
+    protected function obligationAttributes(array $data): array
+    {
+        return [
+            'frequency' => $data['frequency'],
+            'weekdays' => $data['frequency'] === 'daily' ? array_map('intval', $data['weekdays'] ?? [1, 2, 3, 4, 5, 6]) : null,
+            'grace_days' => (int) $data['grace_days'],
+            'starts_on' => $data['starts_on'],
+            'ends_on' => $data['ends_on'] ?? null,
+        ];
+    }
+
+    protected function assignMembers(ProjectParty $party, array $userIds): void
+    {
+        DB::table('cde_project_members')->where('cde_project_id', $this->record->id)->where('project_party_id', $party->id)
+            ->update(['project_party_id' => null]);
+        DB::table('cde_project_members')->where('cde_project_id', $this->record->id)->whereIn('user_id', $userIds)
+            ->update(['project_party_id' => $party->id]);
+    }
+
+    protected function party(int $id): ProjectParty
+    {
+        return ProjectParty::where('cde_project_id', $this->record->id)->findOrFail($id);
+    }
+
+    protected function obligation(int $id): ProjectObligation
+    {
+        return ProjectObligation::where('cde_project_id', $this->record->id)->findOrFail($id);
+    }
+}

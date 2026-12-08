@@ -519,6 +519,13 @@ class CdeProjectResource extends Resource
             ->url(static::getUrl('view', ['record' => $record]))
             ->sort(1);
 
+        // Parties + required records + what's missing (always available)
+        $nav[] = NavigationItem::make('Data health')
+            ->icon('heroicon-o-clipboard-document-check')
+            ->isActiveWhen(fn () => $page instanceof Pages\DataHealthPage)
+            ->url(static::getUrl('data-health', ['record' => $record]))
+            ->sort(1);
+
         $sort = 2;
         foreach ($groups as $groupLabel => $groupConfig) {
             $items = array_filter($groupConfig['items']); // Remove nulls (disabled modules)
@@ -608,6 +615,7 @@ class CdeProjectResource extends Resource
             'edit' => Pages\EditCdeProject::route('/{record}/edit'),
 
             // Module pages
+            'data-health' => Pages\DataHealthPage::route('/{record}/data-health'),
             'module-core' => Modules\CoreFsmPage::route('/{record}/core-fsm'),
             'module-cde' => Modules\CdePage::route('/{record}/documents'),
             'module-rfi-submittals' => Modules\RfiSubmittalPage::route('/{record}/rfi-submittals'),
