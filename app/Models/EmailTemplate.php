@@ -104,7 +104,8 @@ class EmailTemplate extends Model
     public static function resolve(string $slug, ?int $companyId = null): ?self
     {
         if ($companyId) {
-            $template = static::where('slug', $slug)
+            $template = static::withoutGlobalScopes()
+                ->where('slug', $slug)
                 ->where('company_id', $companyId)
                 ->active()
                 ->first();
@@ -114,7 +115,8 @@ class EmailTemplate extends Model
             }
         }
 
-        return static::where('slug', $slug)
+        return static::withoutGlobalScopes()
+            ->where('slug', $slug)
             ->global()
             ->active()
             ->first();

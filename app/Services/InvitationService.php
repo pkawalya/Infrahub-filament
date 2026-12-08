@@ -58,13 +58,23 @@ class InvitationService
             }
 
             // Send the invitation email synchronously (critical, don't queue)
-            $this->emailService->send(
+            $sent = $this->emailService->send(
                 'user-invitation',
                 $user,
                 $variables,
                 $user->company_id,
                 sync: true,
             );
+
+            if (! $sent) {
+                \Illuminate\Support\Facades\Mail::html(
+                    '<p>Hi '.e($user->name).',</p>'
+                    .'<p><strong>'.e($variables['inviter_name']).'</strong> invited you to join <strong>'.e($variables['company_name']).'</strong> on InfraHub.</p>'
+                    .'<p><a href="'.e($invitationUrl).'" style="display:inline-block;padding:10px 18px;background:#1d4ed8;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:600;">Set Your Password &amp; Join</a></p>'
+                    .'<p>This invitation expires on '.e($variables['expiry_date']).'.</p>',
+                    fn ($m) => $m->to($user->email)->subject("You're invited to {$variables['company_name']} on InfraHub")
+                );
+            }
 
             Log::info("InvitationService: Sent invitation to {$user->email}", [
                 'invitation_id' => $invitation->id,

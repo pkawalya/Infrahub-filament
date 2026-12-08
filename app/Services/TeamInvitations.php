@@ -245,7 +245,7 @@ class TeamInvitations
                 ->actions([\Filament\Actions\Action::make('accept')->label('View invitation')->url($invitation->acceptUrl())])
                 ->sendToDatabase($user);
 
-            app(EmailService::class)->sendTo($user->email, 'project-invitation', [
+            $sent = app(EmailService::class)->sendTo($user->email, 'project-invitation', [
                 'recipient_name' => $user->name,
                 'project_name' => $projectNames ? implode(', ', $projectNames) : $company->name,
                 'inviter_name' => $inviter->name,
@@ -254,6 +254,17 @@ class TeamInvitations
                 'accept_url' => $invitation->acceptUrl(),
                 'expires_at' => $invitation->expires_at->format('M d, Y'),
             ], $company->id);
+
+            if (! $sent) {
+                $acceptUrl = $invitation->acceptUrl();
+                \Illuminate\Support\Facades\Mail::html(
+                    '<p>Hi '.e($user->name).',</p>'
+                    .'<p><strong>'.e($inviter->name).'</strong> invited you to join <strong>'.e($what).'</strong> on InfraHub.</p>'
+                    .'<p><a href="'.e($acceptUrl).'" style="display:inline-block;padding:10px 18px;background:#1d4ed8;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:600;">Accept Invitation</a></p>'
+                    .'<p>This invitation expires on '.e($invitation->expires_at->format('M d, Y')).'.</p>',
+                    fn ($m) => $m->to($user->email)->subject("{$inviter->name} invited you to {$company->name} on InfraHub")
+                );
+            }
         } catch (\Throwable $e) {
             Log::warning("TeamInvitations: inviting {$user->email} failed: {$e->getMessage()}");
         }
