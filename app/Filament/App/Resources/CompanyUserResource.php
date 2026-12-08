@@ -4,19 +4,34 @@ namespace App\Filament\App\Resources;
 
 use App\Filament\App\Resources\CompanyUserResource\Pages;
 use App\Filament\Concerns\UIStandards;
+use App\Models\CdeProject;
+use App\Models\ProjectInvitation;
 use App\Models\User;
+use App\Services\CompanyMembership;
 use App\Services\InvitationService;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Infolists;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
+/**
+ * Admin → Users: the people of the CURRENT company.
+ *
+ * Accounts are shared across companies (one email, one account), so this
+ * page works on the person's MEMBERSHIP here: access level and roles in
+ * this company, and this company's projects. Changing them never affects
+ * the person's other companies. Identity (name, email, password) can only
+ * be edited when the account belongs to this company alone.
+ */
 class CompanyUserResource extends Resource
 {
     protected static ?string $model = User::class;
@@ -39,226 +54,286 @@ class CompanyUserResource extends Resource
     {
         $user = auth()->user();
 
-        return $user && ($user->isSuperAdmin() || $user->isCompanyAdmin());
-    }
-
-    public static function getEloquentQuery(): Builder
-    {
-        $user = auth()->user();
-
-        $query = parent::getEloquentQuery();
-
-        // Company admins only see their own company's users
-        if ($user && $user->isCompanyAdmin() && ! $user->isSuperAdmin()) {
-            $query->where('company_id', $user->company_id);
-        }
-
-        return $query;
+        return $user && $user->company_id && ($user->isSuperAdmin() || $user->isCompanyAdmin());
     }
 
     public static function canCreate(): bool
     {
-        $company = auth()->user()?->company;
-
-        return $company ? $company->canAddUser() : false;
+        return false; // people are added with "Invite people" (one flow, no typed passwords)
     }
+
+    public static function canDelete($record): bool
+    {
+        return false; // accounts may be shared with other companies: use "Remove from company"
+    }
+
+    protected static function companyId(): int
+    {
+        return (int) auth()->user()->company_id;
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        $companyId = static::companyId();
+
+        return parent::getEloquentQuery()
+            ->memberOf($companyId)
+            ->addSelect([
+                'company_level' => DB::table('company_user')->select('user_type')
+                    ->whereColumn('user_id', 'users.id')->where('company_id', $companyId)->limit(1),
+                'other_companies' => DB::table('company_user')->selectRaw('count(*)')
+                    ->whereColumn('user_id', 'users.id')->where('company_id', '!=', $companyId)->where('is_active', true),
+                'project_count' => DB::table('cde_project_members')->selectRaw('count(*)')
+                    ->join('cde_projects', 'cde_projects.id', '=', 'cde_project_members.cde_project_id')
+                    ->whereColumn('cde_project_members.user_id', 'users.id')
+                    ->where('cde_projects.company_id', $companyId)->whereNull('cde_projects.deleted_at'),
+            ]);
+    }
+
+    // ─── Edit form ──────────────────────────────────────────────────
 
     public static function form(Schema $schema): Schema
     {
-        $user = auth()->user();
-        $isCompanyAdmin = $user && $user->isCompanyAdmin() && ! $user->isSuperAdmin();
+        $shared = fn (?User $record) => $record && app(CompanyMembership::class)->isShared($record);
+        $sharedHint = 'Shared account (also used by another company): only the person can change this.';
 
         return $schema->schema([
-            Schemas\Components\Section::make('User Information')->schema([
-                Forms\Components\TextInput::make('name')
-                    ->required()
-                    ->maxLength(255),
-                Forms\Components\TextInput::make('email')
-                    ->email()
-                    ->required()
-                    ->maxLength(255)
-                    ->helperText('If the email is already registered, the user will be added to your company.'),
-                Forms\Components\TextInput::make('password')
-                    ->password()
-                    ->dehydrateStateUsing(fn ($state) => ! empty($state) ? Hash::make($state) : null)
-                    ->dehydrated(fn ($state) => ! empty($state))
-                    ->required(fn (string $operation): bool => $operation === 'create')
+            Schemas\Components\Section::make('Person')->schema([
+                Forms\Components\TextInput::make('name')->required()->maxLength(255)
+                    ->disabled($shared)->helperText(fn (?User $record) => $shared($record) ? $sharedHint : null),
+                Forms\Components\TextInput::make('email')->email()->required()->maxLength(255)
+                    ->unique(ignoreRecord: true)->disabled($shared),
+                Forms\Components\TextInput::make('password')->password()
+                    ->label('New password')
+                    ->dehydrateStateUsing(fn ($state) => filled($state) ? Hash::make($state) : null)
+                    ->dehydrated(fn ($state) => filled($state))
                     ->rule(new \App\Rules\StrongPassword)
-                    ->maxLength(255)
-                    ->helperText(fn (string $operation) => $operation === 'edit' ? 'Leave blank to keep existing password' : 'Min 10 chars with uppercase, lowercase, number, and symbol'),
-                Forms\Components\Select::make('user_type')
-                    ->options(function () use ($isCompanyAdmin) {
-                        $types = User::$userTypes;
-                        if ($isCompanyAdmin) {
-                            // Company admins can't create super admins
-                            unset($types['super_admin']);
-                        }
-
-                        return $types;
-                    })
-                    ->required()
-                    ->default('member'),
-            ])->columns(2),
-
-            Schemas\Components\Section::make('Role & Details')->schema([
-                Forms\Components\Select::make('roles')
-                    ->relationship('roles', 'name', function (Builder $query) {
-                        $user = auth()->user();
-                        if ($user && $user->isCompanyAdmin() && ! $user->isSuperAdmin()) {
-                            $query->where(function ($q) use ($user) {
-                                $q->where('company_id', $user->company_id)
-                                    ->orWhere(function ($q2) {
-                                        $q2->whereNull('company_id')
-                                            ->whereNotIn('name', ['super_admin']);
-                                    });
-                            });
-                        }
-                    })
-                    ->multiple()
-                    ->preload()
-                    ->searchable(),
+                    ->hidden($shared)
+                    ->helperText('Leave blank to keep the current password.'),
                 Forms\Components\TextInput::make('job_title')->maxLength(255),
                 Forms\Components\TextInput::make('department')->maxLength(255),
                 Forms\Components\TextInput::make('phone')->maxLength(50),
-                Forms\Components\Toggle::make('is_active')
-                    ->label('Active')
-                    ->default(true),
             ])->columns(2),
 
-            // Hidden company_id field — auto-set for company admins
-            Forms\Components\Hidden::make('company_id')
-                ->default(fn () => auth()->user()?->company_id),
+            Schemas\Components\Section::make('Access in this company')->schema([
+                Forms\Components\Radio::make('company_level')
+                    ->label('Access level')
+                    ->options(array_map(fn ($l) => $l[0], CompanyMembership::LEVELS))
+                    ->descriptions(array_map(fn ($l) => $l[1], CompanyMembership::LEVELS))
+                    ->required()
+                    ->disabled(fn (?User $record) => $record?->id === auth()->id())
+                    ->helperText(fn (?User $record) => $record?->id === auth()->id() ? 'You cannot change your own access level.' : null),
+                Forms\Components\Select::make('company_role_ids')
+                    ->label('Extra roles (optional)')
+                    ->multiple()
+                    ->options(fn () => \Spatie\Permission\Models\Role::where('company_id', static::companyId())->pluck('name', 'id'))
+                    ->helperText('Your company\'s custom roles, on top of the access level.')
+                    ->visible(fn () => \Spatie\Permission\Models\Role::where('company_id', static::companyId())->exists()),
+            ]),
         ]);
     }
 
     public static function infolist(Schema $schema): Schema
     {
         return $schema->schema([
-            Schemas\Components\Section::make('User Information')->schema([
-                Infolists\Components\TextEntry::make('name')
-                    ->label('Full Name')
-                    ->icon('heroicon-o-user'),
-                Infolists\Components\TextEntry::make('email')
-                    ->icon('heroicon-o-envelope')
-                    ->copyable(),
-                Infolists\Components\TextEntry::make('user_type')
-                    ->label('User Type')
-                    ->badge()
-                    ->color(fn (string $state): string => UIStandards::userTypeColor($state)),
-                Infolists\Components\IconEntry::make('is_active')
-                    ->label('Active')
-                    ->boolean(),
-            ])->columns(2),
-
-            Schemas\Components\Section::make('Role & Activity')->schema([
-                Infolists\Components\TextEntry::make('roles.name')
-                    ->label('Roles')
-                    ->badge()
-                    ->color('primary')
-                    ->separator(', ')
-                    ->placeholder('No roles assigned'),
-                Infolists\Components\TextEntry::make('job_title')
-                    ->placeholder('—'),
-                Infolists\Components\TextEntry::make('department')
-                    ->placeholder('—'),
-                Infolists\Components\TextEntry::make('phone')
-                    ->icon('heroicon-o-phone')
-                    ->placeholder('—'),
-                Infolists\Components\TextEntry::make('last_login_at')
-                    ->label('Last Login')
-                    ->dateTime(UIStandards::DATETIME_FORMAT)
-                    ->placeholder('Never'),
-                Infolists\Components\TextEntry::make('created_at')
-                    ->label('Joined')
-                    ->dateTime(UIStandards::DATETIME_FORMAT),
+            Schemas\Components\Section::make('Person')->schema([
+                Infolists\Components\TextEntry::make('name')->icon('heroicon-o-user'),
+                Infolists\Components\TextEntry::make('email')->icon('heroicon-o-envelope')->copyable(),
+                Infolists\Components\TextEntry::make('company_level')->label('Access level here')->badge()
+                    ->formatStateUsing(fn (?string $state) => CompanyMembership::LEVELS[$state][0] ?? $state)
+                    ->color(fn (?string $state): string => UIStandards::userTypeColor((string) $state)),
+                Infolists\Components\TextEntry::make('other_companies')->label('Other companies')
+                    ->formatStateUsing(fn ($state) => $state ? "Also works in {$state} other ".str('company')->plural((int) $state) : 'Only this company'),
+                Infolists\Components\TextEntry::make('job_title')->placeholder('—'),
+                Infolists\Components\TextEntry::make('phone')->placeholder('—'),
+                Infolists\Components\TextEntry::make('last_login_at')->label('Last sign-in')
+                    ->dateTime(UIStandards::DATETIME_FORMAT)->placeholder('Never'),
             ])->columns(2),
         ]);
     }
 
+    // ─── List: fast access management ───────────────────────────────
+
     public static function table(Table $table): Table
     {
+        $levels = array_map(fn ($l) => $l[0], CompanyMembership::LEVELS);
+
         return $table
             ->columns([
-                Tables\Columns\TextColumn::make('name')
-                    ->searchable()
-                    ->sortable()
-                    ->weight('bold'),
-                Tables\Columns\TextColumn::make('email')
-                    ->searchable()
-                    ->sortable()
-                    ->copyable(),
-                Tables\Columns\TextColumn::make('user_type')
-                    ->badge()
-                    ->color(fn (string $state): string => UIStandards::userTypeColor($state))
-                    ->sortable(),
-                Tables\Columns\TextColumn::make('roles.name')
-                    ->label('Roles')
-                    ->badge()
-                    ->color('primary'),
-                Tables\Columns\IconColumn::make('is_active')
-                    ->boolean()
-                    ->sortable(),
-                Tables\Columns\TextColumn::make('last_login_at')
-                    ->dateTime(UIStandards::DATETIME_FORMAT)
-                    ->sortable()
-                    ->placeholder('Never'),
-            ])
-            ->defaultSort('created_at', 'desc')
-            ->filters([
-                Tables\Filters\SelectFilter::make('user_type')
-                    ->options(User::$userTypes)
-                    ->label('User Type'),
-                Tables\Filters\TernaryFilter::make('is_active')
-                    ->label('Active Status'),
-            ])
-            ->actions([
-                Actions\ViewAction::make(),
-                Actions\EditAction::make(),
-                Actions\Action::make('resendInvitation')
-                    ->icon('heroicon-o-envelope')
-                    ->color('info')
-                    ->label('Resend Invitation')
-                    ->requiresConfirmation()
-                    ->modalHeading('Resend Invitation Email')
-                    ->modalDescription(fn (User $record) => "Send a new invitation email to {$record->email}?")
-                    ->action(function (User $record): void {
-                        $invitation = app(InvitationService::class)->resendInvitation($record);
-                        if ($invitation) {
-                            \Filament\Notifications\Notification::make()
-                                ->success()
-                                ->title('Invitation sent')
-                                ->body("Invitation email sent to {$record->email}")
-                                ->send();
-                        } else {
-                            \Filament\Notifications\Notification::make()
-                                ->danger()
-                                ->title('Failed to send invitation')
-                                ->body('The invitation email could not be sent. Check the logs for details.')
-                                ->send();
-                        }
+                Tables\Columns\TextColumn::make('name')->searchable()->sortable()->weight('bold')
+                    ->description(fn (User $record) => $record->other_companies ? 'Shared account' : null),
+                Tables\Columns\TextColumn::make('email')->searchable()->sortable()->copyable(),
+                Tables\Columns\SelectColumn::make('company_level')
+                    ->label('Access level')
+                    ->options($levels)
+                    ->selectablePlaceholder(false)
+                    ->disabled(fn (User $record) => $record->id === auth()->id())
+                    ->updateStateUsing(function (User $record, $state) {
+                        static::setLevel(collect([$record]), $state);
+
+                        return $state;
                     }),
-                Actions\Action::make('toggleActive')
-                    ->icon(fn (User $record) => $record->is_active ? 'heroicon-o-no-symbol' : 'heroicon-o-check-circle')
-                    ->color(fn (User $record) => $record->is_active ? 'danger' : 'success')
-                    ->label(fn (User $record) => $record->is_active ? 'Deactivate' : 'Activate')
-                    ->requiresConfirmation()
-                    ->action(fn (User $record) => $record->update(['is_active' => ! $record->is_active])),
+                Tables\Columns\TextColumn::make('project_count')->label('Projects')->numeric()->sortable()
+                    ->badge()->color('gray'),
+                Tables\Columns\TextColumn::make('last_login_at')->label('Last sign-in')
+                    ->dateTime(UIStandards::DATETIME_FORMAT)->sortable()->placeholder('Never'),
             ])
-            ->bulkActions([
-                Actions\DeleteBulkAction::make(),
+            ->defaultSort('name')
+            ->filters([
+                Tables\Filters\SelectFilter::make('company_level')->label('Access level')->options($levels)
+                    ->query(fn (Builder $query, array $data) => filled($data['value'])
+                        ? $query->hasLevelIn(static::companyId(), [$data['value']]) : $query),
+                Tables\Filters\TernaryFilter::make('never_signed_in')->label('Signed in')
+                    ->trueLabel('Has signed in')->falseLabel('Not yet (pending invite)')
+                    ->queries(true: fn ($q) => $q->whereNotNull('last_login_at'), false: fn ($q) => $q->whereNull('last_login_at')),
+            ])
+            ->recordActions([
+                static::projectAccessAction(),
+                Actions\EditAction::make(),
+                Actions\ActionGroup::make([
+                    Actions\ViewAction::make(),
+                    Actions\Action::make('resendInvitation')
+                        ->label('Resend invitation')->icon('heroicon-o-envelope')
+                        ->visible(fn (User $record) => $record->last_login_at === null)
+                        ->requiresConfirmation()
+                        ->action(function (User $record) {
+                            $ok = app(InvitationService::class)->resendInvitation($record);
+                            Notification::make()->{$ok ? 'success' : 'danger'}()
+                                ->title($ok ? "Invitation sent to {$record->email}" : 'The invitation could not be sent')->send();
+                        }),
+                    static::removeAction(),
+                ]),
+            ])
+            ->toolbarActions([
+                Actions\BulkActionGroup::make([
+                    Actions\BulkAction::make('setLevel')
+                        ->label('Change access level')->icon('heroicon-o-shield-check')
+                        ->schema([
+                            Forms\Components\Radio::make('level')->options($levels)
+                                ->descriptions(array_map(fn ($l) => $l[1], CompanyMembership::LEVELS))->required(),
+                        ])
+                        ->action(fn (Collection $records, array $data) => static::setLevel($records, $data['level']))
+                        ->deselectRecordsAfterCompletion(),
+                    Actions\BulkAction::make('addToProjects')
+                        ->label('Add to projects')->icon('heroicon-o-folder-plus')
+                        ->schema([
+                            Forms\Components\Select::make('project_ids')->label('Projects')->multiple()->required()
+                                ->options(fn () => CdeProject::where('company_id', static::companyId())->orderBy('name')->pluck('name', 'id')),
+                            Forms\Components\Select::make('role')->label('Project role')
+                                ->options(ProjectInvitation::$roles)->default('member')->required(),
+                        ])
+                        ->action(function (Collection $records, array $data) {
+                            static::addToProjects($records, $data['project_ids'], $data['role']);
+                            Notification::make()->success()
+                                ->title($records->count().' '.str('person')->plural($records->count()).' added to '.count($data['project_ids']).' '.str('project')->plural(count($data['project_ids'])))->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                    Actions\BulkAction::make('removeFromCompany')
+                        ->label('Remove from company')->icon('heroicon-o-user-minus')->color('danger')
+                        ->requiresConfirmation()
+                        ->modalDescription('They lose access to this company and its projects. Their account and any other companies are not affected.')
+                        ->action(function (Collection $records) {
+                            $records->reject(fn (User $u) => $u->id === auth()->id())
+                                ->each(fn (User $u) => app(CompanyMembership::class)->revoke($u, static::companyId()));
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                ]),
             ]);
     }
 
-    public static function getRelations(): array
+    /** One dialog: every project of this company, with a role each (blank = no access). */
+    public static function projectAccessAction(): Actions\Action
     {
-        return [];
+        return Actions\Action::make('projectAccess')
+            ->label('Projects')->icon('heroicon-o-folder')->color('gray')
+            ->modalHeading(fn (User $record) => "Project access — {$record->name}")
+            ->modalWidth('lg')
+            ->fillForm(fn (User $record) => [
+                'projects' => CdeProject::where('company_id', static::companyId())->orderBy('name')->get()
+                    ->map(fn ($p) => [
+                        'project_id' => $p->id,
+                        'name' => $p->name,
+                        'role' => DB::table('cde_project_members')->where('cde_project_id', $p->id)->where('user_id', $record->id)->value('role'),
+                    ])->all(),
+            ])
+            ->schema([
+                Forms\Components\Repeater::make('projects')->hiddenLabel()
+                    ->schema([
+                        Forms\Components\Hidden::make('project_id'),
+                        Forms\Components\Hidden::make('name'),
+                        Forms\Components\Select::make('role')
+                            ->label(fn ($get) => $get('name'))
+                            ->options(ProjectInvitation::$roles)->placeholder('No access'),
+                    ])
+                    ->addable(false)->deletable(false)->reorderable(false),
+            ])
+            ->action(function (User $record, array $data) {
+                $ownProjects = CdeProject::where('company_id', static::companyId())->pluck('id')->map(fn ($id) => (int) $id)->all();
+                foreach ($data['projects'] ?? [] as $row) {
+                    if (! in_array((int) $row['project_id'], $ownProjects, true)) {
+                        continue;
+                    }
+                    if (filled($row['role']) && array_key_exists($row['role'], ProjectInvitation::$roles)) {
+                        DB::table('cde_project_members')->updateOrInsert(
+                            ['cde_project_id' => $row['project_id'], 'user_id' => $record->id],
+                            ['role' => $row['role'], 'invited_by' => auth()->id(), 'updated_at' => now(), 'created_at' => now()]
+                        );
+                    } else {
+                        DB::table('cde_project_members')->where('cde_project_id', $row['project_id'])->where('user_id', $record->id)->delete();
+                    }
+                }
+                Notification::make()->success()->title('Project access saved')->send();
+            });
+    }
+
+    public static function removeAction(): Actions\Action
+    {
+        return Actions\Action::make('removeFromCompany')
+            ->label('Remove from company')->icon('heroicon-o-user-minus')->color('danger')
+            ->hidden(fn (User $record) => $record->id === auth()->id())
+            ->requiresConfirmation()
+            ->modalDescription(fn (User $record) => "{$record->name} loses access to this company and its projects. Their account and any other companies are not affected.")
+            ->action(fn (User $record) => app(CompanyMembership::class)->revoke($record, static::companyId()));
+    }
+
+    // ─── Writes (always through CompanyMembership) ──────────────────
+
+    public static function setLevel(\Illuminate\Support\Collection $users, string $level): void
+    {
+        if (! array_key_exists($level, CompanyMembership::LEVELS)) {
+            return;
+        }
+
+        $service = app(CompanyMembership::class);
+        foreach ($users as $user) {
+            if ($user->id === auth()->id()) {
+                continue; // never lock yourself out
+            }
+            $current = $service->membership($user, static::companyId());
+            $service->grant($user, static::companyId(), $level,
+                $service->rolesForLevel($level, static::companyId(), json_decode($current->role_ids ?? '[]', true)));
+        }
+    }
+
+    public static function addToProjects(\Illuminate\Support\Collection $users, array $projectIds, string $role): void
+    {
+        $role = array_key_exists($role, ProjectInvitation::$roles) ? $role : 'member';
+        $ids = CdeProject::where('company_id', static::companyId())->whereIn('id', $projectIds)->pluck('id');
+
+        foreach ($users as $user) {
+            foreach ($ids as $projectId) {
+                DB::table('cde_project_members')->updateOrInsert(
+                    ['cde_project_id' => $projectId, 'user_id' => $user->id],
+                    ['role' => $role, 'invited_by' => auth()->id(), 'updated_at' => now(), 'created_at' => now()]
+                );
+            }
+        }
     }
 
     public static function getPages(): array
     {
         return [
             'index' => Pages\ListCompanyUsers::route('/'),
-            'create' => Pages\CreateCompanyUser::route('/create'),
             'view' => Pages\ViewCompanyUser::route('/{record}'),
             'edit' => Pages\EditCompanyUser::route('/{record}/edit'),
         ];
@@ -267,38 +342,24 @@ class CompanyUserResource extends Resource
     public static function getNavigationBadge(): ?string
     {
         $company = auth()->user()?->company;
-        $count = (int) static::getEloquentQuery()->count();
-
-        if ($company) {
-            $limit = $company->getEffectiveMaxUsers();
-            if ($limit) {
-                return "{$count}/{$limit}";
-            }
+        if (! $company) {
+            return null;
         }
+        $count = $company->getCachedUserCount();
+        $limit = $company->getEffectiveMaxUsers();
 
-        return (string) $count;
+        return $limit ? "{$count}/{$limit}" : (string) $count;
     }
 
     public static function getNavigationBadgeColor(): ?string
     {
         $company = auth()->user()?->company;
-        if (! $company) {
-            return 'primary';
-        }
-
-        $limit = $company->getEffectiveMaxUsers();
+        $limit = $company?->getEffectiveMaxUsers();
         if (! $limit) {
             return 'primary';
         }
+        $count = $company->getCachedUserCount();
 
-        $count = $company->users()->count();
-        if ($count >= $limit) {
-            return 'danger';
-        }
-        if ($count >= $limit * 0.8) {
-            return 'warning';
-        }
-
-        return 'primary';
+        return $count >= $limit ? 'danger' : ($count >= $limit * 0.8 ? 'warning' : 'primary');
     }
 }

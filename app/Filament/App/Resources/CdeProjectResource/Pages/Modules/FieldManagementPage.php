@@ -45,7 +45,7 @@ class FieldManagementPage extends BaseModulePage implements HasForms, HasTable
 
     private function teamOptions(): array
     {
-        return User::where('company_id', $this->cid())->where('is_active', true)->pluck('name', 'id')->toArray();
+        return User::memberOf($this->cid())->where('is_active', true)->pluck('name', 'id')->toArray();
     }
 
     /**

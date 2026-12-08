@@ -97,22 +97,15 @@ class User extends Authenticatable implements FilamentUser, HasEmailAuthenticati
 
     public function attachToCompany(int|Company $company, array $attributes = []): void
     {
-        $companyId = $company instanceof Company ? $company->id : $company;
+        // Membership (access level + roles per company) is owned by CompanyMembership.
+        $level = $attributes['user_type'] ?? $this->user_type ?? 'member';
+        unset($attributes['user_type']);
 
-        // If user has no primary company, set it
-        if (! $this->company_id) {
-            $this->update(['company_id' => $companyId]);
-        }
-
-        $this->companies()->syncWithoutDetaching([
-            $companyId => array_merge([
-                'user_type' => $this->user_type ?? 'member',
-                'job_title' => $this->job_title,
-                'department' => $this->department,
-                'phone' => $this->phone,
-                'is_active' => $this->is_active ?? true,
-            ], $attributes),
-        ]);
+        app(\App\Services\CompanyMembership::class)->grant($this, $company, $level, null, array_filter([
+            'job_title' => $attributes['job_title'] ?? $this->job_title,
+            'department' => $attributes['department'] ?? $this->department,
+            'phone' => $attributes['phone'] ?? $this->phone,
+        ], fn ($v) => $v !== null));
     }
 
     /**
@@ -201,6 +194,32 @@ class User extends Authenticatable implements FilamentUser, HasEmailAuthenticati
     public function scopeInCompany($query, $companyId = null)
     {
         return $query->where('company_id', $companyId ?? auth()->user()?->company_id);
+    }
+
+    /**
+     * People who belong to a company (active membership), whichever company
+     * they are working in right now. Use this — not where('company_id') —
+     * to list a company's people (assignee pickers, notification recipients).
+     */
+    public function scopeMemberOf($query, ?int $companyId)
+    {
+        return $query->whereExists(fn ($q) => $q->from('company_user')
+            ->whereColumn('company_user.user_id', 'users.id')
+            ->where('company_user.company_id', $companyId)
+            ->where('company_user.is_active', true));
+    }
+
+    /**
+     * Access level IN a given company (from the membership), not the level
+     * of whichever company the person is working in right now.
+     */
+    public function scopeHasLevelIn($query, ?int $companyId, array $levels)
+    {
+        return $query->whereExists(fn ($q) => $q->from('company_user')
+            ->whereColumn('company_user.user_id', 'users.id')
+            ->where('company_user.company_id', $companyId)
+            ->where('company_user.is_active', true)
+            ->whereIn('company_user.user_type', $levels));
     }
 
     public function scopeActive($query)

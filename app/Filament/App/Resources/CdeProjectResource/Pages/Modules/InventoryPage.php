@@ -1217,7 +1217,7 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
 
     public function getTeamOptions(): array
     {
-        return User::where('company_id', $this->cid())->pluck('name', 'id')->toArray();
+        return User::memberOf($this->cid())->pluck('name', 'id')->toArray();
     }
 
     public function getStoreOptions(): array

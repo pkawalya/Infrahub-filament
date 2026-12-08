@@ -70,7 +70,7 @@ class EquipmentAllocationResource extends Resource
                             ->nullable(),
                         Forms\Components\Select::make('operator_id')
                             ->label('Operator')
-                            ->relationship('operator', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id)->where('is_active', true))
+                            ->relationship('operator', 'name', fn ($query) => $query->memberOf(auth()->user()?->company_id)->where('is_active', true))
                             ->searchable()
                             ->preload()
                             ->nullable(),

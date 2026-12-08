@@ -38,7 +38,7 @@ class CdeFolderTemplateService
     public static function initialize(CdeProject $project, string $template = 'infrastructure', bool $seedSampleDocuments = true): CdeFolder
     {
         $companyId = $project->company_id;
-        $user = User::where('company_id', $companyId)->first() ?? User::first();
+        $user = User::memberOf($companyId)->first() ?? User::first();
         if (! $user) {
             $user = User::firstOrCreate(
                 ['email' => 'admin@'.strtolower($project->code ?: 'infrahub').'.com'],

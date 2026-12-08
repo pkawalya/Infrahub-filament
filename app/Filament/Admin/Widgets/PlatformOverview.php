@@ -47,7 +47,7 @@ class PlatformOverview extends Widget
                     'total' => $totalUsers,
                 ],
                 'revenue' => [
-                    'mrr' => '$' . number_format((float) $mrr, 2),
+                    'mrr' => '$'.number_format((float) $mrr, 2),
                     'plans' => $activePlans,
                 ],
                 'projects' => [

@@ -192,6 +192,15 @@ class Company extends Model
         return $this->hasMany(User::class);
     }
 
+    /** People with an active membership in this company (multi-company aware). */
+    public function members()
+    {
+        return $this->belongsToMany(User::class, 'company_user')
+            ->wherePivot('is_active', true)
+            ->withPivot(['user_type', 'role_ids', 'job_title', 'department', 'phone', 'is_active'])
+            ->withTimestamps();
+    }
+
     public function allUsers()
     {
         return $this->belongsToMany(User::class, 'company_user')
@@ -376,10 +385,9 @@ class Company extends Model
     /** Cached user count (60 s TTL) — call bustLimitCaches() on user created/deleted */
     public function getCachedUserCount(): int
     {
-        // Users belong to a company via users.company_id (the company_user
-        // pivot is unused and empty, so counting it always returned 0).
+        // Seats = active memberships (a person in two companies takes a seat in each).
         return once(fn () => (int) Cache::remember("company:{$this->id}:user_count", 60,
-            fn () => $this->users()->count()
+            fn () => $this->members()->count()
         ));
     }
 

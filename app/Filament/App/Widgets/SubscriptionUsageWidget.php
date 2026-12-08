@@ -46,7 +46,7 @@ class SubscriptionUsageWidget extends Widget
         // ── Users ──────────────────────────────────────────────────
         $maxUsers = $company->getEffectiveMaxUsers();
         if ($maxUsers > 0) {
-            $usedUsers = $company->users()->count();
+            $usedUsers = $company->members()->count();
             $items[] = [
                 'key' => 'users',
                 'label' => 'Team Members',
@@ -151,7 +151,7 @@ class SubscriptionUsageWidget extends Widget
 
         // Check usage thresholds
         $maxUsers = $company->getEffectiveMaxUsers();
-        if ($maxUsers && $company->users()->count() / $maxUsers >= 0.8) {
+        if ($maxUsers && $company->members()->count() / $maxUsers >= 0.8) {
             return true;
         }
 

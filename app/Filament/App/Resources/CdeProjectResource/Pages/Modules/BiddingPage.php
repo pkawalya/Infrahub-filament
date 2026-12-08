@@ -236,7 +236,7 @@ class BiddingPage extends BaseModulePage implements HasTable
             Forms\Components\DatePicker::make('submission_deadline'),
             Forms\Components\Select::make('assigned_to')
                 ->label('Lead Estimator')
-                ->options(\App\Models\User::where('company_id', $cid)->where('is_active', true)->pluck('name', 'id'))
+                ->options(\App\Models\User::memberOf($cid)->where('is_active', true)->pluck('name', 'id'))
                 ->searchable()->preload(),
             Forms\Components\Textarea::make('strategy_notes')->rows(2)->columnSpanFull(),
         ];

@@ -49,7 +49,7 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
 
     private function teamOptions(): array
     {
-        return User::where('company_id', $this->cid())
+        return User::memberOf($this->cid())
             ->pluck('name', 'id')->toArray();
     }
 

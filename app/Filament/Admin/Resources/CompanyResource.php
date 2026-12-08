@@ -308,7 +308,7 @@ class CompanyResource extends Resource
                     Schemas\Components\Section::make('Current Usage')->schema([
                         Infolists\Components\TextEntry::make('users_count')
                             ->label('Active Users')
-                            ->getStateUsing(fn (Company $record) => $record->users()->count())
+                            ->getStateUsing(fn (Company $record) => $record->members()->count())
                             ->badge()
                             ->color('success'),
                     ])->columns(3),

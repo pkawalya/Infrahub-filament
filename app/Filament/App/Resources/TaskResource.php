@@ -113,7 +113,7 @@ class TaskResource extends Resource
                     ->relationship('parent', 'title', fn ($query) => $query->where('company_id', auth()->user()?->company_id))
                     ->searchable()->preload()->label('Parent Task'),
                 Forms\Components\Select::make('assigned_to')
-                    ->relationship('assignee', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id)->where('is_active', true))
+                    ->relationship('assignee', 'name', fn ($query) => $query->memberOf(auth()->user()?->company_id)->where('is_active', true))
                     ->searchable()->preload(),
                 Forms\Components\Select::make('priority')
                     ->options(['low' => 'Low', 'medium' => 'Medium', 'high' => 'High', 'urgent' => 'Urgent'])
@@ -146,7 +146,7 @@ class TaskResource extends Resource
             ->filters([
                 Tables\Filters\SelectFilter::make('status')->options(Task::$statuses),
                 Tables\Filters\SelectFilter::make('assigned_to')
-                    ->relationship('assignee', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id))
+                    ->relationship('assignee', 'name', fn ($query) => $query->memberOf(auth()->user()?->company_id))
                     ->label('Assignee'),
             ])
             ->actions([Actions\ViewAction::make(), Actions\EditAction::make()])

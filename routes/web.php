@@ -147,6 +147,12 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/app/schedule/{record}/export-msp', [\App\Http\Controllers\ScheduleExportController::class, 'exportMsProject'])
         ->name('filament.app.schedule.export-msp');
 
+    // Work in another company the person belongs to (multi-company accounts)
+    Route::post('/app/switch-company/{company}', \App\Http\Controllers\CompanySwitchController::class)
+        ->whereNumber('company')
+        ->middleware('throttle:20,1')
+        ->name('company.switch');
+
     // Company self-service backup download (company admins only)
     Route::get('/app/company-backups/{backup}/download', [\App\Http\Controllers\CompanyBackupController::class, 'download'])
         ->middleware('throttle:10,1')

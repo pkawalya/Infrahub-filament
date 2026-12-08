@@ -149,12 +149,12 @@ class SafetyIncidentResource extends Resource
                                 ->placeholder('List all isolation points'),
                             Forms\Components\Select::make('ptw_issuer_id')
                                 ->label('Permit Issuer')
-                                ->relationship('ptwIssuer', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id)->where('is_active', true))
+                                ->relationship('ptwIssuer', 'name', fn ($query) => $query->memberOf(auth()->user()?->company_id)->where('is_active', true))
                                 ->searchable()
                                 ->preload(),
                             Forms\Components\Select::make('ptw_receiver_id')
                                 ->label('Permit Receiver')
-                                ->relationship('ptwReceiver', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id)->where('is_active', true))
+                                ->relationship('ptwReceiver', 'name', fn ($query) => $query->memberOf(auth()->user()?->company_id)->where('is_active', true))
                                 ->searchable()
                                 ->preload(),
                             Forms\Components\DateTimePicker::make('ptw_valid_from')

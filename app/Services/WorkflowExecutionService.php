@@ -201,15 +201,12 @@ class WorkflowExecutionService
             return;
         }
 
-        $query = User::where('company_id', $instance->company_id)->where('is_active', true);
+        $query = User::memberOf($instance->company_id)->where('is_active', true);
 
         if ($nextStep->assigned_user_id) {
             $query->where('id', $nextStep->assigned_user_id);
         } elseif ($nextStep->approver_role) {
-            $query->where(function ($q) use ($nextStep) {
-                $q->where('user_type', $nextStep->approver_role)
-                    ->orWhere('user_type', 'company_admin');
-            });
+            $query->hasLevelIn($instance->company_id, [$nextStep->approver_role, 'company_admin']);
         }
 
         $recipients = $query->get();

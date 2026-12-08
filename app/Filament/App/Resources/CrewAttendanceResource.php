@@ -40,7 +40,7 @@ class CrewAttendanceResource extends Resource
                 ->schema([
                     Forms\Components\Select::make('user_id')
                         ->label('Worker')
-                        ->relationship('worker', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id)->where('is_active', true))
+                        ->relationship('worker', 'name', fn ($query) => $query->memberOf(auth()->user()?->company_id)->where('is_active', true))
                         ->searchable()
                         ->preload()
                         ->required(),
@@ -134,7 +134,7 @@ class CrewAttendanceResource extends Resource
                     ->options(fn () => Company::options('attendance_statuses')),
                 Tables\Filters\SelectFilter::make('user_id')
                     ->label('Worker')
-                    ->relationship('worker', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id)),
+                    ->relationship('worker', 'name', fn ($query) => $query->memberOf(auth()->user()?->company_id)),
                 Tables\Filters\SelectFilter::make('cde_project_id')
                     ->label('Project')
                     ->relationship('project', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id)),

@@ -4,7 +4,6 @@ namespace App\Filament\App\Resources\CompanyUserResource\Pages;
 
 use App\Filament\App\Resources\CompanyUserResource;
 use Filament\Actions\Action;
-use Filament\Actions\CreateAction;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 
@@ -22,7 +21,7 @@ class ListCompanyUsers extends ListRecords
 
             return [
                 Action::make('create')
-                    ->label('New User')
+                    ->label('Invite people')
                     ->icon('heroicon-o-plus')
                     ->color('danger')
                     ->action(function () use ($effectiveLimit) {
@@ -43,6 +42,6 @@ class ListCompanyUsers extends ListRecords
             ];
         }
 
-        return [CreateAction::make()];
+        return [\App\Filament\App\Support\InvitePeopleAction::make()];
     }
 }

@@ -128,6 +128,13 @@ class ProjectInvitation extends Model
             ]
         );
 
+        // The project lives in the inviting company: make sure the person is a
+        // member there (keeps any level they already have), or they could
+        // never open the project.
+        if ($user->user_type !== 'client') {
+            app(\App\Services\CompanyMembership::class)->grant($user, $this->company_id);
+        }
+
         // Mark invitation as accepted
         $this->update([
             'status' => 'accepted',

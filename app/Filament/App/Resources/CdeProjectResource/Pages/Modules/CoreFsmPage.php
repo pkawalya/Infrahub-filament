@@ -135,7 +135,7 @@ class CoreFsmPage extends BaseModulePage implements HasForms, HasTable
 
     private function teamOptions(): array
     {
-        return User::where('company_id', $this->companyId())
+        return User::memberOf($this->companyId())
             ->where('is_active', true)
             ->pluck('name', 'id')
             ->toArray();

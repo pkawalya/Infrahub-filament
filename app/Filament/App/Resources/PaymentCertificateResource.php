@@ -96,12 +96,12 @@ class PaymentCertificateResource extends Resource
 
             Section::make('Workflow & Approvals')->schema([
                 Forms\Components\Select::make('prepared_by')
-                    ->relationship('preparedByUser', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id))->searchable()->preload()
+                    ->relationship('preparedByUser', 'name', fn ($query) => $query->memberOf(auth()->user()?->company_id))->searchable()->preload()
                     ->default(fn () => auth()->id()),
                 Forms\Components\Select::make('checked_by')
-                    ->relationship('checkedByUser', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id))->searchable()->preload(),
+                    ->relationship('checkedByUser', 'name', fn ($query) => $query->memberOf(auth()->user()?->company_id))->searchable()->preload(),
                 Forms\Components\Select::make('certified_by')
-                    ->relationship('certifiedByUser', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id))->searchable()->preload(),
+                    ->relationship('certifiedByUser', 'name', fn ($query) => $query->memberOf(auth()->user()?->company_id))->searchable()->preload(),
                 Forms\Components\DatePicker::make('submitted_date'),
                 Forms\Components\DatePicker::make('certified_date'),
                 Forms\Components\DatePicker::make('paid_date'),

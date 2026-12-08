@@ -115,8 +115,7 @@ class ModuleNotificationService
         array $variables = [],
         ?string $actionUrl = null,
     ): void {
-        $admins = User::where('company_id', $companyId)
-            ->where('user_type', 'company_admin')
+        $admins = User::hasLevelIn($companyId, ['company_admin'])
             ->where('is_active', true)
             ->get()
             ->all();

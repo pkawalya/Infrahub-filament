@@ -68,8 +68,9 @@
     }
 }
 
-/* Small laptops (1280px): tighten one more step. */
-@media (max-width: 1365px) {
+/* Laptops / small desktops (up to 1599px): tighten one more step —
+   the top bar also holds the company switcher and project selector. */
+@media (max-width: 1599px) {
     .fi-topbar-nav-groups {
         margin-inline: 0.5rem;
     }

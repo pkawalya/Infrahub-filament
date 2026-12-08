@@ -221,10 +221,10 @@ class StageWorkflowService
     protected function notifyTenderStageChange(Tender $tender, ?TenderStage $from, TenderStage $to, ?User $actor): void
     {
         // Notify assigned estimator and company admins
-        $recipients = User::where('company_id', $tender->company_id)
+        $recipients = User::memberOf($tender->company_id)
             ->where('is_active', true)
             ->where(function ($q) use ($tender) {
-                $q->whereIn('user_type', ['company_admin', 'manager'])
+                $q->hasLevelIn($tender->company_id, ['company_admin', 'manager'])
                     ->orWhere('id', $tender->assigned_to);
             })
             ->where('id', '!=', $actor?->id)
@@ -251,10 +251,10 @@ class StageWorkflowService
     protected function notifyBidStageChange(TenderBid $bid, ?BidStage $from, BidStage $to, ?User $actor): void
     {
         $tender = $bid->tender;
-        $recipients = User::where('company_id', $bid->company_id)
+        $recipients = User::memberOf($bid->company_id)
             ->where('is_active', true)
             ->where(function ($q) use ($tender, $bid) {
-                $q->whereIn('user_type', ['company_admin', 'manager'])
+                $q->hasLevelIn($bid->company_id, ['company_admin', 'manager'])
                     ->orWhere('id', $tender?->assigned_to)
                     ->orWhere('id', $bid->created_by);
             })

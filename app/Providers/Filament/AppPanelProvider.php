@@ -67,6 +67,7 @@ class AppPanelProvider extends PanelProvider
             ->authMiddleware([
                 Authenticate::class,
                 SessionSecurity::class,
+                \App\Http\Middleware\EnsureActiveMembership::class,
                 \App\Http\Middleware\BlockDuringCompanyRestore::class,
                 FilamentUserSettings::class,
                 CheckSubscription::class,
@@ -107,6 +108,7 @@ class AppPanelProvider extends PanelProvider
                     })
                     ->icon('heroicon-o-arrow-trending-up')
                     ->url(fn () => \App\Filament\App\Pages\UpgradePlan::getUrl())
+                    ->visible(fn () => (bool) auth()->user()?->canManageCompany())
                     ->sort(1),
             ])
             // Menu order. Each group stays short enough to scan at a glance:
@@ -124,7 +126,7 @@ class AppPanelProvider extends PanelProvider
             ->globalSearchDebounce('300ms')
             ->renderHook(
                 \Filament\View\PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn () => view('filament.app.components.project-selector'),
+                fn () => new \Illuminate\Support\HtmlString(view('filament.app.components.company-switcher')->render().view('filament.app.components.project-selector')->render()),
             )
             ->renderHook(
                 \Filament\View\PanelsRenderHook::CONTENT_START,

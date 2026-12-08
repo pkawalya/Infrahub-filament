@@ -78,13 +78,13 @@ class DrawingResource extends Resource
 
             Section::make('Responsibility')->schema([
                 Forms\Components\Select::make('drawn_by')->label('Drawn By')
-                    ->relationship('drawnByUser', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id))->searchable()->preload(),
+                    ->relationship('drawnByUser', 'name', fn ($query) => $query->memberOf(auth()->user()?->company_id))->searchable()->preload(),
                 Forms\Components\DatePicker::make('drawn_date'),
                 Forms\Components\Select::make('checked_by')->label('Checked By')
-                    ->relationship('checkedByUser', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id))->searchable()->preload(),
+                    ->relationship('checkedByUser', 'name', fn ($query) => $query->memberOf(auth()->user()?->company_id))->searchable()->preload(),
                 Forms\Components\DatePicker::make('checked_date'),
                 Forms\Components\Select::make('approved_by')->label('Approved By')
-                    ->relationship('approvedByUser', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id))->searchable()->preload(),
+                    ->relationship('approvedByUser', 'name', fn ($query) => $query->memberOf(auth()->user()?->company_id))->searchable()->preload(),
                 Forms\Components\DatePicker::make('approved_date'),
             ])->columns(3)->collapsed(),
 

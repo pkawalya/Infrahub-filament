@@ -95,7 +95,7 @@ class ProjectSuggestionResource extends Resource
                     ->columnSpanFull(),
 
                 Forms\Components\Select::make('responded_by')
-                    ->relationship('responder', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id))
+                    ->relationship('responder', 'name', fn ($query) => $query->memberOf(auth()->user()?->company_id))
                     ->searchable()
                     ->preload()
                     ->nullable(),

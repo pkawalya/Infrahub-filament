@@ -102,7 +102,7 @@ class BillingService
 
         // ── Addon fees (extra users / storage beyond plan limits) ─
         $addonFees = 0;
-        $extraUsers = max(0, $company->users()->count() - ($company->max_users ?? 0));
+        $extraUsers = max(0, $company->members()->count() - ($company->max_users ?? 0));
         $extraUserCost = $extraUsers * 5; // $5 per extra user/month (configurable)
         $addonFees += $extraUserCost;
 
@@ -134,7 +134,7 @@ class BillingService
             'tax_amount' => round($taxAmount, 2),
             'total_amount' => round(max(0, $total), 2),
             'active_projects_count' => $activeProjects->count(),
-            'active_users_count' => $company->users()->count(),
+            'active_users_count' => $company->members()->count(),
             'storage_used_gb' => round(($company->current_storage_bytes ?? 0) / (1024 * 1024 * 1024), 2),
             'line_items' => $lineItems,
         ];

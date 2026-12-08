@@ -382,9 +382,8 @@ class InventoryNotificationService
         ?string $url = null,
         ?int $exclude = null,
     ): void {
-        $admins = \App\Models\User::where('company_id', $companyId)
+        $admins = \App\Models\User::hasLevelIn($companyId, ['company_admin'])
             ->where('is_active', true)
-            ->whereIn('user_type', ['company_admin', 'super_admin'])
             ->when($exclude, fn ($q) => $q->where('id', '!=', $exclude))
             ->get();
 

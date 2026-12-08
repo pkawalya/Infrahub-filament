@@ -370,7 +370,7 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
                     if (! empty($data['description'])) {
                         CdeDocumentComment::create([
                             'cde_folder_id' => $folder->id,
-                            'user_id' => auth()->id() ?? User::where('company_id', $this->record->company_id)->value('id') ?? 1,
+                            'user_id' => auth()->id() ?? User::memberOf($this->record->company_id)->value('id') ?? 1,
                             'comment' => $data['description'],
                             'is_resolved' => false,
                         ]);
@@ -484,7 +484,7 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
                         Forms\Components\TextInput::make('subject')->required()->maxLength(255)->columnSpanFull(),
                         Forms\Components\Textarea::make('question')->required()->rows(4)->columnSpanFull(),
                         Forms\Components\Select::make('assigned_to')->label('Assign To')
-                            ->options(fn () => User::where('company_id', $this->record->company_id)->pluck('name', 'id'))
+                            ->options(fn () => User::memberOf($this->record->company_id)->pluck('name', 'id'))
                             ->searchable()->nullable(),
                         Forms\Components\DatePicker::make('due_date')->label('Due Date')->nullable(),
                         Forms\Components\Select::make('cde_document_id')->label('Related Document')
@@ -767,7 +767,7 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
         CdeDocumentComment::create([
             'cde_document_id' => $this->selectedDocId,
-            'user_id' => auth()->id() ?? User::where('company_id', $this->record->company_id)->value('id') ?? 1,
+            'user_id' => auth()->id() ?? User::memberOf($this->record->company_id)->value('id') ?? 1,
             'comment' => trim($this->newCommentText),
             'is_resolved' => false,
         ]);
@@ -814,7 +814,7 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
         if (! empty(trim($this->newFolderDescription))) {
             CdeDocumentComment::create([
                 'cde_folder_id' => $folder->id,
-                'user_id' => auth()->id() ?? User::where('company_id', $this->record->company_id)->value('id') ?? 1,
+                'user_id' => auth()->id() ?? User::memberOf($this->record->company_id)->value('id') ?? 1,
                 'comment' => trim($this->newFolderDescription),
                 'is_resolved' => false,
             ]);
@@ -872,7 +872,7 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
         CdeDocumentComment::create([
             'cde_folder_id' => $this->currentFolderId,
-            'user_id' => auth()->id() ?? User::where('company_id', $this->record->company_id)->value('id') ?? 1,
+            'user_id' => auth()->id() ?? User::memberOf($this->record->company_id)->value('id') ?? 1,
             'comment' => trim($this->newFolderCommentText),
             'is_resolved' => false,
         ]);
@@ -912,7 +912,7 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
         CdeDocumentComment::create([
             'cde_document_id' => $this->commentTargetDocId ?: null,
             'cde_folder_id' => $this->commentTargetDocId ? null : $this->currentFolderId,
-            'user_id' => auth()->id() ?? User::where('company_id', $this->record->company_id)->value('id') ?? 1,
+            'user_id' => auth()->id() ?? User::memberOf($this->record->company_id)->value('id') ?? 1,
             'comment' => trim($this->newCommentText),
             'is_resolved' => false,
         ]);
@@ -936,7 +936,7 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
             'cde_document_id' => $parent->cde_document_id,
             'cde_folder_id' => $parent->cde_folder_id,
             'parent_id' => $parent->id,
-            'user_id' => auth()->id() ?? User::where('company_id', $this->record->company_id)->value('id') ?? 1,
+            'user_id' => auth()->id() ?? User::memberOf($this->record->company_id)->value('id') ?? 1,
             'comment' => trim($this->replyCommentText),
             'is_resolved' => false,
         ]);

@@ -28,7 +28,7 @@ class OfflineSyncController extends Controller
             return response()->json([], 401);
         }
 
-        $workers = User::where('company_id', $user->company_id)
+        $workers = User::memberOf($user->company_id)
             ->where('is_active', true)
             ->select('id', 'name')
             ->orderBy('name')

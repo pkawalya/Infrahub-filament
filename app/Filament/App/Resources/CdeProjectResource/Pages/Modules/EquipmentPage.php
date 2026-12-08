@@ -120,7 +120,7 @@ class EquipmentPage extends BaseModulePage implements HasTable
                         }),
                     Forms\Components\Select::make('operator_id')
                         ->label('Operator')
-                        ->options(fn () => \App\Models\User::where('company_id', $cid)->pluck('name', 'id'))
+                        ->options(fn () => \App\Models\User::memberOf($cid)->pluck('name', 'id'))
                         ->searchable()->preload(),
                     Forms\Components\DatePicker::make('start_date')->default(now())->required(),
                     Forms\Components\DatePicker::make('end_date'),

@@ -78,10 +78,10 @@ class ChangeOrderResource extends Resource
 
             Section::make('People & Approval')->schema([
                 Forms\Components\Select::make('requested_by')
-                    ->relationship('requester', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id))
+                    ->relationship('requester', 'name', fn ($query) => $query->memberOf(auth()->user()?->company_id))
                     ->searchable()->preload(),
                 Forms\Components\Select::make('approved_by')
-                    ->relationship('approver', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id))
+                    ->relationship('approver', 'name', fn ($query) => $query->memberOf(auth()->user()?->company_id))
                     ->searchable()->preload(),
                 Forms\Components\DateTimePicker::make('approved_at'),
             ])->columns(3)->collapsed(),

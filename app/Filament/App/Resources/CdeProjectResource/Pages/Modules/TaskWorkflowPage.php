@@ -171,7 +171,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
     public function teamOptions(): array
     {
-        return User::where('company_id', $this->cid())
+        return User::memberOf($this->cid())
             ->where('is_active', true)->pluck('name', 'id')->toArray();
     }
 
