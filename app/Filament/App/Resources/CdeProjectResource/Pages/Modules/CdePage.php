@@ -294,15 +294,10 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
                         'B' => 'Rev B',
                         'C' => 'Rev C',
                     ])->default('P01')->label('Revision'),
-                    Forms\Components\Select::make('status')->options([
-                        'S0' => 'S0 - Work in Progress',
-                        'S1' => 'S1 - For Coordination',
-                        'S2' => 'S2 - For Information',
-                        'S3' => 'S3 - For Review & Comment',
-                        'S4' => 'S4 - For Stage Approval',
-                        'S6' => 'S6 - For PIM Handover',
-                        'S7' => 'S7 - For AIM Handover',
-                    ])->default('S4')->label('Suitability / Status'),
+                    Forms\Components\Select::make('status')
+                        ->options(CdeDocument::$statuses)
+                        ->default('wip')
+                        ->label('Status'),
                     Forms\Components\DatePicker::make('due_date')
                         ->label('Task Review Due Date')
                         ->nullable(),
@@ -323,7 +318,7 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
                         'document_number' => $data['document_number'],
                         'discipline' => $data['discipline'] ?? 'other',
                         'revision' => $data['revision'] ?? 'P01',
-                        'status' => $data['status'] ?? 'S0',
+                        'status' => $data['status'] ?? 'wip',
                         'due_date' => $data['due_date'] ?? null,
                         'description' => $data['description'] ?? null,
                         'file_path' => $filePath,

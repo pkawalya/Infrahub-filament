@@ -69,6 +69,25 @@ class CdeDocument extends Model
         'archived' => 'Archived',
     ];
 
+    public static function normalizeStatus(?string $status): string
+    {
+        return match ($status) {
+            'S0' => 'wip',
+            'S1', 'S2' => 'draft',
+            'S3' => 'under_review',
+            'S4', 'S6' => 'approved',
+            'S7' => 'published',
+            default => $status && array_key_exists($status, static::$statuses) ? $status : 'wip',
+        };
+    }
+
+    public static function statusLabel(?string $status): string
+    {
+        $normalized = static::normalizeStatus($status);
+
+        return static::$statuses[$normalized] ?? ucfirst(str_replace('_', ' ', (string) $status));
+    }
+
     public function project()
     {
         return $this->belongsTo(CdeProject::class, 'cde_project_id');

@@ -1551,7 +1551,7 @@
                                             </a>
                                             <div class="cde-doc-title">
                                                 <span class="cde-badge cde-badge-rev">{{ $doc->revision }}</span>
-                                                <span class="cde-badge {{ $suitabilityBadgeClass }}" style="margin-left:2px;">{{ $doc->status }}</span>
+                                                <span class="cde-badge {{ $suitabilityBadgeClass }}" style="margin-left:2px;">{{ \App\Models\CdeDocument::statusLabel($doc->status) }}</span>
                                                 @php $docCommentTotal = $doc->comments->count(); @endphp
                                                 @if($docCommentTotal > 0)
                                                     <button type="button"
@@ -2133,14 +2133,15 @@
                                 <span class="cde-meta-label">Revision:</span>
                                 <span class="cde-meta-val"><span class="cde-badge cde-badge-rev">{{ $selectedDoc->revision }}</span></span>
 
-                                <span class="cde-meta-label">Suitability / Status:</span>
+                                <span class="cde-meta-label">Status:</span>
                                 <span class="cde-meta-val" style="display:flex;align-items:center;gap:8px;">
-                                    <span class="cde-badge cde-badge-status">{{ $selectedDoc->status }}</span>
+                                    <span class="cde-badge cde-badge-status">{{ \App\Models\CdeDocument::statusLabel($selectedDoc->status) }}</span>
+                                    @php $normStatus = \App\Models\CdeDocument::normalizeStatus($selectedDoc->status); @endphp
                                     <select wire:change="updateDocumentStatus({{ $selectedDoc->id }}, $event.target.value)"
                                             style="font-size:11px;padding:2px 6px;border-radius:4px;border:1px solid var(--cde-border);background:var(--cde-surface);color:var(--cde-text);cursor:pointer;">
                                         <option value="" disabled>Change status...</option>
-                                        @foreach(['wip', 'draft', 'under_review', 'approved', 'revision', 'published', 'archived', 'S0', 'S1', 'S2', 'S3', 'S4', 'S7'] as $st)
-                                            <option value="{{ $st }}" {{ $selectedDoc->status === $st ? 'selected' : '' }}>{{ $st }}</option>
+                                        @foreach(\App\Models\CdeDocument::$statuses as $stKey => $stLabel)
+                                            <option value="{{ $stKey }}" {{ $normStatus === $stKey ? 'selected' : '' }}>{{ $stLabel }}</option>
                                         @endforeach
                                     </select>
                                 </span>
