@@ -132,9 +132,19 @@ class TeamInvitations
             return false;
         }
 
+        // The invitation is only as good as the inviter's authority TODAY: if
+        // they left the company or lost the right to grant this level, refuse.
+        if (! $this->inviterMayStillGrant($invitation)) {
+            $invitation->update(['status' => 'revoked']);
+
+            return false;
+        }
+
         DB::transaction(function () use ($invitation, $user, $isMember) {
             if (! $isMember) {
-                $this->memberships->grant($user, $invitation->company_id, $invitation->level);
+                // Exactly the roles of the invited level — nothing carried over.
+                $this->memberships->grant($user, $invitation->company_id, $invitation->level,
+                    $this->memberships->rolesForLevel($invitation->level, $invitation->company_id, []));
             }
             $inviter = User::find($invitation->invited_by) ?? $user;
             $this->addToProjects($user, $this->ownProjects(Company::find($invitation->company_id), $invitation->projects ?? []), $inviter);
@@ -142,6 +152,35 @@ class TeamInvitations
         });
 
         return true;
+    }
+
+    /**
+     * Company admins may grant any level; managers and project managers only
+     * Member / Field-technician (project managers: for projects they manage).
+     */
+    protected function inviterMayStillGrant(CompanyInvitation $invitation): bool
+    {
+        $inviter = User::find($invitation->invited_by);
+        $membership = $inviter ? $this->memberships->membership($inviter, $invitation->company_id) : null;
+
+        if (! $inviter?->is_active || ! $membership?->is_active) {
+            return false;
+        }
+
+        $lowLevel = in_array($invitation->level, ['member', 'technician'], true);
+
+        if ($membership->user_type === 'company_admin') {
+            return true;
+        }
+        if ($membership->user_type === 'manager') {
+            return $lowLevel;
+        }
+
+        // A project's own manager may invite to the projects they still manage.
+        $projectIds = array_keys($invitation->projects ?? []);
+
+        return $lowLevel && $projectIds !== []
+            && CdeProject::withoutGlobalScopes()->whereIn('id', $projectIds)->where('manager_id', $inviter->id)->count() === count($projectIds);
     }
 
     protected function addToProjects(User $user, array $projects, User $inviter): void

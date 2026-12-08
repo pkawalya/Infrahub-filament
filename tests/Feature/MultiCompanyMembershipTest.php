@@ -274,4 +274,33 @@ class MultiCompanyMembershipTest extends TestCase
 
         $this->assertSame([['email' => 'jane@x.com', 'name' => 'Jane Doe'], ['email' => 'sam@y.org', 'name' => null]], $people);
     }
+
+    public function test_accepting_never_restores_roles_held_before_a_removal(): void
+    {
+        $special = Role::create(['name' => 'Payments approver '.uniqid(), 'guard_name' => 'web', 'company_id' => $this->a->id]);
+        $consultant = $this->person($this->b, 'member');
+        $this->inviteAndAccept($consultant);
+        $service = app(CompanyMembership::class);
+        $service->grant($consultant->fresh(), $this->a, 'member', [$special->id, Role::where('name', 'member')->value('id')]);
+        $service->revoke($consultant->fresh(), $this->a->id);
+
+        $this->inviteAndAccept($consultant); // re-invited at the same level
+
+        $roleIds = json_decode(DB::table('company_user')->where(['company_id' => $this->a->id, 'user_id' => $consultant->id])->value('role_ids'), true);
+        $this->assertNotContains($special->id, $roleIds, 'old company role must not come back');
+    }
+
+    public function test_an_invitation_dies_with_the_inviters_authority(): void
+    {
+        $consultant = $this->person($this->b, 'member');
+        $this->invite([$consultant->email], 'company_admin');
+        $invitation = \App\Models\CompanyInvitation::withoutGlobalScopes()->where('user_id', $consultant->id)->firstOrFail();
+
+        // The inviting admin is demoted before the invitation is accepted.
+        app(CompanyMembership::class)->grant($this->adminA, $this->a, 'member');
+
+        $this->assertFalse(app(TeamInvitations::class)->accept($invitation, $consultant->fresh()));
+        $this->assertFalse(DB::table('company_user')->where(['company_id' => $this->a->id, 'user_id' => $consultant->id, 'is_active' => true])->exists());
+        $this->assertSame('revoked', $invitation->fresh()->status);
+    }
 }

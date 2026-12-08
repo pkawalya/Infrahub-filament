@@ -80,7 +80,9 @@ class CompanyMembership
 
         $level ??= $existing->user_type ?? 'member';
         if ($roleIds === null) {
-            $kept = $existing ? json_decode($existing->role_ids ?? '[]', true) : [];
+            // Only an ACTIVE membership's roles carry over: re-joining after a
+            // removal never restores roles held before.
+            $kept = ($existing && $existing->is_active) ? json_decode($existing->role_ids ?? '[]', true) : [];
             $roleIds = $kept && $existing->user_type === $level
                 ? $kept
                 : $this->rolesForLevel($level, $companyId, $existing ? json_decode($existing->role_ids ?? '[]', true) : []);
@@ -116,7 +118,7 @@ class CompanyMembership
         $companyId = $company instanceof Company ? $company->id : $company;
 
         DB::table('company_user')->where('company_id', $companyId)->where('user_id', $user->id)
-            ->update(['is_active' => false, 'updated_at' => now()]);
+            ->update(['is_active' => false, 'role_ids' => json_encode([]), 'updated_at' => now()]);
 
         // Withdraw pending invitations to this company, so an old link can't
         // bring the person (or their previous level) back.
