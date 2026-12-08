@@ -53,13 +53,38 @@ class TeamInvitations
 
             $user = User::withTrashed()->where('email', $email)->first();
 
-            // Accounts that can't join (deleted, platform staff, clients):
+            // Accounts that can't join (platform staff, clients):
             // report exactly like a sent invitation — no account enumeration.
-            if ($user?->trashed() || $user?->isSuperAdmin() || $user?->user_type === 'client') {
+            if ($user?->isSuperAdmin() || $user?->user_type === 'client') {
                 Log::info("TeamInvitations: {$email} not invitable (kind of account); reported as sent");
                 $result['sent'][] = $email;
 
                 continue;
+            }
+
+            // Re-inviting a previously soft-deleted user restores their account
+            // (subject to seat limits) and dispatches a fresh invitation.
+            if ($user?->trashed()) {
+                if (! $company->fresh()->canAddUser()) {
+                    $result['skipped'][] = "{$email}: your plan's user limit is reached";
+
+                    continue;
+                }
+
+                $user->restore();
+
+                if ((int) $user->company_id === (int) $company->id) {
+                    $user->forceFill([
+                        'user_type' => $level,
+                        'is_active' => true,
+                    ])->save();
+                    $this->memberships->grant($user, $company, $level);
+                    $this->addToProjects($user, $projects, $inviter);
+                    $this->invitations->sendInvitation($user, null, $inviter->id);
+                    $result['sent'][] = $email;
+
+                    continue;
+                }
             }
 
             $membership = $user ? $this->memberships->membership($user, $company->id) : null;
