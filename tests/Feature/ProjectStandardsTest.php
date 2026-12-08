@@ -60,7 +60,7 @@ class ProjectStandardsTest extends TestCase
         $this->save(['time_limits' => ['rfi_response' => 10] + ProjectStandards::defaults()['time_limits']]);
         $this->assertSame(now()->addDays(10)->toDateString(), $this->rfi()->due_date->toDateString());
 
-        $this->project->update(['standards' => ['contract_form' => 'nec4_ecc']]); // NEC4 preset: 14
+        $this->project->update(['standards' => ['own_contract' => true, 'contract_form' => 'nec4_ecc']]); // NEC4 preset: 14
         $this->assertSame(now()->addDays(14)->toDateString(), $this->rfi()->due_date->toDateString());
 
         // A due date someone typed is kept.
@@ -135,5 +135,48 @@ class ProjectStandardsTest extends TestCase
         $this->actingAs($member);
 
         $this->assertFalse(ProjectStandardsPage::canAccess());
+    }
+
+    public function test_each_section_can_be_set_for_the_project_alone(): void
+    {
+        $this->save(['working_days' => [1, 2, 3, 4, 5], 'notify_missed' => true, 'holidays' => [['date' => '2025-12-25', 'name' => 'Christmas']]]);
+        $template = ProjectStandards::defaults()['records_template'];
+        $template['daily_diary']['grace_days'] = 4;
+
+        $this->project->update(['standards' => ProjectStandards::normalizeProject([
+            'own_calendar' => true, 'working_days' => [1, 2, 3, 4, 5, 6, 7],
+            'extra_holidays' => ['row-a' => ['date' => '2025-12-27', 'name' => 'Site shutdown']],
+            'own_records' => true, 'records_template' => ['row-b' => ['type' => 'daily_diary', 'enabled' => true, 'frequency' => 'daily', 'grace_days' => 4]],
+            'own_notifications' => true, 'role_labels' => 'iso19650', 'notify_missed' => false, 'notify_project_manager' => false,
+        ])]);
+
+        $std = app(ProjectStandards::class)->forProject($this->project->fresh());
+
+        $this->assertSame([1, 2, 3, 4, 5, 6, 7], $std['working_days']);
+        $this->assertEqualsCanonicalizing(['2025-12-25', '2025-12-27'], array_column($std['holidays'], 'date'), 'site days add to company holidays');
+        $this->assertSame(4, $std['records_template']['daily_diary']['grace_days']);
+        $this->assertFalse($std['notify_missed']);
+        $this->assertSame('Appointing party (client)', app(ProjectStandards::class)->roleLabel('client', $this->project->fresh()));
+
+        // Following again ignores the stored project values.
+        $this->project->update(['standards' => ['own_calendar' => false, 'working_days' => [7]]]);
+        $this->assertSame([1, 2, 3, 4, 5], app(ProjectStandards::class)->forProject($this->project->fresh())['working_days']);
+    }
+
+    public function test_the_project_settings_tab_saves_project_standards(): void
+    {
+        Livewire::test(\App\Filament\App\Resources\CdeProjectResource\Pages\EditCdeProject::class, ['record' => $this->project->getRouteKey()])
+            ->assertOk()
+            ->assertSet('data.standards.own_contract', false) // follows the company until switched on
+            ->set('data.standards.own_contract', true)
+            ->assertSet('data.standards.contract_form', 'custom') // pre-filled from the company
+            ->set('data.standards.contract_form', 'fidic_red_2017')
+            ->assertSet('data.standards.time_limits.determination', 42)
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $std = app(ProjectStandards::class)->forProject($this->project->fresh());
+        $this->assertSame('fidic_red_2017', $std['contract_form']);
+        $this->assertSame(21, $std['time_limits']['submittal_review']);
     }
 }

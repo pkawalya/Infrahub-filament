@@ -84,23 +84,95 @@ class ProjectStandards
         $company->update(['settings' => $settings]);
     }
 
-    /** Company standards with this project's overrides applied. */
+    /** Sections a project can set for itself ("Set for this project only"). */
+    public const PROJECT_SECTIONS = ['contract', 'calendar', 'records', 'notifications'];
+
+    /**
+     * Company standards with this project's own settings applied, section by
+     * section. Site-specific non-working days are always ADDED to the
+     * company's public holidays.
+     */
     public function forProject(CdeProject $project): array
     {
-        $company = Company::find($project->company_id);
-        $standards = $this->company($company);
+        $standards = $this->company(Company::find($project->company_id));
         $own = $project->standards ?? [];
+        // "Set for this project only" (own_*); follow_* = false is the older spelling.
+        $overrides = fn (string $section) => ! empty($own["own_{$section}"]) || ($own["follow_{$section}"] ?? true) === false;
 
-        if (! empty($own['contract_form'])) {
-            $standards['contract_form'] = $own['contract_form'];
-            $standards['time_limits'] = self::CONTRACT_FORMS[$own['contract_form']]['limits'] ?? $standards['time_limits'];
+        if ($overrides('contract')) {
+            $form = $own['contract_form'] ?? $standards['contract_form'];
+            $standards['contract_form'] = $form;
+            $standards['time_limits'] = array_replace(
+                self::CONTRACT_FORMS[$form]['limits'] ?? $standards['time_limits'],
+                array_map('intval', array_filter($own['time_limits'] ?? [], fn ($v) => $v !== null && $v !== ''))
+            );
         }
-        $standards['time_limits'] = array_replace($standards['time_limits'], array_filter($own['time_limits'] ?? [], fn ($v) => $v !== null && $v !== ''));
-        if (! empty($own['working_days'])) {
+
+        if ($overrides('calendar') && ! empty($own['working_days'])) {
             $standards['working_days'] = array_map('intval', $own['working_days']);
+        }
+        $standards['holidays'] = [...$standards['holidays'], ...array_values($own['extra_holidays'] ?? [])];
+
+        if ($overrides('records') && ! empty($own['records_template'])) {
+            $standards['records_template'] = array_replace($standards['records_template'], self::templateMap($own['records_template']));
+        }
+
+        if ($overrides('notifications')) {
+            foreach (['role_labels', 'notify_missed', 'notify_project_manager'] as $key) {
+                if (array_key_exists($key, $own)) {
+                    $standards[$key] = $own[$key];
+                }
+            }
         }
 
         return $standards;
+    }
+
+    /** Records template as {type: rule}, from either that shape or a form list of rows. */
+    public static function templateMap(array $template): array
+    {
+        // Form rows (repeaters key them by random ids) carry a 'type'; the stored map doesn't.
+        $first = reset($template);
+        if (! is_array($first) || ! array_key_exists('type', $first)) {
+            return $template;
+        }
+
+        return collect($template)->filter(fn ($row) => ! empty($row['type']))
+            ->mapWithKeys(fn ($row) => [$row['type'] => [
+                'enabled' => (bool) ($row['enabled'] ?? false),
+                'frequency' => $row['frequency'] ?? 'daily',
+                'grace_days' => (int) ($row['grace_days'] ?? 1),
+            ]])->all();
+    }
+
+    /** Tidy a project's standards from the form before saving. */
+    public static function normalizeProject(?array $own): ?array
+    {
+        if (! $own) {
+            return $own;
+        }
+        if (isset($own['records_template'])) {
+            $own['records_template'] = self::templateMap($own['records_template']);
+        }
+        if (isset($own['extra_holidays'])) {
+            $own['extra_holidays'] = array_values(array_filter($own['extra_holidays'], fn ($h) => ! empty($h['date'])));
+        }
+        if (isset($own['working_days'])) {
+            $own['working_days'] = array_values(array_map('intval', $own['working_days']));
+        }
+        if (isset($own['time_limits'])) {
+            $own['time_limits'] = array_map(fn ($v) => ($v === null || $v === '') ? null : (int) $v, $own['time_limits']);
+        }
+
+        return $own;
+    }
+
+    /** Records template as form rows (for repeaters). */
+    public static function templateRows(array $template): array
+    {
+        return collect(self::templateMap($template))
+            ->only(array_keys(RecordTypes::options()))
+            ->map(fn ($rule, $key) => ['type' => $key] + $rule)->values()->all();
     }
 
     public function timeLimit(CdeProject $project, string $key): int
@@ -120,15 +192,18 @@ class ProjectStandards
         return null;
     }
 
-    public function roleLabel(string $role, ?Company $company): string
+    /** Role label using the company's naming, or a project's own (pass the project). */
+    public function roleLabel(string $role, Company|CdeProject|null $scope): string
     {
-        $style = $this->company($company)['role_labels'] ?? 'plain';
-
-        return self::ROLE_LABELS[$style][$role] ?? self::ROLE_LABELS['plain'][$role] ?? $role;
+        return $this->roleOptions($scope)[$role] ?? self::ROLE_LABELS['plain'][$role] ?? $role;
     }
 
-    public function roleOptions(?Company $company): array
+    public function roleOptions(Company|CdeProject|null $scope): array
     {
-        return self::ROLE_LABELS[$this->company($company)['role_labels'] ?? 'plain'] ?? self::ROLE_LABELS['plain'];
+        $style = $scope instanceof CdeProject
+            ? ($this->forProject($scope)['role_labels'] ?? 'plain')
+            : ($this->company($scope)['role_labels'] ?? 'plain');
+
+        return self::ROLE_LABELS[$style] ?? self::ROLE_LABELS['plain'];
     }
 }

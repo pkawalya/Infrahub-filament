@@ -87,6 +87,7 @@ class CdeProjectResource extends Resource
         return $schema->schema([
             Schemas\Components\Tabs::make('Project')
                 ->columnSpanFull()
+                ->persistTabInQueryString()
                 ->tabs([
                     Schemas\Components\Tabs\Tab::make('Details')
                         ->icon('heroicon-o-document-text')
@@ -394,6 +395,9 @@ class CdeProjectResource extends Resource
                                     }
                                 }),
                         ]),
+
+                    // Project-level standards (contract, calendar, records, notifications)
+                    \App\Filament\App\Support\ProjectStandardsTab::make(),
                 ]),
         ]);
     }

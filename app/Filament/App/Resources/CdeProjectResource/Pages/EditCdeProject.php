@@ -31,6 +31,10 @@ class EditCdeProject extends EditRecord
         // Remove the virtual 'modules' field before updating the project record
         unset($data['modules']);
 
+        if (array_key_exists('standards', $data)) {
+            $data['standards'] = \App\Services\ProjectStandards::normalizeProject($data['standards']);
+        }
+
         return $data;
     }
 
