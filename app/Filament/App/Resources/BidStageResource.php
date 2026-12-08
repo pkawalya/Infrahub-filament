@@ -15,6 +15,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class BidStageResource extends Resource
 {
+    use \App\Filament\Concerns\CompanyAdminOnly;
+
     protected static ?string $model = BidStage::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-list-bullet';

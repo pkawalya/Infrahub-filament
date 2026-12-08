@@ -9,6 +9,8 @@ use Filament\Pages\Page;
 
 class UpgradePlan extends Page
 {
+    use \App\Filament\Concerns\CompanyAdminOnly;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-arrow-trending-up';
 
     protected static ?string $navigationLabel = 'Upgrade Plan';
@@ -89,7 +91,7 @@ class UpgradePlan extends Page
         }
 
         // Check if downgrading would violate current usage
-        $userCount = $company->users()->count();
+        $userCount = $company->members()->count();
         $projectCount = $company->projects()->count();
 
         $effectiveUsers = $plan->max_users + $this->extraUsers;

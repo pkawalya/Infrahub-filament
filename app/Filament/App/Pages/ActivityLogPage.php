@@ -16,6 +16,7 @@ use Illuminate\Support\Str;
 
 class ActivityLogPage extends Page implements HasTable
 {
+    use \App\Filament\Concerns\CompanyAdminOnly;
     use InteractsWithTable;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-clock';
@@ -88,7 +89,7 @@ class ActivityLogPage extends Page implements HasTable
 
                 SelectFilter::make('user_id')
                     ->label('User')
-                    ->options(fn () => User::where('company_id', auth()->user()->company_id)->pluck('name', 'id'))
+                    ->options(fn () => User::memberOf(auth()->user()->company_id)->pluck('name', 'id'))
                     ->searchable(),
 
                 Filter::make('created_at')

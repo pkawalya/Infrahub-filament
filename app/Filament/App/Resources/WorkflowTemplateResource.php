@@ -16,6 +16,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class WorkflowTemplateResource extends Resource
 {
+    use \App\Filament\Concerns\CompanyAdminOnly;
+
     protected static ?string $model = WorkflowTemplate::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-queue-list';
@@ -102,7 +104,7 @@ class WorkflowTemplateResource extends Resource
 
                             Forms\Components\Select::make('assigned_user_id')
                                 ->label('Specific Approver (Optional)')
-                                ->options(fn () => User::where('company_id', auth()->user()?->company_id)
+                                ->options(fn () => User::memberOf(auth()->user()?->company_id)
                                     ->where('is_active', true)
                                     ->pluck('name', 'id'))
                                 ->searchable()

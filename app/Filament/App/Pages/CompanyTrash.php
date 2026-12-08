@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\Schema;
 
 class CompanyTrash extends Page
 {
+    use \App\Filament\Concerns\CompanyAdminOnly;
+
     protected string $view = 'filament.app.pages.company-trash';
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-trash';

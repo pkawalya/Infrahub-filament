@@ -16,6 +16,7 @@ use UnitEnum;
 
 class CompanyBranding extends Page implements HasForms
 {
+    use \App\Filament\Concerns\CompanyAdminOnly;
     use InteractsWithForms;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-paint-brush';

@@ -18,6 +18,8 @@ use UnitEnum;
 
 class CompanyEmailTemplateResource extends Resource
 {
+    use \App\Filament\Concerns\CompanyAdminOnly;
+
     protected static ?string $model = EmailTemplate::class;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-envelope';
