@@ -11,13 +11,11 @@ use Illuminate\Support\Facades\Log;
 /**
  * 2FA sign-in code notification.
  *
- * Queued for speed (so the login page responds instantly).
- * Includes login context (IP, device) for security awareness.
+ * Sent synchronously so the 6-digit code dispatches immediately without
+ * waiting in the background queue, and preserves real request IP / device.
  */
-class VerifyEmailAuthenticationNotification extends Notification implements ShouldQueue
+class VerifyEmailAuthenticationNotification extends Notification
 {
-    use Queueable;
-
     public int $tries = 3;
 
     public int $timeout = 30;
