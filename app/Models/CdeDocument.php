@@ -3,13 +3,14 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\LockableAndRevisable;
 use App\Models\Concerns\LogsActivity;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class CdeDocument extends Model
 {
-    use BelongsToCompany, LogsActivity, SoftDeletes;
+    use BelongsToCompany, LockableAndRevisable, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -30,12 +31,30 @@ class CdeDocument extends Model
         'uploaded_by',
         'is_flagged',
         'due_date',
+        'locked_at',
+        'locked_by',
+        'lock_reason',
+        'approved_at',
+        'approved_by',
+        'revision_number',
     ];
 
     protected $casts = [
         'is_flagged' => 'boolean',
         'due_date' => 'date',
+        'locked_at' => 'datetime',
+        'approved_at' => 'datetime',
     ];
+
+    public function getLockingStatuses(): array
+    {
+        return ['approved', 'published'];
+    }
+
+    public function getRevisionTargetStatus(): string
+    {
+        return 'revision';
+    }
 
     /**
      * Document workflow statuses (ISO 19650 inspired).

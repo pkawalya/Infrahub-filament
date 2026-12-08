@@ -3,6 +3,7 @@
 namespace App\Filament\App\Resources;
 
 use App\Filament\App\Resources\ChangeOrderResource\Pages;
+use App\Filament\App\Support\GovernanceUiHelper;
 use App\Models\ChangeOrder;
 use App\Support\CurrencyHelper;
 use Filament\Actions;
@@ -165,6 +166,8 @@ class ChangeOrderResource extends Resource
                 Tables\Columns\TextColumn::make('amount')->formatStateUsing(CurrencyHelper::formatter())->sortable(),
                 Tables\Columns\TextColumn::make('time_extension_days')->suffix(' days')->placeholder('—'),
                 Tables\Columns\TextColumn::make('requester.name')->label('Requested By'),
+                GovernanceUiHelper::handOffColumn()->toggleable(),
+                GovernanceUiHelper::lockBadgeColumn()->toggleable(),
                 Tables\Columns\TextColumn::make('approved_at')->date('M d, Y')->sortable()->placeholder('—'),
             ])
             ->defaultSort('created_at', 'desc')
@@ -175,7 +178,10 @@ class ChangeOrderResource extends Resource
             ->actions([
                 ...\App\Filament\App\Support\WorkflowUiHelper::getApprovalTableActions(),
                 Actions\ViewAction::make(),
-                Actions\EditAction::make(),
+                Actions\EditAction::make()
+                    ->visible(fn (ChangeOrder $record) => ! $record->isLocked() && GovernanceUiHelper::canOnProject($record->project, 'request_variation')),
+                GovernanceUiHelper::reviseAction(),
+                GovernanceUiHelper::revisionHistoryAction(),
                 Actions\RestoreAction::make(),
 
                 // ── ISO 19650 Status Transitions ──

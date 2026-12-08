@@ -4,13 +4,15 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Concerns\HasWorkflow;
+use App\Models\Concerns\LockableAndRevisable;
 use App\Models\Concerns\LogsActivity;
+use App\Models\Concerns\TracksHandOff;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Rfi extends Model
 {
-    use BelongsToCompany, HasWorkflow, LogsActivity, SoftDeletes;
+    use BelongsToCompany, HasWorkflow, LockableAndRevisable, LogsActivity, SoftDeletes, TracksHandOff;
 
     protected $fillable = [
         'company_id',
@@ -28,12 +30,37 @@ class Rfi extends Model
         'raised_by',
         'assigned_to',
         'answered_at',
+        'ball_in_court_party_id',
+        'ball_in_court_user_id',
+        'turn_started_at',
+        'escalated_at',
+        'escalation_level',
+        'locked_at',
+        'locked_by',
+        'lock_reason',
+        'approved_at',
+        'approved_by',
+        'revision_number',
     ];
 
     protected $casts = [
         'due_date' => 'date',
         'answered_at' => 'datetime',
+        'turn_started_at' => 'datetime',
+        'escalated_at' => 'datetime',
+        'locked_at' => 'datetime',
+        'approved_at' => 'datetime',
     ];
+
+    public function getLockingStatuses(): array
+    {
+        return ['answered', 'closed'];
+    }
+
+    public function getRevisionTargetStatus(): string
+    {
+        return 'open';
+    }
 
     public static array $statuses = [
         'draft' => 'Draft',

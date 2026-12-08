@@ -4,6 +4,7 @@ namespace App\Filament\App\Resources\CdeProjectResource\Pages\Modules;
 
 use App\Filament\App\Concerns\ExportsTableCsv;
 use App\Filament\App\Resources\CdeProjectResource\Pages\BaseModulePage;
+use App\Filament\App\Support\GovernanceUiHelper;
 use App\Models\CdeActivityLog;
 use App\Models\Rfi;
 use App\Models\Submittal;
@@ -229,6 +230,7 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
                 ->label('New RFI')
                 ->icon('heroicon-o-plus-circle')
                 ->color('primary')
+                ->visible(fn () => GovernanceUiHelper::canOnProject($this->record, 'raise_rfi'))
                 ->form($this->rfiFormSchema(true))
                 ->action(function (array $data) {
                     $rfi = Rfi::create([
@@ -247,6 +249,7 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
                 ->label('New Submittal')
                 ->icon('heroicon-o-document-plus')
                 ->color('info')
+                ->visible(fn () => GovernanceUiHelper::canOnProject($this->record, 'submit_submittal'))
                 ->form($this->submittalFormSchema(true))
                 ->action(function (array $data) {
                     $sub = Submittal::create([
@@ -331,6 +334,9 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
                 Tables\Columns\TextColumn::make('assignee.name')->toggleable()
                     ->label('Assigned To')
                     ->placeholder('Unassigned'),
+
+                GovernanceUiHelper::handOffColumn()->toggleable(),
+                GovernanceUiHelper::lockBadgeColumn()->toggleable(),
 
                 Tables\Columns\TextColumn::make('due_date')->toggleable()
                     ->label('Due')
@@ -432,7 +438,7 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
                         ->label('Answer')
                         ->icon('heroicon-o-chat-bubble-left-right')
                         ->color('success')
-                        ->visible(fn ($record) => in_array($record->status, ['open', 'under_review']))
+                        ->visible(fn ($record) => ! $record->isLocked() && in_array($record->status, ['open', 'under_review']) && GovernanceUiHelper::canOnProject($this->record, 'answer_rfi'))
                         ->schema([
                             Forms\Components\RichEditor::make('answer')
                                 ->label('Response')
@@ -451,6 +457,7 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
                     \Filament\Actions\Action::make('edit_rfi')
                         ->label('Edit')
                         ->icon('heroicon-o-pencil-square')
+                        ->visible(fn (Rfi $record) => ! $record->isLocked() && GovernanceUiHelper::canOnProject($this->record, 'raise_rfi'))
                         ->schema($this->rfiFormSchema())
                         ->fillForm(fn (Rfi $record) => $record->toArray())
                         ->action(function (array $data, Rfi $record): void {
@@ -463,13 +470,16 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
                         ->label('Close')
                         ->icon('heroicon-o-x-circle')
                         ->color('gray')
-                        ->visible(fn ($record) => $record->status === 'answered')
+                        ->visible(fn ($record) => ! $record->isLocked() && $record->status === 'answered' && GovernanceUiHelper::canOnProject($this->record, 'answer_rfi'))
                         ->requiresConfirmation()
                         ->action(function (Rfi $record): void {
                             $record->update(['status' => 'closed']);
                             CdeActivityLog::record($record, 'status_changed', "RFI {$record->rfi_number} closed");
                             Notification::make()->title('RFI closed')->success()->send();
                         }),
+
+                    GovernanceUiHelper::reviseAction($this->record),
+                    GovernanceUiHelper::revisionHistoryAction(),
                 ]),
             ])
             ->toolbarActions([
@@ -544,6 +554,9 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
                     ->label('Reviewer')
                     ->placeholder('Unassigned'),
 
+                GovernanceUiHelper::handOffColumn()->toggleable(),
+                GovernanceUiHelper::lockBadgeColumn()->toggleable(),
+
                 Tables\Columns\TextColumn::make('due_date')->toggleable()
                     ->label('Due')
                     ->date()
@@ -569,7 +582,7 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
                         ->label('Review')
                         ->icon('heroicon-o-clipboard-document-check')
                         ->color('info')
-                        ->visible(fn ($record) => in_array($record->status, ['pending', 'under_review']))
+                        ->visible(fn ($record) => ! $record->isLocked() && in_array($record->status, ['pending', 'under_review']) && GovernanceUiHelper::canOnProject($this->record, 'review_submittal'))
                         ->schema([
                             Forms\Components\Select::make('status')
                                 ->label('Decision')
@@ -598,6 +611,7 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
                     \Filament\Actions\Action::make('edit_submittal')
                         ->label('Edit')
                         ->icon('heroicon-o-pencil-square')
+                        ->visible(fn (Submittal $record) => ! $record->isLocked() && GovernanceUiHelper::canOnProject($this->record, 'submit_submittal'))
                         ->schema($this->submittalFormSchema())
                         ->fillForm(fn (Submittal $record) => $record->toArray())
                         ->action(function (array $data, Submittal $record): void {
@@ -610,7 +624,7 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
                         ->label('Resubmit')
                         ->icon('heroicon-o-arrow-path')
                         ->color('warning')
-                        ->visible(fn ($record) => $record->status === 'revise_resubmit')
+                        ->visible(fn ($record) => ! $record->isLocked() && $record->status === 'revise_resubmit' && GovernanceUiHelper::canOnProject($this->record, 'submit_submittal'))
                         ->requiresConfirmation()
                         ->modalDescription('This will increment the revision and reset the status to Pending.')
                         ->action(function (Submittal $record): void {
@@ -624,6 +638,9 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
                             CdeActivityLog::record($record, 'submitted', "Submittal {$record->submittal_number} Rev {$rev} resubmitted");
                             Notification::make()->title('Submittal resubmitted as Rev '.$rev)->success()->send();
                         }),
+
+                    GovernanceUiHelper::reviseAction($this->record),
+                    GovernanceUiHelper::revisionHistoryAction(),
                 ]),
             ])
             ->toolbarActions([

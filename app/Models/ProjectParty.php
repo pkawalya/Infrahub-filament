@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 /** An organisation on a project (client, consultant, contractor, auditor…). */
 class ProjectParty extends Model
@@ -24,7 +25,29 @@ class ProjectParty extends Model
         'other' => 'Other',
     ];
 
-    protected $fillable = ['company_id', 'cde_project_id', 'name', 'role', 'linked_company_id', 'contact_email'];
+    protected $fillable = ['company_id', 'cde_project_id', 'name', 'role', 'linked_company_id', 'contact_email', 'lead_user_id'];
+
+    public function lead(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'lead_user_id');
+    }
+
+    public function leadEmail(): ?string
+    {
+        if ($this->lead_user_id && $this->lead?->email) {
+            return $this->lead->email;
+        }
+        if ($this->contact_email) {
+            return $this->contact_email;
+        }
+
+        return DB::table('cde_project_members')
+            ->join('users', 'users.id', '=', 'cde_project_members.user_id')
+            ->where('cde_project_members.cde_project_id', $this->cde_project_id)
+            ->where('cde_project_members.project_party_id', $this->id)
+            ->where('users.is_active', true)
+            ->value('users.email');
+    }
 
     public function project(): BelongsTo
     {

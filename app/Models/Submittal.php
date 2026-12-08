@@ -3,13 +3,15 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\LockableAndRevisable;
 use App\Models\Concerns\LogsActivity;
+use App\Models\Concerns\TracksHandOff;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Submittal extends Model
 {
-    use BelongsToCompany, LogsActivity, SoftDeletes;
+    use BelongsToCompany, LockableAndRevisable, LogsActivity, SoftDeletes, TracksHandOff;
 
     protected $fillable = [
         'company_id',
@@ -26,12 +28,37 @@ class Submittal extends Model
         'due_date',
         'reviewed_at',
         'review_comments',
+        'ball_in_court_party_id',
+        'ball_in_court_user_id',
+        'turn_started_at',
+        'escalated_at',
+        'escalation_level',
+        'locked_at',
+        'locked_by',
+        'lock_reason',
+        'approved_at',
+        'approved_by',
+        'revision_number',
     ];
 
     protected $casts = [
         'due_date' => 'date',
         'reviewed_at' => 'datetime',
+        'turn_started_at' => 'datetime',
+        'escalated_at' => 'datetime',
+        'locked_at' => 'datetime',
+        'approved_at' => 'datetime',
     ];
+
+    public function getLockingStatuses(): array
+    {
+        return ['approved', 'approved_as_noted'];
+    }
+
+    public function getRevisionTargetStatus(): string
+    {
+        return 'pending';
+    }
 
     public static array $statuses = [
         'pending' => 'Pending',

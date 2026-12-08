@@ -14,13 +14,13 @@ use Illuminate\Support\Facades\Schema;
 class RecordTypes
 {
     public const TYPES = [
-        'daily_diary' => ['label' => 'Daily site diary', 'table' => 'daily_site_diaries', 'date' => 'diary_date', 'page' => 'resource:daily-site-diaries', 'frequency' => 'daily', 'role' => 'main_contractor'],
-        'daily_log' => ['label' => 'Daily site log', 'table' => 'daily_site_logs', 'date' => 'log_date', 'page' => 'module-field-management', 'frequency' => 'daily', 'role' => 'main_contractor'],
-        'crew_attendance' => ['label' => 'Crew attendance register', 'table' => 'crew_attendance', 'date' => 'attendance_date', 'page' => 'module-field-management', 'frequency' => 'daily', 'role' => 'main_contractor'],
-        'safety_inspection' => ['label' => 'Safety inspection', 'table' => 'safety_inspections', 'date' => 'completed_date', 'page' => 'module-sheq', 'frequency' => 'weekly', 'role' => 'supervisor'],
-        'toolbox_talk' => ['label' => 'Toolbox talk', 'table' => 'toolbox_talks', 'date' => 'conducted_date', 'page' => 'module-sheq', 'frequency' => 'weekly', 'role' => 'main_contractor'],
-        'payment_certificate' => ['label' => 'Payment certificate', 'table' => 'payment_certificates', 'date' => 'submitted_date', 'page' => 'resource:payment-certificates', 'frequency' => 'monthly', 'role' => 'main_contractor'],
-        'progress_update' => ['label' => 'Progress update', 'table' => 'progress_updates', 'date' => 'update_date', 'page' => 'module-planning-progress', 'frequency' => 'weekly', 'role' => 'consultant'],
+        'daily_diary' => ['label' => 'Daily site diary', 'table' => 'daily_site_diaries', 'date' => 'diary_date', 'author' => 'prepared_by', 'page' => 'resource:daily-site-diaries', 'frequency' => 'daily', 'role' => 'main_contractor'],
+        'daily_log' => ['label' => 'Daily site log', 'table' => 'daily_site_logs', 'date' => 'log_date', 'author' => 'created_by', 'page' => 'module-field-management', 'frequency' => 'daily', 'role' => 'main_contractor'],
+        'crew_attendance' => ['label' => 'Crew attendance register', 'table' => 'crew_attendance', 'date' => 'attendance_date', 'author' => 'user_id', 'page' => 'module-field-management', 'frequency' => 'daily', 'role' => 'main_contractor'],
+        'safety_inspection' => ['label' => 'Safety inspection', 'table' => 'safety_inspections', 'date' => 'completed_date', 'author' => 'inspector_id', 'page' => 'module-sheq', 'frequency' => 'weekly', 'role' => 'supervisor'],
+        'toolbox_talk' => ['label' => 'Toolbox talk', 'table' => 'toolbox_talks', 'date' => 'conducted_date', 'author' => 'conducted_by', 'page' => 'module-sheq', 'frequency' => 'weekly', 'role' => 'main_contractor'],
+        'payment_certificate' => ['label' => 'Payment certificate', 'table' => 'payment_certificates', 'date' => 'submitted_date', 'author' => 'prepared_by', 'page' => 'resource:payment-certificates', 'frequency' => 'monthly', 'role' => 'main_contractor'],
+        'progress_update' => ['label' => 'Progress update', 'table' => 'progress_updates', 'date' => 'update_date', 'author' => 'reported_by', 'page' => 'module-planning-progress', 'frequency' => 'weekly', 'role' => 'consultant'],
     ];
 
     public static function get(string $key): ?array

@@ -6,6 +6,7 @@ namespace App\Policies;
 
 use App\Models\CdeProject;
 use App\Policies\Concerns\EnforcesCompanyOwnership;
+use App\Services\ProjectResponsibilityMatrix;
 use Illuminate\Auth\Access\HandlesAuthorization;
 use Illuminate\Foundation\Auth\User as AuthUser;
 
@@ -45,6 +46,10 @@ class CdeProjectPolicy
             return false;
         }
 
+        if (app(ProjectResponsibilityMatrix::class)->isAuditor($authUser, $cdeProject)) {
+            return false;
+        }
+
         // Company admins and super admins can update all company projects
         if ($authUser->canManageCompany()) {
             return true;
@@ -57,6 +62,10 @@ class CdeProjectPolicy
 
     public function delete(AuthUser $authUser, CdeProject $cdeProject): bool
     {
+        if (app(ProjectResponsibilityMatrix::class)->isAuditor($authUser, $cdeProject)) {
+            return false;
+        }
+
         return $this->ownedByCompany($authUser, $cdeProject) && $authUser->can('delete_cde::project');
     }
 

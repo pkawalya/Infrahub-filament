@@ -149,3 +149,17 @@ Schedule::command('app:cleanup-read-notifications')
     ->withoutOverlapping()
     ->onOneServer()
     ->appendOutputTo(storage_path('logs/notification-cleanup.log'));
+
+// ── Hand-off & claim notice deadline escalation (daily 7:45 AM) ──
+Schedule::command('handoffs:escalate')
+    ->dailyAt('07:45')
+    ->withoutOverlapping()
+    ->onOneServer()
+    ->appendOutputTo(storage_path('logs/handoff-escalation.log'));
+
+// ── Weekly party lead summary email (Mondays 7:00 AM) ──
+Schedule::command('obligations:weekly-summary')
+    ->weeklyOn(1, '07:00')
+    ->withoutOverlapping()
+    ->onOneServer()
+    ->appendOutputTo(storage_path('logs/weekly-party-summary.log'));

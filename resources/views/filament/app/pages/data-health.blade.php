@@ -54,6 +54,37 @@
         </x-filament::section>
     @endif
 
+    {{-- Open Hand-Offs & Contract Deadlines --}}
+    <x-filament::section heading="Open Hand-Offs & Contract Deadlines" description="Whose turn it is across RFIs, Submittals, NCRs, Variations, and Claim Notices.">
+        @if ($handOffs->isEmpty())
+            <p class="text-sm text-gray-500">All hand-offs are currently closed.</p>
+        @else
+            <div class="divide-y divide-gray-100 dark:divide-white/5">
+                @foreach ($handOffs->take(25) as $item)
+                    <div class="flex flex-wrap items-center justify-between gap-3 py-2.5">
+                        <div class="min-w-0">
+                            <div class="text-sm font-semibold text-gray-900 dark:text-white">
+                                <span class="text-xs uppercase tracking-wide text-gray-500 mr-1.5">{{ $item['type_label'] }}</span>
+                                {{ $item['reference'] }} — {{ \Illuminate\Support\Str::limit($item['title'], 60) }}
+                            </div>
+                            <div class="text-xs text-gray-500">
+                                Turn: <b>{{ $item['party_name'] }}</b>
+                                @if($item['user_name']) ({{ $item['user_name'] }})@endif
+                                @if($item['due_date']) · Deadline {{ $item['due_date']->format('d M Y') }}@endif
+                            </div>
+                        </div>
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold
+                            {{ $item['badge_color'] === 'danger' ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300' :
+                               ($item['badge_color'] === 'warning' ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300' :
+                               'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300') }}">
+                            {{ $item['badge_label'] }}
+                        </span>
+                    </div>
+                @endforeach
+            </div>
+        @endif
+    </x-filament::section>
+
     <div class="grid gap-6 lg:grid-cols-2">
         {{-- Parties --}}
         <x-filament::section heading="Parties on this project" description="Who each person represents. Missing records are reported to the responsible party.">
@@ -63,7 +94,11 @@
                     <div class="min-w-0">
                         <div class="text-sm font-semibold text-gray-900 dark:text-white">{{ $party->name }}
                             <span class="ml-1 text-xs font-normal text-gray-500">{{ $roleLabels[$party->role] ?? $party->role }}</span></div>
-                        <div class="text-xs text-gray-500">{{ $party->member_names ? implode(', ', $party->member_names) : 'No people linked yet' }}</div>
+                        <div class="text-xs text-gray-500">{{ $party->member_names ? implode(', ', $party->member_names) : 'No people linked yet' }}
+                            @if ($party->lead || $party->contact_email)
+                                · Lead: {{ $party->lead?->name ?? $party->contact_email }}
+                            @endif
+                        </div>
                         @if ($p)
                             <div class="mt-1 text-xs"><span class="text-emerald-600">{{ $p['met'] }} recorded</span>
                                 @if ($p['late']) · <span class="text-amber-600">{{ $p['late'] }} late</span>@endif

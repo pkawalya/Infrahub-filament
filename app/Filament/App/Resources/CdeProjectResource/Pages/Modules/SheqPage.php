@@ -4,6 +4,7 @@ namespace App\Filament\App\Resources\CdeProjectResource\Pages\Modules;
 
 use App\Filament\App\Concerns\ExportsTableCsv;
 use App\Filament\App\Resources\CdeProjectResource\Pages\BaseModulePage;
+use App\Filament\App\Support\GovernanceUiHelper;
 use App\Models\CdeDocument;
 use App\Models\InspectionTemplate;
 use App\Models\Ncr;
@@ -423,6 +424,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
 
             Action::make('reportNcr')
                 ->label('Report NCR')->icon('heroicon-o-document-text')->color('danger')
+                ->visible(fn () => GovernanceUiHelper::canOnProject($this->record, 'report_ncr'))
                 ->modalWidth('4xl')
                 ->schema([
                     Section::make('Non-Conformance Report')->schema([
@@ -806,6 +808,8 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                         'open' => 'danger', 'in_progress' => 'info', 'resolved' => 'success', 'verified' => 'success', 'closed' => 'gray', default => 'gray'
                     })->sortable(),
                 Tables\Columns\TextColumn::make('assignee.name')->label('Assigned To')->placeholder('—')->toggleable(),
+                GovernanceUiHelper::handOffColumn()->toggleable(),
+                GovernanceUiHelper::lockBadgeColumn()->toggleable(),
                 Tables\Columns\TextColumn::make('due_date')->date('M d, Y')->sortable()->toggleable()
                     ->color(fn (SnagItem $r) => $r->due_date?->isPast() && ! in_array($r->status, ['resolved', 'verified', 'closed']) ? 'danger' : null)
                     ->placeholder('—'),
@@ -922,6 +926,8 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                 Tables\Columns\TextColumn::make('affected_party')->label('Affected Party')->placeholder('—')->toggleable(),
                 Tables\Columns\TextColumn::make('record_date')->date('M d, Y')->sortable()->toggleable(),
                 Tables\Columns\TextColumn::make('assignee.name')->label('Assigned To')->placeholder('—')->toggleable(),
+                GovernanceUiHelper::handOffColumn()->toggleable(),
+                GovernanceUiHelper::lockBadgeColumn()->toggleable(),
                 Tables\Columns\TextColumn::make('reporter.name')->label('Reported By')->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('document.document_number')->label('Document')->placeholder('—')->toggleable()
                     ->formatStateUsing(fn (SocialRecord $r) => $r->document ? "{$r->document->document_number} — {$r->document->title}" : '—'),
@@ -1064,6 +1070,8 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                     ->formatStateUsing(fn (Ncr $r) => $r->document ? "{$r->document->document_number} — {$r->document->title}" : '—'),
                 Tables\Columns\TextColumn::make('due_date')->date('M d, Y')->sortable()->toggleable(),
                 Tables\Columns\TextColumn::make('assignee.name')->label('Assigned To')->placeholder('—')->toggleable(),
+                GovernanceUiHelper::handOffColumn()->toggleable(),
+                GovernanceUiHelper::lockBadgeColumn()->toggleable(),
                 Tables\Columns\TextColumn::make('reporter.name')->label('Reported By')->toggleable(isToggledHiddenByDefault: true),
             ])
             ->defaultSort('created_at', 'desc')
@@ -1114,7 +1122,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
 
                     \Filament\Actions\Action::make('investigateNcr')
                         ->label('Investigate')->icon('heroicon-o-magnifying-glass')->color('warning')
-                        ->visible(fn (Ncr $r) => $r->status === 'open')
+                        ->visible(fn (Ncr $r) => ! $r->isLocked() && $r->status === 'open' && GovernanceUiHelper::canOnProject($this->record, 'action_ncr'))
                         ->schema([
                             Forms\Components\Textarea::make('root_cause')->label('Root Cause')->rows(3)->required(),
                             Forms\Components\Select::make('assigned_to')->label('Assign Investigator')
@@ -1127,7 +1135,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
 
                     \Filament\Actions\Action::make('proposeCorrectiveAction')
                         ->label('Propose CAPA')->icon('heroicon-o-wrench')->color('info')
-                        ->visible(fn (Ncr $r) => $r->status === 'investigating')
+                        ->visible(fn (Ncr $r) => ! $r->isLocked() && $r->status === 'investigating' && GovernanceUiHelper::canOnProject($this->record, 'action_ncr'))
                         ->schema([
                             Forms\Components\Textarea::make('corrective_action')->label('Corrective Action')->rows(3)->required(),
                             Forms\Components\Textarea::make('preventive_action')->label('Preventive Action')->rows(3),
@@ -1140,7 +1148,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
 
                     \Filament\Actions\Action::make('verifyNcr')
                         ->label('Verify')->icon('heroicon-o-check-badge')->color('success')
-                        ->visible(fn (Ncr $r) => $r->status === 'corrective_action')
+                        ->visible(fn (Ncr $r) => ! $r->isLocked() && $r->status === 'corrective_action' && GovernanceUiHelper::canOnProject($this->record, 'verify_ncr'))
                         ->schema([
                             Forms\Components\Textarea::make('verification_notes')->label('Verification Notes')->rows(3)->required(),
                         ])
@@ -1151,7 +1159,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
 
                     \Filament\Actions\Action::make('closeNcr')
                         ->label('Close')->icon('heroicon-o-lock-closed')->color('gray')
-                        ->visible(fn (Ncr $r) => $r->status === 'verified')
+                        ->visible(fn (Ncr $r) => ! $r->isLocked() && $r->status === 'verified' && GovernanceUiHelper::canOnProject($this->record, 'verify_ncr'))
                         ->schema([
                             Forms\Components\Textarea::make('closure_notes')->label('Closure Notes')->rows(3)->required(),
                         ])
@@ -1169,7 +1177,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
 
                     \Filament\Actions\Action::make('reopenNcr')
                         ->label('Reopen')->icon('heroicon-o-arrow-uturn-left')->color('danger')
-                        ->visible(fn (Ncr $r) => in_array($r->status, ['verified', 'closed']))
+                        ->visible(fn (Ncr $r) => ! $r->isLocked() && $r->status === 'verified' && GovernanceUiHelper::canOnProject($this->record, 'verify_ncr'))
                         ->requiresConfirmation()
                         ->action(function (Ncr $record): void {
                             $record->transitionTo($record->status === 'closed' ? 'corrective_action' : 'corrective_action');
@@ -1177,9 +1185,12 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                             Notification::make()->title('NCR reopened')->success()->send();
                         }),
 
+                    GovernanceUiHelper::reviseAction($this->record),
+                    GovernanceUiHelper::revisionHistoryAction(),
+
                     \Filament\Actions\Action::make('editNcr')
                         ->label('Edit')->icon('heroicon-o-pencil')->modalWidth('3xl')
-                        ->visible(fn (Ncr $r) => ! in_array($r->status, ['closed']))
+                        ->visible(fn (Ncr $r) => ! $r->isLocked() && ! in_array($r->status, ['closed']) && GovernanceUiHelper::canOnProject($this->record, 'action_ncr'))
                         ->schema([
                             Section::make('NCR Details')->schema([
                                 Forms\Components\TextInput::make('ncr_number')->label('#')->required(),

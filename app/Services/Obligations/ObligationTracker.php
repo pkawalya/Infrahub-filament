@@ -138,6 +138,18 @@ class ObligationTracker
     {
         $met = $missed = 0;
         $softDeletes = Schema::hasColumn($type['table'], 'deleted_at');
+        $authorCol = $type['author'] ?? null;
+        $hasAuthorCol = $authorCol && Schema::hasColumn($type['table'], $authorCol);
+
+        // When an obligation is assigned to a specific project party, only records
+        // entered by members of that party satisfy the requirement.
+        $partyUserIds = null;
+        if ($o->project_party_id && $hasAuthorCol) {
+            $partyUserIds = DB::table('cde_project_members')
+                ->where('cde_project_id', $o->cde_project_id)
+                ->where('project_party_id', $o->project_party_id)
+                ->pluck('user_id');
+        }
 
         $open = ProjectObligationItem::withoutGlobalScopes()
             ->where('project_obligation_id', $o->id)
@@ -146,13 +158,17 @@ class ObligationTracker
             ->get();
 
         foreach ($open as $item) {
-            $record = DB::table($type['table'])
-                ->where('cde_project_id', $o->cde_project_id)
-                ->whereDate($type['date'], '>=', $item->period_start)
-                ->whereDate($type['date'], '<=', $item->period_end)
-                ->when($softDeletes, fn ($q) => $q->whereNull('deleted_at'))
-                ->orderBy('created_at')
-                ->first(['id', 'created_at']);
+            $record = null;
+            if ($partyUserIds === null || $partyUserIds->isNotEmpty()) {
+                $record = DB::table($type['table'])
+                    ->where('cde_project_id', $o->cde_project_id)
+                    ->whereDate($type['date'], '>=', $item->period_start)
+                    ->whereDate($type['date'], '<=', $item->period_end)
+                    ->when($partyUserIds !== null, fn ($q) => $q->whereIn($authorCol, $partyUserIds))
+                    ->when($softDeletes, fn ($q) => $q->whereNull('deleted_at'))
+                    ->orderBy('created_at')
+                    ->first(['id', 'created_at']);
+            }
 
             if ($record) {
                 $enteredAt = CarbonImmutable::parse($record->created_at ?? now());

@@ -5,32 +5,59 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Concerns\HasHashedRouteKey;
 use App\Models\Concerns\HasWorkflow;
+use App\Models\Concerns\LockableAndRevisable;
 use App\Models\Concerns\LogsActivity;
+use App\Models\Concerns\TracksHandOff;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ChangeOrder extends Model
 {
-    use BelongsToCompany, HasHashedRouteKey, HasWorkflow, LogsActivity, SoftDeletes;
+    use BelongsToCompany, HasHashedRouteKey, HasWorkflow, LockableAndRevisable, LogsActivity, SoftDeletes, TracksHandOff;
 
     protected $fillable = [
         'company_id',
+        'cde_project_id',
         'contract_id',
         'co_number',
         'title',
         'description',
         'status',
+        'due_date',
         'amount',
         'time_extension_days',
         'requested_by',
         'approved_by',
         'approved_at',
+        'ball_in_court_party_id',
+        'ball_in_court_user_id',
+        'turn_started_at',
+        'escalated_at',
+        'escalation_level',
+        'locked_at',
+        'locked_by',
+        'lock_reason',
+        'revision_number',
     ];
 
     protected $casts = [
         'amount' => 'decimal:2',
+        'due_date' => 'date',
         'approved_at' => 'datetime',
+        'turn_started_at' => 'datetime',
+        'escalated_at' => 'datetime',
+        'locked_at' => 'datetime',
     ];
+
+    public function getLockingStatuses(): array
+    {
+        return ['approved', 'implemented'];
+    }
+
+    public function project()
+    {
+        return $this->belongsTo(CdeProject::class, 'cde_project_id');
+    }
 
     public static array $types = [
         'addition' => 'Addition',

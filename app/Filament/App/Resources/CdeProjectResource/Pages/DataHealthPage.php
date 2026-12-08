@@ -5,8 +5,10 @@ namespace App\Filament\App\Resources\CdeProjectResource\Pages;
 use App\Models\ProjectObligation;
 use App\Models\ProjectObligationItem;
 use App\Models\ProjectParty;
+use App\Services\HandOff\HandOffTracker;
 use App\Services\Obligations\ObligationTracker;
 use App\Services\Obligations\RecordTypes;
+use App\Services\ProjectResponsibilityMatrix;
 use Filament\Actions\Action;
 use Filament\Forms;
 use Filament\Notifications\Notification;
@@ -40,6 +42,10 @@ class DataHealthPage extends BaseModulePage
     {
         $user = auth()->user();
 
+        if (app(ProjectResponsibilityMatrix::class)->isAuditor($user, $this->record)) {
+            return false;
+        }
+
         return $user->canManageCompany()
             || $user->user_type === 'manager'
             || (int) $this->record->manager_id === (int) $user->id;
@@ -50,6 +56,7 @@ class DataHealthPage extends BaseModulePage
         return [
             $this->projectSettingsAction(),
             $this->standardSetupAction(),
+            $this->responsibilityMatrixAction(),
             $this->addPartyAction(),
             $this->requireRecordAction(),
         ];
@@ -61,7 +68,8 @@ class DataHealthPage extends BaseModulePage
 
         return [
             'summary' => $summary,
-            'parties' => ProjectParty::where('cde_project_id', $this->record->id)->withCount(['obligations'])->orderBy('name')->get()
+            'handOffs' => app(HandOffTracker::class)->openHandOffsForProject($this->record),
+            'parties' => ProjectParty::where('cde_project_id', $this->record->id)->with('lead')->withCount(['obligations'])->orderBy('name')->get()
                 ->map(fn ($p) => $p->setAttribute('member_names', DB::table('cde_project_members')
                     ->join('users', 'users.id', '=', 'cde_project_members.user_id')
                     ->where('cde_project_members.cde_project_id', $this->record->id)
@@ -101,12 +109,21 @@ class DataHealthPage extends BaseModulePage
                 Forms\Components\TextInput::make('name')->label('Organisation')->required()->maxLength(255)
                     ->placeholder('e.g. Kolin Construction'),
                 Forms\Components\Select::make('role')->options(fn () => app(\App\Services\ProjectStandards::class)->roleOptions($this->record))->required(),
+                Forms\Components\Select::make('lead_user_id')->label('Party Lead (weekly summary & escalations)')
+                    ->options(fn () => $this->memberOptions())->searchable()->nullable(),
+                Forms\Components\TextInput::make('contact_email')->label('Lead / Contact Email')->email()->maxLength(255)->nullable(),
                 Forms\Components\Select::make('member_ids')->label('People representing them')->multiple()
                     ->options(fn () => $this->memberOptions())
                     ->helperText('Project members. Invite people to the project first if they are missing.'),
             ])
             ->action(function (array $data) {
-                $party = ProjectParty::create(['cde_project_id' => $this->record->id, 'name' => trim($data['name']), 'role' => $data['role']]);
+                $party = ProjectParty::create([
+                    'cde_project_id' => $this->record->id,
+                    'name' => trim($data['name']),
+                    'role' => $data['role'],
+                    'lead_user_id' => $data['lead_user_id'] ?? null,
+                    'contact_email' => $data['contact_email'] ?? null,
+                ]);
                 $this->assignMembers($party, $data['member_ids'] ?? []);
                 Notification::make()->success()->title("{$party->name} added")->send();
             });
@@ -119,20 +136,94 @@ class DataHealthPage extends BaseModulePage
             ->fillForm(function (array $arguments) {
                 $party = $this->party($arguments['party'] ?? 0);
 
-                return ['name' => $party->name, 'role' => $party->role, 'member_ids' => DB::table('cde_project_members')
-                    ->where('cde_project_id', $this->record->id)->where('project_party_id', $party->id)->pluck('user_id')->all()];
+                return [
+                    'name' => $party->name,
+                    'role' => $party->role,
+                    'lead_user_id' => $party->lead_user_id,
+                    'contact_email' => $party->contact_email,
+                    'member_ids' => DB::table('cde_project_members')
+                        ->where('cde_project_id', $this->record->id)->where('project_party_id', $party->id)->pluck('user_id')->all(),
+                ];
             })
             ->schema([
                 Forms\Components\TextInput::make('name')->label('Organisation')->required()->maxLength(255),
                 Forms\Components\Select::make('role')->options(fn () => app(\App\Services\ProjectStandards::class)->roleOptions($this->record))->required(),
+                Forms\Components\Select::make('lead_user_id')->label('Party Lead (weekly summary & escalations)')
+                    ->options(fn () => $this->memberOptions())->searchable()->nullable(),
+                Forms\Components\TextInput::make('contact_email')->label('Lead / Contact Email')->email()->maxLength(255)->nullable(),
                 Forms\Components\Select::make('member_ids')->label('People representing them')->multiple()
                     ->options(fn () => $this->memberOptions()),
             ])
             ->action(function (array $data, array $arguments) {
                 $party = $this->party($arguments['party'] ?? 0);
-                $party->update(['name' => trim($data['name']), 'role' => $data['role']]);
+                $party->update([
+                    'name' => trim($data['name']),
+                    'role' => $data['role'],
+                    'lead_user_id' => $data['lead_user_id'] ?? null,
+                    'contact_email' => $data['contact_email'] ?? null,
+                ]);
                 $this->assignMembers($party, $data['member_ids'] ?? []);
                 Notification::make()->success()->title('Party saved')->send();
+            });
+    }
+
+    public function responsibilityMatrixAction(): Action
+    {
+        return Action::make('responsibilityMatrix')
+            ->label('Responsibility matrix')
+            ->icon('heroicon-o-shield-check')
+            ->color('gray')
+            ->visible(fn () => $this->canManage())
+            ->modalWidth('4xl')
+            ->modalHeading('Project Responsibility Matrix')
+            ->modalDescription('Control what each project party role can do. Auditors are always strictly read-only.')
+            ->fillForm(function () {
+                $matrix = app(ProjectResponsibilityMatrix::class)->matrixForProject($this->record);
+                $state = [];
+                foreach ($matrix as $role => $caps) {
+                    if ($role === 'auditor') {
+                        continue;
+                    }
+                    $state["role_{$role}"] = array_keys(array_filter($caps));
+                }
+
+                return $state;
+            })
+            ->schema(function () {
+                $roles = app(\App\Services\ProjectStandards::class)->roleOptions($this->record);
+                $fields = [];
+                foreach ($roles as $role => $label) {
+                    if ($role === 'auditor') {
+                        $fields[] = Forms\Components\Placeholder::make('auditor_note')
+                            ->label($label)
+                            ->content('Strictly read-only (view only). Auditors cannot create, edit, approve, or revise records.');
+                        continue;
+                    }
+                    $fields[] = Forms\Components\CheckboxList::make("role_{$role}")
+                        ->label($label)
+                        ->options(ProjectResponsibilityMatrix::CAPABILITIES)
+                        ->columns(3);
+                }
+
+                return $fields;
+            })
+            ->action(function (array $data) {
+                $matrix = [];
+                foreach (array_keys(ProjectParty::ROLES) as $role) {
+                    if ($role === 'auditor') {
+                        continue;
+                    }
+                    $selected = $data["role_{$role}"] ?? [];
+                    $caps = [];
+                    foreach (array_keys(ProjectResponsibilityMatrix::CAPABILITIES) as $cap) {
+                        $caps[$cap] = in_array($cap, $selected, true);
+                    }
+                    $matrix[$role] = $caps;
+                }
+                $standards = $this->record->standards ?? [];
+                $standards['matrix'] = $matrix;
+                $this->record->update(['standards' => $standards]);
+                Notification::make()->success()->title('Responsibility matrix saved')->send();
             });
     }
 

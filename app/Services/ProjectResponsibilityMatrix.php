@@ -1,0 +1,179 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\CdeProject;
+use App\Models\ProjectParty;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Project-level Responsibility Matrix.
+ *
+ * Maps each project party role (Client, Consultant, Supervisor, Main Contractor,
+ * Subcontractor, Auditor, Other) to concrete project capabilities.
+ * Auditors are strictly read-only everywhere on the project.
+ */
+class ProjectResponsibilityMatrix
+{
+    public const CAPABILITIES = [
+        'view' => 'View project & records',
+        'create_record' => 'Create field & schedule records',
+        'upload_document' => 'Upload CDE documents',
+        'raise_rfi' => 'Raise RFIs',
+        'answer_rfi' => 'Answer / close RFIs',
+        'submit_submittal' => 'Submit submittals',
+        'review_submittal' => 'Review / approve submittals',
+        'report_ncr' => 'Report NCRs',
+        'action_ncr' => 'Action / resolve NCRs',
+        'verify_ncr' => 'Verify & close NCRs',
+        'request_variation' => 'Request variations',
+        'approve_variation' => 'Approve variations',
+        'submit_claim' => 'Submit claim notices',
+        'determine_claim' => 'Determine claims',
+        'revise_locked' => 'Create formal revisions (with reason)',
+        'manage_standards' => 'Manage standards & responsibility matrix',
+    ];
+
+    public const DEFAULTS = [
+        'client' => [
+            'view' => true, 'create_record' => false, 'upload_document' => false,
+            'raise_rfi' => true, 'answer_rfi' => false,
+            'submit_submittal' => false, 'review_submittal' => true,
+            'report_ncr' => false, 'action_ncr' => false, 'verify_ncr' => false,
+            'request_variation' => false, 'approve_variation' => true,
+            'submit_claim' => false, 'determine_claim' => true,
+            'revise_locked' => true, 'manage_standards' => true,
+        ],
+        'consultant' => [
+            'view' => true, 'create_record' => true, 'upload_document' => true,
+            'raise_rfi' => true, 'answer_rfi' => true,
+            'submit_submittal' => false, 'review_submittal' => true,
+            'report_ncr' => true, 'action_ncr' => false, 'verify_ncr' => true,
+            'request_variation' => true, 'approve_variation' => true,
+            'submit_claim' => false, 'determine_claim' => true,
+            'revise_locked' => true, 'manage_standards' => true,
+        ],
+        'supervisor' => [
+            'view' => true, 'create_record' => true, 'upload_document' => true,
+            'raise_rfi' => true, 'answer_rfi' => false,
+            'submit_submittal' => false, 'review_submittal' => true,
+            'report_ncr' => true, 'action_ncr' => false, 'verify_ncr' => true,
+            'request_variation' => false, 'approve_variation' => false,
+            'submit_claim' => false, 'determine_claim' => false,
+            'revise_locked' => false, 'manage_standards' => false,
+        ],
+        'main_contractor' => [
+            'view' => true, 'create_record' => true, 'upload_document' => true,
+            'raise_rfi' => true, 'answer_rfi' => false,
+            'submit_submittal' => true, 'review_submittal' => false,
+            'report_ncr' => true, 'action_ncr' => true, 'verify_ncr' => false,
+            'request_variation' => true, 'approve_variation' => false,
+            'submit_claim' => true, 'determine_claim' => false,
+            'revise_locked' => true, 'manage_standards' => false,
+        ],
+        'subcontractor' => [
+            'view' => true, 'create_record' => true, 'upload_document' => true,
+            'raise_rfi' => true, 'answer_rfi' => false,
+            'submit_submittal' => true, 'review_submittal' => false,
+            'report_ncr' => false, 'action_ncr' => true, 'verify_ncr' => false,
+            'request_variation' => false, 'approve_variation' => false,
+            'submit_claim' => false, 'determine_claim' => false,
+            'revise_locked' => false, 'manage_standards' => false,
+        ],
+        'auditor' => [
+            'view' => true, 'create_record' => false, 'upload_document' => false,
+            'raise_rfi' => false, 'answer_rfi' => false,
+            'submit_submittal' => false, 'review_submittal' => false,
+            'report_ncr' => false, 'action_ncr' => false, 'verify_ncr' => false,
+            'request_variation' => false, 'approve_variation' => false,
+            'submit_claim' => false, 'determine_claim' => false,
+            'revise_locked' => false, 'manage_standards' => false,
+        ],
+        'other' => [
+            'view' => true, 'create_record' => true, 'upload_document' => false,
+            'raise_rfi' => false, 'answer_rfi' => false,
+            'submit_submittal' => false, 'review_submittal' => false,
+            'report_ncr' => false, 'action_ncr' => false, 'verify_ncr' => false,
+            'request_variation' => false, 'approve_variation' => false,
+            'submit_claim' => false, 'determine_claim' => false,
+            'revise_locked' => false, 'manage_standards' => false,
+        ],
+    ];
+
+    public function matrixForProject(CdeProject $project): array
+    {
+        $custom = $project->standards['matrix'] ?? [];
+        $matrix = [];
+
+        foreach (array_keys(ProjectParty::ROLES) as $role) {
+            if ($role === 'auditor') {
+                // Auditors are strictly read-only regardless of overrides
+                $matrix['auditor'] = self::DEFAULTS['auditor'];
+                continue;
+            }
+            $matrix[$role] = array_merge(
+                self::DEFAULTS[$role] ?? self::DEFAULTS['other'],
+                is_array($custom[$role] ?? null) ? $custom[$role] : []
+            );
+        }
+
+        return $matrix;
+    }
+
+    public function userPartyRole(User $user, CdeProject $project): ?string
+    {
+        $member = DB::table('cde_project_members')
+            ->where('cde_project_id', $project->id)
+            ->where('user_id', $user->id)
+            ->first(['role', 'project_party_id']);
+
+        if (! $member) {
+            return null;
+        }
+
+        if ($member->project_party_id) {
+            $partyRole = ProjectParty::withoutGlobalScopes()
+                ->whereKey($member->project_party_id)
+                ->value('role');
+            if ($partyRole) {
+                return $partyRole;
+            }
+        }
+
+        return match ($member->role) {
+            'viewer' => 'auditor',
+            'client' => 'client',
+            'engineer' => 'consultant',
+            'supervisor' => 'supervisor',
+            default => 'main_contractor',
+        };
+    }
+
+    public function isAuditor(User $user, CdeProject $project): bool
+    {
+        return $this->userPartyRole($user, $project) === 'auditor';
+    }
+
+    public function can(User $user, CdeProject $project, string $capability): bool
+    {
+        $partyRole = $this->userPartyRole($user, $project);
+
+        // Even an admin explicitly assigned as an Auditor on a project is read-only there.
+        if ($partyRole === 'auditor') {
+            return $capability === 'view';
+        }
+
+        if ($user->isSuperAdmin() || $user->canManageCompany() || (int) $project->manager_id === (int) $user->id) {
+            return true;
+        }
+
+        if ($partyRole === null) {
+            return false;
+        }
+
+        $matrix = $this->matrixForProject($project);
+
+        return (bool) ($matrix[$partyRole][$capability] ?? false);
+    }
+}

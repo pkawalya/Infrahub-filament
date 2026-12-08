@@ -4,7 +4,9 @@ namespace App\Filament\App\Resources\CdeProjectResource\Pages\Modules;
 
 use App\Filament\App\Concerns\ExportsTableCsv;
 use App\Filament\App\Resources\CdeProjectResource\Pages\BaseModulePage;
+use App\Filament\App\Support\GovernanceUiHelper;
 use App\Models\Certificate;
+use App\Models\Claim;
 use App\Models\Contract;
 use App\Models\ContractPayment;
 use App\Models\Vendor;
@@ -366,6 +368,7 @@ class CostContractsPage extends BaseModulePage implements HasForms, HasTable
         return [
             Action::make('createContract')
                 ->label('New Contract')->icon('heroicon-o-plus-circle')->color('primary')
+                ->visible(fn () => GovernanceUiHelper::canOnProject($this->record, 'request_variation'))
                 ->modalWidth('4xl')
                 ->schema($this->contractFormSchema(isCreate: true))
                 ->action(function (array $data): void {
@@ -382,6 +385,7 @@ class CostContractsPage extends BaseModulePage implements HasForms, HasTable
 
             Action::make('linkContract')
                 ->label('Link Existing Contract')->icon('heroicon-o-link')->color('gray')
+                ->visible(fn () => GovernanceUiHelper::canOnProject($this->record, 'request_variation'))
                 ->modalWidth('xl')
                 ->schema([
                     Forms\Components\Select::make('contract_id')
@@ -411,6 +415,7 @@ class CostContractsPage extends BaseModulePage implements HasForms, HasTable
                 }),
             Action::make('addCertificate')
                 ->label('Add Certificate')->icon('heroicon-o-shield-check')->color('success')
+                ->visible(fn () => GovernanceUiHelper::canOnProject($this->record, 'create_record'))
                 ->modalWidth('2xl')
                 ->schema([
                     Section::make('Certificate Details')->schema([
@@ -459,6 +464,76 @@ class CostContractsPage extends BaseModulePage implements HasForms, HasTable
                 ->modalHeading('Project Certificates')
                 ->schema(fn () => $this->getCertificateSchema())
                 ->modalSubmitAction(false)->modalCancelActionLabel('Close'),
+
+            Action::make('raiseClaimNotice')
+                ->label('Claim Notice')->icon('heroicon-o-bell-alert')->color('warning')
+                ->visible(fn () => GovernanceUiHelper::canOnProject($this->record, 'submit_claim'))
+                ->modalWidth('2xl')
+                ->schema([
+                    Forms\Components\Select::make('contract_id')->label('Contract')
+                        ->options(fn () => $this->record->contracts()->pluck('title', 'contracts.id'))
+                        ->required()->searchable(),
+                    Forms\Components\TextInput::make('claim_number')->label('Claim / Notice #')
+                        ->default(fn () => 'CLM-' . str_pad((string) (Claim::where('cde_project_id', $this->pid())->count() + 1), 4, '0', STR_PAD_LEFT))
+                        ->required()->maxLength(50),
+                    Forms\Components\TextInput::make('title')->required()->maxLength(255),
+                    Forms\Components\DatePicker::make('notice_date')->label('Event / Notice Date')
+                        ->default(now()->toDateString())->required(),
+                    Forms\Components\TextInput::make('claimed_amount')->label('Estimated Claimed Amount')
+                        ->numeric()->default(0)->required(),
+                    Forms\Components\Select::make('status')->options([
+                        'draft' => 'Notice Draft (hold before submitting)',
+                        'submitted' => 'Submit Notice Now',
+                    ])->default('submitted')->required(),
+                    Forms\Components\Textarea::make('description')->label('Basis & Particulars')->rows(3),
+                ])
+                ->action(function (array $data): void {
+                    $claim = Claim::create([
+                        ...$data,
+                        'company_id' => $this->cid(),
+                        'cde_project_id' => $this->pid(),
+                        'submitted_by' => auth()->id(),
+                        'submitted_at' => $data['status'] === 'submitted' ? now() : null,
+                    ]);
+                    Notification::make()
+                        ->title("Claim Notice {$claim->claim_number} recorded")
+                        ->body('Contract deadline: ' . ($claim->handOffDueDate()?->format('d M Y') ?? '—'))
+                        ->success()
+                        ->send();
+                }),
+
+            Action::make('viewClaimNotices')
+                ->label(fn () => 'Claims (' . Claim::where('cde_project_id', $this->pid())->count() . ')')
+                ->icon('heroicon-o-scale')->color('gray')
+                ->modalWidth('4xl')
+                ->modalHeading('Claim Notices & Contract Deadlines')
+                ->modalSubmitAction(false)->modalCancelActionLabel('Close')
+                ->modalContent(function (): HtmlString {
+                    $claims = Claim::where('cde_project_id', $this->pid())
+                        ->with(['contract', 'ballInCourtParty'])
+                        ->latest()
+                        ->get();
+                    if ($claims->isEmpty()) {
+                        return new HtmlString('<p class="text-sm text-gray-500">No claim notices recorded on this project yet.</p>');
+                    }
+                    $rows = $claims->map(function (Claim $c) {
+                        $status = e(Claim::$statuses[$c->status] ?? $c->status);
+                        $turn = e($c->handOffBadgeLabel());
+                        $due = e($c->handOffDueDate()?->format('d M Y') ?? '—');
+                        $lock = $c->isLocked() ? '🔒 Locked' : 'Open';
+
+                        return "<tr>"
+                            . "<td style='padding:8px;border-bottom:1px solid rgba(148,163,184,0.2);font-weight:600;'>" . e($c->claim_number) . "</td>"
+                            . "<td style='padding:8px;border-bottom:1px solid rgba(148,163,184,0.2);'>" . e($c->title) . "</td>"
+                            . "<td style='padding:8px;border-bottom:1px solid rgba(148,163,184,0.2);'>{$status}</td>"
+                            . "<td style='padding:8px;border-bottom:1px solid rgba(148,163,184,0.2);'>{$turn}</td>"
+                            . "<td style='padding:8px;border-bottom:1px solid rgba(148,163,184,0.2);'>{$due}</td>"
+                            . "<td style='padding:8px;border-bottom:1px solid rgba(148,163,184,0.2);'>{$lock}</td>"
+                            . "</tr>";
+                    })->implode('');
+
+                    return new HtmlString("<table style='width:100%;border-collapse:collapse;font-size:13px;'><thead><tr><th style='text-align:left;padding:8px;'>#</th><th style='text-align:left;padding:8px;'>Title</th><th style='text-align:left;padding:8px;'>Status</th><th style='text-align:left;padding:8px;'>Whose Turn</th><th style='text-align:left;padding:8px;'>Deadline</th><th style='text-align:left;padding:8px;'>Lock</th></tr></thead><tbody>{$rows}</tbody></table>");
+                }),
         ];
     }
 
