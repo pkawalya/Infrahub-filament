@@ -55,6 +55,18 @@ trait LockableAndRevisable
         });
     }
 
+    /** Run a sanctioned change (e.g. approved → published / archived) on locked records. */
+    public static function withoutLockGuard(callable $callback): mixed
+    {
+        $previous = static::$bypassLockGuard;
+        static::$bypassLockGuard = true;
+        try {
+            return $callback();
+        } finally {
+            static::$bypassLockGuard = $previous;
+        }
+    }
+
     /** Override in model to specify which statuses trigger automatic locking. */
     public function getLockingStatuses(): array
     {
@@ -76,7 +88,7 @@ trait LockableAndRevisable
             return (string) $this->current_revision;
         }
 
-        return 'Rev ' . ($this->revision_number ?? 1);
+        return 'Rev '.($this->revision_number ?? 1);
     }
 
     public function revisions(): MorphMany
@@ -185,7 +197,7 @@ trait LockableAndRevisable
         if (preg_match('/^([A-Za-z]+?)(\d+)$/', $rev, $m)) {
             $num = (int) $m[2] + 1;
 
-            return $m[1] . str_pad((string) $num, strlen($m[2]), '0', STR_PAD_LEFT);
+            return $m[1].str_pad((string) $num, strlen($m[2]), '0', STR_PAD_LEFT);
         }
         if (preg_match('/^[A-Z]$/', $rev)) {
             return $rev === 'Z' ? 'AA' : chr(ord($rev) + 1);

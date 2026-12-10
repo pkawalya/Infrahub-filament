@@ -668,8 +668,25 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
             return;
         }
 
-        $doc->status = $newStatus;
-        $doc->save();
+        if ($doc->isLocked()) {
+            // Approved documents move forward (publish / archive) without reopening;
+            // anything else needs a new revision so the approved state is kept.
+            $forward = ['approved' => ['published', 'archived'], 'published' => ['archived']];
+            if (! in_array($newStatus, $forward[$oldStatus] ?? [], true)) {
+                Notification::make()->warning()->title('Document is locked')
+                    ->body("{$doc->document_number} is {$oldStatus} and locked. Add a new revision (with a reason) to change it.")
+                    ->send();
+
+                return;
+            }
+            CdeDocument::withoutLockGuard(function () use ($doc, $newStatus) {
+                $doc->status = $newStatus;
+                $doc->save();
+            });
+        } else {
+            $doc->status = $newStatus;
+            $doc->save();
+        }
 
         CdeActivityLog::record(
             $doc,
@@ -699,6 +716,11 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
             'change_description' => $changeDescription ?: "Archived on promotion to revision {$newRevision}",
             'uploaded_by' => $doc->uploaded_by ?? auth()->id(),
         ]);
+
+        if ($doc->isLocked()) {
+            // Formal revision: snapshots the approved state, unlocks and returns it for review.
+            $doc->revise($changeDescription ?: "New revision {$newRevision}");
+        }
 
         $doc->revision = $newRevision;
         if ($changeDescription) {

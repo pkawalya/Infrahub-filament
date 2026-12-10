@@ -177,11 +177,23 @@ class MultiCompanyMembershipTest extends TestCase
     public function test_existing_members_keep_their_level_and_only_gain_projects(): void
     {
         $engineer = $this->person($this->a, 'manager');
+        $engineer->forceFill(['last_login_at' => now()])->save();
 
         $result = $this->invite([$engineer->email], 'member', [$this->projectA->id => 'member']);
 
         $this->assertSame([$engineer->email], $result['updated']);
         $this->assertSame('manager', $engineer->fresh()->user_type);
+    }
+
+    public function test_re_inviting_a_member_who_never_signed_in_resends_their_onboarding_email(): void
+    {
+        $pending = $this->person($this->a, 'manager');
+
+        $result = $this->invite([$pending->email], 'member', [$this->projectA->id => 'member']);
+
+        $this->assertSame([$pending->email], $result['sent']);
+        $this->assertSame('manager', $pending->fresh()->user_type, 'level is kept');
+        $this->assertTrue(UserInvitation::where('user_id', $pending->id)->exists());
     }
 
     public function test_the_user_limit_counts_memberships(): void
