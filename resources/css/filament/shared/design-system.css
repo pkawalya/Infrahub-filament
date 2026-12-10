@@ -326,13 +326,14 @@
 }
 
 .mod-stat-card.primary {
-    background: linear-gradient(135deg, #0f766e 0%, #14b8a6 50%, #2dd4bf 100%);
+    /* --ih-accent-* is set per project menu group (App panel); teal otherwise. */
+    background: linear-gradient(135deg, var(--ih-accent-from, #0f766e) 0%, var(--ih-accent-to, #2dd4bf) 100%);
     color: #ffffff;
     border: none;
 }
 
 .dark .mod-stat-card.primary {
-    background: linear-gradient(135deg, rgb(30 64 175) 0%, rgb(29 78 216) 50%, rgb(37 99 235) 100%);
+    background: linear-gradient(135deg, var(--ih-accent-from, rgb(30 64 175)) 0%, var(--ih-accent-to, rgb(37 99 235)) 100%);
     border: 1px solid var(--fi-accent-border);
 }
 

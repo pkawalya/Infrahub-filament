@@ -71,6 +71,40 @@ class ProjectNavigation
         ],
     ];
 
+    /**
+     * Each group's colour: its sidebar label, the active item and the main
+     * stat card on its pages share it, so you can tell where you are at a glance.
+     * group => [css slug, from, to]
+     */
+    public const ACCENTS = [
+        '' => ['home', '#0f766e', '#14b8a6'],
+        'Collaborate' => ['collaborate', '#3730a3', '#6366f1'],
+        'Plan & build' => ['build', '#0369a1', '#0ea5e9'],
+        'Resources' => ['resources', '#b45309', '#f59e0b'],
+        'Money' => ['money', '#047857', '#10b981'],
+        'Project control' => ['control', '#334155', '#64748b'],
+    ];
+
+    /** The menu group a page belongs to ('' = top items), or null for non-project pages. */
+    public static function groupOf(?object $page): ?string
+    {
+        if (! $page) {
+            return null;
+        }
+
+        foreach (self::GROUPS as $group => $items) {
+            foreach (array_keys($items) as $key) {
+                foreach (self::PAGES[$key] ?? [] as $class) {
+                    if ($page instanceof $class) {
+                        return $group;
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
     /** Pages that belong to each item (for highlighting the active one). */
     public const PAGES = [
         'overview' => [\App\Filament\App\Resources\CdeProjectResource\Pages\ViewCdeProject::class],

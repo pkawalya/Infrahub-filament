@@ -38,6 +38,16 @@
 
     <style>
         /* ─── Inventory Dark Mode ─── */
+        .dark .inv-group:not(.inv-group-active) {
+            background: #1f2937 !important;
+            border-color: #374151 !important;
+            color: #e5e7eb !important;
+        }
+
+        @media (max-width: 640px) {
+            .inv-group-bar { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+        }
+
         .dark .inv-tab-bar {
             border-color: #374151 !important;
         }
@@ -188,18 +198,47 @@
     {{-- ═══════════════ INVENTORY SUB-TABS ═══════════════ --}}
     @php $activeInventoryTab = $this->activeInventoryTab ?? 'products'; @endphp
 
+    @php
+        // 14 tabs in 4 groups: pick a group, then a tab inside it.
+        $invTabs = [
+            'products' => $iCube . ' Products', 'stores' => $iStore . ' Stores', 'stock_monitor' => $iSignal . ' Stock Monitor', 'assets' => $iTag . ' Assets',
+            'requisitions' => '📋 Requisitions', 'purchase_orders' => $iCart . ' Purchase Orders', 'grn' => $iInbox . ' GRN',
+            'issuances' => $iClipboard . ' Issuances', 'delivery_notes' => $iTruck . ' Delivery Notes', 'transfers' => $iArrows . ' Transfers', 'tracking' => $iRoute . ' Tracking',
+            'adjustments' => $iScale . ' Adjustments', 'inv_reports' => '📊 Reports', 'audit_trail' => '🔒 Audit Trail',
+        ];
+        $invGroups = [
+            'Stock' => ['hint' => 'What we hold', 'tabs' => ['products', 'stores', 'stock_monitor', 'assets']],
+            'Buying' => ['hint' => 'Request → order → receive', 'tabs' => ['requisitions', 'purchase_orders', 'grn']],
+            'Moving' => ['hint' => 'Issue, deliver, transfer', 'tabs' => ['issuances', 'delivery_notes', 'transfers', 'tracking']],
+            'Control' => ['hint' => 'Adjust, report, audit', 'tabs' => ['adjustments', 'inv_reports', 'audit_trail']],
+        ];
+        $activeGroup = collect($invGroups)->search(fn ($g) => in_array($activeInventoryTab, $g['tabs'], true)) ?: 'Stock';
+    @endphp
+
+    <div class="inv-group-bar" style="display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:8px; margin-bottom:10px;">
+        @foreach($invGroups as $group => $g)
+            <button type="button" wire:click="$set('activeInventoryTab', '{{ $g['tabs'][0] }}')"
+                class="inv-group {{ $activeGroup === $group ? 'inv-group-active' : '' }}"
+                style="text-align:left; padding:10px 14px; border-radius:10px; cursor:pointer; transition:all .15s;
+                    {{ $activeGroup === $group ? 'background:#4f46e5; color:white; border:1px solid #4f46e5; box-shadow:0 4px 12px -4px rgba(79,70,229,.5);' : 'background:white; color:#374151; border:1px solid #e5e7eb;' }}">
+                <div style="font-size:14px; font-weight:700;">{{ $group }}</div>
+                <div style="font-size:11px; opacity:.75;">{{ $g['hint'] }} · {{ count($g['tabs']) }}</div>
+            </button>
+        @endforeach
+    </div>
+
     <div class="inv-tab-bar"
         style="display:flex; gap:4px; border-bottom:2px solid #e5e7eb; margin-bottom:16px; flex-wrap:wrap;">
-        @foreach(['products' => $iCube . ' Products', 'assets' => $iTag . ' Assets', 'stores' => $iStore . ' Stores', 'requisitions' => '📋 Requisitions', 'purchase_orders' => $iCart . ' Purchase Orders', 'grn' => $iInbox . ' GRN', 'issuances' => $iClipboard . ' Issuances', 'delivery_notes' => $iTruck . ' Delivery Notes', 'transfers' => $iArrows . ' Transfers', 'adjustments' => $iScale . ' Adjustments', 'stock_monitor' => $iSignal . ' Stock Monitor', 'tracking' => $iRoute . ' Tracking', 'inv_reports' => '📊 Inv. Reports', 'audit_trail' => '🔒 Audit Trail'] as $tab => $label)
+        @foreach($invGroups[$activeGroup]['tabs'] as $tab)
             <button wire:click="$set('activeInventoryTab', '{{ $tab }}')"
                 class="inv-tab {{ $activeInventoryTab === $tab ? 'inv-tab-active' : '' }}"
-                style="padding:10px 20px; font-size:13px; font-weight:600; border:none; cursor:pointer; transition:all .2s; border-radius:8px 8px 0 0;
-                                                                                                                                                                                                                            {{ $activeInventoryTab === $tab ? 'background:#4f46e5; color:white;' : 'background:transparent; color:#6b7280;' }}">
-                {!! $label !!}
+                style="padding:8px 16px; font-size:13px; font-weight:600; border:none; cursor:pointer; transition:all .2s; border-radius:8px 8px 0 0;
+                    {{ $activeInventoryTab === $tab ? 'background:#4f46e5; color:white;' : 'background:transparent; color:#6b7280;' }}">
+                {!! $invTabs[$tab] !!}
                 @if($tab === 'products')
                     <span class="inv-badge"
                         style="margin-left:4px; padding:2px 8px; border-radius:99px; font-size:11px; font-weight:700;
-                                                                                                                                                                                                                                                                                                                                                                                                                                                {{ $activeInventoryTab === $tab ? 'background:rgba(255,255,255,0.2); color:white;' : 'background:#e5e7eb; color:#6b7280;' }}">
+                            {{ $activeInventoryTab === $tab ? 'background:rgba(255,255,255,0.2); color:white;' : 'background:#e5e7eb; color:#6b7280;' }}">
                         {{ \App\Models\Product::where('company_id', $this->record->company_id)->count() }}
                     </span>
                 @endif

@@ -124,4 +124,28 @@ class ProjectNavigationTest extends TestCase
         $this->assertSame(['RFI-4242 — Duct depth'], $found->map(fn ($r) => $r->title)->all());
         $this->assertStringContainsString('tab=rfis', $found->first()->url);
     }
+
+    public function test_project_pages_show_the_project_card_and_needs_attention(): void
+    {
+        $this->project->update(['manager_id' => $this->admin->id]);
+
+        $this->get(CdeProjectResource::getUrl('view', ['record' => $this->project]))
+            ->assertOk()
+            ->assertSee('ih-project-card', false)
+            ->assertSee($this->project->code)
+            ->assertSee('Project manager')
+            ->assertSee('Nothing waiting on you')
+            ->assertSee('Needs attention')
+            ->assertSee('required records missing')
+            ->assertDontSee('Enabled Modules');
+    }
+
+    public function test_inventory_tabs_are_grouped_and_follow_the_url(): void
+    {
+        $this->get(CdeProjectResource::getUrl('module-inventory', ['record' => $this->project]).'?tab=grn')
+            ->assertOk()
+            ->assertSee('Request → order → receive')
+            ->assertSee('Purchase Orders')
+            ->assertDontSee('Delivery Notes'); // other groups' tabs stay out of the way
+    }
 }

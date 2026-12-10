@@ -465,7 +465,8 @@ class CdeProjectResource extends Resource
             if ($group === '') {
                 array_push($nav, ...$built);
             } else {
-                $nav[] = NavigationGroup::make($group)->collapsible()->items($built);
+                $nav[] = NavigationGroup::make($group)->collapsible()->items($built)
+                    ->extraSidebarAttributes(['class' => 'ih-nav-group ih-accent-'.(\App\Filament\App\Support\ProjectNavigation::ACCENTS[$group][0] ?? 'home')]);
             }
         }
 

@@ -121,6 +121,8 @@ This module tracks physical stock from procurement request through to material u
 *Figure 4: Inventory tracking page showing active product records, store locations, and pending POs.*
 
 #### Sub-Context Tabs
+
+Tabs are grouped into four sections — **Stock** (Products, Stores, Stock monitor, Assets), **Buying** (Requisitions, Purchase orders, GRN), **Moving** (Issuances, Delivery notes, Transfers, Tracking) and **Control** (Adjustments, Reports, Audit trail). Pick a section, then a tab.
 - **Products**: Item catalog showing SKUs, Brands, unit of measure, unit cost/selling prices, reorder levels, and total stock.
 - **Stores**: Configured warehouse locations, yards, or containers scoping stock level tracking.
 - **Material Requisitions**: Field requests for stock. Track status (Pending, Approved, Issued).

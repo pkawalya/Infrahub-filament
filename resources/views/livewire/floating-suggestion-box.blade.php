@@ -150,17 +150,18 @@
 
     <style>
         .floating-suggestion-box {
+            /* Bottom-right, clear of the menus on the left. */
             position: fixed;
-            bottom: 24px;
-            left: 24px;
-            z-index: 9999;
+            bottom: 20px;
+            right: 20px;
+            z-index: 40;
             font-family: 'Inter', system-ui, sans-serif;
         }
 
         /* ── FAB Button ─────────────────────────────────── */
         .suggestion-fab {
-            width: 56px;
-            height: 56px;
+            width: 44px;
+            height: 44px;
             border-radius: 50%;
             background: linear-gradient(135deg, #f59e0b, #d97706);
             border: none;
@@ -185,8 +186,8 @@
         }
 
         .fab-icon {
-            width: 26px;
-            height: 26px;
+            width: 22px;
+            height: 22px;
         }
 
         .fab-content {
@@ -219,8 +220,8 @@
         /* ── Panel ──────────────────────────────────────── */
         .suggestion-panel {
             position: absolute;
-            bottom: 72px;
-            left: 0;
+            bottom: 56px;
+            right: 0;
             width: 380px;
             max-height: 560px;
             background: #ffffff;
@@ -510,13 +511,13 @@
         @media (max-width: 480px) {
             .suggestion-panel {
                 width: calc(100vw - 32px);
-                left: -8px;
+                right: -4px;
                 max-height: 80vh;
             }
 
             .floating-suggestion-box {
                 bottom: 16px;
-                left: 16px;
+                right: 16px;
             }
         }
     </style>

@@ -21,6 +21,26 @@
 @push('styles')
 <style>
     .ov-grid { display: grid; gap: 1rem; }
+    .ov-attn { display: flex; align-items: center; gap: 0.625rem; padding: 0.5rem 0.625rem; border-radius: 0.625rem; text-decoration: none; border: 1px solid transparent; }
+    .ov-attn__count { min-width: 1.75rem; text-align: center; font-size: 1rem; font-weight: 800; }
+    .ov-attn__label { flex: 1; font-size: 0.8125rem; font-weight: 500; }
+    .ov-attn__arrow { opacity: 0.4; font-size: 0.75rem; }
+    .ov-attn--danger { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+    .ov-attn--warning { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+    .ov-attn--primary { background: #eef2ff; color: #4338ca; border-color: #c7d2fe; }
+    .ov-attn--ok { background: #f9fafb; color: #6b7280; }
+    .dark .ov-attn--danger { background: rgb(239 68 68 / 0.12); color: #fecaca; border-color: rgb(239 68 68 / 0.3); }
+    .dark .ov-attn--warning { background: rgb(245 158 11 / 0.12); color: #fde68a; border-color: rgb(245 158 11 / 0.3); }
+    .dark .ov-attn--primary { background: rgb(99 102 241 / 0.14); color: #c7d2fe; border-color: rgb(99 102 241 / 0.3); }
+    .dark .ov-attn--ok { background: rgb(255 255 255 / 0.04); color: #9ca3af; }
+    .ov-attn-item { display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.25rem; font-size: 0.75rem; text-decoration: none; color: inherit; border-radius: 0.375rem; }
+    .ov-attn-item:hover { background: rgb(0 0 0 / 0.03); }
+    .ov-attn-item__ref { font-weight: 700; white-space: nowrap; color: #374151; }
+    .dark .ov-attn-item__ref { color: #e5e7eb; }
+    .ov-attn-item__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #6b7280; }
+    .ov-attn-item__due { white-space: nowrap; font-size: 0.6875rem; color: #6b7280; }
+    .ov-attn-item__due.is-overdue { color: #b91c1c; font-weight: 600; }
+
     .ov-grid-4 { grid-template-columns: repeat(4, 1fr); }
     .ov-grid-3 { grid-template-columns: repeat(3, 1fr); }
     .ov-grid-2-1 { grid-template-columns: 2fr 1fr; }
@@ -402,31 +422,30 @@
         @endif
     </div>
 
-    {{-- Enabled Modules --}}
+    {{-- Needs attention (replaces the module list, which the menu already shows) --}}
+    @php $attention = $this->getAttention(); @endphp
     <div class="ov-card">
-        <div style="display: flex; align-items: center; justify-content: space-between;">
-            <div>
-                <div class="ov-section-title">Enabled Modules</div>
-                <div class="ov-section-subtitle">Quick access</div>
-            </div>
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="ov-icon-muted" style="width: 1.25rem; height: 1.25rem;">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M14.25 6.087c0-.355.186-.676.401-.959.221-.29.349-.634.349-1.003 0-1.036-1.007-1.875-2.25-1.875s-2.25.84-2.25 1.875c0 .369.128.713.349 1.003.215.283.401.604.401.959v0a.64.64 0 01-.657.643 48.39 48.39 0 01-4.163-.3c.186 1.613.293 3.25.315 4.907a.656.656 0 01-.658.663v0c-.355 0-.676-.186-.959-.401a1.647 1.647 0 00-1.003-.349c-1.036 0-1.875 1.007-1.875 2.25s.84 2.25 1.875 2.25c.369 0 .713-.128 1.003-.349.283-.215.604-.401.959-.401v0c.31 0 .555.26.532.57a48.039 48.039 0 01-.642 5.056c1.518.19 3.058.309 4.616.354a.64.64 0 00.657-.643v0c0-.355-.186-.676-.401-.959a1.647 1.647 0 01-.349-1.003c0-1.035 1.008-1.875 2.25-1.875 1.243 0 2.25.84 2.25 1.875 0 .369-.128.713-.349 1.003-.215.283-.401.604-.401.959v0c0 .333.277.599.61.58a48.1 48.1 0 005.427-.63 48.05 48.05 0 00.582-4.717.532.532 0 00-.533-.57v0c-.355 0-.676.186-.959.401-.29.221-.634.349-1.003.349-1.035 0-1.875-1.007-1.875-2.25s.84-2.25 1.875-2.25c.37 0 .713.128 1.003.349.283.215.604.401.959.401v0a.656.656 0 00.658-.663 48.422 48.422 0 00-.37-5.36c-1.886.342-3.81.574-5.766.689a.578.578 0 01-.61-.58v0z" />
-            </svg>
+        <div class="ov-section-title">Needs attention</div>
+        <div class="ov-section-subtitle">What is waiting today</div>
+
+        <div style="margin-top: 0.75rem; display: flex; flex-direction: column; gap: 0.5rem;">
+            @foreach ($attention['rows'] as $row)
+                <a href="{{ $row['url'] }}" class="ov-attn {{ $row['count'] ? 'ov-attn--'.$row['tone'] : 'ov-attn--ok' }}">
+                    <span class="ov-attn__count">{{ $row['count'] }}</span>
+                    <span class="ov-attn__label">{{ $row['label'] }}</span>
+                    <span class="ov-attn__arrow">→</span>
+                </a>
+            @endforeach
         </div>
 
-        @if(empty($modules))
-            <div class="ov-empty">
-                No modules enabled yet.
-            </div>
-        @else
-            <div style="margin-top: 0.625rem; display: flex; flex-direction: column; gap: 0.125rem;">
-                @foreach($modules as $mod)
-                    <div class="ov-module-item">
-                        <div class="ov-module-icon">
-                            <x-filament::icon :icon="$mod['icon']" />
-                        </div>
-                        <span class="ov-module-name">{{ $mod['name'] }}</span>
-                    </div>
+        @if ($attention['mine']->isNotEmpty())
+            <div style="margin-top: 0.875rem; display: flex; flex-direction: column; gap: 0.25rem;">
+                @foreach ($attention['mine']->take(4) as $item)
+                    <a href="{{ $item['url'] }}" class="ov-attn-item">
+                        <span class="ov-attn-item__ref">{{ $item['type_label'] }} {{ $item['reference'] }}</span>
+                        <span class="ov-attn-item__title">{{ \Illuminate\Support\Str::limit($item['title'], 38) }}</span>
+                        <span class="ov-attn-item__due {{ $item['is_overdue'] ? 'is-overdue' : '' }}">{{ $item['badge_label'] }}</span>
+                    </a>
                 @endforeach
             </div>
         @endif

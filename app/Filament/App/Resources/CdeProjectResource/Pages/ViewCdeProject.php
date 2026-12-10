@@ -113,6 +113,33 @@ class ViewCdeProject extends ViewRecord
             ->get();
     }
 
+    /** Overview "Needs attention": what waits on me, overdue reviews, missing required records. */
+    public function getAttention(): array
+    {
+        $project = $this->record;
+        $user = auth()->user();
+        $mine = app(\App\Services\HandOff\HandOffTracker::class)->openHandOffsForProject($project, $user);
+        $badges = \App\Filament\App\Support\ProjectNavigation::badges($project, $user);
+        $resource = static::getResource();
+
+        $rows = [[
+            'count' => $mine->count(),
+            'label' => $mine->count() === 1 ? 'item waiting on you' : 'items waiting on you',
+            'tone' => $mine->where('is_overdue', true)->isNotEmpty() ? 'danger' : 'primary',
+            'url' => $resource::getUrl('my-actions', ['record' => $project]),
+        ]];
+
+        if ($project->hasModule('cde')) {
+            $rows[] = ['count' => $badges['rfi'][0] ?? 0, 'label' => 'overdue RFIs & submittals', 'tone' => 'danger',
+                'url' => $resource::getUrl('module-rfi-submittals', ['record' => $project])];
+        }
+
+        $rows[] = ['count' => $badges['data-health'][0] ?? 0, 'label' => 'required records missing', 'tone' => 'warning',
+            'url' => $resource::getUrl('data-health', ['record' => $project])];
+
+        return ['rows' => $rows, 'mine' => $mine];
+    }
+
     public function getEnabledModulesList(): array
     {
         $enabled = $this->record->getEnabledModules();

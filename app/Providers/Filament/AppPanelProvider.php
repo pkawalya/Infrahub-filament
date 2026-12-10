@@ -182,6 +182,17 @@ class AppPanelProvider extends PanelProvider
                 \Filament\View\PanelsRenderHook::BODY_END,
                 fn () => \App\Models\ProjectSuggestion::availableTo(auth()->user()) ? \Illuminate\Support\Facades\Blade::render('@livewire(\'floating-suggestion-box\')') : '',
             )
+            // Project pages: project card above the project menu, and the menu group's colour.
+            ->renderHook(
+                \Filament\View\PanelsRenderHook::PAGE_SUB_NAVIGATION_SIDEBAR_BEFORE,
+                fn () => view('filament.app.components.project-card'),
+                scopes: \App\Filament\App\Resources\CdeProjectResource::class,
+            )
+            ->renderHook(
+                \Filament\View\PanelsRenderHook::PAGE_START,
+                fn () => view('filament.app.components.project-accent'),
+                scopes: \App\Filament\App\Resources\CdeProjectResource::class,
+            )
             ->viteTheme('resources/css/filament/app/theme.css');
     }
 }
