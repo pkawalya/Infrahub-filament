@@ -721,6 +721,20 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
         $doc = CdeDocument::where('cde_project_id', $this->record->id)->findOrFail($docId);
         $oldRevision = $doc->revision;
 
+        // Check everything before writing anything.
+        $locked = $doc->isLocked();
+        if ($locked) {
+            if (! $this->canChangeLocked()) {
+                return;
+            }
+            if (trim((string) $changeDescription) === '') {
+                Notification::make()->warning()->title('Reason required')
+                    ->body('Describe what changed — approved documents need a reason for each new revision.')->send();
+
+                return;
+            }
+        }
+
         CdeDocumentVersion::create([
             'cde_document_id' => $doc->id,
             'version_number' => $oldRevision ?: 'P01.01',
@@ -731,16 +745,7 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
             'uploaded_by' => $doc->uploaded_by ?? auth()->id(),
         ]);
 
-        if ($doc->isLocked()) {
-            if (! $this->canChangeLocked()) {
-                return;
-            }
-            if (trim((string) $changeDescription) === '') {
-                Notification::make()->warning()->title('Reason required')
-                    ->body('Describe what changed — approved documents need a reason for each new revision.')->send();
-
-                return;
-            }
+        if ($locked) {
             // Formal revision: snapshots the approved state, unlocks and returns it for review.
             $doc->revise($changeDescription);
         }

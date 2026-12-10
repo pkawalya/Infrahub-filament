@@ -730,6 +730,7 @@ class CdeDocumentModuleTest extends TestCase
 
         $page->addDocumentRevision($doc->id, 'C02', '');
         $this->assertSame('C01', $doc->fresh()->revision);
+        $this->assertSame(0, CdeDocumentVersion::where('cde_document_id', $doc->id)->count(), 'refused revisions write nothing');
 
         $page->addDocumentRevision($doc->id, 'C02', 'Moved pier 3');
         $this->assertSame('C02', $doc->fresh()->revision);
