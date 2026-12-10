@@ -15,256 +15,220 @@
         }
 
         body {
-            font-family: 'Inter', sans-serif;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
             min-height: 100vh;
             display: flex;
             align-items: center;
             justify-content: center;
-            background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
-            padding: 20px;
+            background: radial-gradient(circle at top, #1e293b 0%, #0f172a 70%);
+            padding: 16px;
+            color: #0f172a;
         }
 
         .card {
             background: #ffffff;
             border-radius: 16px;
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
-            max-width: 520px;
+            box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.35);
+            max-width: 440px;
             width: 100%;
             overflow: hidden;
-        }
-
-        .card-header {
-            background: linear-gradient(135deg, #3b82f6, #4f46e5);
-            padding: 32px;
-            text-align: center;
-        }
-
-        .card-header h1 {
-            color: #ffffff;
-            font-size: 24px;
-            font-weight: 700;
-            margin-bottom: 8px;
-        }
-
-        .card-header p {
-            color: rgba(255, 255, 255, 0.85);
-            font-size: 14px;
+            border-top: 4px solid #4f46e5;
         }
 
         .card-body {
-            padding: 32px;
+            padding: 28px 28px 24px;
         }
 
-        .welcome-text {
-            color: #1f2937;
-            font-size: 16px;
-            line-height: 1.6;
-            margin-bottom: 24px;
+        .brand {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 18px;
         }
 
-        .welcome-text strong {
-            color: #4f46e5;
+        .brand img {
+            height: 36px;
+            width: auto;
+            object-fit: contain;
         }
 
-        .info-box {
-            background: #f0f9ff;
-            border: 1px solid #bfdbfe;
-            border-radius: 12px;
-            padding: 20px;
-            margin-bottom: 24px;
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
         }
 
-        .info-box .label {
-            font-size: 12px;
-            font-weight: 600;
-            color: #6b7280;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
+        .header h1 {
+            font-size: 20px;
+            font-weight: 700;
+            color: #0f172a;
+            letter-spacing: -0.01em;
             margin-bottom: 4px;
         }
 
-        .info-box .value {
-            font-size: 15px;
+        .header p {
+            font-size: 13.5px;
+            color: #475569;
+            line-height: 1.45;
+        }
+
+        .meta-grid {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 12px 14px;
+            margin-bottom: 20px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px 14px;
+        }
+
+        .meta-item.full {
+            grid-column: 1 / -1;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .meta-label {
+            font-size: 11px;
             font-weight: 600;
-            color: #1e40af;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #64748b;
+            margin-bottom: 2px;
         }
 
-        .info-row {
-            display: flex;
-            justify-content: space-between;
-            padding: 8px 0;
-            border-bottom: 1px solid #e0f2fe;
-        }
-
-        .info-row:last-child {
-            border-bottom: none;
-        }
-
-        .form-group {
-            margin-bottom: 16px;
-        }
-
-        .form-group label {
-            display: block;
+        .meta-value {
             font-size: 13px;
             font-weight: 600;
-            color: #374151;
-            margin-bottom: 6px;
-        }
-
-        .form-group input {
-            width: 100%;
-            padding: 12px 16px;
-            border: 1px solid #d1d5db;
-            border-radius: 10px;
-            font-size: 15px;
-            font-family: inherit;
-            outline: none;
-            transition: border-color 0.2s, box-shadow 0.2s;
-            color: #1f2937;
-        }
-
-        .form-group input:focus {
-            border-color: #4f46e5;
-            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
-        }
-
-        .form-group .helper-text {
-            font-size: 12px;
-            color: #6b7280;
-            margin-top: 4px;
-        }
-
-        .error-text {
-            font-size: 13px;
-            color: #dc2626;
-            margin-top: 4px;
-        }
-
-        .alert {
-            padding: 12px 16px;
-            border-radius: 10px;
-            font-size: 14px;
-            margin-bottom: 16px;
+            color: #1e293b;
+            word-break: break-word;
         }
 
         .alert-error {
             background: #fef2f2;
             border: 1px solid #fecaca;
             color: #991b1b;
+            padding: 10px 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            margin-bottom: 16px;
         }
 
-        .section-label {
+        .form-group {
+            margin-bottom: 14px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #334155;
+            margin-bottom: 5px;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
             font-size: 14px;
-            font-weight: 700;
-            color: #1f2937;
-            margin-bottom: 16px;
-            padding-bottom: 8px;
-            border-bottom: 2px solid #e5e7eb;
+            font-family: inherit;
+            color: #0f172a;
+            outline: none;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+
+        .form-group input:focus {
+            border-color: #4f46e5;
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+        }
+
+        .helper-text {
+            font-size: 11.5px;
+            color: #64748b;
+            margin-top: 4px;
+        }
+
+        .error-text {
+            font-size: 12px;
+            color: #dc2626;
+            margin-top: 4px;
         }
 
         .btn-accept {
             display: block;
             width: 100%;
-            padding: 14px 24px;
+            margin-top: 6px;
+            padding: 11px 18px;
             background: linear-gradient(135deg, #3b82f6, #4f46e5);
             color: #ffffff;
             border: none;
-            border-radius: 10px;
-            font-size: 16px;
+            border-radius: 8px;
+            font-size: 14.5px;
             font-weight: 600;
             cursor: pointer;
-            text-align: center;
-            text-decoration: none;
-            transition: all 0.2s ease;
             font-family: inherit;
+            transition: opacity 0.15s, transform 0.15s, box-shadow 0.15s;
         }
 
         .btn-accept:hover {
+            opacity: 0.96;
             transform: translateY(-1px);
-            box-shadow: 0 10px 25px -5px rgba(79, 70, 229, 0.4);
+            box-shadow: 0 8px 20px -6px rgba(79, 70, 229, 0.45);
         }
 
         .card-footer {
-            padding: 16px 32px;
-            background: #f9fafb;
+            padding: 12px 28px;
+            background: #f8fafc;
+            border-top: 1px solid #e2e8f0;
             text-align: center;
-            border-top: 1px solid #e5e7eb;
-        }
-
-        .card-footer p {
-            color: #9ca3af;
-            font-size: 12px;
-        }
-
-        .emoji {
-            font-size: 48px;
-            margin-bottom: 12px;
+            font-size: 11.5px;
+            color: #64748b;
         }
     </style>
 </head>
 
 <body>
     <div class="card">
-        <div class="card-header">
-            <div class="emoji">✉️</div>
-            <h1>You're Invited!</h1>
-            <p>Join {{ $company?->name ?? config('app.name') }} on {{ config('app.name') }}</p>
-        </div>
         <div class="card-body">
-            <p class="welcome-text">
-                Hello <strong>{{ $user->name }}</strong>,<br><br>
-                You've been invited to join <strong>{{ $company?->name ?? config('app.name') }}</strong>.
-                Set your password below to activate your account.
-            </p>
+            <div class="brand">
+                <img src="{{ asset('logo/infrahub-logo-light.png') }}" alt="{{ config('app.name') }}">
+            </div>
+
+            <div class="header">
+                <h1>Join {{ $company?->name ?? config('app.name') }}</h1>
+                <p>Hi <strong>{{ $user->name }}</strong>, set a password to activate your account.</p>
+            </div>
 
             @if($errors->any())
-                <div class="alert alert-error">
+                <div class="alert-error">
                     @foreach($errors->all() as $error)
                         <p>{{ $error }}</p>
                     @endforeach
                 </div>
             @endif
 
-            <div class="info-box">
-                <div class="info-row">
-                    <div>
-                        <div class="label">Email</div>
-                        <div class="value">{{ $user->email }}</div>
-                    </div>
+            <div class="meta-grid">
+                <div class="meta-item full">
+                    <div class="meta-label">Email</div>
+                    <div class="meta-value">{{ $user->email }}</div>
                 </div>
-                <div class="info-row">
-                    <div>
-                        <div class="label">Role</div>
-                        <div class="value">{{ \App\Models\User::$userTypes[$user->user_type] ?? $user->user_type }}
-                        </div>
-                    </div>
+                <div class="meta-item">
+                    <div class="meta-label">Role</div>
+                    <div class="meta-value">{{ \App\Models\User::$userTypes[$user->user_type] ?? $user->user_type }}</div>
                 </div>
-                @if($company)
-                    <div class="info-row">
-                        <div>
-                            <div class="label">Organization</div>
-                            <div class="value">{{ $company->name }}</div>
-                        </div>
-                    </div>
-                @endif
-                <div class="info-row">
-                    <div>
-                        <div class="label">Invitation Expires</div>
-                        <div class="value">{{ $invitation->expires_at->format('d M Y, H:i') }}</div>
-                    </div>
+                <div class="meta-item">
+                    <div class="meta-label">Expires</div>
+                    <div class="meta-value">{{ $invitation->expires_at->format('d M Y, H:i') }}</div>
                 </div>
             </div>
 
             <form method="POST" action="{{ url('/invitation/accept/' . $invitation->token) }}">
                 @csrf
 
-                <p class="section-label">🔐 Set Your Password</p>
-
                 <div class="form-group">
                     <label for="password">Password</label>
                     <input type="password" id="password" name="password" placeholder="Choose a strong password"
-                        required>
+                        autocomplete="new-password" required>
                     <p class="helper-text">Min 8 characters, with uppercase, lowercase, and a number.</p>
                     @error('password')
                         <p class="error-text">{{ $message }}</p>
@@ -274,17 +238,17 @@
                 <div class="form-group">
                     <label for="password_confirmation">Confirm Password</label>
                     <input type="password" id="password_confirmation" name="password_confirmation"
-                        placeholder="Re-enter your password" required>
+                        placeholder="Re-enter your password" autocomplete="new-password" required>
                 </div>
 
                 <button type="submit" class="btn-accept">
-                    ✅ Set Password & Activate Account
+                    Activate Account
                 </button>
             </form>
         </div>
+
         <div class="card-footer">
-            <p>This invitation was sent by {{ $invitation->inviter?->name ?? 'an administrator' }}.<br>
-                If you didn't expect this, you can safely ignore it.</p>
+            Invited by {{ $invitation->inviter?->name ?? 'an administrator' }} &middot; Ignore if you didn't expect this.
         </div>
     </div>
 </body>
