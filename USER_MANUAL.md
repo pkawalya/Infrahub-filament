@@ -26,9 +26,15 @@ The InfraHub application panel (`/app`) is your central workspace for managing c
    - [Tenders & Bids](#tenders--bids)
 5. [Information & Collaboration](#5-information--collaboration)
    - [CDE (Common Data Environment) Document Management](#cde-common-data-environment-document-management)
-   - [RFIs & Submittals](#rfis--submittals)
+   - [RFIs, Submittals & Hand-offs](#rfis-submittals--hand-offs)
    - [Reporting, AI Analytics & Exports](#reporting-ai-analytics--exports)
    - [Suggestion Box](#suggestion-box)
+6. [Company Administration](#6-company-administration)
+   - [Companies, Users & Invitations](#companies-users--invitations)
+   - [Project Parties & Data Health](#project-parties--data-health)
+   - [Project Standards](#project-standards)
+   - [Workflows & Responsibilities](#workflows--responsibilities)
+   - [Backup & Restore](#backup--restore)
 
 ---
 
@@ -272,15 +278,9 @@ Documents, communications, and reporting tools.
 ISO 19650 compliant document manager for blueprint revisions, manuals, and correspondence.
 
 #### Key Workflows & Features
-1. **ISO 19650 Gateways**:
-   - Folders and documents can be tagged with standardized suitability codes:
-     - **S0**: Work in Progress (WIP)
-     - **S1**: For Coordination
-     - **S2**: For Information
-     - **S3**: For Review & Comment
-     - **S4**: For Stage Approval
-     - **S6**: For PIM Handover (Project Information Model)
-     - **S7**: For AIM Handover (Asset Information Model)
+1. **Document Status**:
+   - Every document carries one status: **Work in Progress**, **Draft**, **Under Review**, **Approved**, **Needs Revision**, **Published** or **Archived**.
+   - Older documents tagged with ISO 19650 codes (S0–S7) are shown with the matching status automatically.
 2. **Discipline Tags**: Tag documents by field (Architecture, Structural, Mechanical, Electrical, Civil, etc.).
 3. **Revision Management**: System supports major/minor revision tracking (`P01`, `P02`, `Rev A`, `Rev B`).
 4. **Document Sharing Links**: Generate external download links with configured expiration dates.
@@ -288,7 +288,7 @@ ISO 19650 compliant document manager for blueprint revisions, manuals, and corre
 
 ---
 
-### RFIs & Submittals
+### RFIs, Submittals & Hand-offs
 Technical query and material approval pipelines.
 
 #### Key Workflows & Features
@@ -298,6 +298,12 @@ Technical query and material approval pipelines.
 2. **Submittals**:
    - Workflow for shop drawings, material samples, and specifications.
    - Review cycles: `Pending` → `Under Review` → `Approved / Approved as Noted / Revise & Resubmit / Rejected`.
+3. **Ball in Court (Whose Turn)**:
+   - Every open RFI, submittal, NCR, variation and claim shows which party and person must act next, and since when.
+   - Who acts at each stage is set by your company admin under **Setup → Workflows & responsibilities**, and can be changed per project. A person assigned on the record always acts first.
+   - Due dates come from the contract time limits in **Project standards** (e.g. FIDIC, NEC4). Overdue items are escalated automatically and each party receives a weekly summary.
+4. **Locked Records & Revisions**:
+   - Approved records are locked. To change one, create a formal revision with a reason; the previous version is kept as a snapshot.
 
 ---
 
@@ -329,3 +335,73 @@ An anonymous channel for workers and field crews to submit feedback.
 1. **Submissions**: Click **Submit Suggestion**, select a category (Safety, process, equipment, communication, work_conditions, general), choose priority, and type feedback. Submissions are anonymous.
 2. **Voting**: Team members can upvote suggestions.
 3. **Admin Actions**: Project managers can view suggestions, post official responses, and update feedback statuses (`Reviewed`, `In Progress`, `Implemented`, `Dismissed`).
+
+---
+
+## 6. Company Administration
+
+Settings and tools for company administrators.
+
+### Companies, Users & Invitations
+One login can belong to several companies, with a different access level in each.
+
+#### Key Workflows & Features
+1. **Invite People**: Under **Admin → Users**, or from a project's team, click **Invite people**. Enter one or more email addresses, choose the access level in the company and, optionally, the projects and project role. The person receives an email and joins once they accept.
+2. **Existing Accounts**: If the email already has an InfraHub account (for example with another company), the invitation is added to that account — no second login is needed.
+3. **Switching Company**: Users who belong to more than one company switch between them from the company menu in the top bar. Each company's data stays completely separate.
+4. **Re-sending**: Inviting someone who has not yet activated their account sends the onboarding email again.
+5. **Removing Access**: Removing a user from a company only removes access to that company; their access to other companies is untouched.
+
+---
+
+### Project Parties & Data Health
+Tracks every organisation on a project (client, consultant, supervisor, contractors, auditors) and the records each must supply, so nothing goes missing.
+
+#### Key Workflows & Features
+1. **Parties**: On a project's **Data health** page, add each party, its role, lead person and contact email. Link team members to their party.
+2. **Required Records**: Choose which records each party must submit and how often (e.g. daily site diary, weekly progress report, monthly safety report). **Standard setup** adds the company template in one click.
+3. **Tracking**: The page shows what is received, due and missing for every period. Daily records are only expected on working days; public holidays are excused automatically. Items can be waived with a reason.
+4. **Missed-Record Alerts**: The responsible party (and optionally the project manager) is notified when a record is missing.
+5. **Open Hand-offs**: Lists everything waiting on each party (ball in court), with the oldest and overdue items first.
+6. **Responsibility Matrix**: Adjust what each party may do on this project. It starts from the company default.
+
+---
+
+### Project Standards
+Company admins set the rules every project follows under **Setup → Project standards**.
+
+#### Settings
+1. **Contract & Time Limits**: Choose the usual contract form (FIDIC Red/Yellow 2017, NEC4 ECC or custom). Typical time limits fill in automatically — RFI response, submittal review, NCR close-out, claim notice and determination — and set the default due dates on new records. Check them against each contract's Particular Conditions or Contract Data.
+2. **Working Calendar**: Working days and public holidays.
+3. **Required Records Template**: What **Standard setup** adds to a project, how often, and how many days are allowed after each period.
+4. **Names & Notifications**: Plain party role names (Client, Consultant…) or ISO 19650 names (Appointing party, Lead appointed party…), and missed-record notifications.
+
+#### Project Overrides
+On a project, open **Settings → Standards**. Each section follows the company standard until **Set for this project only** is switched on; it is then pre-filled with the company values for you to adjust. Site non-working days can always be added for a single project.
+
+---
+
+### Workflows & Responsibilities
+Company admins decide who acts next and what each party may do, under **Setup → Workflows & responsibilities**.
+
+#### Settings
+1. **Who Acts Next**: For each stage of RFIs, submittals, NCRs, variations and claims, choose the responsible party — e.g. submittals in review go to the Consultant, or to the Client. **Originator's own party** sends the record back to whoever raised it. This drives ball in court, reminders and escalations.
+2. **Responsibility Matrix**: Tick what each party role may do — raise or answer RFIs, submit or review submittals, report, action or verify NCRs, request or approve variations, submit or determine claims, revise locked records, manage standards. Company admins and the project manager can always do everything; auditors are always read-only.
+3. **Approval Chains**: Multi-step sign-off sequences are set up under **Workflow templates** (linked from the page).
+4. **Restore Defaults**: Puts routing and the matrix back to the built-in defaults.
+
+#### Project Overrides
+- Routing: **Settings → Standards → Review routing → Set for this project only**.
+- Matrix: the project's **Data health** page → **Responsibility matrix**.
+
+---
+
+### Backup & Restore
+Each company can back up and restore its own data and files, without affecting any other company.
+
+#### Key Workflows & Features
+1. **Back Up Now**: Under **Admin → Backup & Restore**, click **Back up now**. The backup includes your company's records and uploaded files and is prepared in the background (a few minutes for large companies). It then appears in the list with its record count, file count and size.
+2. **Download**: Download any backup to keep your own copy.
+3. **Upload a Backup**: Upload a previously downloaded copy; it is verified before it is added to the list. Only backups of your own company are accepted.
+4. **Restore**: Click **Restore**, type your company name and your password to confirm. While a restore runs, the company is temporarily paused for its users.
+5. **Retention**: Only the most recent backups are kept on the server; older ones are removed automatically, so download any copy you need to keep.
