@@ -701,6 +701,42 @@ class CdeDocumentModuleTest extends TestCase
         $this->assertFalse($page->drawerOpen);
     }
 
+    public function test_locked_documents_need_permission_and_a_reason_to_change(): void
+    {
+        [$company, $admin, $project, $page] = $this->setupCdeEnvironment();
+
+        $folder = CdeFolder::create(['company_id' => $company->id, 'cde_project_id' => $project->id, 'name' => 'Drawings', 'created_by' => $admin->id]);
+        $doc = CdeDocument::create([
+            'company_id' => $company->id, 'cde_project_id' => $project->id, 'cde_folder_id' => $folder->id, 'document_number' => 'DWG-L-001',
+            'title' => 'Pier layout', 'status' => 'approved', 'revision' => 'C01', 'uploaded_by' => $admin->id,
+        ]);
+        $this->assertTrue($doc->fresh()->isLocked());
+
+        // A subcontractor cannot publish or revise an approved document (no revise_locked).
+        $sub = User::create(['name' => 'Sub', 'email' => 'sub_'.uniqid().'@test.com', 'password' => bcrypt('x'), 'company_id' => $company->id, 'user_type' => 'member', 'is_active' => true]);
+        $party = \App\Models\ProjectParty::withoutGlobalScopes()->create(['company_id' => $company->id, 'cde_project_id' => $project->id, 'name' => 'SubCo', 'role' => 'subcontractor']);
+        \Illuminate\Support\Facades\DB::table('cde_project_members')->insert(['cde_project_id' => $project->id, 'user_id' => $sub->id, 'role' => 'member', 'project_party_id' => $party->id]);
+        $this->actingAs($sub);
+
+        $page->updateDocumentStatus($doc->id, 'published');
+        $page->addDocumentRevision($doc->id, 'C02', 'Moved pier 3');
+        $this->assertSame('approved', $doc->fresh()->status);
+        $this->assertSame('C01', $doc->fresh()->revision);
+
+        // An admin can publish, but a new revision needs a reason.
+        $this->actingAs($admin);
+        $page->updateDocumentStatus($doc->id, 'published');
+        $this->assertSame('published', $doc->fresh()->status);
+
+        $page->addDocumentRevision($doc->id, 'C02', '');
+        $this->assertSame('C01', $doc->fresh()->revision);
+
+        $page->addDocumentRevision($doc->id, 'C02', 'Moved pier 3');
+        $this->assertSame('C02', $doc->fresh()->revision);
+        $this->assertFalse($doc->fresh()->isLocked());
+        $this->assertSame(1, $doc->revisions()->count());
+    }
+
     // ──────────────────────────────────────────────────────────────────────────
     // Section 7: Distribution & Transmittals Section
     // ──────────────────────────────────────────────────────────────────────────

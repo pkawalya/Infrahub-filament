@@ -82,7 +82,7 @@ DB_PASS=$(grep -E '^DB_PASSWORD=' .env | cut -d= -f2- | tr -d '\r\n' | tr -d '"'
 BACKUP_FILE="$BACKUP_DIR/pre-deploy-$(date '+%Y%m%d-%H%M%S').sql.gz"
 log "💾 Dumping database to $BACKUP_FILE"
 if command -v mysqldump >/dev/null; then
-    mysqldump --single-transaction --routines --triggers -u"$DB_USER" -p"$DB_PASS" "$DB_NAME" | gzip > "$BACKUP_FILE"
+    mysqldump --single-transaction --no-tablespaces --routines --triggers -u"$DB_USER" -p"$DB_PASS" "$DB_NAME" | gzip > "$BACKUP_FILE"
     log "💾 Backup OK ($(du -h "$BACKUP_FILE" | cut -f1))"
 else
     log "⚠️  mysqldump not found — proceeding WITHOUT a pre-deploy DB backup"

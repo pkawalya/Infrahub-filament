@@ -659,6 +659,19 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
         $this->drawerOpen = false;
     }
 
+    /** Approved (locked) documents: only parties allowed to revise locked records may change them. */
+    protected function canChangeLocked(): bool
+    {
+        if (app(\App\Services\ProjectResponsibilityMatrix::class)->can(auth()->user(), $this->record, 'revise_locked')) {
+            return true;
+        }
+
+        Notification::make()->danger()->title('Not allowed')
+            ->body('Your party cannot change approved documents on this project.')->send();
+
+        return false;
+    }
+
     public function updateDocumentStatus(int $docId, string $newStatus): void
     {
         $doc = CdeDocument::where('cde_project_id', $this->record->id)->findOrFail($docId);
@@ -672,6 +685,9 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
             // Approved documents move forward (publish / archive) without reopening;
             // anything else needs a new revision so the approved state is kept.
             $forward = ['approved' => ['published', 'archived'], 'published' => ['archived']];
+            if (! $this->canChangeLocked()) {
+                return;
+            }
             if (! in_array($newStatus, $forward[$oldStatus] ?? [], true)) {
                 Notification::make()->warning()->title('Document is locked')
                     ->body("{$doc->document_number} is {$oldStatus} and locked. Add a new revision (with a reason) to change it.")
@@ -679,10 +695,8 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
                 return;
             }
-            CdeDocument::withoutLockGuard(function () use ($doc, $newStatus) {
-                $doc->status = $newStatus;
-                $doc->save();
-            });
+            // Only the status changes; nothing else on the approved record.
+            CdeDocument::withoutLockGuard(fn () => $doc->forceFill(['status' => $newStatus])->saveQuietly());
         } else {
             $doc->status = $newStatus;
             $doc->save();
@@ -718,8 +732,17 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
         ]);
 
         if ($doc->isLocked()) {
+            if (! $this->canChangeLocked()) {
+                return;
+            }
+            if (trim((string) $changeDescription) === '') {
+                Notification::make()->warning()->title('Reason required')
+                    ->body('Describe what changed — approved documents need a reason for each new revision.')->send();
+
+                return;
+            }
             // Formal revision: snapshots the approved state, unlocks and returns it for review.
-            $doc->revise($changeDescription ?: "New revision {$newRevision}");
+            $doc->revise($changeDescription);
         }
 
         $doc->revision = $newRevision;
