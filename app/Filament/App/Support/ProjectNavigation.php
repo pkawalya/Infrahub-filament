@@ -1,0 +1,184 @@
+<?php
+
+namespace App\Filament\App\Support;
+
+use App\Filament\App\Resources\CdeProjectResource;
+use App\Models\CdeProject;
+use App\Models\ProjectObligationItem;
+use App\Models\Rfi;
+use App\Models\Submittal;
+use App\Models\User;
+use App\Services\HandOff\HandOffTracker;
+
+/**
+ * The project menu, in one place: the sidebar (CdeProjectResource) and the
+ * Ctrl+K "jump to" search both read it, so every module and every tab inside
+ * a module can be found by name — including the words people actually type
+ * ("GRN", "PO", "NCR", "drawings").
+ *
+ * Grouped around daily work: what's waiting on me, collaboration (documents,
+ * RFIs), planning & site, resources, money, then project control.
+ */
+class ProjectNavigation
+{
+    /**
+     * group => [key => item]. An item shows when any of its 'modules' is
+     * enabled on the project (empty = always). 'tabs' are tab key => label
+     * (?tab=key), with optional extra search words after a '|'.
+     */
+    public const GROUPS = [
+        '' => [
+            'overview' => ['label' => 'Overview', 'icon' => 'heroicon-o-home', 'route' => 'view', 'words' => 'home dashboard summary'],
+            'my-actions' => ['label' => 'My actions', 'icon' => 'heroicon-o-inbox-arrow-down', 'route' => 'my-actions', 'words' => 'inbox waiting my turn ball in court to do'],
+        ],
+        'Collaborate' => [
+            'cde' => ['label' => 'Documents', 'icon' => 'heroicon-o-folder-open', 'route' => 'module-cde', 'modules' => ['cde'], 'words' => 'cde drawings files iso 19650',
+                'tabs' => ['files' => 'Document files|drawings upload', 'distribution' => 'Distribution & transmittals|transmittal send', 'comments' => 'Document comments', 'pipeline' => 'Review pipeline|approval workflow']],
+            'rfi' => ['label' => 'RFIs & Submittals', 'icon' => 'heroicon-o-chat-bubble-left-right', 'route' => 'module-rfi-submittals', 'modules' => ['cde'], 'words' => 'request for information query',
+                'tabs' => ['rfis' => 'RFIs|request for information query', 'submittals' => 'Submittals|shop drawings samples approval']],
+            'suggestions' => ['label' => 'Suggestions', 'icon' => 'heroicon-o-light-bulb', 'route' => 'module-suggestion-box', 'modules' => ['suggestion_box'], 'words' => 'feedback ideas'],
+        ],
+        'Plan & build' => [
+            'schedule' => ['label' => 'Schedule', 'icon' => 'heroicon-o-calendar-days', 'route' => 'module-task-workflow', 'modules' => ['task_workflow', 'core', 'planning_progress'], 'words' => 'tasks gantt programme ms project',
+                'tabs' => ['schedule' => 'Gantt schedule|tasks programme', 'milestones' => 'Milestones', 'work_orders' => 'Work orders|fsm checklist']],
+            'field' => ['label' => 'Field logs', 'icon' => 'heroicon-o-map-pin', 'route' => 'module-field-management', 'modules' => ['field_management'], 'words' => 'daily diary site log attendance weather'],
+            'sheq' => ['label' => 'SHEQ', 'icon' => 'heroicon-o-shield-check', 'route' => 'module-sheq', 'modules' => ['sheq'], 'words' => 'safety health environment quality',
+                'tabs' => ['incidents' => 'Safety incidents|accident near miss', 'inspections' => 'Safety inspections|checklist', 'snags' => 'Snags|defects punch list', 'social' => 'Social & community|grievance complaints', 'ncrs' => 'NCRs|non-conformance quality']],
+        ],
+        'Resources' => [
+            'inventory' => ['label' => 'Inventory', 'icon' => 'heroicon-o-cube', 'route' => 'module-inventory', 'modules' => ['inventory'], 'words' => 'stock store materials',
+                'tabs' => [
+                    'products' => 'Products|items catalogue sku', 'assets' => 'Assets|tools register', 'stores' => 'Stores|warehouse yard',
+                    'requisitions' => 'Material requisitions|request mr', 'purchase_orders' => 'Purchase orders|po buy procurement',
+                    'grn' => 'Goods received notes (GRN)|grn receive delivery', 'issuances' => 'Material issuances|issue', 'delivery_notes' => 'Delivery notes|dn',
+                    'transfers' => 'Stock transfers|move', 'adjustments' => 'Stock adjustments|count correction', 'stock_monitor' => 'Stock monitor|reorder low stock',
+                    'tracking' => 'Material tracking', 'inv_reports' => 'Inventory reports|valuation', 'audit_trail' => 'Inventory audit trail',
+                ]],
+            'equipment' => ['label' => 'Equipment', 'icon' => 'heroicon-o-truck', 'route' => 'module-equipment', 'modules' => ['equipment'], 'words' => 'plant machinery fuel'],
+            'subcontractors' => ['label' => 'Subcontractors', 'icon' => 'heroicon-o-user-group', 'route' => 'module-subcontractors', 'modules' => ['subcontractors'], 'words' => 'subcontract vendors'],
+        ],
+        'Money' => [
+            'contracts' => ['label' => 'Contracts', 'icon' => 'heroicon-o-document-check', 'route' => 'module-cost-contracts', 'modules' => ['cost_contracts'], 'words' => 'cost variations claims payment certificates'],
+            'boq' => ['label' => 'BOQ', 'icon' => 'heroicon-o-calculator', 'route' => 'module-boq-management', 'modules' => ['boq_management'], 'words' => 'bill of quantities rates'],
+            'financials' => ['label' => 'Financials', 'icon' => 'heroicon-o-banknotes', 'route' => 'module-financials', 'modules' => ['financials'], 'words' => 'finance money',
+                'tabs' => ['invoices' => 'Invoices|billing', 'expenses' => 'Expenses|costs spend', 'quotations' => 'Quotations|quotes', 'receipts' => 'Receipts|payments received']],
+            'bidding' => ['label' => 'Tenders & Bids', 'icon' => 'heroicon-o-trophy', 'route' => 'module-bidding', 'modules' => ['bidding'], 'words' => 'tender bid estimate'],
+        ],
+        'Project control' => [
+            'data-health' => ['label' => 'Data health', 'icon' => 'heroicon-o-clipboard-document-check', 'route' => 'data-health', 'words' => 'parties required records missing responsibility matrix hand-offs'],
+            'reports' => ['label' => 'Reports', 'icon' => 'heroicon-o-chart-bar', 'route' => 'module-reporting', 'modules' => ['reporting'], 'words' => 'analytics exports ai pulse'],
+            'settings' => ['label' => 'Settings', 'icon' => 'heroicon-o-cog-6-tooth', 'route' => 'edit', 'words' => 'edit project standards modules routing contract'],
+        ],
+    ];
+
+    /** Pages that belong to each item (for highlighting the active one). */
+    public const PAGES = [
+        'overview' => [\App\Filament\App\Resources\CdeProjectResource\Pages\ViewCdeProject::class],
+        'my-actions' => [\App\Filament\App\Resources\CdeProjectResource\Pages\MyActionsPage::class],
+        'cde' => [\App\Filament\App\Resources\CdeProjectResource\Pages\Modules\CdePage::class],
+        'rfi' => [\App\Filament\App\Resources\CdeProjectResource\Pages\Modules\RfiSubmittalPage::class],
+        'suggestions' => [\App\Filament\App\Resources\CdeProjectResource\Pages\Modules\SuggestionBoxPage::class],
+        'schedule' => [\App\Filament\App\Resources\CdeProjectResource\Pages\Modules\TaskWorkflowPage::class],
+        'field' => [\App\Filament\App\Resources\CdeProjectResource\Pages\Modules\FieldManagementPage::class],
+        'sheq' => [\App\Filament\App\Resources\CdeProjectResource\Pages\Modules\SheqPage::class],
+        'inventory' => [\App\Filament\App\Resources\CdeProjectResource\Pages\Modules\InventoryPage::class],
+        'equipment' => [\App\Filament\App\Resources\CdeProjectResource\Pages\Modules\EquipmentPage::class],
+        'subcontractors' => [\App\Filament\App\Resources\CdeProjectResource\Pages\Modules\SubcontractorPage::class],
+        'contracts' => [\App\Filament\App\Resources\CdeProjectResource\Pages\Modules\CostContractsPage::class],
+        'boq' => [\App\Filament\App\Resources\CdeProjectResource\Pages\Modules\BoqPage::class],
+        'financials' => [\App\Filament\App\Resources\CdeProjectResource\Pages\Modules\FinancialsPage::class],
+        'bidding' => [\App\Filament\App\Resources\CdeProjectResource\Pages\Modules\BiddingPage::class],
+        'data-health' => [\App\Filament\App\Resources\CdeProjectResource\Pages\DataHealthPage::class],
+        'reports' => [\App\Filament\App\Resources\CdeProjectResource\Pages\Modules\ReportingPage::class],
+        'settings' => [\App\Filament\App\Resources\CdeProjectResource\Pages\EditCdeProject::class],
+    ];
+
+    /** Items available on this project: group => [key => item]. */
+    public static function groups(CdeProject $project): array
+    {
+        $enabled = $project->getEnabledModules();
+
+        return collect(self::GROUPS)
+            ->map(fn ($items) => array_filter($items, fn ($item) => empty($item['modules']) || array_intersect($item['modules'], $enabled)))
+            ->filter()
+            ->all();
+    }
+
+    public static function url(CdeProject $project, array $item, ?string $tab = null): string
+    {
+        $url = CdeProjectResource::getUrl($item['route'], ['record' => $project]);
+
+        return $tab ? $url.'?'.http_build_query(['tab' => $tab]) : $url;
+    }
+
+    /**
+     * Every place on the project that can be jumped to: modules and their
+     * tabs, each with the words it can be found by.
+     *
+     * @return list<array{label: string, where: string, url: string, words: string}>
+     */
+    public static function destinations(CdeProject $project): array
+    {
+        $out = [];
+
+        foreach (self::groups($project) as $group => $items) {
+            foreach ($items as $item) {
+                $out[] = ['label' => $item['label'], 'where' => $group ?: 'Project', 'url' => self::url($project, $item), 'words' => $item['words'] ?? ''];
+
+                foreach ($item['tabs'] ?? [] as $tab => $label) {
+                    [$label, $words] = array_pad(explode('|', $label, 2), 2, '');
+                    $out[] = ['label' => $label, 'where' => $item['label'], 'url' => self::url($project, $item, $tab), 'words' => $words];
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Sidebar badges, computed once per request: what's waiting on me, overdue
+     * RFIs/submittals and missed required records.
+     *
+     * @return array<string, array{0: int, 1: string, 2: string}> key => [count, color, tooltip]
+     */
+    public static function badges(CdeProject $project, ?User $user): array
+    {
+        // Once per request (the sidebar asks for each item).
+        $key = 'project-nav-badges:'.$project->id.':'.($user?->id ?? 0);
+        if (request()->attributes->has($key)) {
+            return request()->attributes->get($key);
+        }
+
+        $badges = [];
+
+        try {
+            if ($user) {
+                $mine = app(HandOffTracker::class)->countsForUser($project, $user);
+                if ($mine['total']) {
+                    $badges['my-actions'] = [$mine['total'], $mine['overdue'] ? 'danger' : 'primary',
+                        $mine['overdue'] ? "{$mine['overdue']} overdue" : 'Waiting on you'];
+                }
+            }
+
+            $today = now()->toDateString();
+            $overdue = Rfi::withoutGlobalScopes()->where('cde_project_id', $project->id)
+                ->whereIn('status', ['open', 'under_review'])->whereDate('due_date', '<', $today)->count()
+                + Submittal::withoutGlobalScopes()->where('cde_project_id', $project->id)
+                    ->whereIn('status', ['pending', 'under_review'])->whereDate('due_date', '<', $today)->count();
+            if ($overdue) {
+                $badges['rfi'] = [$overdue, 'danger', 'Overdue'];
+            }
+
+            $missed = ProjectObligationItem::withoutGlobalScopes()->where('cde_project_id', $project->id)->where('status', 'missed')->count();
+            if ($missed) {
+                $badges['data-health'] = [$missed, 'warning', 'Required records missing'];
+            }
+        } catch (\Throwable $e) {
+            report($e); // a badge must never break the page
+        }
+
+        request()->attributes->set($key, $badges);
+
+        return $badges;
+    }
+}

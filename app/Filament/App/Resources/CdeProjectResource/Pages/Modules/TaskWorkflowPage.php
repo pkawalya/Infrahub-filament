@@ -48,6 +48,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
     protected string $view = 'filament.app.pages.modules.task-workflow';
 
     /** Active sub-tab: schedule | work_orders | milestones */
+    #[\Livewire\Attributes\Url(as: 'tab')]
     public string $activeTab = 'schedule';
 
     // ─── Modal / Form State (Livewire-driven) ───────────────────

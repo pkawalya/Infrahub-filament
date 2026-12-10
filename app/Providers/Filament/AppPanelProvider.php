@@ -121,7 +121,7 @@ class AppPanelProvider extends PanelProvider
                 'Setup',
                 'Admin',
             ])
-            ->globalSearch()
+            ->globalSearch(\App\Filament\App\Support\JumpToSearchProvider::class)
             ->globalSearchKeyBindings(['command+k', 'ctrl+k'])
             ->globalSearchDebounce('300ms')
             ->renderHook(

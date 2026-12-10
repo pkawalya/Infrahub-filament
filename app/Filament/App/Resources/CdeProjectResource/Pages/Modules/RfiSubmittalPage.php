@@ -34,6 +34,7 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
 
     protected string $view = 'filament.app.pages.modules.rfi-submittals';
 
+    #[\Livewire\Attributes\Url(as: 'tab')]
     public string $activeTab = 'rfis';
 
     /* ────────────── helpers ────────────── */

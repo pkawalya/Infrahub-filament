@@ -39,6 +39,7 @@ class FinancialsPage extends BaseModulePage implements HasForms, HasTable
 
     protected string $view = 'filament.app.pages.modules.financials';
 
+    #[\Livewire\Attributes\Url(as: 'tab')]
     public string $activeTab = 'invoices';
 
     private function pid(): int

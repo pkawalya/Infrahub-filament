@@ -432,9 +432,9 @@ class CdeProjectResource extends Resource
     }
 
     /**
-     * Build the sub-navigation that appears when viewing a project record.
-     * Modules are grouped into logical categories using NavigationGroups.
-     * Only shows modules that are enabled on this specific project.
+     * The project sidebar, built from App\Filament\App\Support\ProjectNavigation
+     * (the same map the Ctrl+K "jump to" search uses). Only modules enabled
+     * on this project are shown; badges flag what needs attention.
      */
     public static function getRecordSubNavigation(Page $page): array
     {
@@ -444,112 +444,30 @@ class CdeProjectResource extends Resource
             return [];
         }
 
-        $enabledModules = $record->getEnabledModules();
-
-        // Helper to build a NavigationItem for a module if enabled
-        $makeItem = function (string $code, string $label, string $icon, string $pageClass) use ($page, $record, $enabledModules): ?NavigationItem {
-            if (! in_array($code, $enabledModules)) {
-                return null;
-            }
-            $routeName = self::moduleCodeToRouteName($code);
-
-            return NavigationItem::make($label)
-                ->icon($icon)
-                ->isActiveWhen(fn () => $page instanceof $pageClass)
-                ->url(static::getUrl($routeName, ['record' => $record]));
-        };
-
-        // ── Define grouped modules ──────────────────────────────
-        $groups = [
-            'Operations' => [
-                'icon' => 'heroicon-o-wrench-screwdriver',
-                'items' => [
-                    // Unified MS‑Project schedule (merges old Tasks + Work Orders + Planning)
-                    (in_array('task_workflow', $enabledModules) || in_array('core', $enabledModules) || in_array('planning_progress', $enabledModules))
-                    ? NavigationItem::make('Schedule')
-                        ->icon('heroicon-o-calendar-days')
-                        ->isActiveWhen(fn () => $page instanceof Modules\TaskWorkflowPage)
-                        ->url(static::getUrl('module-task-workflow', ['record' => $record]))
-                    : null,
-                ],
-            ],
-            'Site' => [
-                'icon' => 'heroicon-o-map-pin',
-                'items' => [
-                    $makeItem('field_management', 'Field Logs', 'heroicon-o-map-pin', Modules\FieldManagementPage::class),
-                    $makeItem('inventory', 'Inventory', 'heroicon-o-cube', Modules\InventoryPage::class),
-                    $makeItem('sheq', 'SHEQ', 'heroicon-o-shield-check', Modules\SheqPage::class),
-                ],
-            ],
-            'Resources' => [
-                'icon' => 'heroicon-o-truck',
-                'items' => [
-                    $makeItem('equipment', 'Equipment', 'heroicon-o-truck', Modules\EquipmentPage::class),
-                    $makeItem('subcontractors', 'Subcontractors', 'heroicon-o-user-group', Modules\SubcontractorPage::class),
-                ],
-            ],
-            'Commercial' => [
-                'icon' => 'heroicon-o-banknotes',
-                'items' => [
-                    $makeItem('financials', 'Financials', 'heroicon-o-banknotes', Modules\FinancialsPage::class),
-                    $makeItem('cost_contracts', 'Contracts', 'heroicon-o-currency-dollar', Modules\CostContractsPage::class),
-                    $makeItem('boq_management', 'BOQ', 'heroicon-o-calculator', Modules\BoqPage::class),
-                    $makeItem('bidding', 'Tenders & Bids', 'heroicon-o-trophy', Modules\BiddingPage::class),
-                ],
-            ],
-            'Information' => [
-                'icon' => 'heroicon-o-document-text',
-                'items' => [
-                    $makeItem('cde', 'Documents', 'heroicon-o-folder-open', Modules\CdePage::class),
-                    in_array('cde', $enabledModules)
-                    ? NavigationItem::make('RFIs & Submittals')
-                        ->icon('heroicon-o-question-mark-circle')
-                        ->isActiveWhen(fn () => $page instanceof Modules\RfiSubmittalPage)
-                        ->url(static::getUrl('module-rfi-submittals', ['record' => $record]))
-                    : null,
-                    $makeItem('reporting', 'Reports', 'heroicon-o-chart-bar', Modules\ReportingPage::class),
-                    $makeItem('suggestion_box', 'Suggestions', 'heroicon-o-light-bulb', Modules\SuggestionBoxPage::class),
-                ],
-            ],
-        ];
-
-        // ── Build navigation array ──────────────────────────────
+        $badges = \App\Filament\App\Support\ProjectNavigation::badges($record, auth()->user());
         $nav = [];
 
-        // Always show the Overview tab first
-        $nav[] = NavigationItem::make('Overview')
-            ->icon('heroicon-o-home')
-            ->isActiveWhen(fn () => $page instanceof Pages\ViewCdeProject)
-            ->url(static::getUrl('view', ['record' => $record]))
-            ->sort(1);
+        foreach (\App\Filament\App\Support\ProjectNavigation::groups($record) as $group => $items) {
+            $built = [];
+            foreach ($items as $key => $item) {
+                $pages = \App\Filament\App\Support\ProjectNavigation::PAGES[$key] ?? [];
+                $navItem = NavigationItem::make($item['label'])
+                    ->icon($item['icon'])
+                    ->isActiveWhen(fn () => collect($pages)->contains(fn ($class) => $page instanceof $class))
+                    ->url(\App\Filament\App\Support\ProjectNavigation::url($record, $item));
 
-        // Parties + required records + what's missing (always available)
-        $nav[] = NavigationItem::make('Data health')
-            ->icon('heroicon-o-clipboard-document-check')
-            ->isActiveWhen(fn () => $page instanceof Pages\DataHealthPage)
-            ->url(static::getUrl('data-health', ['record' => $record]))
-            ->sort(1);
-
-        $sort = 2;
-        foreach ($groups as $groupLabel => $groupConfig) {
-            $items = array_filter($groupConfig['items']); // Remove nulls (disabled modules)
-            if (empty($items)) {
-                continue;
+                if ($badge = $badges[$key] ?? null) {
+                    $navItem->badge((string) $badge[0], $badge[1])->badgeTooltip($badge[2]);
+                }
+                $built[] = $navItem;
             }
 
-            // Single or multiple items → always wrap in NavigationGroup for consistency
-            $nav[] = NavigationGroup::make($groupLabel)
-                ->collapsible()
-                ->items(array_values($items));
-            $sort++;
+            if ($group === '') {
+                array_push($nav, ...$built);
+            } else {
+                $nav[] = NavigationGroup::make($group)->collapsible()->items($built);
+            }
         }
-
-        // Always show Settings tab at the end
-        $nav[] = NavigationItem::make('Settings')
-            ->icon('heroicon-o-cog-6-tooth')
-            ->isActiveWhen(fn () => $page instanceof Pages\EditCdeProject)
-            ->url(static::getUrl('edit', ['record' => $record]))
-            ->sort(99);
 
         return $nav;
     }
@@ -620,6 +538,7 @@ class CdeProjectResource extends Resource
 
             // Module pages
             'data-health' => Pages\DataHealthPage::route('/{record}/data-health'),
+            'my-actions' => Pages\MyActionsPage::route('/{record}/my-actions'),
             'module-core' => Modules\CoreFsmPage::route('/{record}/core-fsm'),
             'module-cde' => Modules\CdePage::route('/{record}/documents'),
             'module-rfi-submittals' => Modules\RfiSubmittalPage::route('/{record}/rfi-submittals'),

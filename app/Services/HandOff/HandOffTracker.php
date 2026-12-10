@@ -33,6 +33,9 @@ class HandOffTracker
         'claim' => Claim::class,
     ];
 
+    /** Module tab that lists each record type (for links). */
+    public const MODULE_TABS = ['rfi' => 'rfis', 'submittal' => 'submittals', 'ncr' => 'ncrs'];
+
     public function __construct(protected ProjectStandards $standards) {}
 
     public function prepareOnCreating(Model $record): void
@@ -186,17 +189,24 @@ class HandOffTracker
      *
      * @return Collection<int, array<string, mixed>>
      */
-    public function openHandOffsForProject(CdeProject $project): Collection
+    public function openHandOffsForProject(CdeProject $project, ?User $for = null): Collection
     {
         $items = collect();
+        $partyIds = $for ? $this->userPartyIds($project, $for) : [];
 
         foreach (self::HANDOFF_MODELS as $type => $class) {
             $records = $class::withoutGlobalScopes()
                 ->with(['ballInCourtParty', 'ballInCourtUser'])
                 ->where('cde_project_id', $project->id)
-                ->where(function ($q) {
-                    $q->whereNotNull('ball_in_court_party_id')
-                        ->orWhereNotNull('ball_in_court_user_id');
+                ->where(function ($q) use ($for, $partyIds) {
+                    if ($for) {
+                        // Mine: assigned to me, or my party's turn.
+                        $q->where('ball_in_court_user_id', $for->id)
+                            ->when($partyIds, fn ($q) => $q->orWhereIn('ball_in_court_party_id', $partyIds));
+                    } else {
+                        $q->whereNotNull('ball_in_court_party_id')
+                            ->orWhereNotNull('ball_in_court_user_id');
+                    }
                 })
                 ->get();
 
@@ -229,11 +239,31 @@ class HandOffTracker
                     'badge_label' => $record->handOffBadgeLabel(),
                     'badge_color' => $record->handOffBadgeColor(),
                     'escalation_level' => (int) ($record->escalation_level ?? 0),
+                    'user_id' => $record->ball_in_court_user_id,
+                    'url' => \App\Support\RecordUrl::for($record, self::MODULE_TABS[$type] ?? null),
                 ]);
             }
         }
 
         return $items->sortBy(fn ($i) => $i['days_remaining'] ?? 9999)->values();
+    }
+
+    /** Parties the user belongs to (or leads) on a project. */
+    public function userPartyIds(CdeProject $project, User $user): array
+    {
+        return DB::table('cde_project_members')
+            ->where('cde_project_id', $project->id)->where('user_id', $user->id)
+            ->whereNotNull('project_party_id')->pluck('project_party_id')
+            ->merge(ProjectParty::withoutGlobalScopes()->where('cde_project_id', $project->id)->where('lead_user_id', $user->id)->pluck('id'))
+            ->map(fn ($id) => (int) $id)->unique()->values()->all();
+    }
+
+    /** @return array{total: int, overdue: int} What is waiting on this user (or their party) — for badges. */
+    public function countsForUser(CdeProject $project, User $user): array
+    {
+        $items = $this->openHandOffsForProject($project, $user);
+
+        return ['total' => $items->count(), 'overdue' => $items->where('is_overdue', true)->count()];
     }
 
     /**

@@ -55,6 +55,7 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
     public ?int $sharingDocumentId = null;
 
+    #[\Livewire\Attributes\Url(as: 'tab')]
     public string $activeDocTab = 'files'; // 'files', 'distribution', 'comments', 'pipeline'
 
     // ── CDE Explorer & Tree Navigation ──────────────────────────────

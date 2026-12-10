@@ -39,6 +39,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
 
     protected string $view = 'filament.app.pages.modules.sheq';
 
+    #[\Livewire\Attributes\Url(as: 'tab')]
     public string $activeTab = 'incidents';
 
     private function pid(): int
