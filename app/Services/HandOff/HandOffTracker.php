@@ -100,7 +100,7 @@ class HandOffTracker
 
     protected function applyTurn(Model $record, ?CdeProject $project): void
     {
-        [$targetUserId, $fallbackRole] = $this->determineActorAndRole($record);
+        [$targetUserId, $fallbackRole] = $this->determineActorAndRole($record, $project);
 
         if ($targetUserId === null && $fallbackRole === null) {
             $record->ball_in_court_party_id = null;
@@ -149,53 +149,36 @@ class HandOffTracker
         }
     }
 
-    /** @return array{0: ?int, 1: ?string} [userId, fallbackPartyRole] */
-    protected function determineActorAndRole(Model $record): array
+    /**
+     * Who holds the ball, from the company / project routing settings
+     * (Setup → Workflows & responsibilities). A person explicitly assigned on
+     * the record always wins; otherwise the configured party role acts, and
+     * 'originator' means whoever raised the record (and their party).
+     *
+     * @return array{0: ?int, 1: ?string} [userId, fallbackPartyRole]
+     */
+    protected function determineActorAndRole(Model $record, ?CdeProject $project = null): array
     {
+        $type = array_search($record::class, self::HANDOFF_MODELS, true);
+        if ($type === false) {
+            return [null, null];
+        }
+
         $status = (string) ($record->status ?? '');
-
-        if ($record instanceof Rfi) {
-            return match ($status) {
-                'draft' => [$record->raised_by, 'main_contractor'],
-                'open', 'under_review' => [$record->assigned_to, 'consultant'],
-                'answered' => [$record->raised_by, 'main_contractor'],
-                default => [null, null],
-            };
+        $route = ProjectStandards::ROUTES[$type];
+        $role = $this->standards->routeRole($project, $type, $status);
+        if ($role === null) {
+            return [null, null];
         }
 
-        if ($record instanceof Submittal) {
-            return match ($status) {
-                'pending', 'under_review' => [$record->reviewer_id, 'consultant'],
-                'revise_resubmit', 'rejected' => [$record->submitted_by, 'main_contractor'],
-                default => [null, null],
-            };
+        $stage = collect($route['stages'])->first(fn ($st) => in_array($status, $st['statuses'], true));
+        $assigned = $stage['person'] ? $record->{$stage['person']} : null;
+
+        if ($role === 'originator') {
+            return [$assigned ?: $record->{$route['originator']}, null];
         }
 
-        if ($record instanceof Ncr) {
-            return match ($status) {
-                'open', 'investigating', 'corrective_action' => [$record->assigned_to, 'main_contractor'],
-                'verified' => [$record->verified_by, 'supervisor'],
-                default => [null, null],
-            };
-        }
-
-        if ($record instanceof ChangeOrder) {
-            return match ($status) {
-                'draft' => [$record->requested_by, 'main_contractor'],
-                'submitted', 'under_review' => [null, 'consultant'],
-                default => [null, null],
-            };
-        }
-
-        if ($record instanceof Claim) {
-            return match ($status) {
-                'draft' => [$record->submitted_by, 'main_contractor'],
-                'submitted', 'under_review' => [null, 'consultant'],
-                default => [null, null],
-            };
-        }
-
-        return [null, null];
+        return [$assigned ?: null, $role];
     }
 
     /**
@@ -234,7 +217,7 @@ class HandOffTracker
                         ?? $record->ncr_number
                         ?? $record->co_number
                         ?? $record->claim_number
-                        ?? ('#' . $record->getKey()),
+                        ?? ('#'.$record->getKey()),
                     'title' => $record->subject ?? $record->title ?? 'Untitled',
                     'status' => $record->status,
                     'party_id' => $record->ball_in_court_party_id,
@@ -301,17 +284,17 @@ class HandOffTracker
                     ?? $record->ncr_number
                     ?? $record->co_number
                     ?? $record->claim_number
-                    ?? ('#' . $record->getKey());
+                    ?? ('#'.$record->getKey());
 
                 $title = $isOverdue
-                    ? "OVERDUE Hand-Off: {$ref} (" . abs($days) . 'd past deadline)'
+                    ? "OVERDUE Hand-Off: {$ref} (".abs($days).'d past deadline)'
                     : "URGENT Notice Deadline: {$ref} ({$days}d left)";
 
                 $partyName = $record->ballInCourtParty?->name ?? 'Assigned Party';
                 $body = ($project ? "{$project->name} · " : '')
-                    . "Turn: {$partyName}. "
-                    . ($record->subject ?? $record->title ?? '')
-                    . " (Deadline: {$due->format('d M Y')}).";
+                    ."Turn: {$partyName}. "
+                    .($record->subject ?? $record->title ?? '')
+                    ." (Deadline: {$due->format('d M Y')}).";
 
                 $recipients = collect([
                     $record->ballInCourtUser,

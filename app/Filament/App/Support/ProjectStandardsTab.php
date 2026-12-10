@@ -25,6 +25,7 @@ class ProjectStandardsTab
                 static::contract(),
                 static::calendar(),
                 static::records(),
+                static::routes(),
                 static::notifications(),
             ]);
     }
@@ -125,6 +126,27 @@ class ProjectStandardsTab
                     ->columns(3)->addable(false)->deletable(false)->reorderable(false)
                     ->visible(static::overriding('records')),
             ]);
+    }
+
+    protected static function routes(): Section
+    {
+        $c = static::company();
+        $choices = ProjectStandards::routeChoices(auth()->user()?->company);
+        $summary = collect(ProjectStandards::ROUTES)->map(fn ($r, $type) => $r['label'].' → '
+            .collect($c['routes'][$type] ?? [])->map(fn ($role) => $choices[$role] ?? $role)->unique()->implode(' / '))->implode(' · ');
+
+        return Section::make('Review routing')
+            ->description('Who acts next at each stage of RFIs, submittals, NCRs, variations and claims (ball-in-court).')
+            ->schema([
+                static::follow('routes', "Company routing (Setup → Workflows & responsibilities): {$summary}",
+                    fn ($set) => $set('standards.routes', $c['routes'])),
+                ...collect(ProjectStandards::ROUTES)->flatMap(fn ($route, $type) => collect($route['stages'])->map(
+                    fn ($stage, $key) => Forms\Components\Select::make("standards.routes.{$type}.{$key}")
+                        ->label($route['label'].' — '.$stage['label'])
+                        ->options($choices)->native(false)
+                        ->visible(static::overriding('routes'))
+                )->values())->all(),
+            ])->columns(2);
     }
 
     protected static function notifications(): Section

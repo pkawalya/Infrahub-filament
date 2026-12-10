@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CdeProject;
+use App\Models\Company;
 use App\Models\ProjectParty;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -103,6 +104,8 @@ class ProjectResponsibilityMatrix
 
     public function matrixForProject(CdeProject $project): array
     {
+        // Built-in defaults ← company defaults (Setup → Workflows & responsibilities) ← this project.
+        $company = $this->companyMatrix($project->company_id ? Company::find($project->company_id) : null);
         $custom = $project->standards['matrix'] ?? [];
         $matrix = [];
 
@@ -110,12 +113,29 @@ class ProjectResponsibilityMatrix
             if ($role === 'auditor') {
                 // Auditors are strictly read-only regardless of overrides
                 $matrix['auditor'] = self::DEFAULTS['auditor'];
+
                 continue;
             }
             $matrix[$role] = array_merge(
-                self::DEFAULTS[$role] ?? self::DEFAULTS['other'],
+                $company[$role],
                 is_array($custom[$role] ?? null) ? $custom[$role] : []
             );
+        }
+
+        return $matrix;
+    }
+
+    /** The company's default matrix: built-in defaults with the admin's changes applied. */
+    public function companyMatrix(?Company $company): array
+    {
+        $custom = $company?->settings['standards']['matrix'] ?? [];
+        $matrix = [];
+
+        foreach (array_keys(ProjectParty::ROLES) as $role) {
+            $base = self::DEFAULTS[$role] ?? self::DEFAULTS['other'];
+            $matrix[$role] = $role === 'auditor'
+                ? self::DEFAULTS['auditor']
+                : array_merge($base, array_map('boolval', is_array($custom[$role] ?? null) ? array_intersect_key($custom[$role], self::CAPABILITIES) : []));
         }
 
         return $matrix;

@@ -50,6 +50,58 @@ class ProjectStandards
         ],
     ];
 
+    /**
+     * Who acts next on each kind of record, by stage. 'person' = the field
+     * holding an explicitly assigned person (they take precedence);
+     * 'originator' (as a role) = whoever raised the record. Defaults match
+     * the original fixed rules, so nothing changes until an admin does.
+     */
+    public const ROUTES = [
+        'rfi' => ['label' => 'RFIs', 'originator' => 'raised_by', 'stages' => [
+            'respond' => ['label' => 'Awaiting a response', 'statuses' => ['open', 'under_review'], 'person' => 'assigned_to', 'default' => 'consultant'],
+            'originator' => ['label' => 'Draft, or answered and awaiting close-out', 'statuses' => ['draft', 'answered'], 'person' => null, 'default' => 'originator'],
+        ]],
+        'submittal' => ['label' => 'Submittals', 'originator' => 'submitted_by', 'stages' => [
+            'review' => ['label' => 'In review', 'statuses' => ['pending', 'under_review'], 'person' => 'reviewer_id', 'default' => 'consultant'],
+            'returned' => ['label' => 'Returned (revise & resubmit / rejected)', 'statuses' => ['revise_resubmit', 'rejected'], 'person' => null, 'default' => 'originator'],
+        ]],
+        'ncr' => ['label' => 'Non-conformance reports (NCRs)', 'originator' => 'reported_by', 'stages' => [
+            'corrective_action' => ['label' => 'Corrective action', 'statuses' => ['open', 'investigating', 'corrective_action'], 'person' => 'assigned_to', 'default' => 'main_contractor'],
+            'verification' => ['label' => 'Verification & close-out', 'statuses' => ['verified'], 'person' => 'verified_by', 'default' => 'supervisor'],
+        ]],
+        'change_order' => ['label' => 'Variations / change orders', 'originator' => 'requested_by', 'stages' => [
+            'preparation' => ['label' => 'Being prepared', 'statuses' => ['draft'], 'person' => null, 'default' => 'originator'],
+            'evaluation' => ['label' => 'Evaluation & approval', 'statuses' => ['submitted', 'under_review'], 'person' => null, 'default' => 'consultant'],
+        ]],
+        'claim' => ['label' => 'Claims / compensation events', 'originator' => 'submitted_by', 'stages' => [
+            'preparation' => ['label' => 'Notice being prepared', 'statuses' => ['draft'], 'person' => null, 'default' => 'originator'],
+            'determination' => ['label' => 'Determination', 'statuses' => ['submitted', 'under_review'], 'person' => null, 'default' => 'consultant'],
+        ]],
+    ];
+
+    /** Choices for "who acts next": a party role, or the originator's own party. */
+    public static function routeChoices(Company|CdeProject|null $scope = null): array
+    {
+        $roles = $scope ? app(self::class)->roleOptions($scope) : self::ROLE_LABELS['plain'];
+        unset($roles['auditor'], $roles['other']); // auditors are read-only; "other" is not a reviewer
+
+        return ['originator' => "Originator's own party"] + $roles;
+    }
+
+    /** Party role (or 'originator') responsible for a record type in a given status; null = nobody's turn. */
+    public function routeRole(?CdeProject $project, string $type, string $status): ?string
+    {
+        $routes = $project ? $this->forProject($project)['routes'] : self::defaults()['routes'];
+
+        foreach (self::ROUTES[$type]['stages'] ?? [] as $key => $stage) {
+            if (in_array($status, $stage['statuses'], true)) {
+                return $routes[$type][$key] ?? $stage['default'];
+            }
+        }
+
+        return null;
+    }
+
     public static function defaults(): array
     {
         return [
@@ -63,6 +115,8 @@ class ProjectStandards
             'records_template' => collect(RecordTypes::TYPES)->map(fn ($t) => [
                 'enabled' => true, 'frequency' => $t['frequency'], 'grace_days' => $t['frequency'] === 'daily' ? 1 : 3,
             ])->all(),
+            'routes' => collect(self::ROUTES)->map(fn ($r) => collect($r['stages'])->map(fn ($st) => $st['default'])->all())->all(),
+            'matrix' => [], // company defaults for the responsibility matrix (empty = built-in defaults)
         ];
     }
 
@@ -73,6 +127,7 @@ class ProjectStandards
         $merged = array_replace(self::defaults(), $saved);
         $merged['time_limits'] = array_replace(self::defaults()['time_limits'], $saved['time_limits'] ?? []);
         $merged['records_template'] = array_replace(self::defaults()['records_template'], $saved['records_template'] ?? []);
+        $merged['routes'] = array_replace_recursive(self::defaults()['routes'], $saved['routes'] ?? []);
 
         return $merged;
     }
@@ -80,12 +135,13 @@ class ProjectStandards
     public function saveCompany(Company $company, array $standards): void
     {
         $settings = $company->settings ?? [];
-        $settings['standards'] = array_intersect_key($standards, self::defaults());
+        // Merge so pages that edit only some keys (standards vs. workflows) don't wipe the others.
+        $settings['standards'] = array_intersect_key(array_replace($settings['standards'] ?? [], $standards), self::defaults());
         $company->update(['settings' => $settings]);
     }
 
     /** Sections a project can set for itself ("Set for this project only"). */
-    public const PROJECT_SECTIONS = ['contract', 'calendar', 'records', 'notifications'];
+    public const PROJECT_SECTIONS = ['contract', 'calendar', 'records', 'routes', 'notifications'];
 
     /**
      * Company standards with this project's own settings applied, section by
@@ -115,6 +171,10 @@ class ProjectStandards
 
         if ($overrides('records') && ! empty($own['records_template'])) {
             $standards['records_template'] = array_replace($standards['records_template'], self::templateMap($own['records_template']));
+        }
+
+        if ($overrides('routes') && ! empty($own['routes'])) {
+            $standards['routes'] = array_replace_recursive($standards['routes'], $own['routes']);
         }
 
         if ($overrides('notifications')) {
@@ -162,6 +222,12 @@ class ProjectStandards
         }
         if (isset($own['time_limits'])) {
             $own['time_limits'] = array_map(fn ($v) => ($v === null || $v === '') ? null : (int) $v, $own['time_limits']);
+        }
+        if (isset($own['routes'])) {
+            $valid = array_keys(self::routeChoices());
+            $own['routes'] = collect(self::ROUTES)->map(fn ($r, $type) => collect($r['stages'])
+                ->map(fn ($st, $key) => $own['routes'][$type][$key] ?? null)
+                ->filter(fn ($v) => in_array($v, $valid, true))->all())->filter()->all();
         }
 
         return $own;

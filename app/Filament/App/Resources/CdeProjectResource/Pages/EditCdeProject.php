@@ -32,7 +32,11 @@ class EditCdeProject extends EditRecord
         unset($data['modules']);
 
         if (array_key_exists('standards', $data)) {
-            $data['standards'] = \App\Services\ProjectStandards::normalizeProject($data['standards']);
+            // Merge: keys the form doesn't show (e.g. the responsibility matrix) must survive.
+            $data['standards'] = array_replace(
+                $this->record->standards ?? [],
+                \App\Services\ProjectStandards::normalizeProject($data['standards']) ?? []
+            );
         }
 
         return $data;
