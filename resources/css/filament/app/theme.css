@@ -99,6 +99,7 @@
 
 /* ── Project menu: one colour per group (ProjectNavigation::ACCENTS) ── */
 .ih-accent-home { --ih-c: #0d9488; }
+.ih-accent-work { --ih-c: #7c3aed; }
 .ih-accent-collaborate { --ih-c: #4f46e5; }
 .ih-accent-build { --ih-c: #0284c7; }
 .ih-accent-resources { --ih-c: #d97706; }

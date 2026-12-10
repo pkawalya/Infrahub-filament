@@ -148,4 +148,57 @@ class ProjectNavigationTest extends TestCase
             ->assertSee('Purchase Orders')
             ->assertDontSee('Delivery Notes'); // other groups' tabs stay out of the way
     }
+
+    /** @return array{0: array<string>, 1: array<string>} [group labels, "Your work" labels] */
+    protected function menuFor(User $user): array
+    {
+        $this->actingAs($user);
+        $nav = $this->nav();
+        $groups = collect($nav)->filter(fn ($n) => $n instanceof NavigationGroup);
+        $work = $groups->first(fn ($g) => $g->getLabel() === 'Your work');
+
+        return [$groups->map(fn ($g) => $g->getLabel())->values()->all(),
+            $work ? collect($work->getItems())->map(fn ($i) => $i->getLabel())->all() : []];
+    }
+
+    protected function inParty(string $role): User
+    {
+        $u = User::create(['name' => ucfirst($role), 'email' => $role.'_'.uniqid().'@test.com', 'password' => bcrypt('x'), 'company_id' => $this->company->id, 'user_type' => 'member', 'is_active' => true]);
+        $party = ProjectParty::withoutGlobalScopes()->create(['company_id' => $this->company->id, 'cde_project_id' => $this->project->id, 'name' => ucfirst($role).' Co', 'role' => $role]);
+        DB::table('cde_project_members')->insert(['cde_project_id' => $this->project->id, 'user_id' => $u->id, 'role' => 'member', 'project_party_id' => $party->id]);
+
+        return $u;
+    }
+
+    public function test_the_menu_follows_the_persons_party(): void
+    {
+        Submittal::create(['company_id' => $this->company->id, 'cde_project_id' => $this->project->id, 'submittal_number' => 'SUB-9', 'title' => 'Mix', 'status' => 'pending', 'submitted_by' => $this->admin->id]);
+
+        // Consultant: review work first, with the count of what waits on them.
+        [$groups, $work] = $this->menuFor($this->consultant);
+        $this->assertSame('Your work', $groups[0]);
+        $this->assertSame(['RFIs to answer', 'Submittals to review'], $work);
+        $this->assertSame('Collaborate', $groups[1]);
+        $review = collect(collect($this->nav())->first(fn ($n) => $n instanceof NavigationGroup && $n->getLabel() === 'Your work')->getItems())
+            ->first(fn ($i) => $i->getLabel() === 'Submittals to review');
+        $this->assertSame('1', $review->getBadge());
+
+        // Main contractor: submit/raise/action first, site groups first.
+        [$groups, $work] = $this->menuFor($this->inParty('main_contractor'));
+        $this->assertSame(['My submittals', 'My RFIs', 'NCRs to close out'], $work);
+        $this->assertSame(['Your work', 'Plan & build', 'Resources', 'Collaborate', 'Money', 'Project control'], $groups);
+
+        // Auditor: read-only shortcuts, no Settings.
+        $auditor = $this->inParty('auditor');
+        [$groups, $work] = $this->menuFor($auditor);
+        $this->assertSame(['Documents (read-only)', 'Records & gaps'], $work);
+        $this->assertSame('Project control', $groups[1]);
+        $control = collect($this->nav())->first(fn ($n) => $n instanceof NavigationGroup && $n->getLabel() === 'Project control');
+        $this->assertNotContains('Settings', collect($control->getItems())->map(fn ($i) => $i->getLabel())->all());
+
+        // A company admin with no party keeps the standard menu.
+        [$groups, $work] = $this->menuFor($this->admin);
+        $this->assertSame([], $work);
+        $this->assertSame(['Collaborate', 'Plan & build', 'Resources', 'Money', 'Project control'], $groups);
+    }
 }

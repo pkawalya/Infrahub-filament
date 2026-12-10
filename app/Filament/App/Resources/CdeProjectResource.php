@@ -444,12 +444,29 @@ class CdeProjectResource extends Resource
             return [];
         }
 
-        $badges = \App\Filament\App\Support\ProjectNavigation::badges($record, auth()->user());
+        $user = auth()->user();
+        $badges = \App\Filament\App\Support\ProjectNavigation::badges($record, $user);
+        $menu = \App\Filament\App\Support\ProjectNavigation::menu($record, $user);
         $nav = [];
 
-        foreach (\App\Filament\App\Support\ProjectNavigation::groups($record) as $group => $items) {
+        foreach ($menu['groups'] as $group => $items) {
+            // "Your work": shortcuts for this person's party, right after My actions.
+            if ($group !== '' && $menu['work'] && ! collect($nav)->contains(fn ($n) => $n instanceof NavigationGroup && $n->getLabel() === 'Your work')) {
+                $nav[] = NavigationGroup::make('Your work')
+                    ->items(collect($menu['work'])->map(fn ($w) => NavigationItem::make($w['label'])
+                        ->icon('heroicon-o-bolt')
+                        ->url($w['url'])
+                        ->isActiveWhen(fn () => false) // the module item below shows where you are
+                        ->badge($w['count'] ? (string) $w['count'] : null, 'primary')
+                        ->badgeTooltip($w['count'] ? 'Waiting on your party' : null))->all())
+                    ->extraSidebarAttributes(['class' => 'ih-nav-group ih-accent-work']);
+            }
+
             $built = [];
             foreach ($items as $key => $item) {
+                if ($key === 'settings' && ! static::canEdit($record)) {
+                    continue; // nothing there they could change
+                }
                 $pages = \App\Filament\App\Support\ProjectNavigation::PAGES[$key] ?? [];
                 $navItem = NavigationItem::make($item['label'])
                     ->icon($item['icon'])

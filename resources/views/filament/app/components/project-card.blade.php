@@ -11,7 +11,7 @@
         $partyIds = app(\App\Services\HandOff\HandOffTracker::class)->userPartyIds($project, $user);
         $party = $partyIds ? \App\Models\ProjectParty::withoutGlobalScopes()->find($partyIds[0]) : null;
         $you = $party
-            ? $party->name.' · '.app(\App\Services\ProjectStandards::class)->roleLabel($party->role, $project)
+            ? $party->name.' · '.app(\App\Services\ProjectStandards::class)->roleLabel($party->role, $project).($party->role === 'auditor' ? ' · read-only' : '')
             : ((int) $project->manager_id === (int) $user->id ? 'Project manager' : ($user->canManageCompany() ? 'Company admin' : 'Team member'));
         $waiting = $nav::badges($project, $user)['my-actions'] ?? null;
         $statusColor = ['active' => '#16a34a', 'planning' => '#2563eb', 'on_hold' => '#d97706', 'completed' => '#64748b', 'cancelled' => '#dc2626'][$project->status] ?? '#64748b';

@@ -78,6 +78,7 @@ class ProjectNavigation
      */
     public const ACCENTS = [
         '' => ['home', '#0f766e', '#14b8a6'],
+        'Your work' => ['work', '#6d28d9', '#a78bfa'],
         'Collaborate' => ['collaborate', '#3730a3', '#6366f1'],
         'Plan & build' => ['build', '#0369a1', '#0ea5e9'],
         'Resources' => ['resources', '#b45309', '#f59e0b'],
@@ -126,6 +127,91 @@ class ProjectNavigation
         'reports' => [\App\Filament\App\Resources\CdeProjectResource\Pages\Modules\ReportingPage::class],
         'settings' => [\App\Filament\App\Resources\CdeProjectResource\Pages\EditCdeProject::class],
     ];
+
+    /**
+     * Role-based shortcuts ("Your work"): label, capability (responsibility
+     * matrix), target item key, tab, and the hand-off types it counts.
+     */
+    public const SHORTCUTS = [
+        'answer_rfi' => ['RFIs to answer', 'answer_rfi', 'rfi', 'rfis', ['rfi']],
+        'review_submittal' => ['Submittals to review', 'review_submittal', 'rfi', 'submittals', ['submittal']],
+        'approve_variation' => ['Variations to decide', 'approve_variation', 'contracts', null, ['change_order']],
+        'determine_claim' => ['Claims to determine', 'determine_claim', 'contracts', null, ['claim']],
+        'raise_rfi' => ['My RFIs', 'raise_rfi', 'rfi', 'rfis', ['rfi']],
+        'submit_submittal' => ['My submittals', 'submit_submittal', 'rfi', 'submittals', ['submittal']],
+        'action_ncr' => ['NCRs to close out', 'action_ncr', 'sheq', 'ncrs', ['ncr']],
+        'verify_ncr' => ['NCRs to verify', 'verify_ncr', 'sheq', 'ncrs', ['ncr']],
+        'report_ncr' => ['Report an NCR', 'report_ncr', 'sheq', 'ncrs', []],
+        'create_record' => ['Daily site diary', 'create_record', 'field', null, []],
+        'upload_document' => ['Upload documents', 'upload_document', 'cde', 'files', []],
+        'request_variation' => ['Variations & claims', 'request_variation', 'contracts', null, ['change_order', 'claim']],
+        'audit_documents' => ['Documents (read-only)', 'view', 'cde', null, []],
+        'audit_records' => ['Records & gaps', 'view', 'data-health', null, []],
+        'audit_reports' => ['Reports & exports', 'view', 'reports', null, []],
+    ];
+
+    /** Per party role: shortcuts in priority order, then the order of the menu groups. */
+    public const ROLE_VIEWS = [
+        'client' => [['approve_variation', 'determine_claim', 'review_submittal', 'raise_rfi'], ['Collaborate', 'Money', 'Plan & build', 'Resources', 'Project control']],
+        'consultant' => [['answer_rfi', 'review_submittal', 'approve_variation', 'determine_claim'], ['Collaborate', 'Plan & build', 'Money', 'Resources', 'Project control']],
+        'supervisor' => [['verify_ncr', 'report_ncr', 'create_record', 'answer_rfi'], ['Plan & build', 'Collaborate', 'Resources', 'Money', 'Project control']],
+        'main_contractor' => [['submit_submittal', 'raise_rfi', 'action_ncr', 'create_record'], ['Plan & build', 'Resources', 'Collaborate', 'Money', 'Project control']],
+        'subcontractor' => [['create_record', 'action_ncr', 'submit_submittal', 'raise_rfi'], ['Plan & build', 'Resources', 'Collaborate', 'Money', 'Project control']],
+        'auditor' => [['audit_documents', 'audit_records', 'audit_reports'], ['Project control', 'Collaborate', 'Money', 'Plan & build', 'Resources']],
+        'other' => [['upload_document', 'raise_rfi'], ['Collaborate', 'Plan & build', 'Resources', 'Money', 'Project control']],
+    ];
+
+    /**
+     * The menu as this person should see it: their party's shortcuts first
+     * ("Your work", with counts of what waits on them), then the groups in the
+     * order that suits their role. People without a party (company admins,
+     * project managers) get the standard menu.
+     *
+     * @return array{role: ?string, work: list<array{label: string, url: string, count: int, key: string}>, groups: array}
+     */
+    public static function menu(CdeProject $project, ?User $user): array
+    {
+        $groups = self::groups($project);
+        $role = $user ? self::partyRole($project, $user) : null;
+
+        if (! $role || ! isset(self::ROLE_VIEWS[$role])) {
+            return ['role' => $role, 'work' => [], 'groups' => $groups];
+        }
+
+        [$shortcuts, $order] = self::ROLE_VIEWS[$role];
+        $matrix = app(\App\Services\ProjectResponsibilityMatrix::class);
+        $items = collect($groups)->flatMap(fn ($g) => $g)->all();
+        $mine = app(HandOffTracker::class)->openHandOffsForProject($project, $user)->countBy('type');
+
+        $work = [];
+        foreach ($shortcuts as $key) {
+            [$label, $capability, $target, $tab, $types] = self::SHORTCUTS[$key];
+            if (! isset($items[$target]) || ! $matrix->can($user, $project, $capability)) {
+                continue; // module off, or this party may not do it
+            }
+            $work[] = ['key' => $key, 'label' => $label, 'url' => self::url($project, $items[$target], $tab),
+                'count' => (int) collect($types)->sum(fn ($t) => $mine[$t] ?? 0)];
+        }
+
+        $ordered = array_intersect_key($groups, ['' => true]);
+        foreach ($order as $group) {
+            if (isset($groups[$group])) {
+                $ordered[$group] = $groups[$group];
+            }
+        }
+
+        return ['role' => $role, 'work' => $work, 'groups' => $ordered + $groups];
+    }
+
+    /** The person's party role on the project, only when they are linked to a party. */
+    public static function partyRole(CdeProject $project, User $user): ?string
+    {
+        $partyIds = app(HandOffTracker::class)->userPartyIds($project, $user);
+
+        return $partyIds
+            ? \App\Models\ProjectParty::withoutGlobalScopes()->whereKey($partyIds[0])->value('role')
+            : null;
+    }
 
     /** Items available on this project: group => [key => item]. */
     public static function groups(CdeProject $project): array
