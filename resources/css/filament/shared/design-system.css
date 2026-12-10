@@ -80,8 +80,8 @@
 /* Narrow sub-navigation rail on record pages with sub-navigation
    (CdeProjectResource modules etc.) leaving more room for content */
 .fi-page-sub-navigation-sidebar-ctn {
-    width: 11rem;
-    min-width: 11rem;
+    width: 13rem;
+    min-width: 13rem;
     flex-shrink: 0;
 }
 
