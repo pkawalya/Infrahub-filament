@@ -188,12 +188,21 @@ class ProjectResponsibilityMatrix
             return true;
         }
 
-        if ($partyRole === null) {
-            return false;
+        $matrix = $partyRole ? $this->matrixForProject($project) : [];
+        if ($partyRole && ($matrix[$partyRole][$capability] ?? false)) {
+            return true;
         }
 
-        $matrix = $this->matrixForProject($project);
+        // Project groups add permissions on top of the party's (never for auditors, above).
+        return $this->groupsGrant($user, $project, $capability);
+    }
 
-        return (bool) ($matrix[$partyRole][$capability] ?? false);
+    /** Does any project group the user belongs to grant this capability? */
+    public function groupsGrant(User $user, CdeProject $project, string $capability): bool
+    {
+        $ids = \App\Models\ProjectGroup::idsFor($project->id, $user->id);
+
+        return $ids && \App\Models\ProjectGroup::withoutGlobalScopes()->whereIn('id', $ids)->get(['capabilities'])
+            ->contains(fn ($g) => in_array($capability, $g->capabilities ?? [], true));
     }
 }

@@ -58,6 +58,7 @@ class DataHealthPage extends BaseModulePage
             $this->standardSetupAction(),
             $this->responsibilityMatrixAction(),
             $this->addPartyAction(),
+            $this->addGroupAction(),
             $this->requireRecordAction(),
         ];
     }
@@ -78,6 +79,8 @@ class DataHealthPage extends BaseModulePage
             'unassignedMembers' => DB::table('cde_project_members')->join('users', 'users.id', '=', 'cde_project_members.user_id')
                 ->where('cde_project_members.cde_project_id', $this->record->id)->whereNull('cde_project_members.project_party_id')
                 ->pluck('users.name')->all(),
+            'groups' => \App\Models\ProjectGroup::where('cde_project_id', $this->record->id)->with(['lead', 'members'])->orderBy('name')->get(),
+            'capabilityLabels' => ProjectResponsibilityMatrix::CAPABILITIES,
             'canManage' => $this->canManage(),
             'roleLabels' => app(\App\Services\ProjectStandards::class)->roleOptions($this->record),
             'standards' => app(\App\Services\ProjectStandards::class)->forProject($this->record),
@@ -97,6 +100,89 @@ class DataHealthPage extends BaseModulePage
         return DB::table('cde_project_members')->join('users', 'users.id', '=', 'cde_project_members.user_id')
             ->where('cde_project_members.cde_project_id', $this->record->id)
             ->orderBy('users.name')->pluck('users.name', 'users.id')->all();
+    }
+
+    // ── Groups: teams inside the project, across parties ──────────────
+
+    protected function groupSchema(?int $ignoreId = null): array
+    {
+        return [
+            Forms\Components\TextInput::make('name')->label('Group name')->required()->maxLength(80)
+                ->placeholder('e.g. Design review panel, QA team')
+                ->rule(fn () => \Illuminate\Validation\Rule::unique('project_groups', 'name')
+                    ->where('cde_project_id', $this->record->id)->ignore($ignoreId))
+                ->helperText('Approval-chain steps that name this group are approved by its members.'),
+            Forms\Components\TextInput::make('description')->maxLength(255)->placeholder('What this group is for'),
+            Forms\Components\Select::make('member_ids')->label('Members')->multiple()
+                ->options(fn () => $this->memberOptions())
+                ->helperText('Project members, from any party. Invite people to the project first if they are missing.'),
+            Forms\Components\Select::make('lead_user_id')->label('Group lead (acts when work is routed to the group)')
+                ->options(fn () => $this->memberOptions())->searchable()->nullable(),
+            Forms\Components\CheckboxList::make('capabilities')->label('Extra permissions for members')
+                ->options(collect(ProjectResponsibilityMatrix::CAPABILITIES)->except('view')->all())
+                ->columns(2)->bulkToggleable()
+                ->helperText('Added to what each member\'s party may already do. Auditors stay read-only.'),
+        ];
+    }
+
+    protected function group(int $id): \App\Models\ProjectGroup
+    {
+        return \App\Models\ProjectGroup::where('cde_project_id', $this->record->id)->findOrFail($id);
+    }
+
+    protected function saveGroup(\App\Models\ProjectGroup $group, array $data): void
+    {
+        $members = array_map('intval', array_keys(array_intersect_key(array_flip($data['member_ids'] ?? []), $this->memberOptions())));
+        $group->fill([
+            'name' => trim($data['name']),
+            'description' => $data['description'] ?? null,
+            'lead_user_id' => isset($this->memberOptions()[$data['lead_user_id'] ?? 0]) ? $data['lead_user_id'] : null,
+            'capabilities' => array_values(array_intersect($data['capabilities'] ?? [], array_keys(ProjectResponsibilityMatrix::CAPABILITIES))),
+        ])->save();
+        $group->members()->sync($members);
+    }
+
+    public function addGroupAction(): Action
+    {
+        return Action::make('addGroup')
+            ->label('Add group')->icon('heroicon-o-user-group')->color('gray')
+            ->visible(fn () => $this->canManage())
+            ->modalDescription('A team inside this project, across parties — people can be in several groups.')
+            ->schema(fn () => $this->groupSchema())
+            ->action(function (array $data) {
+                $group = new \App\Models\ProjectGroup(['cde_project_id' => $this->record->id]);
+                $this->saveGroup($group, $data);
+                Notification::make()->success()->title("Group {$group->name} added")->send();
+            });
+    }
+
+    public function editGroupAction(): Action
+    {
+        return Action::make('editGroup')
+            ->visible(fn () => $this->canManage())
+            ->modalHeading('Edit group')
+            ->fillForm(function (array $arguments) {
+                $group = $this->group((int) ($arguments['group'] ?? 0));
+
+                return $group->only(['name', 'description', 'lead_user_id']) + [
+                    'capabilities' => $group->capabilities ?? [],
+                    'member_ids' => $group->members()->pluck('users.id')->all(),
+                ];
+            })
+            ->schema(fn (array $arguments) => $this->groupSchema((int) ($arguments['group'] ?? 0)))
+            ->action(function (array $data, array $arguments) {
+                $this->saveGroup($this->group((int) ($arguments['group'] ?? 0)), $data);
+                Notification::make()->success()->title('Group saved')->send();
+            })
+            ->extraModalFooterActions(fn (array $arguments) => [
+                Action::make('deleteGroup')->label('Delete group')->color('danger')->requiresConfirmation()
+                    ->modalDescription('Members keep their parties. Records routed to this group go back to normal routing on their next change.')
+                    ->action(function () use ($arguments) {
+                        $this->group((int) ($arguments['group'] ?? 0))->delete();
+                        Notification::make()->success()->title('Group deleted')->send();
+                    })
+                    ->cancelParentActions(),
+            ]);
     }
 
     public function addPartyAction(): Action
@@ -197,6 +283,7 @@ class DataHealthPage extends BaseModulePage
                         $fields[] = Forms\Components\Placeholder::make('auditor_note')
                             ->label($label)
                             ->content('Strictly read-only (view only). Auditors cannot create, edit, approve, or revise records.');
+
                         continue;
                     }
                     $fields[] = Forms\Components\CheckboxList::make("role_{$role}")

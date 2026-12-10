@@ -22,7 +22,7 @@
                             </div>
                             <div class="text-xs text-gray-500 dark:text-gray-400">
                                 {{ ucfirst(str_replace('_', ' ', $item['status'])) }}
-                                · {{ (int) $item['user_id'] === (int) auth()->id() ? 'Assigned to you' : 'Your party: '.$item['party_name'] }}
+                                · {{ (int) $item['user_id'] === (int) auth()->id() ? 'Assigned to you' : ($item['group_id'] ? 'Your group: ' : 'Your party: ').$item['party_name'] }}
                                 @if ($item['due_date']) · Due {{ $item['due_date']->format('d M Y') }}@endif
                             </div>
                         </div>

@@ -88,6 +88,15 @@ class ProjectStandards
         return ['originator' => "Originator's own party"] + $roles;
     }
 
+    /** Route choices on a project: party roles, the originator, and the project's groups ('group:{id}'). */
+    public static function projectRouteChoices(CdeProject $project): array
+    {
+        $groups = \App\Models\ProjectGroup::withoutGlobalScopes()->where('cde_project_id', $project->id)->orderBy('name')
+            ->pluck('name', 'id')->mapWithKeys(fn ($name, $id) => ["group:{$id}" => "Group: {$name}"])->all();
+
+        return self::routeChoices($project) + $groups;
+    }
+
     /** Party role (or 'originator') responsible for a record type in a given status; null = nobody's turn. */
     public function routeRole(?CdeProject $project, string $type, string $status): ?string
     {
@@ -227,7 +236,7 @@ class ProjectStandards
             $valid = array_keys(self::routeChoices());
             $own['routes'] = collect(self::ROUTES)->map(fn ($r, $type) => collect($r['stages'])
                 ->map(fn ($st, $key) => $own['routes'][$type][$key] ?? null)
-                ->filter(fn ($v) => in_array($v, $valid, true))->all())->filter()->all();
+                ->filter(fn ($v) => in_array($v, $valid, true) || preg_match('/^group:\d+$/', (string) $v))->all())->filter()->all();
         }
 
         return $own;

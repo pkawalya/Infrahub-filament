@@ -7,6 +7,7 @@ use App\Models\ChangeOrder;
 use App\Models\Claim;
 use App\Models\Contract;
 use App\Models\Ncr;
+use App\Models\ProjectGroup;
 use App\Models\ProjectParty;
 use App\Models\Rfi;
 use App\Models\Submittal;
@@ -105,7 +106,20 @@ class HandOffTracker
     {
         [$targetUserId, $fallbackRole] = $this->determineActorAndRole($record, $project);
 
-        if ($targetUserId === null && $fallbackRole === null) {
+        // Routed to a project group: the group holds the ball, its lead (or the
+        // assigned person) acts, and every member sees it in My actions.
+        $groupId = null;
+        if ($fallbackRole && str_starts_with($fallbackRole, 'group:')) {
+            $group = $project ? ProjectGroup::withoutGlobalScopes()->where('cde_project_id', $project->id)->find((int) substr($fallbackRole, 6)) : null;
+            $fallbackRole = null;
+            if ($group) {
+                $groupId = $group->id;
+                $targetUserId = $targetUserId ?: $group->actingUserId();
+            }
+        }
+        $record->ball_in_court_group_id = $groupId;
+
+        if ($targetUserId === null && $fallbackRole === null && $groupId === null) {
             $record->ball_in_court_party_id = null;
             $record->ball_in_court_user_id = null;
             $record->turn_started_at = null;
@@ -140,7 +154,8 @@ class HandOffTracker
         }
 
         $changed = ((int) $record->ball_in_court_party_id !== (int) $partyId)
-            || ((int) $record->ball_in_court_user_id !== (int) $targetUserId);
+            || ((int) $record->ball_in_court_user_id !== (int) $targetUserId)
+            || $record->isDirty('ball_in_court_group_id');
 
         $record->ball_in_court_party_id = $partyId;
         $record->ball_in_court_user_id = $targetUserId;
@@ -193,19 +208,22 @@ class HandOffTracker
     {
         $items = collect();
         $partyIds = $for ? $this->userPartyIds($project, $for) : [];
+        $groupIds = $for ? ProjectGroup::idsFor($project->id, $for->id) : [];
 
         foreach (self::HANDOFF_MODELS as $type => $class) {
             $records = $class::withoutGlobalScopes()
-                ->with(['ballInCourtParty', 'ballInCourtUser'])
+                ->with(['ballInCourtParty', 'ballInCourtUser', 'ballInCourtGroup'])
                 ->where('cde_project_id', $project->id)
-                ->where(function ($q) use ($for, $partyIds) {
+                ->where(function ($q) use ($for, $partyIds, $groupIds) {
                     if ($for) {
-                        // Mine: assigned to me, or my party's turn.
+                        // Mine: assigned to me, my party's turn, or one of my groups'.
                         $q->where('ball_in_court_user_id', $for->id)
-                            ->when($partyIds, fn ($q) => $q->orWhereIn('ball_in_court_party_id', $partyIds));
+                            ->when($partyIds, fn ($q) => $q->orWhereIn('ball_in_court_party_id', $partyIds))
+                            ->when($groupIds, fn ($q) => $q->orWhereIn('ball_in_court_group_id', $groupIds));
                     } else {
                         $q->whereNotNull('ball_in_court_party_id')
-                            ->orWhereNotNull('ball_in_court_user_id');
+                            ->orWhereNotNull('ball_in_court_user_id')
+                            ->orWhereNotNull('ball_in_court_group_id');
                     }
                 })
                 ->get();
@@ -231,7 +249,8 @@ class HandOffTracker
                     'title' => $record->subject ?? $record->title ?? 'Untitled',
                     'status' => $record->status,
                     'party_id' => $record->ball_in_court_party_id,
-                    'party_name' => $record->ballInCourtParty?->name ?? 'Unassigned Party',
+                    'party_name' => $record->ballInCourtGroup?->name ?? $record->ballInCourtParty?->name ?? 'Unassigned Party',
+                    'group_id' => $record->ball_in_court_group_id,
                     'user_name' => $record->ballInCourtUser?->name,
                     'due_date' => $due,
                     'days_remaining' => $days,

@@ -31,6 +31,11 @@ trait TracksHandOff
         return $this->belongsTo(ProjectParty::class, 'ball_in_court_party_id');
     }
 
+    public function ballInCourtGroup(): BelongsTo
+    {
+        return $this->belongsTo(\App\Models\ProjectGroup::class, 'ball_in_court_group_id');
+    }
+
     public function ballInCourtUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'ball_in_court_user_id');
@@ -46,7 +51,7 @@ trait TracksHandOff
     public function handOffDaysRemaining(): ?int
     {
         $due = $this->handOffDueDate();
-        if (! $due || ! $this->ball_in_court_party_id) {
+        if (! $due || (! $this->ball_in_court_party_id && ! $this->ball_in_court_group_id)) {
             return null;
         }
 
@@ -59,7 +64,8 @@ trait TracksHandOff
             return 'Closed';
         }
 
-        $actor = $this->ballInCourtParty?->name
+        $actor = $this->ballInCourtGroup?->name
+            ?? $this->ballInCourtParty?->name
             ?? $this->ballInCourtUser?->name
             ?? 'Assigned';
 
@@ -68,7 +74,7 @@ trait TracksHandOff
             return $actor;
         }
         if ($days < 0) {
-            return "{$actor} · " . abs($days) . 'd overdue';
+            return "{$actor} · ".abs($days).'d overdue';
         }
         if ($days === 0) {
             return "{$actor} · Due today";

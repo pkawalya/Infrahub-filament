@@ -56,6 +56,11 @@ class WorkflowExecutionService
             return $assignedUserId === $user->id;
         }
 
+        // Step approved by a project group (by name, on the record's project)
+        if ($step->approver_group) {
+            return in_array($user->id, $this->groupMemberIds($instance, $step->approver_group), true);
+        }
+
         // If step has required role/permission
         if (! empty($approverRole)) {
             return $user->hasRole($approverRole) || $user->user_type === $approverRole;
@@ -182,7 +187,7 @@ class WorkflowExecutionService
             return [
                 'sequence' => $step->step_sequence,
                 'name' => $step->name,
-                'approver' => $step->assignedUser?->name ?? ($step->approver_role ? ucfirst($step->approver_role) : 'Manager'),
+                'approver' => $step->assignedUser?->name ?? ($step->approver_group ? 'Group: '.$step->approver_group : ($step->approver_role ? ucfirst($step->approver_role) : 'Manager')),
                 'status' => $status,
                 'actor_name' => $log['actor_name'] ?? null,
                 'comment' => $log['comment'] ?? null,
@@ -205,6 +210,8 @@ class WorkflowExecutionService
 
         if ($nextStep->assigned_user_id) {
             $query->where('id', $nextStep->assigned_user_id);
+        } elseif ($nextStep->approver_group) {
+            $query->whereIn('id', $this->groupMemberIds($instance, $nextStep->approver_group) ?: [0]);
         } elseif ($nextStep->approver_role) {
             $query->hasLevelIn($instance->company_id, [$nextStep->approver_role, 'company_admin']);
         }
@@ -225,5 +232,27 @@ class WorkflowExecutionService
                 ],
             ]);
         }
+    }
+
+    /**
+     * Members (and lead) of the project group with this name on the project
+     * the approved record belongs to. Empty when the record has no project or
+     * the project has no such group.
+     *
+     * @return list<int>
+     */
+    protected function groupMemberIds(WorkflowInstance $instance, string $groupName): array
+    {
+        $projectId = $instance->approvable?->cde_project_id ?? null;
+        $group = $projectId
+            ? \App\Models\ProjectGroup::withoutGlobalScopes()->where('cde_project_id', $projectId)->where('name', $groupName)->first()
+            : null;
+
+        if (! $group) {
+            return [];
+        }
+
+        return $group->members()->pluck('users.id')->push($group->lead_user_id)->filter()
+            ->map(fn ($id) => (int) $id)->unique()->values()->all();
     }
 }

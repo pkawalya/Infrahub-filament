@@ -369,6 +369,11 @@ class CdeProject extends Model
         return $this->hasMany(InvoicePayment::class, 'cde_project_id');
     }
 
+    public function groups(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(ProjectGroup::class, 'cde_project_id');
+    }
+
     public function members()
     {
         return $this->belongsToMany(User::class, 'cde_project_members')

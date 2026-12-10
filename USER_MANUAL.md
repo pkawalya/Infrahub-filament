@@ -369,6 +369,7 @@ Tracks every organisation on a project (client, consultant, supervisor, contract
 4. **Missed-Record Alerts**: The responsible party (and optionally the project manager) is notified when a record is missing.
 5. **Open Hand-offs**: Lists everything waiting on each party (ball in court), with the oldest and overdue items first.
 6. **Responsibility Matrix**: Adjust what each party may do on this project. It starts from the company default.
+7. **Groups**: Teams inside the project that cut across parties — e.g. a *Design review panel* with the consultant's engineer and the client's representative, or a *QA team*. Click **Add group**, name it, pick members (people can be in several groups) and an optional lead, and tick any **extra permissions** the members should have on top of their party's (auditors always stay read-only). Groups can then be chosen as *who acts next* in **Settings → Standards → Review routing** (the lead acts and every member sees the item in My actions), and named in approval chains.
 
 ---
 
@@ -394,6 +395,7 @@ Company admins decide who acts next and what each party may do, under **Setup �
 2. **Responsibility Matrix**: Tick what each party role may do — raise or answer RFIs, submit or review submittals, report, action or verify NCRs, request or approve variations, submit or determine claims, revise locked records, manage standards. Company admins and the project manager can always do everything; auditors are always read-only.
 3. **Approval Chains**: Multi-step sign-off sequences are set up under **Workflow templates** (linked from the page).
 4. **Restore Defaults**: Puts routing and the matrix back to the built-in defaults.
+5. **Groups in Approval Chains**: In **Workflow templates**, a step can name a project group (e.g. *QA team*). On each project, the members of the group with that name approve the step — so one company template works on every project with that project's own people.
 
 #### Project Overrides
 - Routing: **Settings → Standards → Review routing → Set for this project only**.

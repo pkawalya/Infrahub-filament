@@ -136,14 +136,16 @@ class ProjectStandardsTab
             .collect($c['routes'][$type] ?? [])->map(fn ($role) => $choices[$role] ?? $role)->unique()->implode(' / '))->implode(' · ');
 
         return Section::make('Review routing')
-            ->description('Who acts next at each stage of RFIs, submittals, NCRs, variations and claims (ball-in-court).')
+            ->description('Who acts next at each stage of RFIs, submittals, NCRs, variations and claims (ball-in-court). Groups from Data health can be chosen too.')
             ->schema([
                 static::follow('routes', "Company routing (Setup → Workflows & responsibilities): {$summary}",
                     fn ($set) => $set('standards.routes', $c['routes'])),
                 ...collect(ProjectStandards::ROUTES)->flatMap(fn ($route, $type) => collect($route['stages'])->map(
                     fn ($stage, $key) => Forms\Components\Select::make("standards.routes.{$type}.{$key}")
                         ->label($route['label'].' — '.$stage['label'])
-                        ->options($choices)->native(false)
+                        // On a saved project its groups can be chosen too ("Group: QA team").
+                        ->options(fn (?\App\Models\CdeProject $record) => $record ? ProjectStandards::projectRouteChoices($record) : $choices)
+                        ->native(false)
                         ->visible(static::overriding('routes'))
                 )->values())->all(),
             ])->columns(2);

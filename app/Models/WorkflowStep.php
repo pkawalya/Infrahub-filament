@@ -22,10 +22,27 @@ class WorkflowStep extends Model
         'approver_type',
         'approver_id',
         'approver_role',
+        'approver_group',
         'assigned_user_id',
         'approval_status',
         'rejection_status',
     ];
+
+    protected static function booted(): void
+    {
+        // approver_type / approver_id are required by the table but the form only sets the
+        // specific fields; derive it so steps always save.
+        static::saving(function (self $step) {
+            [$type, $id] = match (true) {
+                (bool) $step->assigned_user_id => ['user', $step->assigned_user_id],
+                filled($step->approver_group) => ['group', $step->approver_group],
+                filled($step->approver_role) => ['role', $step->approver_role],
+                default => [$step->approver_type ?: 'manager', $step->approver_id ?? ''], // older type/id style: keep
+            };
+            $step->approver_type = $type;
+            $step->approver_id = (string) $id;
+        });
+    }
 
     public function template(): BelongsTo
     {

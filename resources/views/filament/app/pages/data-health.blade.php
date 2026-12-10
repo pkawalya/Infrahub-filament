@@ -85,6 +85,35 @@
         @endif
     </x-filament::section>
 
+    {{-- Groups --}}
+    <x-filament::section heading="Groups" description="Teams inside the project, across parties. Groups can be given extra permissions, chosen as &quot;who acts next&quot; in review routing (Settings → Standards), and named in approval chains.">
+        @forelse ($groups as $group)
+            <div class="flex items-start justify-between gap-3 py-2.5 border-b border-gray-100 last:border-0 dark:border-white/5">
+                <div class="min-w-0">
+                    <div class="text-sm font-semibold text-gray-900 dark:text-white">{{ $group->name }}
+                        @if ($group->description)<span class="ml-1 text-xs font-normal text-gray-500">{{ $group->description }}</span>@endif
+                    </div>
+                    <div class="text-xs text-gray-500 dark:text-gray-400">
+                        {{ $group->members->isNotEmpty() ? $group->members->pluck('name')->join(', ') : 'No members yet' }}
+                        @if ($group->lead) · Lead: {{ $group->lead->name }}@endif
+                    </div>
+                    @if (! empty($group->capabilities))
+                        <div class="mt-1 flex flex-wrap gap-1">
+                            @foreach ($group->capabilities as $cap)
+                                <span class="inline-flex rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">{{ $capabilityLabels[$cap] ?? $cap }}</span>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+                @if ($canManage)
+                    <x-filament::link size="sm" wire:click="mountAction('editGroup', { group: {{ $group->id }} })" tag="button">Edit</x-filament::link>
+                @endif
+            </div>
+        @empty
+            <p class="text-sm text-gray-500">No groups yet.@if ($canManage) Use <b>Add group</b> to create a team such as a design review panel or QA team.@endif</p>
+        @endforelse
+    </x-filament::section>
+
     <div class="grid gap-6 lg:grid-cols-2">
         {{-- Parties --}}
         <x-filament::section heading="Parties on this project" description="Who each person represents. Missing records are reported to the responsible party.">

@@ -102,6 +102,14 @@ class WorkflowTemplateResource extends Resource
                                 ->native(false)
                                 ->columnSpan(2),
 
+                            Forms\Components\TextInput::make('approver_group')
+                                ->label('Project group (optional)')
+                                ->placeholder('e.g. QA team')
+                                ->datalist(fn () => \App\Models\ProjectGroup::namesInCompany(auth()->user()?->company_id))
+                                ->maxLength(80)
+                                ->helperText('Members of the group with this name on the record\'s project approve this step.')
+                                ->columnSpan(2),
+
                             Forms\Components\Select::make('assigned_user_id')
                                 ->label('Specific Approver (Optional)')
                                 ->options(fn () => User::memberOf(auth()->user()?->company_id)
@@ -111,7 +119,7 @@ class WorkflowTemplateResource extends Resource
                                 ->nullable()
                                 ->columnSpan(2),
                         ])
-                        ->columns(7)
+                        ->columns(9)
                         ->orderColumn('step_sequence')
                         ->defaultItems(1)
                         ->addActionLabel('+ Add Step')

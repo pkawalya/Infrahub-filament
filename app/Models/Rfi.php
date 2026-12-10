@@ -32,6 +32,7 @@ class Rfi extends Model
         'answered_at',
         'ball_in_court_party_id',
         'ball_in_court_user_id',
+        'ball_in_court_group_id',
         'turn_started_at',
         'escalated_at',
         'escalation_level',
