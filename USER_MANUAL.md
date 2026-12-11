@@ -50,8 +50,12 @@ When logging into the `/app` panel, the interface opens directly to your selecte
 - **Jump To (Ctrl K / ⌘K)**: Press Ctrl K anywhere, or click the search box, and type what you want: a module ("Inventory"), a tab inside one ("GRN", "purchase orders", "NCR", "transmittals"), a setup page ("workflows", "backup") or a reference number ("RFI-012", "PO-3"). Pick a result to go straight there.
 - **Project Menu**: Inside a project the left menu is grouped around daily work: **My actions** (everything waiting on you or your party, with a count), **Collaborate** (Documents, RFIs & Submittals), **Plan & build**, **Resources**, **Money** and **Project control** (Data health, Reports, Settings). Red counts mean something is overdue; amber on Data health means required records are missing.
 - **Your Work**: If you are linked to a party on the project, a **Your work** group appears under My actions with shortcuts for your role — e.g. a consultant sees *RFIs to answer* and *Submittals to review*, a contractor sees *My submittals*, *My RFIs* and *NCRs to close out*, a supervisor sees *NCRs to verify*, and an auditor sees read-only *Documents* and *Records & gaps*. The rest of the menu is ordered to suit your role. What each party may do is set in **Setup → Workflows & responsibilities**.
+- **Project Card**: At the top of the project menu a card shows the project code, its status, the project name, **your role on it** (your party, project manager or company admin; auditors see *read-only*) and how many items are **waiting on you**. Click that line to open My actions — it turns red when something is overdue.
+- **Menu Colours**: Each menu group has its own colour — Collaborate indigo, Plan & build blue, Resources amber, Money green, Project control slate, Your work violet. The page you are on and its main summary card use the same colour, so you can tell at a glance where you are.
+- **My Actions**: Lists every RFI, submittal, NCR, variation and claim where it is your turn — assigned to you, or your party's or group's turn — most urgent first, with due dates. Click an item to open it.
+- **Project Overview**: The **Needs attention** card shows what waits today — items waiting on you, overdue RFIs & submittals, and required records that are missing — each linking to where you deal with it.
 - **Key Metrics Summary Cards**: Located at the top of most pages, these cards summarize totals, active items, urgent alerts, and costs for quick review.
-- **Sub-navigation Tabs**: Several complex dashboards use tabs (e.g., Inventory, Safety Board, Schedule) to help you switch between different views and sub-sections quickly.
+- **Sub-navigation Tabs**: Several complex dashboards use tabs (e.g., Inventory, Safety Board, Schedule) to help you switch between different views and sub-sections quickly. Inventory's tabs are grouped into Stock, Buying, Moving and Control. Links and Jump To open the right tab directly.
 
 ---
 
@@ -290,6 +294,11 @@ ISO 19650 compliant document manager for blueprint revisions, manuals, and corre
 3. **Revision Management**: System supports major/minor revision tracking (`P01`, `P02`, `Rev A`, `Rev B`).
 4. **Document Sharing Links**: Generate external download links with configured expiration dates.
 5. **Transmittals**: Compile multiple documents, select recipients, write package details, and send formal transmittal packages.
+6. **Approved Documents Are Locked**:
+   - When a document is **Approved** or **Published** it is locked so the approved version cannot be changed by accident.
+   - An approved document can still move forward to **Published** or **Archived**.
+   - To change it, add a **new revision** and describe what changed — the reason is required. The approved version is kept as a snapshot and the document goes back for review (**Needs Revision**).
+   - Only parties allowed to *revise locked records* (see **Setup → Workflows & responsibilities**, or the project's responsibility matrix on Data health) can publish, archive or revise approved documents.
 
 ---
 
@@ -334,7 +343,7 @@ Provides operational analytics and compliance records.
 ---
 
 ### Suggestion Box
-An anonymous channel for workers and field crews to submit feedback.
+An anonymous channel for workers and field crews to submit feedback. Open it from the small amber light-bulb button in the **bottom-right corner** of every page, or from **Suggestions** in the project menu.
 
 #### Key Workflows & Features
 1. **Submissions**: Click **Submit Suggestion**, select a category (Safety, process, equipment, communication, work_conditions, general), choose priority, and type feedback. Submissions are anonymous.
