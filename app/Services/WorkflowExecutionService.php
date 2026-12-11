@@ -252,7 +252,6 @@ class WorkflowExecutionService
             return [];
         }
 
-        return $group->members()->pluck('users.id')->push($group->lead_user_id)->filter()
-            ->map(fn ($id) => (int) $id)->unique()->values()->all();
+        return $group->currentMemberIds(); // only people still on the project
     }
 }

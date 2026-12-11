@@ -271,6 +271,7 @@ class CompanyUserResource extends Resource
                         );
                     } else {
                         DB::table('cde_project_members')->where('cde_project_id', $row['project_id'])->where('user_id', $record->id)->delete();
+                        \App\Models\ProjectGroup::forgetUser($record->id, [(int) $row['project_id']]);
                     }
                 }
                 Notification::make()->success()->title('Project access saved')->send();

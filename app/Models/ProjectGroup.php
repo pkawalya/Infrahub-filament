@@ -43,20 +43,60 @@ class ProjectGroup extends Model
         return $this->belongsToMany(User::class, 'project_group_user')->withTimestamps();
     }
 
-    /** Who acts for the group: its lead, else its first member. */
-    public function actingUserId(): ?int
+    /**
+     * Group membership only counts while the person is on the project: someone
+     * removed from the project loses the group's permissions, routed work and
+     * approvals at once, whatever path removed them.
+     */
+    protected static function onProject(int $projectId): \Illuminate\Database\Query\Builder
     {
-        return $this->lead_user_id
-            ?? DB::table('project_group_user')->where('project_group_id', $this->id)->orderBy('id')->value('user_id');
+        return DB::table('cde_project_members')->where('cde_project_id', $projectId)->select('user_id');
     }
 
-    /** Ids of the groups a user belongs to (or leads) on a project. */
+    /** Current members (and lead) who are still on the project. @return list<int> */
+    public function currentMemberIds(): array
+    {
+        return DB::table('project_group_user')->where('project_group_id', $this->id)
+            ->whereIn('user_id', static::onProject($this->cde_project_id))->orderBy('id')->pluck('user_id')
+            ->prepend($this->currentLeadId())->filter()->map(fn ($id) => (int) $id)->unique()->values()->all();
+    }
+
+    /** The lead, if still on the project. */
+    public function currentLeadId(): ?int
+    {
+        return $this->lead_user_id && static::onProject($this->cde_project_id)->where('user_id', $this->lead_user_id)->exists()
+            ? (int) $this->lead_user_id : null;
+    }
+
+    /** Who acts for the group: its lead, else its first member — only people still on the project. */
+    public function actingUserId(): ?int
+    {
+        return $this->currentMemberIds()[0] ?? null;
+    }
+
+    /** Ids of the groups a user belongs to (or leads) on a project — none once they are off the project. */
     public static function idsFor(int $projectId, int $userId): array
     {
+        if (! static::onProject($projectId)->where('user_id', $userId)->exists()) {
+            return [];
+        }
+
         return static::withoutGlobalScopes()->where('cde_project_id', $projectId)
             ->where(fn ($q) => $q->where('lead_user_id', $userId)
                 ->orWhereIn('id', DB::table('project_group_user')->where('user_id', $userId)->select('project_group_id')))
             ->pluck('id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    /** Someone left these projects: drop them from the projects' groups and as lead. */
+    public static function forgetUser(int $userId, array $projectIds): void
+    {
+        if (! $projectIds) {
+            return;
+        }
+
+        $groupIds = static::withoutGlobalScopes()->whereIn('cde_project_id', $projectIds)->pluck('id');
+        DB::table('project_group_user')->where('user_id', $userId)->whereIn('project_group_id', $groupIds)->delete();
+        static::withoutGlobalScopes()->whereIn('id', $groupIds)->where('lead_user_id', $userId)->update(['lead_user_id' => null]);
     }
 
     /** Group names used across the company's projects (for approval-chain steps). */

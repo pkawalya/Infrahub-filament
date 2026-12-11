@@ -188,8 +188,11 @@ class ProjectResponsibilityMatrix
             return true;
         }
 
-        $matrix = $partyRole ? $this->matrixForProject($project) : [];
-        if ($partyRole && ($matrix[$partyRole][$capability] ?? false)) {
+        if ($partyRole === null) {
+            return false; // not on the project: nothing, groups included
+        }
+
+        if ($this->matrixForProject($project)[$partyRole][$capability] ?? false) {
             return true;
         }
 

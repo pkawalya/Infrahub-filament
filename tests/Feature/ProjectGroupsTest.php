@@ -177,4 +177,41 @@ class ProjectGroupsTest extends TestCase
         $this->assertSame(['role', 'engineer'], [$byRole->approver_type, $byRole->approver_id]);
         $this->assertSame(['user', (string) $this->admin->id], [$byUser->approver_type, $byUser->approver_id]);
     }
+
+    public function test_people_removed_from_the_project_lose_everything_their_groups_gave_them(): void
+    {
+        $lead = $this->person('consultant');
+        $member = $this->person('subcontractor');
+        $group = $this->group('QA team', [$lead, $member], $lead, ['review_submittal']);
+        $matrix = app(ProjectResponsibilityMatrix::class);
+        $this->assertTrue($matrix->can($member, $this->project, 'review_submittal'));
+
+        // Removed behind the app's back (stale rows): membership is checked on use.
+        DB::table('cde_project_members')->where('cde_project_id', $this->project->id)->whereIn('user_id', [$lead->id, $member->id])->delete();
+
+        $this->assertFalse($matrix->can($member, $this->project, 'review_submittal'), 'no permissions off the project');
+        $this->assertSame([], ProjectGroup::idsFor($this->project->id, $member->id));
+        $this->assertNull($group->fresh()->actingUserId(), 'a removed lead is not given work');
+
+        $template = WorkflowTemplate::create(['company_id' => $this->company->id, 'module_type' => 'rfi', 'name' => 'QA', 'is_active' => true]);
+        WorkflowStep::create(['workflow_template_id' => $template->id, 'step_sequence' => 1, 'name' => 'QA review', 'approver_group' => 'QA team']);
+        $rfi = Rfi::create(['company_id' => $this->company->id, 'cde_project_id' => $this->project->id, 'rfi_number' => 'RFI-9', 'subject' => 'x', 'question' => '?', 'priority' => 'low', 'status' => 'open', 'raised_by' => $this->admin->id]);
+        $instance = WorkflowInstance::create(['company_id' => $this->company->id, 'workflow_template_id' => $template->id, 'approvable_type' => Rfi::class, 'approvable_id' => $rfi->id, 'current_step_sequence' => 1, 'status' => 'pending']);
+        $this->assertFalse(app(WorkflowExecutionService::class)->canUserApprove($instance, $member));
+    }
+
+    public function test_removing_someone_from_the_company_clears_their_groups(): void
+    {
+        $lead = $this->person('consultant');
+        $other = $this->person('client');
+        $group = $this->group('QA team', [$lead, $other], $lead);
+        app(\App\Services\CompanyMembership::class)->grant($lead, $this->company->id, 'member');
+
+        app(\App\Services\CompanyMembership::class)->revoke($lead, $this->company->id);
+
+        $group->refresh();
+        $this->assertNull($group->lead_user_id);
+        $this->assertSame([$other->id], $group->members()->pluck('users.id')->all());
+        $this->assertSame($other->id, $group->actingUserId(), 'work goes to the next member');
+    }
 }

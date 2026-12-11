@@ -127,10 +127,9 @@ class CompanyMembership
         DB::table('project_invitations')->where('company_id', $companyId)->where('email', $user->email)
             ->where('status', 'pending')->update(['status' => 'revoked', 'updated_at' => now()]);
 
-        DB::table('cde_project_members')
-            ->where('user_id', $user->id)
-            ->whereIn('cde_project_id', CdeProject::withoutGlobalScopes()->where('company_id', $companyId)->select('id'))
-            ->delete();
+        $projectIds = CdeProject::withoutGlobalScopes()->where('company_id', $companyId)->pluck('id')->all();
+        DB::table('cde_project_members')->where('user_id', $user->id)->whereIn('cde_project_id', $projectIds)->delete();
+        \App\Models\ProjectGroup::forgetUser($user->id, $projectIds);
 
         if ((int) $user->company_id === (int) $companyId) {
             $next = $this->companiesFor($user)->first();
