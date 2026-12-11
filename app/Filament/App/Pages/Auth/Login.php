@@ -14,6 +14,17 @@ class Login extends BaseLogin
         authenticate as secureAuthenticate;
     }
 
+    public function mount(): void
+    {
+        if (Filament::auth()->user()?->isSuperAdmin()) {
+            redirect()->to(Filament::getPanel('admin')->getUrl());
+
+            return;
+        }
+
+        parent::mount();
+    }
+
     public function authenticate(): ?LoginResponse
     {
         $data = $this->form->getState();

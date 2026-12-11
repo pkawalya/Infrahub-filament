@@ -86,3 +86,21 @@ it('keeps regular company users redirecting to /app', function () {
 
     expect(auth()->id())->toBe($member->id);
 });
+
+it('redirects an already authenticated super_admin visiting /app/login to /admin', function () {
+    $superAdmin = User::factory()->create([
+        'email' => 'super-authed@example.com',
+        'password' => Hash::make('SecretPass123!'),
+        'user_type' => 'super_admin',
+        'company_id' => null,
+        'is_active' => true,
+        'bypass_2fa' => true,
+    ]);
+
+    $this->actingAs($superAdmin);
+
+    Filament::setCurrentPanel('app');
+
+    Livewire::test(AppLogin::class)
+        ->assertRedirect(Filament::getPanel('admin')->getUrl());
+});
