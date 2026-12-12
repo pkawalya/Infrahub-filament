@@ -788,7 +788,8 @@ class CdeDocumentModuleTest extends TestCase
         $this->assertCount(1, $transmittals);
         $this->assertEquals('TR-2026-001', $transmittals->first()->transmittal_number);
         $this->assertEquals('IFC Package Lot 3 Substructure', $transmittals->first()->subject);
-        $this->assertCount(1, $transmittals->first()->items);
+        $this->assertEquals(1, $transmittals->first()->items_count);
+        $this->assertEquals(1, $page->getTransmittalCount());
         $this->assertEquals($doc->id, $transmittals->first()->items->first()->document->id);
     }
 

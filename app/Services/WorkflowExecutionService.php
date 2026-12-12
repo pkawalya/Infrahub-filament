@@ -15,13 +15,7 @@ class WorkflowExecutionService
      */
     public function getCurrentStep(WorkflowInstance $instance): ?WorkflowStep
     {
-        if (! $instance->template) {
-            return null;
-        }
-
-        return $instance->template->steps()
-            ->where('step_sequence', $instance->current_step_sequence)
-            ->first();
+        return $instance->currentStep();
     }
 
     /**

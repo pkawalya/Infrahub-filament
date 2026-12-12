@@ -26,6 +26,7 @@ class ProjectStandardsTab
                 static::calendar(),
                 static::records(),
                 static::routes(),
+                static::distribution(),
                 static::notifications(),
             ]);
     }
@@ -149,6 +150,24 @@ class ProjectStandardsTab
                         ->visible(static::overriding('routes'))
                 )->values())->all(),
             ])->columns(2);
+    }
+
+    protected static function distribution(): Section
+    {
+        $c = static::company();
+        $roles = app(ProjectStandards::class)->roleOptions(auth()->user()?->company);
+        $summary = collect($c['distribution'])->filter(fn ($r) => $r['roles'])
+            ->map(fn ($r, $p) => (\App\Models\Transmittal::$purposes[$p] ?? $p).' → '.collect($r['roles'])->map(fn ($x) => $roles[$x] ?? $x)->implode(', '))->implode(' · ');
+
+        return Section::make('Document distribution')
+            ->description('Which parties receive documents issued for each purpose, and whether documents go out automatically when they reach a status.')
+            ->schema([
+                static::follow('distribution', "Company rules (Setup → Workflows & responsibilities): {$summary}", function ($set) use ($c) {
+                    $set('standards.distribution', $c['distribution']);
+                    $set('standards.distribution_triggers', $c['distribution_triggers']);
+                }),
+                ...\App\Filament\App\Support\DistributionRulesForm::fields(auth()->user()?->company, 'standards.', static::overriding('distribution')),
+            ])->collapsible();
     }
 
     protected static function notifications(): Section

@@ -111,7 +111,7 @@ class ProjectNavigation
         'overview' => [\App\Filament\App\Resources\CdeProjectResource\Pages\ViewCdeProject::class],
         'my-actions' => [\App\Filament\App\Resources\CdeProjectResource\Pages\MyActionsPage::class],
         'cde' => [\App\Filament\App\Resources\CdeProjectResource\Pages\Modules\CdePage::class],
-        'rfi' => [\App\Filament\App\Resources\CdeProjectResource\Pages\Modules\RfiSubmittalPage::class],
+        'rfi' => [\App\Filament\App\Resources\CdeProjectResource\Pages\Modules\RfiSubmittalPage::class, \App\Filament\App\Resources\CdeProjectResource\Pages\Modules\RfiSubmittalRecordPage::class],
         'suggestions' => [\App\Filament\App\Resources\CdeProjectResource\Pages\Modules\SuggestionBoxPage::class],
         'schedule' => [\App\Filament\App\Resources\CdeProjectResource\Pages\Modules\TaskWorkflowPage::class],
         'field' => [\App\Filament\App\Resources\CdeProjectResource\Pages\Modules\FieldManagementPage::class],
@@ -134,7 +134,7 @@ class ProjectNavigation
      */
     public const SHORTCUTS = [
         'answer_rfi' => ['RFIs to answer', 'answer_rfi', 'rfi', 'rfis', ['rfi']],
-        'review_submittal' => ['Submittals to review', 'review_submittal', 'rfi', 'submittals', ['submittal']],
+        'review_submittal' => ['Submittals to review', 'review_submittal', 'rfi', 'submittals', ['submittal', 'submittal_review']],
         'approve_variation' => ['Variations to decide', 'approve_variation', 'contracts', null, ['change_order']],
         'determine_claim' => ['Claims to determine', 'determine_claim', 'contracts', null, ['claim']],
         'raise_rfi' => ['My RFIs', 'raise_rfi', 'rfi', 'rfis', ['rfi']],
@@ -181,12 +181,12 @@ class ProjectNavigation
         [$shortcuts, $order] = self::ROLE_VIEWS[$role];
         $matrix = app(\App\Services\ProjectResponsibilityMatrix::class);
         $items = collect($groups)->flatMap(fn ($g) => $g)->all();
-        $mine = app(HandOffTracker::class)->openHandOffsForProject($project, $user)->countBy('type');
+        $mine = app(HandOffTracker::class)->mine($project, $user)->countBy('type');
 
         $work = [];
         foreach ($shortcuts as $key) {
             [$label, $capability, $target, $tab, $types] = self::SHORTCUTS[$key];
-            if (! isset($items[$target]) || ! $matrix->can($user, $project, $capability)) {
+            if (! isset($items[$target]) || ! $matrix->allows($user, $project, $capability)) {
                 continue; // module off, or this party may not do it
             }
             $work[] = ['key' => $key, 'label' => $label, 'url' => self::url($project, $items[$target], $tab),
@@ -206,7 +206,7 @@ class ProjectNavigation
     /** The person's party role on the project, only when they are linked to a party. */
     public static function partyRole(CdeProject $project, User $user): ?string
     {
-        $partyIds = app(HandOffTracker::class)->userPartyIds($project, $user);
+        $partyIds = app(HandOffTracker::class)->partyIdsFor($project, $user);
 
         return $partyIds
             ? \App\Models\ProjectParty::withoutGlobalScopes()->whereKey($partyIds[0])->value('role')

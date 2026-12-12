@@ -122,7 +122,7 @@ class ProjectNavigationTest extends TestCase
         $this->actingAs($this->consultant); // member of the first project only
         $found = app(JumpToSearchProvider::class)->records('RFI-424');
         $this->assertSame(['RFI-4242 — Duct depth'], $found->map(fn ($r) => $r->title)->all());
-        $this->assertStringContainsString('tab=rfis', $found->first()->url);
+        $this->assertStringContainsString('/rfi-submittals/rfi/', $found->first()->url, 'RFIs open their own record page');
     }
 
     public function test_project_pages_show_the_project_card_and_needs_attention(): void

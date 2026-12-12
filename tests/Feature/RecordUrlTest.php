@@ -51,6 +51,13 @@ class RecordUrlTest extends TestCase
     {
         $record = (new $class)->forceFill(['id' => 1, 'cde_project_id' => $this->project->id]);
 
+        // RFIs and submittals open their own record page, so they need a real record.
+        if ($class === \App\Models\Rfi::class) {
+            $record = \App\Models\Rfi::create(['company_id' => $this->project->company_id, 'cde_project_id' => $this->project->id, 'rfi_number' => 'RFI-L1', 'subject' => 'Link', 'question' => '?', 'priority' => 'medium', 'status' => 'open', 'raised_by' => $this->admin->id]);
+        } elseif ($class === \App\Models\Submittal::class) {
+            $record = \App\Models\Submittal::create(['company_id' => $this->project->company_id, 'cde_project_id' => $this->project->id, 'submittal_number' => 'SUB-L1', 'title' => 'Link', 'type' => array_key_first(\App\Models\Submittal::$types), 'status' => 'pending', 'submitted_by' => $this->admin->id]);
+        }
+
         $url = RecordUrl::for($record);
 
         $this->assertStringContainsString($this->project->getRouteKey(), $url, 'must use the project\'s URL key, not its raw id');

@@ -11,7 +11,11 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Submittal extends Model
 {
-    use BelongsToCompany, LockableAndRevisable, LogsActivity, SoftDeletes, TracksHandOff;
+    use BelongsToCompany, LockableAndRevisable, LogsActivity, SoftDeletes;
+    use TracksHandOff {
+        TracksHandOff::handOffBadgeLabel as traitHandOffBadgeLabel;
+        TracksHandOff::handOffBadgeColor as traitHandOffBadgeColor;
+    }
 
     protected $fillable = [
         'company_id',
@@ -28,6 +32,7 @@ class Submittal extends Model
         'due_date',
         'reviewed_at',
         'review_comments',
+        'review_code',
         'ball_in_court_party_id',
         'ball_in_court_user_id',
         'ball_in_court_group_id',
@@ -134,6 +139,45 @@ class Submittal extends Model
     public function submitter()
     {
         return $this->belongsTo(User::class, 'submitted_by');
+    }
+
+    /** Parties still reviewing in the current parallel round (names). Lists pre-load these. */
+    public function pendingReviewParties(): array
+    {
+        if ($this->status !== 'under_review' || $this->ball_in_court_party_id || $this->ball_in_court_user_id) {
+            return [];
+        }
+        if (! $this->relationLoaded('pendingReviews')) {
+            $this->load('pendingReviews.party:id,name');
+        }
+
+        return $this->pendingReviews->map(fn ($r) => $r->party?->name)->filter()->values()->all();
+    }
+
+    public function pendingReviews()
+    {
+        return $this->hasMany(SubmittalReview::class)->where('status', 'pending')->orderBy('id');
+    }
+
+    /** "Whose turn": in a parallel review the reviewing parties hold it. */
+    public function handOffBadgeLabel(): string
+    {
+        if ($parties = $this->pendingReviewParties()) {
+            return (count($parties) === 1 ? $parties[0] : count($parties).' parties').' reviewing';
+        }
+
+        return $this->traitHandOffBadgeLabel();
+    }
+
+    public function handOffBadgeColor(): string
+    {
+        return $this->pendingReviewParties() ? 'info' : $this->traitHandOffBadgeColor();
+    }
+
+    /** Parallel reviews by party, all rounds. */
+    public function reviews()
+    {
+        return $this->hasMany(SubmittalReview::class)->orderBy('id');
     }
 
     public function reviewer()

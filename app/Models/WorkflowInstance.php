@@ -43,6 +43,11 @@ class WorkflowInstance extends Model
 
     public function currentStep()
     {
+        // Lists eager-load template.steps: pick from memory instead of a query per row.
+        if ($this->relationLoaded('template') && $this->template?->relationLoaded('steps')) {
+            return $this->template->steps->firstWhere('step_sequence', $this->current_step_sequence);
+        }
+
         return $this->template?->steps()
             ->where('step_sequence', $this->current_step_sequence)
             ->first();

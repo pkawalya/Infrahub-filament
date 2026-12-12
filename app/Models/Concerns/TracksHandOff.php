@@ -24,6 +24,25 @@ trait TracksHandOff
                 app(HandOffTracker::class)->prepareOnUpdating($model);
             }
         });
+
+        // Hand-off history (turnaround register) and "waiting on you" emails.
+        static::saved(function ($model) {
+            if ($model->wasRecentlyCreated || $model->wasChanged(['ball_in_court_party_id', 'ball_in_court_user_id', 'ball_in_court_group_id', 'turn_started_at', 'status'])) {
+                app(\App\Services\Collaboration\TurnLog::class)->sync($model);
+            }
+        });
+    }
+
+    /** Every turn this record has been with a party, group or person. */
+    public function handOffTurns(): \Illuminate\Database\Eloquent\Relations\MorphMany
+    {
+        return $this->morphMany(\App\Models\HandOffTurn::class, 'turnable')->orderBy('started_at');
+    }
+
+    /** Discussion thread (RFIs and submittals). */
+    public function messages(): \Illuminate\Database\Eloquent\Relations\MorphMany
+    {
+        return $this->morphMany(\App\Models\RecordMessage::class, 'messageable')->orderBy('created_at');
     }
 
     public function ballInCourtParty(): BelongsTo

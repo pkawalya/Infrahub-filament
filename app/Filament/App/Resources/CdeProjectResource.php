@@ -560,6 +560,7 @@ class CdeProjectResource extends Resource
             'module-core' => Modules\CoreFsmPage::route('/{record}/core-fsm'),
             'module-cde' => Modules\CdePage::route('/{record}/documents'),
             'module-rfi-submittals' => Modules\RfiSubmittalPage::route('/{record}/rfi-submittals'),
+            'rfi-submittal-record' => Modules\RfiSubmittalRecordPage::route('/{record}/rfi-submittals/{type}/{item}'),
             'module-task-workflow' => Modules\TaskWorkflowPage::route('/{record}/tasks'),
             'module-field-management' => Modules\FieldManagementPage::route('/{record}/field-management'),
             'module-inventory' => Modules\InventoryPage::route('/{record}/inventory'),

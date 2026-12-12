@@ -79,6 +79,22 @@ class ProjectStandards
         ]],
     ];
 
+    /**
+     * Who receives documents issued for each purpose (party roles), and the
+     * days allowed to reply (null = the contract's review period, where a
+     * reply is expected).
+     */
+    public const DISTRIBUTION_DEFAULTS = [
+        'for_review' => ['roles' => ['consultant', 'client'], 'days' => null],
+        'for_approval' => ['roles' => ['client', 'consultant'], 'days' => null],
+        'for_information' => ['roles' => ['client', 'consultant', 'supervisor'], 'days' => null],
+        'for_construction' => ['roles' => ['main_contractor', 'subcontractor', 'supervisor'], 'days' => null],
+        'as_requested' => ['roles' => [], 'days' => null],
+    ];
+
+    /** Document statuses that can send documents out automatically. */
+    public const DISTRIBUTION_TRIGGER_STATUSES = ['under_review' => 'Under review', 'approved' => 'Approved', 'published' => 'Published'];
+
     /** Choices for "who acts next": a party role, or the originator's own party. */
     public static function routeChoices(Company|CdeProject|null $scope = null): array
     {
@@ -126,6 +142,8 @@ class ProjectStandards
             ])->all(),
             'routes' => collect(self::ROUTES)->map(fn ($r) => collect($r['stages'])->map(fn ($st) => $st['default'])->all())->all(),
             'matrix' => [], // company defaults for the responsibility matrix (empty = built-in defaults)
+            'distribution' => self::DISTRIBUTION_DEFAULTS,
+            'distribution_triggers' => [], // e.g. ['published' => 'for_construction'] — off until an admin sets one
         ];
     }
 
@@ -137,6 +155,8 @@ class ProjectStandards
         $merged['time_limits'] = array_replace(self::defaults()['time_limits'], $saved['time_limits'] ?? []);
         $merged['records_template'] = array_replace(self::defaults()['records_template'], $saved['records_template'] ?? []);
         $merged['routes'] = array_replace_recursive(self::defaults()['routes'], $saved['routes'] ?? []);
+        $merged['distribution'] = self::distributionRules($saved['distribution'] ?? []);
+        $merged['distribution_triggers'] = self::distributionTriggers($saved['distribution_triggers'] ?? []);
 
         return $merged;
     }
@@ -150,7 +170,7 @@ class ProjectStandards
     }
 
     /** Sections a project can set for itself ("Set for this project only"). */
-    public const PROJECT_SECTIONS = ['contract', 'calendar', 'records', 'routes', 'notifications'];
+    public const PROJECT_SECTIONS = ['contract', 'calendar', 'records', 'routes', 'notifications', 'distribution'];
 
     /**
      * Company standards with this project's own settings applied, section by
@@ -186,6 +206,15 @@ class ProjectStandards
             $standards['routes'] = array_replace_recursive($standards['routes'], $own['routes']);
         }
 
+        if ($overrides('distribution')) {
+            if (! empty($own['distribution'])) {
+                $standards['distribution'] = self::distributionRules($own['distribution'], $standards['distribution']);
+            }
+            if (array_key_exists('distribution_triggers', $own)) {
+                $standards['distribution_triggers'] = self::distributionTriggers($own['distribution_triggers'] ?? []);
+            }
+        }
+
         if ($overrides('notifications')) {
             foreach (['role_labels', 'notify_missed', 'notify_project_manager'] as $key) {
                 if (array_key_exists($key, $own)) {
@@ -195,6 +224,33 @@ class ProjectStandards
         }
 
         return $standards;
+    }
+
+    /** Distribution rules, cleaned: known purposes, known roles (never auditors), whole days. */
+    public static function distributionRules(array $rules, ?array $base = null): array
+    {
+        $base ??= self::DISTRIBUTION_DEFAULTS;
+        $roles = array_diff(array_keys(self::ROLE_LABELS['plain']), ['auditor']);
+
+        return collect($base)->map(function ($rule, $purpose) use ($rules, $roles) {
+            $own = $rules[$purpose] ?? null;
+            if (! is_array($own)) {
+                return $rule;
+            }
+
+            return [
+                'roles' => array_key_exists('roles', $own) ? array_values(array_intersect((array) $own['roles'], $roles)) : $rule['roles'],
+                'days' => array_key_exists('days', $own) ? (($own['days'] === null || $own['days'] === '') ? null : max(0, (int) $own['days'])) : $rule['days'],
+            ];
+        })->all();
+    }
+
+    /** status => purpose, only known statuses and purposes. */
+    public static function distributionTriggers(array $triggers): array
+    {
+        return collect($triggers)
+            ->filter(fn ($purpose, $status) => isset(self::DISTRIBUTION_TRIGGER_STATUSES[$status]) && isset(self::DISTRIBUTION_DEFAULTS[$purpose]))
+            ->all();
     }
 
     /** Records template as {type: rule}, from either that shape or a form list of rows. */
@@ -231,6 +287,12 @@ class ProjectStandards
         }
         if (isset($own['time_limits'])) {
             $own['time_limits'] = array_map(fn ($v) => ($v === null || $v === '') ? null : (int) $v, $own['time_limits']);
+        }
+        if (isset($own['distribution']) && is_array($own['distribution'])) {
+            $own['distribution'] = self::distributionRules($own['distribution']);
+        }
+        if (isset($own['distribution_triggers']) && is_array($own['distribution_triggers'])) {
+            $own['distribution_triggers'] = self::distributionTriggers(array_filter($own['distribution_triggers']));
         }
         if (isset($own['routes'])) {
             $valid = array_keys(self::routeChoices());

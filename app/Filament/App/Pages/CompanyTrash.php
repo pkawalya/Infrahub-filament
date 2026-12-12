@@ -145,6 +145,7 @@ class CompanyTrash extends Page
     /** Restore a single record */
     public function restore(string $typeKey, int $id): void
     {
+        \Illuminate\Support\Facades\Cache::forget('trash-badge:'.auth()->user()?->company_id);
         $meta = static::modelRegistry()[$typeKey] ?? null;
         if (! $meta) {
             return;
@@ -166,6 +167,7 @@ class CompanyTrash extends Page
     /** Permanently delete a single record */
     public function forceDelete(string $typeKey, int $id): void
     {
+        \Illuminate\Support\Facades\Cache::forget('trash-badge:'.auth()->user()?->company_id);
         $meta = static::modelRegistry()[$typeKey] ?? null;
         if (! $meta) {
             return;
@@ -187,6 +189,7 @@ class CompanyTrash extends Page
     /** Restore ALL trashed records for the current company */
     public function restoreAll(): void
     {
+        \Illuminate\Support\Facades\Cache::forget('trash-badge:'.auth()->user()?->company_id);
         $cid = $this->cid();
         $total = 0;
 
@@ -212,6 +215,7 @@ class CompanyTrash extends Page
     /** Permanently delete ALL trashed records for the current company */
     public function emptyTrash(): void
     {
+        \Illuminate\Support\Facades\Cache::forget('trash-badge:'.auth()->user()?->company_id);
         $cid = $this->cid();
         $total = 0;
 
@@ -269,15 +273,21 @@ class CompanyTrash extends Page
         }
 
         $cid = auth()->user()->company_id;
-        $total = 0;
 
-        foreach (static::modelRegistry() as $meta) {
-            $model = $meta['model'];
-            if (! Schema::hasTable((new $model)->getTable())) {
-                continue;
+        // Counting 20 tables on every page load is wasteful for a badge: remember it briefly.
+        $total = \Illuminate\Support\Facades\Cache::remember("trash-badge:{$cid}", 120, function () use ($cid) {
+            $total = 0;
+            foreach (static::modelRegistry() as $meta) {
+                $model = $meta['model'];
+                try {
+                    $total += $model::onlyTrashed()->where('company_id', $cid)->count();
+                } catch (\Illuminate\Database\QueryException) {
+                    // table not migrated in this environment
+                }
             }
-            $total += $model::onlyTrashed()->where('company_id', $cid)->count();
-        }
+
+            return $total;
+        });
 
         return $total > 0 ? (string) $total : null;
     }

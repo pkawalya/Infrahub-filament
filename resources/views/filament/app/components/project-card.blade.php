@@ -8,7 +8,7 @@
         $user = auth()->user();
         $nav = \App\Filament\App\Support\ProjectNavigation::class;
         $accent = $nav::ACCENTS[$nav::groupOf($page) ?? ''] ?? $nav::ACCENTS[''];
-        $partyIds = app(\App\Services\HandOff\HandOffTracker::class)->userPartyIds($project, $user);
+        $partyIds = app(\App\Services\HandOff\HandOffTracker::class)->partyIdsFor($project, $user);
         $party = $partyIds ? \App\Models\ProjectParty::withoutGlobalScopes()->find($partyIds[0]) : null;
         $you = $party
             ? $party->name.' · '.app(\App\Services\ProjectStandards::class)->roleLabel($party->role, $project).($party->role === 'auditor' ? ' · read-only' : '')

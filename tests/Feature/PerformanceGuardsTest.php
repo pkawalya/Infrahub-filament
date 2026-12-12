@@ -35,7 +35,9 @@ class PerformanceGuardsTest extends TestCase
         Setting::setUserValue('filament_content_width', '5xl', 'ui', $user->id);
         $this->assertSame('5xl', Setting::getUserValue('filament_content_width', 'full', $user->id));
 
-        // Repeat reads in the same request hit no database at all.
+        // Repeat reads in the same request hit no database at all (once the
+        // global map has been read, as every request does early on).
+        Setting::getValue('app_name');
         $queries = 0;
         DB::listen(function () use (&$queries) {
             $queries++;

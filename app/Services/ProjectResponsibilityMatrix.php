@@ -105,7 +105,7 @@ class ProjectResponsibilityMatrix
     public function matrixForProject(CdeProject $project): array
     {
         // Built-in defaults ← company defaults (Setup → Workflows & responsibilities) ← this project.
-        $company = $this->companyMatrix($project->company_id ? Company::find($project->company_id) : null);
+        $company = $this->companyMatrix($project->company_id ? Company::withoutGlobalScopes()->find($project->company_id) : null);
         $custom = $project->standards['matrix'] ?? [];
         $matrix = [];
 
@@ -143,22 +143,19 @@ class ProjectResponsibilityMatrix
 
     public function userPartyRole(User $user, CdeProject $project): ?string
     {
-        $member = DB::table('cde_project_members')
-            ->where('cde_project_id', $project->id)
-            ->where('user_id', $user->id)
-            ->first(['role', 'project_party_id']);
+        // One query: the membership row plus its party's role.
+        $member = DB::table('cde_project_members as m')
+            ->leftJoin('project_parties as p', 'p.id', '=', 'm.project_party_id')
+            ->where('m.cde_project_id', $project->id)
+            ->where('m.user_id', $user->id)
+            ->first(['m.role', 'p.role as party_role']);
 
         if (! $member) {
             return null;
         }
 
-        if ($member->project_party_id) {
-            $partyRole = ProjectParty::withoutGlobalScopes()
-                ->whereKey($member->project_party_id)
-                ->value('role');
-            if ($partyRole) {
-                return $partyRole;
-            }
+        if ($member->party_role) {
+            return $member->party_role;
         }
 
         return match ($member->role) {
@@ -175,9 +172,48 @@ class ProjectResponsibilityMatrix
         return $this->userPartyRole($user, $project) === 'auditor';
     }
 
+    /** @var \WeakMap<CdeProject, array<string, mixed>>|null */
+    private static ?\WeakMap $memo = null;
+
+    /**
+     * can(), remembered for as long as this project object lives: one page request
+     * in the UI, where the same check runs for every row and menu item. Use can()
+     * where the answer must reflect changes made earlier in the same request.
+     */
+    public function allows(User $user, CdeProject $project, string $capability): bool
+    {
+        return $this->remember($project, 'can:'.$user->id.':'.$capability, fn () => $this->decide(
+            $user, $project, $capability,
+            fn () => $this->remember($project, 'role:'.$user->id, fn () => $this->userPartyRole($user, $project)),
+            fn () => $this->remember($project, 'matrix', fn () => $this->matrixForProject($project)),
+            fn () => $this->remember($project, 'groups:'.$user->id, fn () => $this->groupCapabilities($user, $project)),
+        ));
+    }
+
+    private function remember(CdeProject $project, string $key, callable $fn): mixed
+    {
+        self::$memo ??= new \WeakMap;
+        $seen = self::$memo[$project] ?? [];
+        if (! array_key_exists($key, $seen)) {
+            $seen[$key] = $fn();
+            self::$memo[$project] = $seen;
+        }
+
+        return $seen[$key];
+    }
+
     public function can(User $user, CdeProject $project, string $capability): bool
     {
-        $partyRole = $this->userPartyRole($user, $project);
+        return $this->decide($user, $project, $capability,
+            fn () => $this->userPartyRole($user, $project),
+            fn () => $this->matrixForProject($project),
+            fn () => $this->groupCapabilities($user, $project));
+    }
+
+    /** The rule itself; role and matrix come in as callables so allows() can serve them from memory. */
+    private function decide(User $user, CdeProject $project, string $capability, callable $role, callable $matrix, callable $groupCaps): bool
+    {
+        $partyRole = $role();
 
         // Even an admin explicitly assigned as an Auditor on a project is read-only there.
         if ($partyRole === 'auditor') {
@@ -192,20 +228,27 @@ class ProjectResponsibilityMatrix
             return false; // not on the project: nothing, groups included
         }
 
-        if ($this->matrixForProject($project)[$partyRole][$capability] ?? false) {
+        if ($matrix()[$partyRole][$capability] ?? false) {
             return true;
         }
 
         // Project groups add permissions on top of the party's (never for auditors, above).
-        return $this->groupsGrant($user, $project, $capability);
+        return in_array($capability, $groupCaps(), true);
     }
 
     /** Does any project group the user belongs to grant this capability? */
     public function groupsGrant(User $user, CdeProject $project, string $capability): bool
     {
+        return in_array($capability, $this->groupCapabilities($user, $project), true);
+    }
+
+    /** Every capability the user's project groups add (empty when they are not on the project). */
+    public function groupCapabilities(User $user, CdeProject $project): array
+    {
         $ids = \App\Models\ProjectGroup::idsFor($project->id, $user->id);
 
-        return $ids && \App\Models\ProjectGroup::withoutGlobalScopes()->whereIn('id', $ids)->get(['capabilities'])
-            ->contains(fn ($g) => in_array($capability, $g->capabilities ?? [], true));
+        return $ids ? \App\Models\ProjectGroup::withoutGlobalScopes()->whereIn('id', $ids)->pluck('capabilities')
+            ->flatMap(fn ($caps) => is_array($caps) ? $caps : (json_decode((string) $caps, true) ?: []))
+            ->unique()->values()->all() : [];
     }
 }

@@ -125,6 +125,11 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
     public string $commentSearch = '';
 
+    /** Discussions and transmittals show the newest first, this many at a time ("Show more" adds more). */
+    public int $commentLimit = 50;
+
+    public int $transmittalLimit = 50;
+
     public ?int $commentTargetDocId = null;
 
     public ?int $replyToCommentId = null;
@@ -404,6 +409,48 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
                 ])
                 ->action(function (array $data) {
                     $this->initializeFolderTemplate($data['template'] ?? 'infrastructure', (bool) ($data['seed_sample_docs'] ?? true));
+                }),
+
+            Action::make('distribute')
+                ->label('Distribute')
+                ->icon('heroicon-o-share')
+                ->color('primary')
+                ->size('xs')
+                ->modalWidth('3xl')
+                ->visible(fn () => \App\Filament\App\Support\GovernanceUiHelper::canOnProject($this->record, 'upload_document'))
+                ->modalDescription('Choose why you are issuing the documents. The distribution rules decide which parties receive them: one transmittal per party, emailed with a one-click "acknowledge" link.')
+                ->schema([
+                    Forms\Components\Select::make('purpose')->options(Transmittal::$purposes)->required()->default('for_review')->live()
+                        ->afterStateUpdated(fn ($state, $set) => $set('parties', $this->distributionParties($state, true))),
+                    Forms\Components\Select::make('document_ids')->label('Documents')->multiple()->required()
+                        ->searchable()
+                        ->default(fn () => array_map('intval', $this->selectedDocIds))
+                        ->getSearchResultsUsing(fn (string $search) => CdeDocument::where('cde_project_id', $this->record->id)
+                            ->where(fn ($q) => $q->where('document_number', 'like', "%{$search}%")->orWhere('title', 'like', "%{$search}%"))
+                            ->orderBy('document_number')->limit(50)->get(['id', 'document_number', 'title', 'revision'])
+                            ->mapWithKeys(fn ($d) => [$d->id => "{$d->document_number} — {$d->title} (Rev {$d->revision})"])->all())
+                        ->getOptionLabelsUsing(fn (array $values) => CdeDocument::where('cde_project_id', $this->record->id)->whereIn('id', $values)
+                            ->get(['id', 'document_number', 'title', 'revision'])
+                            ->mapWithKeys(fn ($d) => [$d->id => "{$d->document_number} — {$d->title} (Rev {$d->revision})"])->all())
+                        ->helperText('Type a document number or title. Documents ticked in the list are pre-selected.'),
+                    Forms\Components\CheckboxList::make('parties')->label('Receiving parties')
+                        ->options(fn () => $this->distributionParties(null))
+                        ->default(fn () => $this->distributionParties('for_review', true))
+                        ->helperText('Pre-ticked from the distribution rules for this purpose. Untick or add parties for this issue only.')
+                        ->columns(2)->required(),
+                    Forms\Components\Textarea::make('note')->label('Cover note')->rows(3),
+                ])
+                ->action(function (array $data): void {
+                    try {
+                        $sent = app(\App\Services\Collaboration\DistributionService::class)->distribute(
+                            $this->record, $data['document_ids'], $data['purpose'], auth()->user(), $data['note'] ?? null,
+                            array_map('intval', $data['parties'] ?? []),
+                        );
+                        Notification::make()->title('Sent to '.$sent->count().' part'.($sent->count() === 1 ? 'y' : 'ies'))
+                            ->body($sent->map(fn ($t) => "{$t->transmittal_number} → {$t->to_organization}")->join(', '))->success()->send();
+                    } catch (\DomainException $e) {
+                        Notification::make()->title($e->getMessage())->warning()->send();
+                    }
                 }),
 
             Action::make('createTransmittal')
@@ -710,11 +757,48 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
             ['from' => $oldStatus, 'to' => $newStatus]
         );
 
+        // Distribution rules can send documents out when they reach a status.
+        $sent = app(\App\Services\Collaboration\DistributionService::class)->onDocumentStatus($doc, $newStatus, auth()->user());
+
         Notification::make()
             ->title('Status updated')
-            ->body("{$doc->document_number} status set to {$newStatus}")
+            ->body("{$doc->document_number} status set to {$newStatus}"
+                .($sent->isNotEmpty() ? ' · sent to '.$sent->pluck('to_organization')->join(', ') : ''))
             ->success()
             ->send();
+    }
+
+    /** Parties on the project; with $ruled, only the ids the rule for $purpose sends to. */
+    public function distributionParties(?string $purpose, bool $ruled = false): array
+    {
+        $service = app(\App\Services\Collaboration\DistributionService::class);
+        if ($ruled) {
+            return $purpose ? $service->recipients($this->record, $purpose, auth()->user())->pluck('id')->map(fn ($id) => (string) $id)->all() : [];
+        }
+        $labels = app(\App\Services\ProjectStandards::class)->roleOptions($this->record);
+
+        return \App\Models\ProjectParty::where('cde_project_id', $this->record->id)->where('role', '!=', 'auditor')->orderBy('name')->get()
+            ->mapWithKeys(fn ($p) => [$p->id => $p->name.' ('.($labels[$p->role] ?? $p->role).')'])->all();
+    }
+
+    public function acknowledgeTransmittal(int $transmittalId): void
+    {
+        $t = Transmittal::where('cde_project_id', $this->record->id)->findOrFail($transmittalId);
+        try {
+            app(\App\Services\Collaboration\DistributionService::class)->acknowledge($t, auth()->user());
+            Notification::make()->title("{$t->transmittal_number} acknowledged")->success()->send();
+        } catch (\DomainException $e) {
+            Notification::make()->title($e->getMessage())->warning()->send();
+        }
+    }
+
+    /** Transmittals the signed-in person's party can acknowledge (ids). */
+    public function acknowledgeableIds(): array
+    {
+        $parties = app(\App\Services\HandOff\HandOffTracker::class)->partyIdsFor($this->record, auth()->user());
+
+        return $parties ? Transmittal::where('cde_project_id', $this->record->id)->where('status', 'sent')
+            ->whereIn('project_party_id', $parties)->pluck('id')->all() : [];
     }
 
     public function addDocumentRevision(int $docId, string $newRevision, ?string $changeDescription = null): void
@@ -1310,7 +1394,7 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
                 ->orWhereHas('folder', fn ($f) => $f->where('cde_project_id', $this->record->id));
         })
             ->whereNull('parent_id')
-            ->with(['document', 'folder', 'user', 'replies.user'])
+            ->with(['document:id,document_number,title,cde_folder_id', 'folder:id,name', 'user:id,name', 'replies.user:id,name'])
             ->orderBy('created_at', 'desc');
 
         if ($this->commentFilterStatus === 'open') {
@@ -1328,7 +1412,30 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
             });
         }
 
-        return $query->get();
+        // One extra row tells the view whether there are more to show.
+        $rows = $query->limit($this->commentLimit + 1)->get();
+        $this->hasMoreComments = $rows->count() > $this->commentLimit;
+
+        return $rows->take($this->commentLimit)->values();
+    }
+
+    public bool $hasMoreComments = false;
+
+    public bool $hasMoreTransmittals = false;
+
+    public function showMoreComments(): void
+    {
+        $this->commentLimit = min($this->commentLimit + 50, 1000);
+    }
+
+    public function showMoreTransmittals(): void
+    {
+        $this->transmittalLimit = min($this->transmittalLimit + 50, 1000);
+    }
+
+    public function getTransmittalCount(): int
+    {
+        return Transmittal::where('cde_project_id', $this->record->id)->count();
     }
 
     // ── File Downloads & Shares ───────────────────────────────────────
@@ -1466,14 +1573,20 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
     public function getStatusPipeline(): array
     {
-        $docs = CdeDocument::where('cde_project_id', $this->record->id);
+        $c = CdeDocument::where('cde_project_id', $this->record->id)->toBase()->selectRaw("
+            SUM(status IN ('wip','S0')) AS wip,
+            SUM(status IN ('draft','S1','S2')) AS for_review,
+            SUM(status IN ('under_review','S3')) AS under_review,
+            SUM(status IN ('approved','S4','S6')) AS approved,
+            SUM(status IN ('published','S7')) AS published
+        ")->first();
 
         return [
-            ['label' => 'WIP', 'count' => (clone $docs)->whereIn('status', ['wip', 'S0'])->count(), 'bg' => '#f1f5f9', 'color' => '#475569'],
-            ['label' => 'For Review', 'count' => (clone $docs)->whereIn('status', ['draft', 'S1', 'S2'])->count(), 'bg' => '#dbeafe', 'color' => '#2563eb'],
-            ['label' => 'Under Review', 'count' => (clone $docs)->whereIn('status', ['under_review', 'S3'])->count(), 'bg' => '#fef3c7', 'color' => '#d97706'],
-            ['label' => 'Approved', 'count' => (clone $docs)->whereIn('status', ['approved', 'S4', 'S6'])->count(), 'bg' => '#dcfce7', 'color' => '#16a34a'],
-            ['label' => 'Published', 'count' => (clone $docs)->whereIn('status', ['published', 'S7'])->count(), 'bg' => '#f3e8ff', 'color' => '#7c3aed'],
+            ['label' => 'WIP', 'count' => (int) $c->wip, 'bg' => '#f1f5f9', 'color' => '#475569'],
+            ['label' => 'For Review', 'count' => (int) $c->for_review, 'bg' => '#dbeafe', 'color' => '#2563eb'],
+            ['label' => 'Under Review', 'count' => (int) $c->under_review, 'bg' => '#fef3c7', 'color' => '#d97706'],
+            ['label' => 'Approved', 'count' => (int) $c->approved, 'bg' => '#dcfce7', 'color' => '#16a34a'],
+            ['label' => 'Published', 'count' => (int) $c->published, 'bg' => '#f3e8ff', 'color' => '#7c3aed'],
         ];
     }
 
@@ -1497,8 +1610,10 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
     public function getSubmissionMatrix(): array
     {
-        $pid = $this->record->id;
-        $docs = CdeDocument::where('cde_project_id', $pid)->get();
+        // Counts per discipline and status straight from the database, not every document in memory.
+        $counts = CdeDocument::where('cde_project_id', $this->record->id)->toBase()
+            ->selectRaw("COALESCE(NULLIF(discipline, ''), 'General') AS d, status, COUNT(*) AS n")
+            ->groupBy('d', 'status')->get();
 
         $levels = [
             'S0' => ['label' => 'S0 WIP', 'color' => '#94a3b8'],
@@ -1509,23 +1624,22 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
             'S7' => ['label' => 'S7 Handover', 'color' => '#7c3aed'],
         ];
 
-        $disciplines = $docs->groupBy(fn ($d) => $d->discipline ?: 'General');
         $matrix = [];
-
-        foreach ($disciplines as $discipline => $disciplineDocs) {
-            $row = ['discipline' => ucfirst($discipline), 'total' => $disciplineDocs->count()];
+        foreach ($counts->groupBy('d') as $discipline => $rows) {
+            $byStatus = $rows->pluck('n', 'status');
+            $row = ['discipline' => ucfirst($discipline), 'total' => (int) $rows->sum('n')];
             foreach (array_keys($levels) as $status) {
-                $row[$status] = $disciplineDocs->where('status', $status)->count();
+                $row[$status] = (int) ($byStatus[$status] ?? 0);
             }
             $completed = $row['S4'] + $row['S7'];
             $row['completion_pct'] = $row['total'] > 0 ? round(($completed / $row['total']) * 100) : 0;
             $matrix[] = $row;
         }
 
-        $total = $docs->count();
+        $total = (int) $counts->sum('n');
         $levelTotals = [];
         foreach (array_keys($levels) as $status) {
-            $levelTotals[$status] = $docs->where('status', $status)->count();
+            $levelTotals[$status] = (int) $counts->where('status', $status)->sum('n');
         }
 
         return [
@@ -1539,34 +1653,31 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
     public function getDocumentHealth(): array
     {
-        $pid = $this->record->id;
-
-        $stale = CdeDocument::where('cde_project_id', $pid)
-            ->whereNotIn('status', ['published', 'archived', 'approved', 'S4', 'S7'])
-            ->where('updated_at', '<', now()->subDays(30))
-            ->count();
-
-        $reviewBacklog = CdeDocument::where('cde_project_id', $pid)
-            ->whereIn('status', ['under_review', 'S3'])
-            ->count();
-
-        $needsRevision = CdeDocument::where('cde_project_id', $pid)
-            ->whereIn('status', ['revision'])
-            ->count();
+        $c = CdeDocument::where('cde_project_id', $this->record->id)->toBase()->selectRaw("
+            SUM(status NOT IN ('published','archived','approved','S4','S7') AND updated_at < ?) AS stale,
+            SUM(status IN ('under_review','S3')) AS review_backlog,
+            SUM(status = 'revision') AS needs_revision
+        ", [now()->subDays(30)])->first();
 
         return [
-            'stale' => $stale,
-            'review_backlog' => $reviewBacklog,
-            'needs_revision' => $needsRevision,
+            'stale' => (int) $c->stale,
+            'review_backlog' => (int) $c->review_backlog,
+            'needs_revision' => (int) $c->needs_revision,
         ];
     }
 
     public function getTransmittals(): \Illuminate\Database\Eloquent\Collection
     {
-        return Transmittal::where('cde_project_id', $this->record->id)
-            ->with(['items.document', 'sender'])
+        // The register shows how many items each has, not the items themselves.
+        $rows = Transmittal::where('cde_project_id', $this->record->id)
+            ->with(['acknowledger:id,name'])
+            ->withCount('items')
             ->orderByDesc('created_at')
+            ->limit($this->transmittalLimit + 1)
             ->get();
+        $this->hasMoreTransmittals = $rows->count() > $this->transmittalLimit;
+
+        return $rows->take($this->transmittalLimit)->values();
     }
 
     public function getRfis(): \Illuminate\Database\Eloquent\Collection

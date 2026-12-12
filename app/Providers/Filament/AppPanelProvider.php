@@ -38,7 +38,7 @@ class AppPanelProvider extends PanelProvider
             // Registration disabled — users are created by company/super admins only
             ->passwordReset()
             ->emailVerification()
-            ->profile()
+            ->profile(\App\Filament\App\Pages\Auth\EditProfile::class)
             ->multiFactorAuthentication(
                 EmailAuthentication::make()
                     ->codeExpiryMinutes(10)

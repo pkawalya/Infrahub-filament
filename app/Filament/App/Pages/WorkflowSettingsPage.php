@@ -49,6 +49,7 @@ class WorkflowSettingsPage extends Page
         $matrix = app(ProjectResponsibilityMatrix::class)->companyMatrix($company);
 
         $this->form->fill([
+            ...\App\Filament\App\Support\DistributionRulesForm::fill($standards),
             'routes' => $standards['routes'],
             'matrix' => collect($matrix)->map(fn ($caps) => array_keys(array_filter($caps)))->all(),
         ]);
@@ -62,10 +63,11 @@ class WorkflowSettingsPage extends Page
                 ->tooltip('Multi-step sign-off sequences (Workflow templates)'),
             Action::make('reset')->label('Restore defaults')->icon('heroicon-o-arrow-uturn-left')->color('gray')
                 ->requiresConfirmation()
-                ->modalDescription('Put routing and the responsibility matrix back to the built-in defaults. Projects with their own settings keep them.')
+                ->modalDescription('Put routing, the responsibility matrix and distribution rules back to the built-in defaults. Projects with their own settings keep them.')
                 ->action(function () {
                     app(ProjectStandards::class)->saveCompany(auth()->user()->company, [
                         'routes' => ProjectStandards::defaults()['routes'], 'matrix' => [],
+                        'distribution' => ProjectStandards::DISTRIBUTION_DEFAULTS, 'distribution_triggers' => [],
                     ]);
                     $this->mount();
                     Notification::make()->success()->title('Defaults restored')->send();
@@ -100,6 +102,10 @@ class WorkflowSettingsPage extends Page
                 ->description('Sets whose turn it is at each stage, which drives ball-in-court, the hand-off list, reminders and escalations. "Originator\'s own party" sends the record back to whoever raised it. Projects can change this under Settings → Standards → Review routing.')
                 ->schema($routeSections),
 
+            Section::make('Document distribution')
+                ->description('When documents are issued for a purpose (Documents → Distribute), these party roles receive them: one transmittal per party, emailed with a one-click "acknowledge" link. A reply date is set where a reply is expected. You can also send documents out automatically when they reach a status. Projects can change this under Settings → Standards.')
+                ->schema(\App\Filament\App\Support\DistributionRulesForm::fields($company))->collapsible(),
+
             Section::make('Responsibility matrix (company default)')
                 ->description('What each party role may do on a project. Company admins and the project manager can always do everything. Each project can still adjust this on its Data health page.')
                 ->schema($matrixFields)->collapsible(),
@@ -128,7 +134,12 @@ class WorkflowSettingsPage extends Page
             $matrix[$role] = collect(ProjectResponsibilityMatrix::CAPABILITIES)->map(fn ($l, $cap) => in_array($cap, $on, true))->all();
         }
 
-        app(ProjectStandards::class)->saveCompany(auth()->user()->company, ['routes' => $routes, 'matrix' => $matrix]);
+        app(ProjectStandards::class)->saveCompany(auth()->user()->company, [
+            'routes' => $routes,
+            'matrix' => $matrix,
+            'distribution' => ProjectStandards::distributionRules($data['distribution'] ?? []),
+            'distribution_triggers' => ProjectStandards::distributionTriggers(array_filter($data['distribution_triggers'] ?? [])),
+        ]);
 
         Notification::make()->success()->title('Workflows & responsibilities saved')->send();
     }

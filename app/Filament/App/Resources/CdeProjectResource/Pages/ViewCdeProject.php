@@ -118,7 +118,7 @@ class ViewCdeProject extends ViewRecord
     {
         $project = $this->record;
         $user = auth()->user();
-        $mine = app(\App\Services\HandOff\HandOffTracker::class)->openHandOffsForProject($project, $user);
+        $mine = app(\App\Services\HandOff\HandOffTracker::class)->mine($project, $user);
         $badges = \App\Filament\App\Support\ProjectNavigation::badges($project, $user);
         $resource = static::getResource();
 

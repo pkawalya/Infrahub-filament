@@ -49,9 +49,11 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
         return $this->record->company_id;
     }
 
+    private ?array $teamOptionsCache = null;
+
     private function teamOptions(): array
     {
-        return User::memberOf($this->cid())
+        return $this->teamOptionsCache ??= User::memberOf($this->cid())
             ->pluck('name', 'id')->toArray();
     }
 
@@ -73,18 +75,14 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
 
     public function getStats(): array
     {
-        $p = $this->record;
-        $totalRfis = $p->rfis()->count();
-        $openRfis = $p->rfis()->whereIn('status', ['open', 'under_review'])->count();
-        $overdueRfis = $p->rfis()->whereIn('status', ['open', 'under_review'])
-            ->where('due_date', '<', now())->count();
-        $totalSubs = $p->submittals()->count();
-        $pendingSubs = $p->submittals()->whereIn('status', ['pending', 'under_review'])->count();
-
-        // Avg RFI response time (days)
-        $avgResponse = $p->rfis()->whereNotNull('answered_at')
-            ->selectRaw('AVG(TIMESTAMPDIFF(DAY, created_at, answered_at)) as avg_days')
-            ->value('avg_days');
+        $r = $this->rfiCounts();
+        $sub = $this->submittalCounts();
+        $totalRfis = (int) $r->total;
+        $openRfis = (int) $r->open + (int) $r->under_review;
+        $overdueRfis = (int) $r->overdue;
+        $totalSubs = (int) $sub->total;
+        $pendingSubs = (int) $sub->pending + (int) $sub->under_review;
+        $avgResponse = $r->avg_days;
 
         return [
             [
@@ -121,29 +119,117 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
         ];
     }
 
+    /** All RFI figures for the cards and pipeline in one query (once per request). */
+    public function rfiCounts(): object
+    {
+        return $this->rfiCountsCache ??= Rfi::where('cde_project_id', $this->pid())->toBase()->selectRaw("
+            COUNT(*) AS total,
+            SUM(status = 'open') AS open,
+            SUM(status = 'under_review') AS under_review,
+            SUM(status = 'answered') AS answered,
+            SUM(status = 'closed') AS closed,
+            SUM(status IN ('open','under_review') AND due_date < ?) AS overdue,
+            AVG(CASE WHEN answered_at IS NOT NULL THEN TIMESTAMPDIFF(DAY, created_at, answered_at) END) AS avg_days
+        ", [now()])->first();
+    }
+
+    public function submittalCounts(): object
+    {
+        return $this->submittalCountsCache ??= Submittal::where('cde_project_id', $this->pid())->toBase()->selectRaw("
+            COUNT(*) AS total,
+            SUM(status = 'pending') AS pending,
+            SUM(status = 'under_review') AS under_review,
+            SUM(status IN ('approved','approved_as_noted')) AS approved,
+            SUM(status = 'rejected') AS rejected,
+            SUM(status IN ('revised','revise_resubmit')) AS revised
+        ")->first();
+    }
+
+    private ?object $rfiCountsCache = null;
+
+    private ?object $submittalCountsCache = null;
+
     public function getRfiPipeline(): array
     {
-        $rfis = Rfi::where('cde_project_id', $this->pid());
+        $c = $this->rfiCounts();
 
         return [
-            ['label' => 'Open', 'count' => (clone $rfis)->where('status', 'open')->count(), 'bg' => '#dbeafe', 'color' => '#2563eb'],
-            ['label' => 'Review', 'count' => (clone $rfis)->where('status', 'under_review')->count(), 'bg' => '#fef3c7', 'color' => '#d97706'],
-            ['label' => 'Answered', 'count' => (clone $rfis)->where('status', 'answered')->count(), 'bg' => '#dcfce7', 'color' => '#16a34a'],
-            ['label' => 'Closed', 'count' => (clone $rfis)->where('status', 'closed')->count(), 'bg' => '#f1f5f9', 'color' => '#475569'],
+            ['label' => 'Open', 'count' => (int) $c->open, 'bg' => '#dbeafe', 'color' => '#2563eb'],
+            ['label' => 'Review', 'count' => (int) $c->under_review, 'bg' => '#fef3c7', 'color' => '#d97706'],
+            ['label' => 'Answered', 'count' => (int) $c->answered, 'bg' => '#dcfce7', 'color' => '#16a34a'],
+            ['label' => 'Closed', 'count' => (int) $c->closed, 'bg' => '#f1f5f9', 'color' => '#475569'],
         ];
     }
 
     public function getSubmittalPipeline(): array
     {
-        $subs = Submittal::where('cde_project_id', $this->pid());
+        $c = $this->submittalCounts();
 
         return [
-            ['label' => 'Pending', 'count' => (clone $subs)->where('status', 'pending')->count(), 'bg' => '#fef3c7', 'color' => '#d97706'],
-            ['label' => 'Review', 'count' => (clone $subs)->where('status', 'under_review')->count(), 'bg' => '#dbeafe', 'color' => '#2563eb'],
-            ['label' => 'Approved', 'count' => (clone $subs)->where('status', 'approved')->count(), 'bg' => '#dcfce7', 'color' => '#16a34a'],
-            ['label' => 'Rejected', 'count' => (clone $subs)->where('status', 'rejected')->count(), 'bg' => '#fef2f2', 'color' => '#ef4444'],
-            ['label' => 'Revised', 'count' => (clone $subs)->where('status', 'revised')->count(), 'bg' => '#f3e8ff', 'color' => '#7c3aed'],
+            ['label' => 'Pending', 'count' => (int) $c->pending, 'bg' => '#fef3c7', 'color' => '#d97706'],
+            ['label' => 'Review', 'count' => (int) $c->under_review, 'bg' => '#dbeafe', 'color' => '#2563eb'],
+            ['label' => 'Approved', 'count' => (int) $c->approved, 'bg' => '#dcfce7', 'color' => '#16a34a'],
+            ['label' => 'Rejected', 'count' => (int) $c->rejected, 'bg' => '#fef2f2', 'color' => '#ef4444'],
+            ['label' => 'Revised', 'count' => (int) $c->revised, 'bg' => '#f3e8ff', 'color' => '#7c3aed'],
         ];
+    }
+
+    /* ────────────── turnaround register ────────────── */
+
+    #[\Livewire\Attributes\Url(as: 'type')]
+    public string $registerType = 'all';
+
+    #[\Livewire\Attributes\Url(as: 'period')]
+    public string $registerPeriod = 'all';
+
+    #[\Livewire\Attributes\Url(as: 'party')]
+    public ?string $registerParty = null;
+
+    public const REGISTER_TYPES = [
+        'all' => ['label' => 'Everything', 'types' => ['rfi', 'submittal', 'submittal_review']],
+        'rfi' => ['label' => 'RFIs', 'types' => ['rfi']],
+        'submittal' => ['label' => 'Submittals', 'types' => ['submittal', 'submittal_review']],
+    ];
+
+    public const REGISTER_PERIODS = ['all' => 'All time', '90' => 'Last 90 days', '30' => 'Last 30 days'];
+
+    public function setRegisterFilter(string $key, ?string $value): void
+    {
+        match ($key) {
+            'type' => $this->registerType = array_key_exists((string) $value, self::REGISTER_TYPES) ? $value : 'all',
+            'period' => $this->registerPeriod = array_key_exists((string) $value, self::REGISTER_PERIODS) ? $value : 'all',
+            'party' => $this->registerParty = ($value !== null && $value !== '' && ctype_digit($value)) ? $value : null,
+            default => null,
+        };
+    }
+
+    /** @return array{parties: \Illuminate\Support\Collection, ageing: array, open: \Illuminate\Support\Collection} */
+    public function getRegister(): array
+    {
+        $register = app(\App\Services\Collaboration\TurnaroundRegister::class);
+        $types = self::REGISTER_TYPES[$this->registerType]['types'] ?? [];
+        $since = $this->registerPeriod === 'all' ? null : (int) $this->registerPeriod;
+
+        return [
+            'parties' => $register->byParty($this->record, $types, $since),
+            'ageing' => $register->ageing($this->record, $types),
+            'open' => $register->openItems($this->record, $types, $this->registerParty === null ? null : (int) $this->registerParty, 100),
+        ];
+    }
+
+    public function exportRegister()
+    {
+        $rows = $this->getRegister()['parties'];
+        $name = 'turnaround-'.\Illuminate\Support\Str::slug($this->record->code ?: $this->record->name).'-'.now()->format('Ymd').'.csv';
+
+        return response()->streamDownload(function () use ($rows) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Party', 'Role', 'Holding now', 'Overdue now', 'Passed on', 'Average days', 'On time %', 'Oldest open (days)']);
+            foreach ($rows as $r) {
+                fputcsv($out, [$r['party'], $r['role'], $r['open_now'], $r['overdue_now'], $r['completed'], $r['avg_days'], $r['on_time_pct'], $r['oldest_open_days']]);
+            }
+            fclose($out);
+        }, $name, ['Content-Type' => 'text/csv']);
     }
 
     /* ────────────── RFI form schema ────────────── */
@@ -272,9 +358,11 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
     public function table(Table $table): Table
     {
         // Dynamic query based on active tab
+        // Load everything the rows show in a few queries, not several per row.
+        $handOff = ['ballInCourtParty:id,name', 'ballInCourtGroup:id,name', 'ballInCourtUser:id,name'];
         $query = $this->activeTab === 'submittals'
-            ? Submittal::query()->where('cde_project_id', $this->pid())
-            : Rfi::query()->where('cde_project_id', $this->pid());
+            ? Submittal::query()->where('cde_project_id', $this->pid())->with([...$handOff, 'reviewer:id,name', 'pendingReviews.party:id,name'])->withExists('revisions')
+            : Rfi::query()->where('cde_project_id', $this->pid())->with([...$handOff, 'assignee:id,name', 'workflowInstance.template.steps'])->withExists('revisions');
 
         if ($this->activeTab === 'submittals') {
             return $this->submittalTable($table->query($query));
@@ -290,6 +378,7 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('rfi_number')->toggleable()
+                    ->url(fn (Rfi $record) => \App\Support\RecordUrl::rfiSubmittal($record))
                     ->label('RFI #')
                     ->searchable()
                     ->sortable()
@@ -365,13 +454,10 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
             ])
             ->recordActions([
                 \Filament\Actions\ActionGroup::make([
-                    \Filament\Actions\Action::make('view_rfi')
-                        ->label('View')
-                        ->icon('heroicon-o-eye')
-                        ->modalHeading(fn ($record) => $record->rfi_number.' — '.$record->subject)
-                        ->modalContent(fn ($record) => view('filament.app.pages.modules.partials.rfi-detail', ['rfi' => $record]))
-                        ->modalSubmitAction(false)
-                        ->modalCancelActionLabel('Close'),
+                    \Filament\Actions\Action::make('open_rfi')
+                        ->label('Open')
+                        ->icon('heroicon-o-arrow-top-right-on-square')
+                        ->url(fn (Rfi $record) => \App\Support\RecordUrl::rfiSubmittal($record)),
 
                     \Filament\Actions\Action::make('workflow_approve')
                         ->label(fn ($record) => $record->workflowInstance?->currentStep()?->name ?? 'Approve Step')
@@ -518,6 +604,7 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('submittal_number')->toggleable()
+                    ->url(fn (Submittal $record) => \App\Support\RecordUrl::rfiSubmittal($record))
                     ->label('Submittal #')
                     ->searchable()
                     ->sortable()
@@ -579,6 +666,11 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
             ])
             ->recordActions([
                 \Filament\Actions\ActionGroup::make([
+                    \Filament\Actions\Action::make('open_submittal')
+                        ->label('Open (reviews, discussion)')
+                        ->icon('heroicon-o-arrow-top-right-on-square')
+                        ->url(fn (Submittal $record) => \App\Support\RecordUrl::rfiSubmittal($record)),
+
                     \Filament\Actions\Action::make('review_submittal')
                         ->label('Review')
                         ->icon('heroicon-o-clipboard-document-check')

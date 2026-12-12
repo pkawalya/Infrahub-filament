@@ -9,6 +9,11 @@ class MailConfigServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
+        // Tests use the 'array' mailer: never point them at a real mail server.
+        if ($this->app->runningUnitTests()) {
+            return;
+        }
+
         // Only override if settings exist in DB
         try {
             $mailer = Setting::getValue('mail_mailer');

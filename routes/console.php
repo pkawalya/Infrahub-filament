@@ -90,6 +90,17 @@ Schedule::command('obligations:track')
     ->withoutOverlapping()
     ->onOneServer();
 
+// ── Projects: "waiting on you" summaries — daily on weekdays, weekly on Mondays (each person picks) ──
+Schedule::command('actions:digest --period=daily')
+    ->weekdays()->at('06:30')
+    ->withoutOverlapping()
+    ->onOneServer();
+
+Schedule::command('actions:digest --period=weekly')
+    ->weeklyOn(1, '06:45')
+    ->withoutOverlapping()
+    ->onOneServer();
+
 // ── Backup: per-company self-service snapshots (daily 2 AM) ──
 // Each company can download or restore these from Company → Backup & Restore.
 if (config('company_backups.scheduled')) {

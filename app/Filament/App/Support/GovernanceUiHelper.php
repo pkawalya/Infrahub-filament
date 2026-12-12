@@ -24,7 +24,7 @@ class GovernanceUiHelper
             return ! $user->isClient();
         }
 
-        return app(ProjectResponsibilityMatrix::class)->can($user, $project, $capability);
+        return app(ProjectResponsibilityMatrix::class)->allows($user, $project, $capability);
     }
 
     public static function handOffColumn(): TextColumn
@@ -48,7 +48,7 @@ class GovernanceUiHelper
             ->getStateUsing(function (Model $record): string {
                 $rev = method_exists($record, 'getRevisionLabel')
                     ? $record->getRevisionLabel()
-                    : ('Rev ' . ($record->revision_number ?? 1));
+                    : ('Rev '.($record->revision_number ?? 1));
 
                 return (method_exists($record, 'isLocked') && $record->isLocked())
                     ? "Locked ({$rev})"
@@ -97,7 +97,9 @@ class GovernanceUiHelper
             ->label('Revisions')
             ->icon('heroicon-o-clock')
             ->color('gray')
-            ->visible(fn (Model $record): bool => method_exists($record, 'revisions') && $record->revisions()->exists())
+            // Lists load withExists('revisions'), so this needs no query per row there.
+            ->visible(fn (Model $record): bool => method_exists($record, 'revisions')
+                && (bool) ($record->getAttributes()['revisions_exists'] ?? $record->revisions()->exists()))
             ->modalHeading('ISO Revision History')
             ->modalSubmitAction(false)
             ->modalCancelActionLabel('Close')
@@ -110,11 +112,11 @@ class GovernanceUiHelper
                     $reason = e($r->reason);
 
                     return "<div style='padding:10px 12px;border:1px solid rgba(148,163,184,0.25);border-radius:8px;margin-bottom:8px;'>"
-                        . "<div style='display:flex;justify-content:space-between;font-weight:600;font-size:13px;'>"
-                        . "<span>{$lbl}</span><span style='color:#64748b;font-weight:400;'>{$who} · {$when}</span>"
-                        . "</div>"
-                        . "<div style='margin-top:4px;font-size:13px;'>{$reason}</div>"
-                        . "</div>";
+                        ."<div style='display:flex;justify-content:space-between;font-weight:600;font-size:13px;'>"
+                        ."<span>{$lbl}</span><span style='color:#64748b;font-weight:400;'>{$who} · {$when}</span>"
+                        .'</div>'
+                        ."<div style='margin-top:4px;font-size:13px;'>{$reason}</div>"
+                        .'</div>';
                 })->implode('');
 
                 return new HtmlString($rows ?: '<p>No revisions recorded.</p>');

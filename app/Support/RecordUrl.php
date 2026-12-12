@@ -49,6 +49,14 @@ class RecordUrl
         }
 
         try {
+            // RFIs and submittals have their own record page inside the project.
+            if ($record instanceof \App\Models\SubmittalReview) {
+                $record = $record->submittal;
+            }
+            if (($record instanceof \App\Models\Rfi || $record instanceof \App\Models\Submittal) && $record->cde_project_id) {
+                return static::rfiSubmittal($record);
+            }
+
             if ($url = static::resourceUrl($record)) {
                 return $url;
             }
@@ -79,6 +87,16 @@ class RecordUrl
         $url = CdeProjectResource::getUrl($name, ['record' => $project], panel: 'app');
 
         return $tab ? $url.'?'.http_build_query(['tab' => $tab]) : $url;
+    }
+
+    /** The record page of an RFI or submittal. */
+    public static function rfiSubmittal(\App\Models\Rfi|\App\Models\Submittal $record): string
+    {
+        return CdeProjectResource::getUrl('rfi-submittal-record', [
+            'record' => CdeProject::withoutGlobalScopes()->find($record->cde_project_id),
+            'type' => $record instanceof \App\Models\Rfi ? 'rfi' : 'submittal',
+            'item' => $record->getKey(),
+        ], panel: 'app');
     }
 
     public static function dashboard(): string

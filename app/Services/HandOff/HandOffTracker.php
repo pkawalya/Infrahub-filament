@@ -207,7 +207,7 @@ class HandOffTracker
     public function openHandOffsForProject(CdeProject $project, ?User $for = null): Collection
     {
         $items = collect();
-        $partyIds = $for ? $this->userPartyIds($project, $for) : [];
+        $partyIds = $for ? $this->partyIdsFor($project, $for) : [];
         $groupIds = $for ? ProjectGroup::idsFor($project->id, $for->id) : [];
 
         foreach (self::HANDOFF_MODELS as $type => $class) {
@@ -232,6 +232,7 @@ class HandOffTracker
                 $due = $record->handOffDueDate();
                 $days = $record->handOffDaysRemaining();
                 $items->push([
+                    'id' => (int) $record->getKey(),
                     'type' => $type,
                     'type_label' => match ($type) {
                         'rfi' => 'RFI',
@@ -264,10 +265,82 @@ class HandOffTracker
             }
         }
 
+        // Party-held items outside the single ball-in-court: parallel submittal
+        // reviews, and transmittals waiting to be acknowledged.
+        if (! $for || $partyIds) {
+            $this->partyItems($project, $for ? $partyIds : null)->each(fn ($i) => $items->push($i));
+        }
+
         return $items->sortBy(fn ($i) => $i['days_remaining'] ?? 9999)->values();
     }
 
     /** Parties the user belongs to (or leads) on a project. */
+    /**
+     * Pending submittal reviews and unacknowledged transmittals, for these parties (null = all).
+     *
+     * @param  list<int>|null  $partyIds
+     */
+    protected function partyItems(CdeProject $project, ?array $partyIds): Collection
+    {
+        $today = now()->startOfDay();
+        $item = function (string $type, string $label, Model $record, string $ref, string $title, ?string $status, $party, $due, string $url) use ($today) {
+            $due = $due ? Carbon::parse($due)->startOfDay() : null;
+            $days = $due ? (int) $today->diffInDays($due, false) : null;
+
+            return [
+                'id' => (int) $record->getKey(), 'type' => $type, 'type_label' => $label, 'reference' => $ref, 'title' => $title,
+                'status' => $status, 'party_id' => $party?->id, 'party_name' => $party?->name ?? 'Unassigned Party', 'group_id' => null,
+                'user_name' => null, 'due_date' => $due, 'days_remaining' => $days, 'is_overdue' => $days !== null && $days < 0,
+                'badge_label' => ($party?->name ?? 'Party').($days === null ? '' : ($days < 0 ? ' · '.abs($days).'d overdue' : " · {$days}d left")),
+                'badge_color' => $days !== null && $days < 0 ? 'danger' : ($days !== null && $days <= 2 ? 'warning' : 'info'),
+                'escalation_level' => 0, 'user_id' => null, 'url' => $url,
+            ];
+        };
+
+        $reviews = \App\Models\SubmittalReview::withoutGlobalScopes()->with(['submittal', 'party'])
+            ->where('cde_project_id', $project->id)->where('status', 'pending')
+            ->when($partyIds !== null, fn ($q) => $q->whereIn('project_party_id', $partyIds))->get()
+            ->filter(fn ($r) => $r->submittal)
+            ->map(fn ($r) => $item('submittal_review', 'Submittal review', $r, $r->submittal->submittal_number.' Rev '.$r->revision,
+                (string) $r->submittal->title, 'pending', $r->party, $r->due_date, \App\Support\RecordUrl::for($r->submittal)));
+
+        $transmittals = \App\Models\Transmittal::withoutGlobalScopes()->with('party')
+            ->where('cde_project_id', $project->id)->where('status', 'sent')->whereNotNull('project_party_id')
+            ->when($partyIds !== null, fn ($q) => $q->whereIn('project_party_id', $partyIds))->get()
+            ->map(fn ($t) => $item('transmittal', 'Transmittal', $t, (string) $t->transmittal_number, (string) $t->subject, 'sent',
+                $t->party, $t->response_due_date, \App\Support\RecordUrl::for($t, 'distribution')));
+
+        return $reviews->concat($transmittals)->values();
+    }
+
+    /** @var \WeakMap<CdeProject, array<string, mixed>>|null */
+    private static ?\WeakMap $memo = null;
+
+    /** Remember a per-project answer for as long as this project object lives (one page request). */
+    private function remember(CdeProject $project, string $key, callable $fn): mixed
+    {
+        self::$memo ??= new \WeakMap;
+        $seen = self::$memo[$project] ?? [];
+        if (! array_key_exists($key, $seen)) {
+            $seen[$key] = $fn();
+            self::$memo[$project] = $seen;
+        }
+
+        return $seen[$key];
+    }
+
+    /** What is waiting on this user, remembered for the page (menu, card and badges share it). */
+    public function mine(CdeProject $project, User $user): Collection
+    {
+        return $this->remember($project, 'mine:'.$user->id, fn () => $this->openHandOffsForProject($project, $user));
+    }
+
+    /** userPartyIds(), remembered for the page. */
+    public function partyIdsFor(CdeProject $project, User $user): array
+    {
+        return $this->remember($project, 'parties:'.$user->id, fn () => $this->userPartyIds($project, $user));
+    }
+
     public function userPartyIds(CdeProject $project, User $user): array
     {
         return DB::table('cde_project_members')
@@ -280,7 +353,7 @@ class HandOffTracker
     /** @return array{total: int, overdue: int} What is waiting on this user (or their party) — for badges. */
     public function countsForUser(CdeProject $project, User $user): array
     {
-        $items = $this->openHandOffsForProject($project, $user);
+        $items = $this->mine($project, $user);
 
         return ['total' => $items->count(), 'overdue' => $items->where('is_overdue', true)->count()];
     }

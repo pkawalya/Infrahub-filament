@@ -61,6 +61,14 @@ Route::get('/health', function () {
 })->middleware('throttle:60,1')->name('health');
 
 // Email Invitation Acceptance
+// One-click responses from emails (signed for one person and one item; see ActionLinkController)
+Route::get('/respond/{kind}/{id}/{user}', [\App\Http\Controllers\ActionLinkController::class, 'show'])
+    ->whereIn('kind', ['rfi', 'review', 'transmittal'])->whereNumber(['id', 'user'])
+    ->middleware(['signed', 'throttle:30,1'])->name('action-link.show');
+Route::post('/respond/{kind}/{id}/{user}', [\App\Http\Controllers\ActionLinkController::class, 'submit'])
+    ->whereIn('kind', ['rfi', 'review', 'transmittal'])->whereNumber(['id', 'user'])
+    ->middleware(['signed', 'throttle:10,1'])->name('action-link.submit');
+
 Route::get('/invitation/accept/{token}', [InvitationController::class, 'accept'])->name('invitation.accept');
 Route::post('/invitation/accept/{token}', [InvitationController::class, 'confirm'])->middleware('throttle:5,1')->name('invitation.confirm');
 
@@ -146,6 +154,11 @@ Route::middleware(['auth'])->group(function () {
     // Schedule Export Routes
     Route::get('/app/schedule/{record}/export-msp', [\App\Http\Controllers\ScheduleExportController::class, 'exportMsProject'])
         ->name('filament.app.schedule.export-msp');
+
+    // Files attached to RFI / submittal discussions
+    Route::get('/app/record-files/{message}/{index}', \App\Http\Controllers\RecordFileController::class)
+        ->whereNumber(['message', 'index'])
+        ->name('record-files.download');
 
     // Existing accounts accept an invitation to another company (consent required)
     Route::get('/team-invite/{token}', [\App\Http\Controllers\CompanyInvitationController::class, 'show'])->name('company-invitation.show');

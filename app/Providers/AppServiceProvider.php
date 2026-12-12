@@ -36,7 +36,10 @@ class AppServiceProvider extends ServiceProvider
         // ── Custom SMTP transport that bypasses Laravel's broken scheme detection ──
         // Register the 'infrahub' mailer in config so Laravel knows about it
         config(['mail.mailers.infrahub' => ['transport' => 'infrahub']]);
-        config(['mail.default' => 'infrahub']);
+        // Only replace real SMTP: 'array' / 'log' (tests, local) must never send real email.
+        if (config('mail.default') === 'smtp' && ! $this->app->runningUnitTests()) {
+            config(['mail.default' => 'infrahub']);
+        }
 
         \Illuminate\Support\Facades\Mail::extend('infrahub', function () {
             // Cache mail settings for 1 hour to avoid DB queries on every request

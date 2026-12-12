@@ -52,7 +52,8 @@ When logging into the `/app` panel, the interface opens directly to your selecte
 - **Your Work**: If you are linked to a party on the project, a **Your work** group appears under My actions with shortcuts for your role — e.g. a consultant sees *RFIs to answer* and *Submittals to review*, a contractor sees *My submittals*, *My RFIs* and *NCRs to close out*, a supervisor sees *NCRs to verify*, and an auditor sees read-only *Documents* and *Records & gaps*. The rest of the menu is ordered to suit your role. What each party may do is set in **Setup → Workflows & responsibilities**.
 - **Project Card**: At the top of the project menu a card shows the project code, its status, the project name, **your role on it** (your party, project manager or company admin; auditors see *read-only*) and how many items are **waiting on you**. Click that line to open My actions — it turns red when something is overdue.
 - **Menu Colours**: Each menu group has its own colour — Collaborate indigo, Plan & build blue, Resources amber, Money green, Project control slate, Your work violet. The page you are on and its main summary card use the same colour, so you can tell at a glance where you are.
-- **My Actions**: Lists every RFI, submittal, NCR, variation and claim where it is your turn — assigned to you, or your party's or group's turn — most urgent first, with due dates. Click an item to open it.
+- **My Actions**: Lists every RFI, submittal, NCR, variation and claim where it is your turn — assigned to you, or your party's or group's turn — plus submittal reviews your party must give and transmittals it must acknowledge, most urgent first, with due dates. Click an item to open it.
+- **Notifications**: Under your **profile** (top-right menu) choose whether to get an email when something needs your action, and whether to get a **daily** or **weekly** summary of everything waiting on you.
 - **Project Overview**: The **Needs attention** card shows what waits today — items waiting on you, overdue RFIs & submittals, and required records that are missing — each linking to where you deal with it.
 - **Key Metrics Summary Cards**: Located at the top of most pages, these cards summarize totals, active items, urgent alerts, and costs for quick review.
 - **Sub-navigation Tabs**: Several complex dashboards use tabs (e.g., Inventory, Safety Board, Schedule) to help you switch between different views and sub-sections quickly. Inventory's tabs are grouped into Stock, Buying, Moving and Control. Links and Jump To open the right tab directly.
@@ -294,6 +295,9 @@ ISO 19650 compliant document manager for blueprint revisions, manuals, and corre
 3. **Revision Management**: System supports major/minor revision tracking (`P01`, `P02`, `Rev A`, `Rev B`).
 4. **Document Sharing Links**: Generate external download links with configured expiration dates.
 5. **Transmittals**: Compile multiple documents, select recipients, write package details, and send formal transmittal packages.
+   - **Distribute**: choose the documents and *why* you are issuing them (For review, For approval, For information, For construction). The project's distribution rules pick the receiving parties (you can untick or add parties). One transmittal per party is sent and emailed with a one-click **Acknowledge** link; for review and approval a reply date is set.
+   - The **Distribution** tab shows each transmittal's status, who acknowledged it and the reply date (red when late). People in the receiving party can click **Acknowledge** there too.
+   - Documents can also go out automatically when they reach a status (e.g. *Published* → *For construction*), if your admin switches that on.
 6. **Approved Documents Are Locked**:
    - When a document is **Approved** or **Published** it is locked so the approved version cannot be changed by accident.
    - An approved document can still move forward to **Published** or **Archived**.
@@ -318,6 +322,22 @@ Technical query and material approval pipelines.
    - Due dates come from the contract time limits in **Project standards** (e.g. FIDIC, NEC4). Overdue items are escalated automatically and each party receives a weekly summary.
 4. **Locked Records & Revisions**:
    - Approved records are locked. To change one, create a formal revision with a reason; the previous version is kept as a snapshot.
+5. **Record Page**:
+   - Click an RFI or submittal number (or **Open**) to see everything on one page: the question or submission, the answer or formal response, the reviews by party, a **discussion thread** with file attachments, the **hand-off history** (each party, how long they held it, and whether they were late), formal revisions and activity.
+   - Actions on the page: **Answer**, **Close RFI**, **Not answered — reopen** (the person who raised it), **Send for review**, **Give your review**, **Issue response now** and **Resubmit (new revision)**.
+6. **Parallel Submittal Review**:
+   - **Send for review** asks several parties at once (e.g. Consultant and Client) and sets the date reviews are due. Each party gets an email.
+   - Each party gives a code: **A — Approved**, **B — Approved as noted**, **C — Revise & resubmit**, **D — Rejected**, with comments and marked-up files.
+   - When the last party responds, the codes combine into the **formal response** — the most severe code wins — and the submittal moves on (back to the contractor for C or D).
+   - The project manager can **Issue response now** if a party has not replied; remaining reviews are cancelled.
+7. **Emails You Can Act On**:
+   - When something becomes your turn — an RFI to answer, a review to give, a transmittal to acknowledge — you get an email with a one-click button. It opens a simple page to respond **without signing in**.
+   - The link works only for you, for 14 days, and only while the item is still waiting on you. Do not forward these emails.
+   - Choose a **daily or weekly summary** of everything waiting on you, or turn the emails off, under your **profile → Notifications**.
+8. **Turnaround Register**:
+   - The **Turnaround register** tab shows, for each party, what they hold now, how many are overdue, how many they have passed on, the **average days** they take, the share done **on time** and the oldest open item.
+   - **Ageing** groups open items by how long they have waited (0–7, 8–14, 15–28, over 28 days). Click a party to list what it is holding. Filter by RFIs or submittals and by period, and export to CSV.
+   - History is recorded from the day this feature was switched on; items open at that time start from their current turn.
 
 ---
 
@@ -403,11 +423,13 @@ Company admins decide who acts next and what each party may do, under **Setup �
 1. **Who Acts Next**: For each stage of RFIs, submittals, NCRs, variations and claims, choose the responsible party — e.g. submittals in review go to the Consultant, or to the Client. **Originator's own party** sends the record back to whoever raised it. This drives ball in court, reminders and escalations.
 2. **Responsibility Matrix**: Tick what each party role may do — raise or answer RFIs, submit or review submittals, report, action or verify NCRs, request or approve variations, submit or determine claims, revise locked records, manage standards. Company admins and the project manager can always do everything; auditors are always read-only.
 3. **Approval Chains**: Multi-step sign-off sequences are set up under **Workflow templates** (linked from the page).
-4. **Restore Defaults**: Puts routing and the matrix back to the built-in defaults.
-5. **Groups in Approval Chains**: In **Workflow templates**, a step can name a project group (e.g. *QA team*). On each project, the members of the group with that name approve the step — so one company template works on every project with that project's own people.
+4. **Document Distribution**: For each purpose (For review, For approval, For information, For construction), tick the party roles that receive the documents and the days allowed to reply (empty = the contract's review period for review and approval). Optionally send documents out automatically when they become *Under review*, *Approved* or *Published*.
+5. **Restore Defaults**: Puts routing, the matrix and distribution rules back to the built-in defaults.
+6. **Groups in Approval Chains**: In **Workflow templates**, a step can name a project group (e.g. *QA team*). On each project, the members of the group with that name approve the step — so one company template works on every project with that project's own people.
 
 #### Project Overrides
 - Routing: **Settings → Standards → Review routing → Set for this project only**.
+- Distribution: **Settings → Standards → Document distribution → Set for this project only**.
 - Matrix: the project's **Data health** page → **Responsibility matrix**.
 
 ---

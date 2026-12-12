@@ -20,14 +20,18 @@ class Transmittal extends Model
         'from_user_id',
         'to_organization',
         'to_contact',
+        'project_party_id',
         'purpose',
+        'response_due_date',
         'sent_at',
         'acknowledged_at',
+        'acknowledged_by',
     ];
 
     protected $casts = [
         'sent_at' => 'datetime',
         'acknowledged_at' => 'datetime',
+        'response_due_date' => 'date',
     ];
 
     public static array $statuses = [
@@ -40,6 +44,7 @@ class Transmittal extends Model
         'for_approval' => 'For Approval',
         'for_review' => 'For Review',
         'for_information' => 'For Information',
+        'for_construction' => 'For Construction',
         'as_requested' => 'As Requested',
     ];
 
@@ -51,6 +56,16 @@ class Transmittal extends Model
     public function sender()
     {
         return $this->belongsTo(User::class, 'from_user_id');
+    }
+
+    public function party()
+    {
+        return $this->belongsTo(ProjectParty::class, 'project_party_id');
+    }
+
+    public function acknowledger()
+    {
+        return $this->belongsTo(User::class, 'acknowledged_by');
     }
 
     public function items()

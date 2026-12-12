@@ -1,5 +1,8 @@
 @import '../../../../vendor/filament/filament/resources/css/theme.css';
 @import '../shared/design-system.css';
+@import './modules/cde.css';
+@import './modules/rfi-submittals.css';
+@import './modules/records.css';
 
 @source '../../../../app/Filament/**/*';
 @source '../../../../resources/views/filament/**/*';
