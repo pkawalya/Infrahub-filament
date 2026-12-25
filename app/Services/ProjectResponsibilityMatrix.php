@@ -32,6 +32,8 @@ class ProjectResponsibilityMatrix
         'approve_variation' => 'Approve variations',
         'submit_claim' => 'Submit claim notices',
         'determine_claim' => 'Determine claims',
+        'manage_stock' => 'Manage stock, purchasing & assets',
+        'approve_procurement' => 'Approve requisitions & purchase orders',
         'revise_locked' => 'Create formal revisions (with reason)',
         'manage_standards' => 'Manage standards & responsibility matrix',
     ];
@@ -44,6 +46,7 @@ class ProjectResponsibilityMatrix
             'report_ncr' => false, 'action_ncr' => false, 'verify_ncr' => false,
             'request_variation' => false, 'approve_variation' => true,
             'submit_claim' => false, 'determine_claim' => true,
+            'manage_stock' => false, 'approve_procurement' => false,
             'revise_locked' => true, 'manage_standards' => true,
         ],
         'consultant' => [
@@ -53,6 +56,7 @@ class ProjectResponsibilityMatrix
             'report_ncr' => true, 'action_ncr' => false, 'verify_ncr' => true,
             'request_variation' => true, 'approve_variation' => true,
             'submit_claim' => false, 'determine_claim' => true,
+            'manage_stock' => false, 'approve_procurement' => false,
             'revise_locked' => true, 'manage_standards' => true,
         ],
         'supervisor' => [
@@ -62,6 +66,7 @@ class ProjectResponsibilityMatrix
             'report_ncr' => true, 'action_ncr' => false, 'verify_ncr' => true,
             'request_variation' => false, 'approve_variation' => false,
             'submit_claim' => false, 'determine_claim' => false,
+            'manage_stock' => false, 'approve_procurement' => false,
             'revise_locked' => false, 'manage_standards' => false,
         ],
         'main_contractor' => [
@@ -71,6 +76,7 @@ class ProjectResponsibilityMatrix
             'report_ncr' => true, 'action_ncr' => true, 'verify_ncr' => false,
             'request_variation' => true, 'approve_variation' => false,
             'submit_claim' => true, 'determine_claim' => false,
+            'manage_stock' => true, 'approve_procurement' => false,
             'revise_locked' => true, 'manage_standards' => false,
         ],
         'subcontractor' => [
@@ -80,6 +86,7 @@ class ProjectResponsibilityMatrix
             'report_ncr' => false, 'action_ncr' => true, 'verify_ncr' => false,
             'request_variation' => false, 'approve_variation' => false,
             'submit_claim' => false, 'determine_claim' => false,
+            'manage_stock' => false, 'approve_procurement' => false,
             'revise_locked' => false, 'manage_standards' => false,
         ],
         'auditor' => [
@@ -89,6 +96,7 @@ class ProjectResponsibilityMatrix
             'report_ncr' => false, 'action_ncr' => false, 'verify_ncr' => false,
             'request_variation' => false, 'approve_variation' => false,
             'submit_claim' => false, 'determine_claim' => false,
+            'manage_stock' => false, 'approve_procurement' => false,
             'revise_locked' => false, 'manage_standards' => false,
         ],
         'other' => [
@@ -98,6 +106,7 @@ class ProjectResponsibilityMatrix
             'report_ncr' => false, 'action_ncr' => false, 'verify_ncr' => false,
             'request_variation' => false, 'approve_variation' => false,
             'submit_claim' => false, 'determine_claim' => false,
+            'manage_stock' => false, 'approve_procurement' => false,
             'revise_locked' => false, 'manage_standards' => false,
         ],
     ];

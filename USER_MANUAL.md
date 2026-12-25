@@ -55,6 +55,7 @@ When logging into the `/app` panel, the interface opens directly to your selecte
 - **My Actions**: Lists every RFI, submittal, NCR, variation and claim where it is your turn — assigned to you, or your party's or group's turn — plus submittal reviews your party must give and transmittals it must acknowledge, most urgent first, with due dates. Click an item to open it.
 - **Notifications**: Under your **profile** (top-right menu) choose whether to get an email when something needs your action, and whether to get a **daily** or **weekly** summary of everything waiting on you.
 - **Project Overview**: The **Needs attention** card shows what waits today — items waiting on you, overdue RFIs & submittals, and required records that are missing — each linking to where you deal with it.
+- **Page Layout**: Every project page has the same name as its menu item and the same order: summary cards, alerts, tabs, then the working list. Charts and analysis are below the list. The blue button at the top right is the page's main action; less common actions are under **More**. On pages with tabs, the main action follows the tab you are on.
 - **Key Metrics Summary Cards**: Located at the top of most pages, these cards summarize totals, active items, urgent alerts, and costs for quick review.
 - **Sub-navigation Tabs**: Several complex dashboards use tabs (e.g., Inventory, Safety Board, Schedule) to help you switch between different views and sub-sections quickly. Inventory's tabs are grouped into Stock, Buying, Moving and Control. Links and Jump To open the right tab directly.
 
@@ -128,20 +129,26 @@ This module tracks physical stock from procurement request through to material u
 
 #### Sub-Context Tabs
 
-Tabs are grouped into four sections — **Stock** (Products, Stores, Stock monitor, Assets), **Buying** (Requisitions, Purchase orders, GRN), **Moving** (Issuances, Delivery notes, Transfers, Tracking) and **Control** (Adjustments, Reports, Audit trail). Pick a section, then a tab.
+Tabs are grouped into four sections — **Stock** (Products, Stores, Stock monitor, Assets), **Buying** (Requisitions, Purchase orders, Goods received), **Moving** (Issuances, Delivery notes, Transfers, Tracking) and **Control** (Adjustments, Reports, Audit trail). Pick a section, then a tab.
 - **Products**: Item catalog showing SKUs, Brands, unit of measure, unit cost/selling prices, reorder levels, and total stock.
 - **Stores**: Configured warehouse locations, yards, or containers scoping stock level tracking.
-- **Material Requisitions**: Field requests for stock. Track status (Pending, Approved, Issued).
+- **Material Requisitions**: Field requests for stock. A new request shows *Waiting for approval*. The approver clicks **Approve**, or **Reject** with a reason that the requester can see. Once approved, the store clicks **Issue**.
 - **Purchase Orders (POs)**:
   - High-fidelity invoice-style builder.
   - Choose a supplier, define shipping cost, tax rate, and order items.
-  - Status updates: `Draft` → `Ordered` → `Closed`.
+  - Every new order is a draft. Submit it for approval; once approved, mark it as ordered. It becomes partly or fully received as goods arrive. An approved order can no longer be edited.
 - **Goods Received Notes (GRNs)**:
-  - Link to POs. Check off actual quantities received against ordered quantities to record initial warehouse stock.
+  - Link to POs. Check off actual quantities received against ordered quantities to add the goods to the store's stock. Rejected quantities are not added. Goods can only be received against an approved order.
 - **Material Issuances**:
-  - Log physical material usage. Link to site workers or subcontractors, tracking quantities and returnable status.
-- **Stock Transfers & Adjustments**: Log internal stock movements between store yards or correct inventory count discrepancies.
+  - Log physical material usage. Link to site workers or subcontractors, tracking quantities and returnable status. Issued goods leave the store's stock straight away. If the store does not hold enough, nothing is issued.
+- **Stock Transfers**: Sending a transfer takes the goods out of the first store and creates a delivery note. They are added to the second store when the delivery note is marked as delivered.
+- **Adjustments**: Correct the stock after a physical count, damage or loss.
 - **Assets Registry**: Fixed assets tracker. Track asset assignments, check-out dates, expected returns, and log maintenance events (e.g., inspections, breakdowns, maintenance costs).
+
+#### Who Can Do What
+- **Request materials**: anyone who may create records on the project.
+- **Manage stock, purchasing and assets**: company admins, the project manager, the main contractor's people and company staff who are not linked to a party on the project.
+- **Approve requisitions and purchase orders**: company admins and the project manager. To let others approve, tick **Approve requisitions & purchase orders** for their party (see [Workflows & Responsibilities](#workflows--responsibilities)). Only a company admin can approve their own request.
 
 ---
 
@@ -421,7 +428,7 @@ Company admins decide who acts next and what each party may do, under **Setup �
 
 #### Settings
 1. **Who Acts Next**: For each stage of RFIs, submittals, NCRs, variations and claims, choose the responsible party — e.g. submittals in review go to the Consultant, or to the Client. **Originator's own party** sends the record back to whoever raised it. This drives ball in court, reminders and escalations.
-2. **Responsibility Matrix**: Tick what each party role may do — raise or answer RFIs, submit or review submittals, report, action or verify NCRs, request or approve variations, submit or determine claims, revise locked records, manage standards. Company admins and the project manager can always do everything; auditors are always read-only.
+2. **Responsibility Matrix**: Tick what each party role may do — raise or answer RFIs, submit or review submittals, report, action or verify NCRs, request or approve variations, manage stock, approve requisitions and purchase orders, submit or determine claims, revise locked records, manage standards. Company admins and the project manager can always do everything; auditors are always read-only.
 3. **Approval Chains**: Multi-step sign-off sequences are set up under **Workflow templates** (linked from the page).
 4. **Document Distribution**: For each purpose (For review, For approval, For information, For construction), tick the party roles that receive the documents and the days allowed to reply (empty = the contract's review period for review and approval). Optionally send documents out automatically when they become *Under review*, *Approved* or *Published*.
 5. **Restore Defaults**: Puts routing, the matrix and distribution rules back to the built-in defaults.

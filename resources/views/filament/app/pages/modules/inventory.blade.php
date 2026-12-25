@@ -36,159 +36,12 @@
     @endphp
 
 
-    <style>
-        /* ─── Inventory Dark Mode ─── */
-        .dark .inv-group:not(.inv-group-active) {
-            background: #1f2937 !important;
-            border-color: #374151 !important;
-            color: #e5e7eb !important;
-        }
-
-        @media (max-width: 640px) {
-            .inv-group-bar { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-        }
-
-        .dark .inv-tab-bar {
-            border-color: #374151 !important;
-        }
-
-        .dark .inv-tab:not(.inv-tab-active) {
-            color: #9ca3af !important;
-        }
-
-        .dark .inv-tab:not(.inv-tab-active):hover {
-            background: #1e1b4b !important;
-            color: #a5b4fc !important;
-        }
-
-        .dark .inv-tab .inv-badge {
-            background: #374151 !important;
-            color: #9ca3af !important;
-        }
-
-        .dark .inv-card {
-            background: #1f2937 !important;
-            border-color: #374151 !important;
-            color: #e5e7eb !important;
-        }
-
-        .dark .inv-card:hover {
-            box-shadow: 0 4px 16px rgba(0, 0, 0, .3) !important;
-        }
-
-        .dark .inv-card strong {
-            color: #f3f4f6 !important;
-        }
-
-        .dark .inv-card .inv-divider {
-            border-color: #374151 !important;
-        }
-
-        .dark .inv-btn-outline {
-            background: #374151 !important;
-            border-color: #4b5563 !important;
-            color: #d1d5db !important;
-        }
-
-        .dark .inv-btn-outline:hover {
-            background: #4b5563 !important;
-        }
-
-        .dark .inv-table {
-            color: #e5e7eb !important;
-        }
-
-        .dark .inv-table thead tr {
-            background: #1f2937 !important;
-            border-color: #374151 !important;
-        }
-
-        .dark .inv-table th {
-            color: #9ca3af !important;
-        }
-
-        .dark .inv-table tbody tr {
-            border-color: #1f2937 !important;
-        }
-
-        .dark .inv-table tbody tr:hover {
-            background: #111827 !important;
-        }
-
-        .dark .inv-modal {
-            background: #1f2937 !important;
-            color: #e5e7eb !important;
-        }
-
-        .dark .inv-modal h3 {
-            color: #f3f4f6 !important;
-        }
-
-        .dark .inv-modal label {
-            color: #d1d5db !important;
-        }
-
-        .dark .inv-modal input,
-        .dark .inv-modal select,
-        .dark .inv-modal textarea {
-            background: #111827 !important;
-            border-color: #4b5563 !important;
-            color: #e5e7eb !important;
-        }
-
-        .dark .inv-modal .inv-btn-cancel {
-            background: #374151 !important;
-            border-color: #4b5563 !important;
-            color: #d1d5db !important;
-        }
-
-        .dark .inv-label {
-            color: #9ca3af !important;
-        }
-
-        .dark .inv-empty {
-            color: #6b7280 !important;
-        }
-
-        .dark .inv-icon-box {
-            background: linear-gradient(135deg, #1e3a5f, #312e81) !important;
-        }
-
-        /* Modal close button & dividers */
-        .dark .inv-modal button[type="button"]:not([wire\:click*="submit"]) {
-            color: #d1d5db !important;
-        }
-
-        .dark .inv-modal [style*="border-top"] {
-            border-color: #374151 !important;
-        }
-
-        /* Issuance table rows */
-        .dark .inv-table td {
-            color: #d1d5db !important;
-        }
-
-        .dark .inv-table tbody tr {
-            border-color: #374151 !important;
-        }
-    </style>
     @include('filament.app.pages.modules.partials.stat-cards', ['stats' => $this->getStats()])
-
-    {{-- PO Pipeline Status Bar --}}
-    @php $poPipe = $this->getPOPipeline(); @endphp
-    <div style="display:flex;gap:2px;background:white;border:1px solid #e2e8f0;border-radius:8px;padding:4px;margin-bottom:10px;overflow-x:auto;">
-        @foreach($poPipe as $p)
-            <div style="flex:1;min-width:70px;text-align:center;padding:6px 4px;border-radius:6px;background:{{ $p['bg'] }};color:{{ $p['color'] }};">
-                <div style="font-size:16px;font-weight:800;line-height:1.2;">{{ $p['count'] }}</div>
-                <div style="font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;margin-top:1px;opacity:0.7;">{{ $p['label'] }}</div>
-            </div>
-        @endforeach
-    </div>
 
     {{-- Low Stock Alert --}}
     @php $reorderItems = $this->getReorderAlerts(); @endphp
     @if($reorderItems->isNotEmpty())
-        <div style="display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:6px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:12px;margin-bottom:10px;">
+        <div class="ih-errors" style="display:flex;align-items:center;gap:8px;margin:0">
             <svg style="width:16px;height:16px;flex-shrink:0;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
             <strong>{{ $reorderItems->count() }} item{{ $reorderItems->count() > 1 ? 's' : '' }} below reorder level:</strong>
             {{ $reorderItems->take(5)->pluck('name')->join(', ') }}{{ $reorderItems->count() > 5 ? '…' : '' }}
@@ -202,9 +55,9 @@
         // 14 tabs in 4 groups: pick a group, then a tab inside it.
         $invTabs = [
             'products' => $iCube . ' Products', 'stores' => $iStore . ' Stores', 'stock_monitor' => $iSignal . ' Stock Monitor', 'assets' => $iTag . ' Assets',
-            'requisitions' => '📋 Requisitions', 'purchase_orders' => $iCart . ' Purchase Orders', 'grn' => $iInbox . ' GRN',
+            'requisitions' => $iClipboard . ' Requisitions', 'purchase_orders' => $iCart . ' Purchase Orders', 'grn' => $iInbox . ' Goods received',
             'issuances' => $iClipboard . ' Issuances', 'delivery_notes' => $iTruck . ' Delivery Notes', 'transfers' => $iArrows . ' Transfers', 'tracking' => $iRoute . ' Tracking',
-            'adjustments' => $iScale . ' Adjustments', 'inv_reports' => '📊 Reports', 'audit_trail' => '🔒 Audit Trail',
+            'adjustments' => $iScale . ' Adjustments', 'inv_reports' => $iSignal . ' Reports', 'audit_trail' => $iRoute . ' Audit Trail',
         ];
         $invGroups = [
             'Stock' => ['hint' => 'What we hold', 'tabs' => ['products', 'stores', 'stock_monitor', 'assets']],
@@ -215,60 +68,57 @@
         $activeGroup = collect($invGroups)->search(fn ($g) => in_array($activeInventoryTab, $g['tabs'], true)) ?: 'Stock';
     @endphp
 
-    <div class="inv-group-bar" style="display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:8px; margin-bottom:10px;">
+    <div class="ih-groups" role="tablist" aria-label="Inventory areas">
         @foreach($invGroups as $group => $g)
-            <button type="button" wire:click="$set('activeInventoryTab', '{{ $g['tabs'][0] }}')"
-                class="inv-group {{ $activeGroup === $group ? 'inv-group-active' : '' }}"
-                style="text-align:left; padding:10px 14px; border-radius:10px; cursor:pointer; transition:all .15s;
-                    {{ $activeGroup === $group ? 'background:#4f46e5; color:white; border:1px solid #4f46e5; box-shadow:0 4px 12px -4px rgba(79,70,229,.5);' : 'background:white; color:#374151; border:1px solid #e5e7eb;' }}">
-                <div style="font-size:14px; font-weight:700;">{{ $group }}</div>
-                <div style="font-size:11px; opacity:.75;">{{ $g['hint'] }} · {{ count($g['tabs']) }}</div>
+            <button type="button" role="tab" aria-selected="{{ $activeGroup === $group ? 'true' : 'false' }}"
+                wire:click="$set('activeInventoryTab', '{{ $g['tabs'][0] }}')" class="ih-group {{ $activeGroup === $group ? 'active' : '' }}">
+                <b>{{ $group }}</b><small>{{ $g['hint'] }}</small>
             </button>
         @endforeach
     </div>
 
-    <div class="inv-tab-bar"
-        style="display:flex; gap:4px; border-bottom:2px solid #e5e7eb; margin-bottom:16px; flex-wrap:wrap;">
+    <div class="mod-tabs" role="tablist" aria-label="{{ $activeGroup }}">
         @foreach($invGroups[$activeGroup]['tabs'] as $tab)
-            <button wire:click="$set('activeInventoryTab', '{{ $tab }}')"
-                class="inv-tab {{ $activeInventoryTab === $tab ? 'inv-tab-active' : '' }}"
-                style="padding:8px 16px; font-size:13px; font-weight:600; border:none; cursor:pointer; transition:all .2s; border-radius:8px 8px 0 0;
-                    {{ $activeInventoryTab === $tab ? 'background:#4f46e5; color:white;' : 'background:transparent; color:#6b7280;' }}">
+            <button type="button" role="tab" aria-selected="{{ $activeInventoryTab === $tab ? 'true' : 'false' }}"
+                wire:click="$set('activeInventoryTab', '{{ $tab }}')" class="mod-tab {{ $activeInventoryTab === $tab ? 'active' : '' }}">
                 {!! $invTabs[$tab] !!}
-                @if($tab === 'products')
-                    <span class="inv-badge"
-                        style="margin-left:4px; padding:2px 8px; border-radius:99px; font-size:11px; font-weight:700;
-                            {{ $activeInventoryTab === $tab ? 'background:rgba(255,255,255,0.2); color:white;' : 'background:#e5e7eb; color:#6b7280;' }}">
-                        {{ \App\Models\Product::where('company_id', $this->record->company_id)->count() }}
-                    </span>
-                @endif
             </button>
         @endforeach
     </div>
+
+    @php
+        $canManage = $this->canOnProject('manage_stock');
+        $canRequest = $this->canOnProject('create_record');
+    @endphp
+    @if($errors->any())
+        <div class="ih-errors" role="alert" style="position:fixed;top:1rem;left:50%;transform:translateX(-50%);z-index:10001;">{{ $errors->first() }}</div>
+    @endif
 
     {{-- ═══════════════ PRODUCTS TAB ═══════════════ --}}
     @if($activeInventoryTab === 'products')
-        <div style="display:flex; justify-content:flex-end; margin-bottom:12px;">
-            <button wire:click="$set('showProductModal', true)"
-                style="display:inline-flex; align-items:center; gap:6px; padding:8px 16px; font-size:13px; font-weight:600; border-radius:8px; border:none; background:#4f46e5; color:white; cursor:pointer;">
+        <div class="ih-bar">
+@if($canManage)
+            <button class="ih-btn" wire:click="$set('showProductModal', true)">
                 {!! $iPlus !!} Add Product
             </button>
+@endif
         </div>
         {{ $this->table }}
     @endif
 
     {{-- ═══════════════ STORES TAB ═══════════════ --}}
     @if($activeInventoryTab === 'stores')
-        <div style="display:flex; justify-content:flex-end; margin-bottom:12px;">
-            <button wire:click="$set('showStoreModal', true)"
-                style="display:inline-flex; align-items:center; gap:6px; padding:8px 16px; font-size:13px; font-weight:600; border-radius:8px; border:none; background:#059669; color:white; cursor:pointer;">
+        <div class="ih-bar">
+@if($canManage)
+            <button class="ih-btn" wire:click="$set('showStoreModal', true)">
                 {!! $iPlus !!} Add Store / Warehouse
             </button>
+@endif
         </div>
 
         <div style="display:grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap:16px;">
             @forelse($this->getStores() as $store)
-                <div class="inv-card" style="background:white; border:1px solid #e5e7eb; border-radius:12px; padding:16px;">
+                <div class="ih-card" style="padding:16px">
                     <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
                         <div class="inv-icon-box"
                             style="width:42px; height:42px; border-radius:10px; background:linear-gradient(135deg,#dbeafe,#e0e7ff); display:flex; align-items:center; justify-content:center; font-size:20px;">
@@ -276,7 +126,7 @@
                         </div>
                         <div>
                             <div style="font-weight:700; font-size:15px;">{{ $store->name }}</div>
-                            <div style="font-size:11px; color:#9ca3af;">{{ $store->code ?? 'No code' }} ·
+                            <div style="font-size:11px; color:var(--ih-text-faint);">{{ $store->code ?? 'No code' }} ·
                                 {{ $store->city ?? 'No city' }}
                             </div>
                         </div>
@@ -287,29 +137,29 @@
                         </span>
                     </div>
 
-                    <div style="font-size:12px; display:grid; grid-template-columns:1fr 1fr; gap:6px;">
-                        <div><span class="inv-label" style="color:#9ca3af;">Manager:</span>
+                    <div class="ih-grid-2">
+                        <div><span class="ih-muted inv-label">Manager:</span>
                             <strong>{{ $store->manager?->name ?? '—' }}</strong>
                         </div>
-                        <div><span style="color:#9ca3af;">Products:</span> <strong>{{ $store->stockLevels->count() }}</strong>
+                        <div><span class="ih-muted">Products:</span> <strong>{{ $store->stockLevels->count() }}</strong>
                         </div>
-                        <div style="grid-column:1/-1;"><span style="color:#9ca3af;">Address:</span> {{ $store->address ?? '—' }}
+                        <div style="grid-column:1/-1;"><span class="ih-muted">Address:</span> {{ $store->address ?? '—' }}
                         </div>
                     </div>
 
                     <div class="inv-divider"
-                        style="display:flex; gap:6px; margin-top:12px; padding-top:10px; border-top:1px solid #f3f4f6;">
-                        <button wire:click="openEditStoreModal({{ $store->id }})" class="inv-btn-outline"
-                            style="padding:4px 10px; font-size:11px; font-weight:600; border-radius:6px; border:1px solid #e5e7eb; background:white; cursor:pointer;">{!! $iPencil !!}
+                        style="display:flex; gap:6px; margin-top:12px; padding-top:10px; border-top:1px solid var(--ih-line);">
+@if($canManage)
+                        <button class="ih-btn ih-btn--ghost ih-btn--sm" wire:click="openEditStoreModal({{ $store->id }})">{!! $iPencil !!}
                             Edit</button>
-                        <button wire:click="openStockMonitor({{ $store->id }})"
-                            style="padding:4px 10px; font-size:11px; font-weight:600; border-radius:6px; border:none; background:#7c3aed; color:white; cursor:pointer;">{!! $iSignal !!}
+@endif
+                        <button class="ih-btn ih-btn--sm" wire:click="openStockMonitor({{ $store->id }})">{!! $iSignal !!}
                             Monitor</button>
                     </div>
                 </div>
             @empty
-                <div class="inv-empty" style="grid-column:1/-1; text-align:center; padding:40px; color:#9ca3af;">
-                    <div style="margin-bottom:8px;color:#9ca3af">
+                <div class="ih-empty" style="grid-column:1/-1">
+                    <div style="margin-bottom:8px;color:var(--ih-text-faint)">
                         {!! $ico('M13.5 21v-7.5a.75.75 0 01.75-.75h3a.75.75 0 01.75.75V21m-4.5 0H2.36m11.14 0H18m0 0h3.64m-1.39 0V9.349m-16.5 11.65V9.35m0 0a3.001 3.001 0 003.75-.615A2.993 2.993 0 009.75 9.75c.896 0 1.7-.393 2.25-1.016a2.993 2.993 0 002.25 1.016c.896 0 1.7-.393 2.25-1.016a3.001 3.001 0 003.75.614m-16.5 0a3.004 3.004 0 01-.621-4.72L4.318 3.44A1.5 1.5 0 015.378 3h13.243a1.5 1.5 0 011.06.44l1.19 1.189a3 3 0 01-.621 4.72m-13.5 8.65h3.75a.75.75 0 00.75-.75V13.5a.75.75 0 00-.75-.75H6.75a.75.75 0 00-.75.75v3.75c0 .415.336.75.75.75z', 32) !!}
                     </div>
                     <div style="font-weight:600;">No Stores Yet</div>
@@ -321,61 +171,44 @@
 
     {{-- ═══════════════ REQUISITIONS TAB ═══════════════ --}}
     @if($activeInventoryTab === 'requisitions')
-        <div style="margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;">
-            <div>
-                <h3 style="font-size:18px;font-weight:700;margin:0;color:#1f2937;">Material Requisitions</h3>
-                <p style="margin:4px 0 0 0;font-size:13px;color:#6b7280;">Manage internal requests for materials before issuance.</p>
-            </div>
-            <button wire:click="initNewRequisition" class="inv-btn-primary" style="padding:10px 16px; border-radius:8px; border:none; background:#4f46e5; color:white; font-weight:600; font-size:14px; cursor:pointer;">
-                + New Requisition
-            </button>
+        <div class="ih-bar">
+            <p>Ask for materials here. Once approved, the store can issue them.</p>
+            @if($canRequest)
+                <button type="button" wire:click="initNewRequisition" class="ih-btn">{!! $iPlus !!} New requisition</button>
+            @endif
         </div>
 
-        <div class="inv-card" style="background:white;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,0.1);overflow-x:auto;">
-            <table class="inv-table border-collapse w-full text-left bg-white text-sm" style="width:100%;border-collapse:collapse;font-size:13px;text-align:left;">
-                <thead>
-                    <tr style="background:#f8fafc;border-bottom:2px solid #e5e7eb;">
-                        <th style="padding:12px 16px;color:#6b7280;font-weight:600;">Requisition #</th>
-                        <th style="padding:12px 16px;color:#6b7280;font-weight:600;">Priority</th>
-                        <th style="padding:12px 16px;color:#6b7280;font-weight:600;">Status</th>
-                        <th style="padding:12px 16px;color:#6b7280;font-weight:600;">Requester</th>
-                        <th style="padding:12px 16px;color:#6b7280;font-weight:600;">Warehouse</th>
-                        <th style="padding:12px 16px;color:#6b7280;font-weight:600;">Date Required</th>
-                        <th style="padding:12px 16px;color:#6b7280;font-weight:600;text-align:right;">Actions</th>
-                    </tr>
-                </thead>
+        <div class="ih-card ih-scroll">
+            <table class="ih-table">
+                <thead><tr><th>Number</th><th>For</th><th>Status</th><th>Needed by</th><th>Priority</th><th>Requested by</th><th>Store</th><th><span class="sr-only">Actions</span></th></tr></thead>
                 <tbody>
                     @forelse($this->getRequisitions() as $req)
-                                                                                                                        <tr style="border-bottom:1px solid #f3f4f6;transition:background .2s;" class="hover:bg-gray-50 dark:hover:bg-gray-800">
-                                                                                                                            <td style="padding:12px 16px;font-weight:600;">{{ $req->requisition_number }}</td>
-                                                                                                                            <td style="padding:12px 16px;">
-                                                                                                                                <span style="padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600;
-                                                                                                                                    {{ $req->priority === 'high' || $req->priority === 'urgent' ? 'background:#fee2e2;color:#ef4444;' : 'background:#f3f4f6;color:#4b5563;' }}">
-                                                                                                                                    {{ ucfirst($req->priority) }}
-                                                                                                                                </span>
-                                                                                                                            </td>
-                                                                                                                            <td style="padding:12px 16px;">
-                                                                                                                                <span style="padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600;
-                                                                                                                                    {{ $req->status === 'approved' ? 'background:#dcfce7;color:#16a34a;' :
-                        ($req->status === 'issued' ? 'background:#dbeafe;color:#2563eb;' :
-                            ($req->status === 'pending' ? 'background:#fef3c7;color:#d97706;' : 'background:#f3f4f6;color:#6b7280;')) }}">
-                                                                                                                                    {{ ucfirst(str_replace('_', ' ', $req->status)) }}
-                                                                                                                                </span>
-                                                                                                                            </td>
-                                                                                                                            <td style="padding:12px 16px;">{{ $req->requester->name ?? '—' }}</td>
-                                                                                                                            <td style="padding:12px 16px;">{{ $req->warehouse->name ?? 'Any' }}</td>
-                                                                                                                            <td style="padding:12px 16px;">{{ $req->required_date ? $req->required_date->format('M d, Y') : '—' }}</td>
-                                                                                                                            <td style="padding:12px 16px;text-align:right;display:flex;justify-content:flex-end;gap:8px;">
-                                                                                                                                @if($req->status === 'pending')
-                                                                                                                                    <button wire:click="approveRequisition({{ $req->id }})" wire:confirm="Approve this requisition?" style="background:#10b981;color:white;border:none;padding:4px 8px;border-radius:4px;font-size:11px;font-weight:600;cursor:pointer;">Approve</button>
-                                                                                                                                @endif
-                                                                                                                                @if(in_array($req->status, ['approved', 'partially_issued']))
-                                                                                                                                    <button wire:click="promptIssueRequisition({{ $req->id }})" style="background:#4f46e5;color:white;border:none;padding:4px 8px;border-radius:4px;font-size:11px;font-weight:600;cursor:pointer;">Issue</button>
-                                                                                                                                @endif
-                                                                                                                            </td>
-                                                                                                                        </tr>
+                        @php $tone = ['pending' => 'warning', 'approved' => 'success', 'partially_issued' => 'info', 'issued' => 'info', 'rejected' => 'danger'][$req->status] ?? 'gray'; @endphp
+                        <tr wire:key="req-{{ $req->id }}">
+                            <td style="font-weight:600">{{ $req->requisition_number }}</td>
+                            <td>{{ $req->purpose ?: '—' }}
+                                <div class="ih-muted">{{ $req->items->map(fn ($i) => $i->quantity_requested.' × '.($i->product?->name ?? 'item'))->take(2)->join(', ') }}{{ $req->items->count() > 2 ? ' +'.($req->items->count() - 2).' more' : '' }}</div>
+                                @if($req->status === 'rejected' && $req->rejection_reason)<div class="ih-muted">Reason: {{ $req->rejection_reason }}</div>@endif
+                            </td>
+                            <td><span class="ih-chip ih-chip--{{ $tone }}">{{ $req->status === 'pending' ? 'Waiting for approval' : (\App\Models\MaterialRequisition::$statuses[$req->status] ?? $req->status) }}</span></td>
+                            <td>{{ $req->required_date?->format('d M Y') ?? '—' }}</td>
+                            <td>@if(in_array($req->priority, ['high', 'urgent']))<span class="ih-chip ih-chip--danger">{{ ucfirst($req->priority) }}</span>@else{{ ucfirst($req->priority) }}@endif</td>
+                            <td>{{ $req->requester?->name ?? '—' }}</td>
+                            <td>{{ $req->warehouse?->name ?? 'Any' }}</td>
+                            <td>
+                                <div class="ih-actions">
+                                    @if($req->status === 'pending' && $this->canDecide($req->requester_id))
+                                        <button type="button" wire:click="mountAction('rejectRequisition', { id: {{ $req->id }} })" class="ih-btn ih-btn--ghost ih-btn--sm">Reject</button>
+                                        <button type="button" wire:click="approveRequisition({{ $req->id }})" wire:confirm="Approve {{ $req->requisition_number }}?" class="ih-btn ih-btn--sm">Approve</button>
+                                    @endif
+                                    @if($canManage && in_array($req->status, ['approved', 'partially_issued']))
+                                        <button type="button" wire:click="promptIssueRequisition({{ $req->id }})" class="ih-btn ih-btn--sm">Issue</button>
+                                    @endif
+                                </div>
+                            </td>
+                        </tr>
                     @empty
-                        <tr><td colspan="7" style="text-align:center;padding:32px;color:#9ca3af;">No requisitions found.</td></tr>
+                        <tr><td colspan="8" class="ih-empty"><b>No requisitions yet</b>Request the materials your team needs from the store.</td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -384,58 +217,61 @@
 
     {{-- ═══════════════ PURCHASE ORDERS TAB ═══════════════ --}}
     @if($activeInventoryTab === 'purchase_orders')
-        <div style="display:flex; justify-content:flex-end; margin-bottom:12px;">
-            <button wire:click="initNewPO"
-                style="display:inline-flex; align-items:center; gap:6px; padding:8px 16px; font-size:13px; font-weight:600; border-radius:8px; border:none; background:#4f46e5; color:white; cursor:pointer;">
+        @include('filament.app.pages.modules.partials.steps', ['steps' => $this->getPOPipeline()])
+        <div class="ih-bar">
+@if($canManage)
+            <button class="ih-btn" wire:click="initNewPO">
                 {!! $iPlus !!} New Purchase Order
             </button>
+@endif
         </div>
         {{ $this->table }}
     @endif
 
     {{-- ═══════════════ GRN TAB ═══════════════ --}}
     @if($activeInventoryTab === 'grn')
-        <div style="display:flex; justify-content:flex-end; gap:8px; margin-bottom:12px;">
-            <button wire:click="initNewGRN()"
-                style="display:inline-flex; align-items:center; gap:6px; padding:8px 16px; font-size:13px; font-weight:600; border-radius:8px; border:none; background:#059669; color:white; cursor:pointer;">
+        <div class="ih-bar">
+@if($canManage)
+            <button class="ih-btn" wire:click="initNewGRN()">
                 {!! $iInbox !!} Receive Goods
             </button>
+@endif
         </div>
 
-        <table class="inv-table" style="width:100%;border-collapse:collapse;font-size:13px">
+        <table class="ih-table">
             <thead>
-                <tr style="background:#f9fafb;border-bottom:2px solid #e5e7eb">
-                    <th style="padding:10px;text-align:left;font-weight:700;color:#6b7280">GRN #</th>
-                    <th style="padding:10px;text-align:left;font-weight:700;color:#6b7280">PO Ref</th>
-                    <th style="padding:10px;text-align:left;font-weight:700;color:#6b7280">Warehouse</th>
-                    <th style="padding:10px;text-align:left;font-weight:700;color:#6b7280">Status</th>
-                    <th style="padding:10px;text-align:left;font-weight:700;color:#6b7280">Items</th>
-                    <th style="padding:10px;text-align:left;font-weight:700;color:#6b7280">Date</th>
-                    <th style="padding:10px;text-align:left;font-weight:700;color:#6b7280">Received By</th>
+                <tr>
+                    <th>GRN #</th>
+                    <th>PO Ref</th>
+                    <th>Warehouse</th>
+                    <th>Status</th>
+                    <th>Items</th>
+                    <th>Date</th>
+                    <th>Received By</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($this->getGRNs() as $grn)
-                    <tr style="border-bottom:1px solid #f3f4f6">
-                        <td style="padding:10px;font-weight:700">{{ $grn->grn_number }}</td>
-                        <td style="padding:10px">{{ $grn->purchaseOrder?->po_number ?? '—' }}</td>
-                        <td style="padding:10px">{{ $grn->warehouse?->name ?? '—' }}</td>
-                        <td style="padding:10px">
+                    <tr>
+                        <td style="font-weight:600">{{ $grn->grn_number }}</td>
+                        <td>{{ $grn->purchaseOrder?->po_number ?? '—' }}</td>
+                        <td>{{ $grn->warehouse?->name ?? '—' }}</td>
+                        <td>
                             <span
                                 style="padding:2px 10px;border-radius:99px;font-size:11px;font-weight:600;
-                                                                                                                                                                                                                                                                                                                                                                {{ match ($grn->status) { 'accepted' => 'background:#d1fae5;color:#065f46', 'partial' => 'background:#fef3c7;color:#92400e', 'rejected' => 'background:#fee2e2;color:#991b1b', default => 'background:#f3f4f6;color:#6b7280'} }}">
+                                                                                                                                                                                                                                                                                                                                                                {{ match ($grn->status) { 'accepted' => 'background:#d1fae5;color:#065f46', 'partial' => 'background:#fef3c7;color:#92400e', 'rejected' => 'background:#fee2e2;color:#991b1b', default => 'background:var(--ih-subtle);color:var(--ih-text-faint)'} }}">
                                 {{ \App\Models\GoodsReceivedNote::$statuses[$grn->status] ?? $grn->status }}
                             </span>
                         </td>
-                        <td style="padding:10px">{{ $grn->items->count() }} items ({{ $grn->total_received }}
+                        <td>{{ $grn->items->count() }} items ({{ $grn->total_received }}
                             rcvd{{ $grn->total_rejected > 0 ? ", {$grn->total_rejected} rejected" : '' }})</td>
-                        <td style="padding:10px">{{ $grn->received_date?->format('M d, Y') ?? '—' }}</td>
-                        <td style="padding:10px">{{ $grn->receivedBy?->name ?? '—' }}</td>
+                        <td>{{ $grn->received_date?->format('M d, Y') ?? '—' }}</td>
+                        <td>{{ $grn->receivedBy?->name ?? '—' }}</td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7" class="inv-empty" style="text-align:center;padding:40px;color:#9ca3af">
-                            <div style="margin-bottom:8px;color:#9ca3af">
+                        <td class="ih-empty" colspan="7">
+                            <div style="margin-bottom:8px;color:var(--ih-text-faint)">
                                 {!! $ico('M9 3.75H6.912a2.25 2.25 0 00-2.15 1.588L2.35 13.177a2.25 2.25 0 00-.1.661V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18v-4.162c0-.224-.034-.447-.1-.661L19.238 5.338a2.25 2.25 0 00-2.15-1.588H15M2.25 13.5h3.86a2.25 2.25 0 012.012 1.244l.256.512a2.25 2.25 0 002.013 1.244h3.218a2.25 2.25 0 002.013-1.244l.256-.512a2.25 2.25 0 012.013-1.244h3.859', 32) !!}
                             </div>
                             <div style="font-weight:600">No Goods Received Notes yet</div>
@@ -449,15 +285,15 @@
         {{-- Quick receive from open POs --}}
         @php $openPOs = $this->getAvailablePOs(); @endphp
         @if(count($openPOs) > 0)
-            <div class="inv-card"
-                style="margin-top:16px;padding:16px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px">
+            <div class="ih-card" style="margin-top:16px;padding:16px">
                 <div style="font-size:13px;font-weight:700;margin-bottom:8px">{!! $iBolt !!} Quick Receive Against PO</div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap">
                     @foreach($openPOs as $poId => $poNum)
-                        <button wire:click="initNewGRN({{ $poId }})"
-                            style="padding:6px 14px;font-size:12px;font-weight:600;border-radius:6px;border:1px solid #059669;background:white;color:#059669;cursor:pointer">
+@if($canManage)
+                        <button class="ih-btn ih-btn--ghost ih-btn--sm" wire:click="initNewGRN({{ $poId }})">
                             {!! $iInbox !!} {{ $poNum }}
                         </button>
+@endif
                     @endforeach
                 </div>
             </div>
@@ -467,29 +303,30 @@
     {{-- ═══════════════ MATERIAL ISSUANCES TAB ═══════════════ --}}
     @if($activeInventoryTab === 'issuances')
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-            <div style="font-size:11px; color:#9ca3af; font-style:italic;">
+            <div style="font-size:11px; color:var(--ih-text-faint); font-style:italic;">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:14px;height:14px;display:inline;vertical-align:text-bottom;">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
                 </svg>
                 Materials can only be issued against approved requisitions
             </div>
-            <button wire:click="$set('showIssuanceModal', true)"
-                style="display:inline-flex; align-items:center; gap:6px; padding:8px 16px; font-size:13px; font-weight:600; border-radius:8px; border:none; background:#d97706; color:white; cursor:pointer;">
+@if($canManage)
+            <button class="ih-btn" wire:click="$set('showIssuanceModal', true)">
                 {!! $iPlus !!} Issue from Requisition
             </button>
+@endif
         </div>
 
         <div style="overflow-x:auto;">
-            <table class="inv-table" style="width:100%; border-collapse:collapse; font-size:13px;">
+            <table class="ih-table">
                 <thead>
-                    <tr style="background:#f9fafb; border-bottom:2px solid #e5e7eb;">
-                        <th style="padding:10px 12px; text-align:left; font-weight:600; color:#6b7280;">Issue #</th>
-                        <th style="padding:10px 12px; text-align:left; font-weight:600; color:#6b7280;">Issued To</th>
-                        <th style="padding:10px 12px; text-align:left; font-weight:600; color:#6b7280;">Purpose</th>
-                        <th style="padding:10px 12px; text-align:left; font-weight:600; color:#6b7280;">Store</th>
-                        <th style="padding:10px 12px; text-align:left; font-weight:600; color:#6b7280;">Items</th>
-                        <th style="padding:10px 12px; text-align:left; font-weight:600; color:#6b7280;">Status</th>
-                        <th style="padding:10px 12px; text-align:left; font-weight:600; color:#6b7280;">Date</th>
+                    <tr>
+                        <th>Issue #</th>
+                        <th>Issued To</th>
+                        <th>Purpose</th>
+                        <th>Store</th>
+                        <th>Items</th>
+                        <th>Status</th>
+                        <th>Date</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -497,28 +334,28 @@
                         @php
                             $statusColors = ['draft' => 'background:#f3f4f6; color:#6b7280;', 'issued' => 'background:#dbeafe; color:#2563eb;', 'partial_return' => 'background:#fef3c7; color:#d97706;', 'returned' => 'background:#dcfce7; color:#16a34a;'];
                         @endphp
-                        <tr style="border-bottom:1px solid #f3f4f6;">
-                            <td style="padding:10px 12px; font-weight:600;">{{ $iss->issuance_number }}</td>
-                            <td style="padding:10px 12px;">{{ $iss->issuedTo?->name ?? $iss->issued_to_name ?? '—' }}</td>
-                            <td style="padding:10px 12px;">
+                        <tr>
+                            <td style="font-weight:600">{{ $iss->issuance_number }}</td>
+                            <td>{{ $iss->issuedTo?->name ?? $iss->issued_to_name ?? '—' }}</td>
+                            <td>
                                 {{ \App\Models\MaterialIssuance::$purposes[$iss->purpose] ?? $iss->purpose }}
                             </td>
-                            <td style="padding:10px 12px;">{{ $iss->warehouse?->name ?? '—' }}</td>
-                            <td style="padding:10px 12px;">{{ $iss->items_count ?? $iss->items->count() }} items</td>
-                            <td style="padding:10px 12px;">
+                            <td>{{ $iss->warehouse?->name ?? '—' }}</td>
+                            <td>{{ $iss->items_count ?? $iss->items->count() }} items</td>
+                            <td>
                                 <span
                                     style="padding:3px 10px; border-radius:99px; font-size:11px; font-weight:600; {{ $statusColors[$iss->status] ?? '' }}">
                                     {{ \App\Models\MaterialIssuance::$statuses[$iss->status] ?? $iss->status }}
                                 </span>
                             </td>
-                            <td style="padding:10px 12px; font-size:12px; color:#9ca3af;">
+                            <td>
                                 {{ $iss->issue_date?->format('M d, Y') ?? '—' }}
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" style="padding:40px; text-align:center; color:#9ca3af;">
-                                <div style="margin-bottom:8px;color:#9ca3af">
+                            <td colspan="7" style="padding:40px; text-align:center; color:var(--ih-text-faint);">
+                                <div style="margin-bottom:8px;color:var(--ih-text-faint)">
                                     {!! $ico('M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15a2.25 2.25 0 012.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25zM6.75 12h.008v.008H6.75V12zm0 3h.008v.008H6.75V15zm0 3h.008v.008H6.75V18z', 32) !!}
                                 </div>
                                 <div style="font-weight:600;">No Material Issuances</div>
@@ -533,54 +370,55 @@
 
     {{-- ═══════════════ TRANSFERS TAB ═══════════════ --}}
     @if($activeInventoryTab === 'transfers')
-        <div style="display:flex; justify-content:flex-end; margin-bottom:12px;">
-            <button wire:click="initNewTransfer"
-                style="display:inline-flex; align-items:center; gap:6px; padding:8px 16px; font-size:13px; font-weight:600; border-radius:8px; border:none; background:#7c3aed; color:white; cursor:pointer;">
+        <div class="ih-bar">
+@if($canManage)
+            <button class="ih-btn" wire:click="initNewTransfer">
                 {!! $iArrows !!} New Transfer
             </button>
+@endif
         </div>
 
-        <table class="inv-table" style="width:100%;border-collapse:collapse;font-size:13px">
+        <table class="ih-table">
             <thead>
-                <tr style="background:#f9fafb;border-bottom:2px solid #e5e7eb">
-                    <th style="padding:10px;text-align:left;font-weight:700;color:#6b7280">Transfer #</th>
-                    <th style="padding:10px;text-align:left;font-weight:700;color:#6b7280">From → To</th>
-                    <th style="padding:10px;text-align:left;font-weight:700;color:#6b7280">Status</th>
-                    <th style="padding:10px;text-align:left;font-weight:700;color:#6b7280">Priority</th>
-                    <th style="padding:10px;text-align:left;font-weight:700;color:#6b7280">Items</th>
-                    <th style="padding:10px;text-align:left;font-weight:700;color:#6b7280">Date</th>
-                    <th style="padding:10px;text-align:left;font-weight:700;color:#6b7280">By</th>
+                <tr>
+                    <th>Transfer #</th>
+                    <th>From → To</th>
+                    <th>Status</th>
+                    <th>Priority</th>
+                    <th>Items</th>
+                    <th>Date</th>
+                    <th>By</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($this->getTransfers() as $transfer)
-                    <tr style="border-bottom:1px solid #f3f4f6">
-                        <td style="padding:10px;font-weight:700">{{ $transfer->transfer_number }}</td>
-                        <td style="padding:10px">{{ $transfer->fromWarehouse?->name ?? '—' }} →
+                    <tr>
+                        <td style="font-weight:600">{{ $transfer->transfer_number }}</td>
+                        <td>{{ $transfer->fromWarehouse?->name ?? '—' }} →
                             {{ $transfer->toWarehouse?->name ?? '—' }}
                         </td>
-                        <td style="padding:10px">
+                        <td>
                             <span
                                 style="padding:2px 10px;border-radius:99px;font-size:11px;font-weight:600;
-                                                                                                                                                                                                                                                                                                                                                        {{ match ($transfer->status) { 'received' => 'background:#d1fae5;color:#065f46', 'in_transit' => 'background:#dbeafe;color:#1e40af', 'cancelled' => 'background:#fee2e2;color:#991b1b', default => 'background:#f3f4f6;color:#6b7280'} }}">
+                                                                                                                                                                                                                                                                                                                                                        {{ match ($transfer->status) { 'received' => 'background:#d1fae5;color:#065f46', 'in_transit' => 'background:#dbeafe;color:#1e40af', 'cancelled' => 'background:#fee2e2;color:#991b1b', default => 'background:var(--ih-subtle);color:var(--ih-text-faint)'} }}">
                                 {{ \App\Models\StockTransfer::$statuses[$transfer->status] ?? $transfer->status }}
                             </span>
                         </td>
-                        <td style="padding:10px">
+                        <td>
                             <span
                                 style="padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;
-                                                                                                                                                                                                                                                                                                                                                        {{ match ($transfer->priority) { 'urgent' => 'background:#fee2e2;color:#991b1b', 'high' => 'background:#fef3c7;color:#92400e', default => 'background:#f3f4f6;color:#6b7280'} }}">
+                                                                                                                                                                                                                                                                                                                                                        {{ match ($transfer->priority) { 'urgent' => 'background:#fee2e2;color:#991b1b', 'high' => 'background:#fef3c7;color:#92400e', default => 'background:var(--ih-subtle);color:var(--ih-text-faint)'} }}">
                                 {{ ucfirst($transfer->priority ?? 'normal') }}
                             </span>
                         </td>
-                        <td style="padding:10px">{{ $transfer->items->count() }} products</td>
-                        <td style="padding:10px">{{ $transfer->created_at?->format('M d, Y') ?? '—' }}</td>
-                        <td style="padding:10px">{{ $transfer->creator?->name ?? '—' }}</td>
+                        <td>{{ $transfer->items->count() }} products</td>
+                        <td>{{ $transfer->created_at?->format('M d, Y') ?? '—' }}</td>
+                        <td>{{ $transfer->creator?->name ?? '—' }}</td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7" class="inv-empty" style="text-align:center;padding:40px;color:#9ca3af">
-                            <div style="margin-bottom:8px;color:#9ca3af">
+                        <td class="ih-empty" colspan="7">
+                            <div style="margin-bottom:8px;color:var(--ih-text-faint)">
                                 {!! $ico('M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5', 32) !!}
                             </div>
                             <div style="font-weight:600">No Stock Transfers</div>
@@ -594,24 +432,24 @@
 
     {{-- ═══════════════ ADJUSTMENTS TAB ═══════════════ --}}
     @if($activeInventoryTab === 'adjustments')
-        <div style="display:flex; justify-content:flex-end; margin-bottom:12px;">
-            <button wire:click="initNewAdjustment"
-                style="display:inline-flex; align-items:center; gap:6px; padding:8px 16px; font-size:13px; font-weight:600; border-radius:8px; border:none; background:#dc2626; color:white; cursor:pointer;">
+        <div class="ih-bar">
+@if($canManage)
+            <button class="ih-btn ih-btn--danger" wire:click="initNewAdjustment">
                 {!! $iScale !!} New Adjustment
             </button>
+@endif
         </div>
 
         {{-- Reorder Alerts --}}
         @php $alerts = $this->getReorderAlerts(); @endphp
         @if($alerts->count() > 0)
-            <div class="inv-card"
-                style="margin-bottom:16px;padding:16px;background:#fef2f2;border:1px solid #fecaca;border-radius:10px">
+            <div class="ih-card" style="margin-bottom:16px;padding:16px">
                 <div style="font-size:14px;font-weight:700;color:#dc2626;margin-bottom:8px">{!! $iWarn !!} Reorder Alerts
                     ({{ $alerts->count() }} products below reorder level)</div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap">
                     @foreach($alerts as $product)
                         <span
-                            style="padding:4px 12px;font-size:12px;font-weight:600;border-radius:6px;background:white;border:1px solid #fca5a5;color:#dc2626">
+                            style="padding:4px 12px;font-size:12px;font-weight:600;border-radius:6px;background:var(--ih-surface);border:1px solid #fca5a5;color:#dc2626">
                             {{ $product->name }} —
                             {{ $product->stockLevels->sum('quantity_on_hand') }}/{{ $product->reorder_level }} min
                         </span>
@@ -620,29 +458,29 @@
             </div>
         @endif
 
-        <table class="inv-table" style="width:100%;border-collapse:collapse;font-size:13px">
+        <table class="ih-table">
             <thead>
-                <tr style="background:#f9fafb;border-bottom:2px solid #e5e7eb">
-                    <th style="padding:10px;text-align:left;font-weight:700;color:#6b7280">Adj #</th>
-                    <th style="padding:10px;text-align:left;font-weight:700;color:#6b7280">Product</th>
-                    <th style="padding:10px;text-align:left;font-weight:700;color:#6b7280">Warehouse</th>
-                    <th style="padding:10px;text-align:left;font-weight:700;color:#6b7280">Type</th>
-                    <th style="padding:10px;text-align:right;font-weight:700;color:#6b7280">Before</th>
-                    <th style="padding:10px;text-align:right;font-weight:700;color:#6b7280">Change</th>
-                    <th style="padding:10px;text-align:right;font-weight:700;color:#6b7280">After</th>
-                    <th style="padding:10px;text-align:left;font-weight:700;color:#6b7280">Reason</th>
-                    <th style="padding:10px;text-align:left;font-weight:700;color:#6b7280">By</th>
+                <tr>
+                    <th>Adj #</th>
+                    <th>Product</th>
+                    <th>Warehouse</th>
+                    <th>Type</th>
+                    <th style="text-align:right">Before</th>
+                    <th style="text-align:right">Change</th>
+                    <th style="text-align:right">After</th>
+                    <th>Reason</th>
+                    <th>By</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($this->getAdjustments() as $adj)
-                    <tr style="border-bottom:1px solid #f3f4f6">
-                        <td style="padding:10px;font-weight:700">{{ $adj->adjustment_number }}</td>
-                        <td style="padding:10px">{{ $adj->product?->name ?? '—' }}</td>
-                        <td style="padding:10px">{{ $adj->warehouse?->name ?? '—' }}</td>
-                        <td style="padding:10px">
+                    <tr>
+                        <td style="font-weight:600">{{ $adj->adjustment_number }}</td>
+                        <td>{{ $adj->product?->name ?? '—' }}</td>
+                        <td>{{ $adj->warehouse?->name ?? '—' }}</td>
+                        <td>
                             <span
-                                style="padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;background:#f3f4f6;color:#6b7280">
+                                style="padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;background:var(--ih-subtle);color:var(--ih-text-faint)">
                                 {{ \App\Models\StockAdjustment::$types[$adj->type] ?? $adj->type }}
                             </span>
                         </td>
@@ -656,13 +494,13 @@
                         <td style="padding:10px;text-align:right;font-family:monospace;font-weight:700">
                             {{ number_format($adj->quantity_after, 0) }}
                         </td>
-                        <td style="padding:10px;font-size:12px">{{ Str::limit($adj->reason, 40) }}</td>
-                        <td style="padding:10px">{{ $adj->performedBy?->name ?? '—' }}</td>
+                        <td>{{ Str::limit($adj->reason, 40) }}</td>
+                        <td>{{ $adj->performedBy?->name ?? '—' }}</td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="9" class="inv-empty" style="text-align:center;padding:40px;color:#9ca3af">
-                            <div style="margin-bottom:8px;color:#9ca3af">
+                        <td class="ih-empty" colspan="9">
+                            <div style="margin-bottom:8px;color:var(--ih-text-faint)">
                                 {!! $ico('M12 3v17.25m0 0c-1.472 0-2.882.265-4.185.75M12 20.25c1.472 0 2.882.265 4.185.75M18.75 4.97A48.416 48.416 0 0012 4.5c-2.291 0-4.545.16-6.75.47m13.5 0c1.01.143 2.01.317 3 .52m-3-.52l2.62 10.726c.122.499-.106 1.028-.589 1.202a5.988 5.988 0 01-2.031.352 5.988 5.988 0 01-2.031-.352c-.483-.174-.711-.703-.59-1.202L18.75 4.971zm-16.5.52c.99-.203 1.99-.377 3-.52m0 0l2.62 10.726c.122.499-.106 1.028-.589 1.202a5.989 5.989 0 01-2.031.352 5.989 5.989 0 01-2.031-.352c-.483-.174-.711-.703-.59-1.202L5.25 4.971z', 32) !!}
                             </div>
                             <div style="font-weight:600">No Stock Adjustments</div>
@@ -700,7 +538,7 @@
                         $sc = $statusColors[$key] ?? ['bg' => '#f3f4f6', 'text' => '#6b7280'];
                     @endphp
                     <button wire:click="$set('assetStatusFilter', '{{ $key }}')"
-                        style="padding:5px 12px;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;border:1.5px solid {{ $isActive ? ($sc['text'] ?? '#6366f1') : '#e5e7eb' }};background:{{ $isActive ? ($sc['bg'] ?? '#eef2ff') : 'white' }};color:{{ $isActive ? ($sc['text'] ?? '#4f46e5') : '#6b7280' }};transition:all .15s;display:flex;align-items:center;gap:4px">
+                        style="padding:5px 12px;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;border:1.5px solid {{ $isActive ? ($sc['text'] ?? '#6366f1') : 'var(--ih-line)' }};background:{{ $isActive ? ($sc['bg'] ?? '#eef2ff') : 'white' }};color:{{ $isActive ? ($sc['text'] ?? '#4f46e5') : '#6b7280' }};transition:all .15s;display:flex;align-items:center;gap:4px">
                         {{ $label }}
                         @if($count > 0)
                             <span
@@ -712,39 +550,38 @@
 
             {{-- Search --}}
             <div style="position:relative;min-width:220px">
-                <svg style="position:absolute;left:10px;top:50%;transform:translateY(-50%);width:14px;height:14px;color:#94a3b8;pointer-events:none"
+                <svg style="position:absolute;left:10px;top:50%;transform:translateY(-50%);width:14px;height:14px;color:var(--ih-text-faint);pointer-events:none"
                     fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round"
                         d="m21 21-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
                 </svg>
-                <input type="text" wire:model.live.debounce.300ms="assetSearch" placeholder="Search assets..."
-                    style="width:100%;padding:7px 10px 7px 32px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;outline:none;box-sizing:border-box"
-                    onfocus="this.style.borderColor='#6366f1'" onblur="this.style.borderColor='#d1d5db'">
+                <input class="ih-input" type="text" wire:model.live.debounce.300ms="assetSearch" placeholder="Search assets..." onfocus="this.style.borderColor='#6366f1'" onblur="this.style.borderColor='#d1d5db'">
             </div>
 
             {{-- View toggle --}}
-            <div style="display:flex;border:1px solid #d1d5db;border-radius:8px;overflow:hidden">
+            <div style="display:flex;border:1px solid var(--ih-line-strong);border-radius:8px;overflow:hidden">
                 <button wire:click="$set('assetViewMode', 'table')"
                     style="padding:6px 12px;font-size:12px;font-weight:600;border:none;cursor:pointer;background:{{ $assetViewMode === 'table' ? '#4f46e5' : 'white' }};color:{{ $assetViewMode === 'table' ? 'white' : '#6b7280' }}">
                     {!! $ico('M3.375 19.5h17.25m-17.25 0a1.125 1.125 0 01-1.125-1.125M3.375 19.5h7.5c.621 0 1.125-.504 1.125-1.125m-9.75 0V5.625m0 12.75v-1.5c0-.621.504-1.125 1.125-1.125m18.375 2.625V5.625m0 12.75c0 .621-.504 1.125-1.125 1.125m1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125m0 3.75h-7.5A1.125 1.125 0 0112 18.375m9.75-12.75c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125m19.5 0v1.5c0 .621-.504 1.125-1.125 1.125M2.25 5.625v1.5c0 .621.504 1.125 1.125 1.125m0 0h17.25m-17.25 0h7.5c.621 0 1.125.504 1.125 1.125M3.375 8.25c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125m17.25-3.75h-7.5c-.621 0-1.125.504-1.125 1.125m8.625-1.125c.621 0 1.125.504 1.125 1.125v1.5c0 .621-.504 1.125-1.125 1.125m-17.25 0h7.5m-7.5 0c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125M12 10.875v-1.5m0 1.5c0 .621-.504 1.125-1.125 1.125M12 10.875c0 .621.504 1.125 1.125 1.125m-2.25 0c.621 0 1.125.504 1.125 1.125M10.875 12c-.621 0-1.125.504-1.125 1.125M12 10.875c-.621 0-1.125.504-1.125 1.125m0 1.5v-1.5m0 0c0-.621.504-1.125 1.125-1.125m0 1.5c0 .621.504 1.125 1.125 1.125m-2.25 0c.621 0 1.125.504 1.125 1.125m-2.25 0c-.621 0-1.125.504-1.125 1.125m0 1.5v-1.5', 14) !!}
                     Table
                 </button>
                 <button wire:click="$set('assetViewMode', 'cards')"
-                    style="padding:6px 12px;font-size:12px;font-weight:600;border:none;border-left:1px solid #d1d5db;cursor:pointer;background:{{ $assetViewMode === 'cards' ? '#4f46e5' : 'white' }};color:{{ $assetViewMode === 'cards' ? 'white' : '#6b7280' }}">
+                    style="padding:6px 12px;font-size:12px;font-weight:600;border:none;border-left:1px solid var(--ih-line-strong);cursor:pointer;background:{{ $assetViewMode === 'cards' ? '#4f46e5' : 'white' }};color:{{ $assetViewMode === 'cards' ? 'white' : '#6b7280' }}">
                     {!! $ico('M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z', 14) !!}
                     Cards
                 </button>
             </div>
 
             {{-- Register button --}}
-            <button wire:click="$set('showAssetModal', true)"
-                style="display:inline-flex;align-items:center;gap:6px;padding:8px 16px;font-size:13px;font-weight:600;border-radius:8px;border:none;background:#7c3aed;color:white;cursor:pointer">
+@if($canManage)
+            <button class="ih-btn" wire:click="$set('showAssetModal', true)">
                 {!! $iPlus !!} Register Asset
             </button>
+@endif
         </div>
 
         {{-- Results count --}}
-        <div style="font-size:12px;color:#9ca3af;margin-bottom:8px">
+        <div style="font-size:12px;color:var(--ih-text-faint);margin-bottom:8px">
             Showing {{ $assetsPaginated->firstItem() ?? 0 }}–{{ $assetsPaginated->lastItem() ?? 0 }} of
             {{ number_format($assetsPaginated->total()) }} assets
             @if($assetSearch) <span style="color:#4f46e5;font-weight:600">matching "{{ $assetSearch }}"</span> @endif
@@ -752,143 +589,146 @@
 
         {{-- ══ TABLE VIEW ══ --}}
         @if($assetViewMode === 'table')
-            <div style="border:1px solid #e5e7eb;border-radius:12px;overflow:visible;position:relative">
-                <table class="inv-table" style="width:100%;border-collapse:collapse;font-size:13px">
+            <div style="border:1px solid var(--ih-line);border-radius:12px;overflow:visible;position:relative">
+                <table class="ih-table">
                     <thead>
-                        <tr style="background:#f9fafb;border-bottom:2px solid #e5e7eb">
-                            <th
-                                style="padding:10px 12px;text-align:left;font-weight:700;color:#6b7280;font-size:11px;text-transform:uppercase;letter-spacing:.5px">
+                        <tr>
+                            <th>
                                 Asset Tag</th>
-                            <th
-                                style="padding:10px 12px;text-align:left;font-weight:700;color:#6b7280;font-size:11px;text-transform:uppercase;letter-spacing:.5px">
+                            <th>
                                 Name / Product</th>
-                            <th
-                                style="padding:10px 12px;text-align:left;font-weight:700;color:#6b7280;font-size:11px;text-transform:uppercase;letter-spacing:.5px">
+                            <th>
                                 Status</th>
-                            <th
-                                style="padding:10px 12px;text-align:left;font-weight:700;color:#6b7280;font-size:11px;text-transform:uppercase;letter-spacing:.5px">
+                            <th>
                                 Holder</th>
-                            <th
-                                style="padding:10px 12px;text-align:left;font-weight:700;color:#6b7280;font-size:11px;text-transform:uppercase;letter-spacing:.5px">
+                            <th>
                                 Location</th>
-                            <th
-                                style="padding:10px 12px;text-align:left;font-weight:700;color:#6b7280;font-size:11px;text-transform:uppercase;letter-spacing:.5px">
+                            <th>
                                 Condition</th>
-                            <th
-                                style="padding:10px 12px;text-align:right;font-weight:700;color:#6b7280;font-size:11px;text-transform:uppercase;letter-spacing:.5px">
+                            <th style="text-align:right">
                                 Book Value</th>
-                            <th
-                                style="padding:10px 12px;text-align:center;font-weight:700;color:#6b7280;font-size:11px;text-transform:uppercase;letter-spacing:.5px;width:140px">
+                            <th style="text-align:center;width:140px">
                                 Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         @forelse($assetsPaginated as $asset)
                             @php $sc = $statusColors[$asset->status] ?? ['bg' => '#f3f4f6', 'text' => '#6b7280']; @endphp
-                            <tr style="border-bottom:1px solid #f3f4f6;transition:background .1s"
-                                onmouseenter="this.style.background='#f9fafb'" onmouseleave="this.style.background=''">
+                            <tr onmouseenter="this.style.background='#f9fafb'" onmouseleave="this.style.background=''">
                                 <td style="padding:8px 12px;font-family:monospace;font-size:12px;font-weight:600;color:#4f46e5">
                                     {{ $asset->asset_tag }}
                                 </td>
-                                <td style="padding:8px 12px">
+                                <td>
                                     <div style="font-weight:600">{{ $asset->display_name }}</div>
                                     @if($asset->serial_number)
-                                    <div style="font-size:11px;color:#9ca3af">S/N: {{ $asset->serial_number }}</div>@endif
+                                    <div style="font-size:11px;color:var(--ih-text-faint)">S/N: {{ $asset->serial_number }}</div>@endif
                                 </td>
-                                <td style="padding:8px 12px">
+                                <td>
                                     <span
                                         style="padding:2px 8px;border-radius:6px;font-size:11px;font-weight:600;background:{{ $sc['bg'] }};color:{{ $sc['text'] }}">
                                         {{ \App\Models\Asset::$statuses[$asset->status] ?? $asset->status }}
                                     </span>
                                 </td>
-                                <td style="padding:8px 12px;font-size:12px">{{ $asset->currentHolder?->name ?? '—' }}</td>
-                                <td style="padding:8px 12px;font-size:12px">
+                                <td>{{ $asset->currentHolder?->name ?? '—' }}</td>
+                                <td>
                                     {{ $asset->current_location ?? $asset->warehouse?->name ?? '—' }}
                                 </td>
-                                <td style="padding:8px 12px;font-size:12px">
+                                <td>
                                     <span
                                         style="{{ $asset->condition === 'damaged' ? 'color:#ef4444;font-weight:600' : '' }}">{{ \App\Models\Asset::$conditions[$asset->condition] ?? $asset->condition }}</span>
                                 </td>
                                 <td style="padding:8px 12px;text-align:right;font-family:monospace;font-weight:600">
                                     {{ \App\Support\CurrencyHelper::format($asset->current_book_value, 0) }}
                                 </td>
-                                <td style="padding:8px 12px;text-align:center">
+                                <td style="text-align:center">
                                     <div x-data="{ open: false }"
                                         style="position:relative;display:inline-flex;gap:4px;align-items:center">
                                         {{-- Primary action --}}
                                         @if($asset->status === 'available')
-                                            <button wire:click="openCheckoutModal({{ $asset->id }})"
-                                                style="padding:4px 10px;font-size:11px;font-weight:600;border-radius:6px;border:none;background:#2563eb;color:white;cursor:pointer;display:inline-flex;align-items:center;gap:3px"
-                                                title="Checkout">{!! $iCheckout !!} Checkout</button>
+@if($canManage)
+                                            <button class="ih-btn ih-btn--sm" wire:click="openCheckoutModal({{ $asset->id }})" title="Checkout">{!! $iCheckout !!} Checkout</button>
+@endif
                                         @elseif($asset->status === 'assigned')
-                                            <button wire:click="checkinAsset({{ $asset->id }})"
-                                                style="padding:4px 10px;font-size:11px;font-weight:600;border-radius:6px;border:none;background:#16a34a;color:white;cursor:pointer;display:inline-flex;align-items:center;gap:3px"
-                                                title="Checkin">{!! $iCheckin !!} Checkin</button>
+@if($canManage)
+                                            <button class="ih-btn ih-btn--sm" wire:click="checkinAsset({{ $asset->id }})" title="Checkin">{!! $iCheckin !!} Checkin</button>
+@endif
                                         @else
-                                            <button wire:click="openAssetDetail({{ $asset->id }})"
-                                                style="padding:4px 10px;font-size:11px;font-weight:600;border-radius:6px;border:1px solid #d1d5db;background:white;color:#374151;cursor:pointer;display:inline-flex;align-items:center;gap:3px"
-                                                title="View">{!! $iEye !!} View</button>
+                                            <button class="ih-btn ih-btn--ghost ih-btn--sm" wire:click="openAssetDetail({{ $asset->id }})" title="View">{!! $iEye !!} View</button>
                                         @endif
                                         {{-- Dropdown --}}
-                                        <button x-on:click="open = !open"
-                                            style="padding:4px 6px;border-radius:6px;border:1px solid #d1d5db;background:white;cursor:pointer;display:inline-flex;align-items:center;color:#6b7280"
-                                            title="More actions">{!! $iDots !!}</button>
+                                        <button class="ih-btn ih-btn--ghost ih-btn--sm" x-on:click="open = !open" title="More actions">{!! $iDots !!}</button>
                                         <div x-show="open" x-cloak x-on:click.outside="open = false" x-transition.opacity
-                                            style="position:absolute;right:0;top:100%;margin-top:4px;background:white;border:1px solid #e2e8f0;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:50;min-width:170px;overflow:hidden;white-space:nowrap">
+                                            style="position:absolute;right:0;top:100%;margin-top:4px;background:var(--ih-surface);border:1px solid var(--ih-line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:50;min-width:170px;overflow:hidden;white-space:nowrap">
                                             <button wire:click="openAssetDetail({{ $asset->id }})" x-on:click="open=false"
                                                 class="inv-dd-item"
-                                                style="display:flex;width:100%;padding:7px 14px;font-size:12px;align-items:center;gap:8px;border:none;background:none;cursor:pointer;color:#374151"
+                                                style="display:flex;width:100%;padding:7px 14px;font-size:12px;align-items:center;gap:8px;border:none;background:none;cursor:pointer;color:var(--ih-text-soft)"
                                                 onmouseover="this.style.background='#f1f5f9'"
                                                 onmouseout="this.style.background=''">{!! $iEye !!} View Details</button>
+@if($canManage)
                                             <button wire:click="openEditAssetModal({{ $asset->id }})" x-on:click="open=false"
                                                 class="inv-dd-item"
-                                                style="display:flex;width:100%;padding:7px 14px;font-size:12px;align-items:center;gap:8px;border:none;background:none;cursor:pointer;color:#374151"
+                                                style="display:flex;width:100%;padding:7px 14px;font-size:12px;align-items:center;gap:8px;border:none;background:none;cursor:pointer;color:var(--ih-text-soft)"
                                                 onmouseover="this.style.background='#f1f5f9'"
                                                 onmouseout="this.style.background=''">{!! $iPencil !!} Edit</button>
-                                            <div style="border-top:1px solid #f3f4f6"></div>
+@endif
+                                            <div style="border-top:1px solid var(--ih-line)"></div>
                                             @if(in_array($asset->status, ['available', 'assigned']))
+@if($canManage)
                                                 <button wire:click="openTransferAssetModal({{ $asset->id }})" x-on:click="open=false"
                                                     class="inv-dd-item"
-                                                    style="display:flex;width:100%;padding:7px 14px;font-size:12px;align-items:center;gap:8px;border:none;background:none;cursor:pointer;color:#374151"
+                                                    style="display:flex;width:100%;padding:7px 14px;font-size:12px;align-items:center;gap:8px;border:none;background:none;cursor:pointer;color:var(--ih-text-soft)"
                                                     onmouseover="this.style.background='#f1f5f9'"
                                                     onmouseout="this.style.background=''">{!! $iTransfer !!} Transfer</button>
+@endif
                                             @endif
+@if($canManage)
                                             <button wire:click="openMaintenanceModal({{ $asset->id }})" x-on:click="open=false"
                                                 class="inv-dd-item"
-                                                style="display:flex;width:100%;padding:7px 14px;font-size:12px;align-items:center;gap:8px;border:none;background:none;cursor:pointer;color:#374151"
+                                                style="display:flex;width:100%;padding:7px 14px;font-size:12px;align-items:center;gap:8px;border:none;background:none;cursor:pointer;color:var(--ih-text-soft)"
                                                 onmouseover="this.style.background='#f1f5f9'"
                                                 onmouseout="this.style.background=''">{!! $iWrench !!} Maintenance</button>
+@endif
+@if($canManage)
                                             <button wire:click="openConditionModal({{ $asset->id }})" x-on:click="open=false"
                                                 class="inv-dd-item"
-                                                style="display:flex;width:100%;padding:7px 14px;font-size:12px;align-items:center;gap:8px;border:none;background:none;cursor:pointer;color:#374151"
+                                                style="display:flex;width:100%;padding:7px 14px;font-size:12px;align-items:center;gap:8px;border:none;background:none;cursor:pointer;color:var(--ih-text-soft)"
                                                 onmouseover="this.style.background='#f1f5f9'"
                                                 onmouseout="this.style.background=''">{!! $iClipboard !!} Condition</button>
+@endif
                                             <a href="{{ $asset->qr_code_url }}" target="_blank" class="inv-dd-item"
-                                                style="display:flex;width:100%;padding:7px 14px;font-size:12px;align-items:center;gap:8px;text-decoration:none;color:#374151"
+                                                style="display:flex;width:100%;padding:7px 14px;font-size:12px;align-items:center;gap:8px;text-decoration:none;color:var(--ih-text-soft)"
                                                 onmouseover="this.style.background='#f1f5f9'"
                                                 onmouseout="this.style.background=''">{!! $iTag !!} QR Code</a>
                                             @if(!in_array($asset->status, ['retired', 'disposed', 'lost']))
-                                                <div style="border-top:1px solid #f3f4f6"></div>
+                                                <div style="border-top:1px solid var(--ih-line)"></div>
+@if($canManage)
                                                 <button wire:click="openReplaceAssetModal({{ $asset->id }})" x-on:click="open=false"
                                                     class="inv-dd-item"
                                                     style="display:flex;width:100%;padding:7px 14px;font-size:12px;align-items:center;gap:8px;border:none;background:none;cursor:pointer;color:#4f46e5"
                                                     onmouseover="this.style.background='#eef2ff'"
                                                     onmouseout="this.style.background=''">{!! $iTransfer !!} Replace</button>
+@endif
+@if($canManage)
                                                 <button wire:click="openDisposeAssetModal({{ $asset->id }}, 'retire')"
                                                     x-on:click="open=false" class="inv-dd-item"
                                                     style="display:flex;width:100%;padding:7px 14px;font-size:12px;align-items:center;gap:8px;border:none;background:none;cursor:pointer;color:#d97706"
                                                     onmouseover="this.style.background='#fef3c7'"
                                                     onmouseout="this.style.background=''">{!! $iPause !!} Retire</button>
+@endif
+@if($canManage)
                                                 <button wire:click="openDisposeAssetModal({{ $asset->id }}, 'dispose')"
                                                     x-on:click="open=false" class="inv-dd-item"
                                                     style="display:flex;width:100%;padding:7px 14px;font-size:12px;align-items:center;gap:8px;border:none;background:none;cursor:pointer;color:#dc2626"
                                                     onmouseover="this.style.background='#fee2e2'"
                                                     onmouseout="this.style.background=''">{!! $iTrash !!} Dispose</button>
+@endif
+@if($canManage)
                                                 <button wire:click="openDisposeAssetModal({{ $asset->id }}, 'lost')"
                                                     x-on:click="open=false" class="inv-dd-item"
                                                     style="display:flex;width:100%;padding:7px 14px;font-size:12px;align-items:center;gap:8px;border:none;background:none;cursor:pointer;color:#ef4444"
                                                     onmouseover="this.style.background='#fee2e2'"
                                                     onmouseout="this.style.background=''">{!! $iWarn !!} Report Lost</button>
+@endif
                                             @endif
                                         </div>
                                     </div>
@@ -896,7 +736,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="8" class="inv-empty" style="text-align:center;padding:40px;color:#9ca3af">
+                                <td class="ih-empty" colspan="8">
                                     <div style="font-weight:600">
                                         {{ $assetSearch ? 'No assets match your search' : 'No Assets Registered' }}
                                     </div>
@@ -916,64 +756,59 @@
             <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(320px, 1fr));gap:16px">
                 @forelse($assetsPaginated as $asset)
                     @php $sc = $statusColors[$asset->status] ?? ['bg' => '#f3f4f6', 'text' => '#6b7280']; @endphp
-                    <div class="inv-card"
-                        style="background:white;border:1px solid #e5e7eb;border-radius:12px;padding:16px;transition:all .2s"
-                        onmouseenter="this.style.boxShadow='0 4px 16px rgba(0,0,0,.08)';this.style.transform='translateY(-2px)'"
-                        onmouseleave="this.style.boxShadow='none';this.style.transform='none'">
+                    <div class="ih-card" onmouseenter="this.style.boxShadow='0 4px 16px rgba(0,0,0,.08)';this.style.transform='translateY(-2px)'" onmouseleave="this.style.boxShadow='none';this.style.transform='none'" style="padding:16px">
                         <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">
                             <div>
                                 <div style="font-weight:700;font-size:15px">{{ $asset->display_name }}</div>
-                                <div style="font-size:11px;color:#9ca3af;margin-top:2px;font-family:monospace">
+                                <div style="font-size:11px;color:var(--ih-text-faint);margin-top:2px;font-family:monospace">
                                     {{ $asset->asset_tag }}
                                 </div>
                                 @if($asset->serial_number)
-                                <div style="font-size:10px;color:#9ca3af">S/N: {{ $asset->serial_number }}</div>@endif
+                                <div style="font-size:10px;color:var(--ih-text-faint)">S/N: {{ $asset->serial_number }}</div>@endif
                             </div>
                             <span
                                 style="padding:3px 10px;border-radius:6px;font-size:11px;font-weight:600;background:{{ $sc['bg'] }};color:{{ $sc['text'] }}">
                                 {{ \App\Models\Asset::$statuses[$asset->status] ?? $asset->status }}
                             </span>
                         </div>
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px;margin-bottom:10px">
-                            <div><span style="color:#9ca3af">Holder:</span>
+                        <div class="ih-grid-2">
+                            <div><span class="ih-muted">Holder:</span>
                                 <strong>{{ $asset->currentHolder?->name ?? '—' }}</strong>
                             </div>
-                            <div><span style="color:#9ca3af">Location:</span>
+                            <div><span class="ih-muted">Location:</span>
                                 <strong>{{ $asset->current_location ?? $asset->warehouse?->name ?? '—' }}</strong>
                             </div>
-                            <div><span style="color:#9ca3af">Condition:</span> <strong
+                            <div><span class="ih-muted">Condition:</span> <strong
                                     style="{{ $asset->condition === 'damaged' ? 'color:#ef4444;' : '' }}">{{ \App\Models\Asset::$conditions[$asset->condition] ?? $asset->condition }}</strong>
                             </div>
-                            <div><span style="color:#9ca3af">Book Value:</span>
+                            <div><span class="ih-muted">Book Value:</span>
                                 <strong>{{ \App\Support\CurrencyHelper::format($asset->current_book_value, 0) }}</strong>
                             </div>
                         </div>
                         <div
-                            style="display:flex;align-items:center;justify-content:space-between;padding-top:10px;border-top:1px solid #f3f4f6">
+                            style="display:flex;align-items:center;justify-content:space-between;padding-top:10px;border-top:1px solid var(--ih-line)">
                             <div style="display:flex;gap:4px;align-items:center">
                                 @if($asset->status === 'available')
-                                    <button wire:click="openCheckoutModal({{ $asset->id }})"
-                                        style="padding:4px 10px;font-size:11px;font-weight:600;border-radius:6px;border:none;background:#2563eb;color:white;cursor:pointer;display:inline-flex;align-items:center;gap:3px">{!! $iCheckout !!}
+@if($canManage)
+                                    <button class="ih-btn ih-btn--sm" wire:click="openCheckoutModal({{ $asset->id }})">{!! $iCheckout !!}
                                         Checkout</button>
+@endif
                                 @elseif($asset->status === 'assigned')
-                                    <button wire:click="checkinAsset({{ $asset->id }})"
-                                        style="padding:4px 10px;font-size:11px;font-weight:600;border-radius:6px;border:none;background:#16a34a;color:white;cursor:pointer;display:inline-flex;align-items:center;gap:3px">{!! $iCheckin !!}
+@if($canManage)
+                                    <button class="ih-btn ih-btn--sm" wire:click="checkinAsset({{ $asset->id }})">{!! $iCheckin !!}
                                         Checkin</button>
+@endif
                                 @endif
-                                <button wire:click="openAssetDetail({{ $asset->id }})"
-                                    style="padding:4px 8px;font-size:11px;border-radius:6px;border:1px solid #e5e7eb;background:white;cursor:pointer;display:inline-flex;align-items:center;color:#6b7280"
-                                    title="View Details">{!! $iEye !!}</button>
-                                <button wire:click="openMaintenanceModal({{ $asset->id }})"
-                                    style="padding:4px 8px;font-size:11px;border-radius:6px;border:1px solid #e5e7eb;background:white;cursor:pointer;display:inline-flex;align-items:center;color:#6b7280"
-                                    title="Maintenance">{!! $iWrench !!}</button>
-                                <a href="{{ $asset->qr_code_url }}" target="_blank"
-                                    style="padding:4px 8px;font-size:11px;border-radius:6px;border:1px solid #e5e7eb;background:white;display:inline-flex;align-items:center;color:#6b7280;text-decoration:none"
-                                    title="QR Code">{!! $iTag !!}</a>
+                                <button class="ih-btn ih-btn--ghost ih-btn--sm" wire:click="openAssetDetail({{ $asset->id }})" title="View Details">{!! $iEye !!}</button>
+@if($canManage)
+                                <button class="ih-btn ih-btn--ghost ih-btn--sm" wire:click="openMaintenanceModal({{ $asset->id }})" title="Maintenance">{!! $iWrench !!}</button>
+@endif
+                                <a class="ih-btn ih-btn--ghost ih-btn--sm" href="{{ $asset->qr_code_url }}" target="_blank" title="QR Code">{!! $iTag !!}</a>
                             </div>
                         </div>
                     </div>
                 @empty
-                    <div class="inv-empty" style="grid-column:1/-1;text-align:center;padding:40px;color:#9ca3af">
+                    <div class="ih-empty" style="grid-column:1/-1">
                         <div style="font-weight:600">{{ $assetSearch ? 'No assets match your search' : 'No Assets Registered' }}
                         </div>
                         <div style="font-size:13px">Register assets to track equipment, tools, and machinery.</div>
@@ -987,7 +822,7 @@
             <div style="display:flex;justify-content:center;align-items:center;gap:4px;margin-top:16px;flex-wrap:wrap">
                 {{-- Prev --}}
                 <button wire:click="gotoAssetPage({{ max(1, $assetPage - 1) }})" @if($assetPage <= 1) disabled @endif
-                    style="padding:6px 12px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;background:white;color:{{ $assetPage <= 1 ? '#d1d5db' : '#374151' }}">
+                    style="padding:6px 12px;border:1px solid var(--ih-line-strong);border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;background:var(--ih-surface);color:{{ $assetPage <= 1 ? '#d1d5db' : '#374151' }}">
                     ← Prev
                 </button>
 
@@ -998,26 +833,24 @@
                     $to = min($lastPage, $assetPage + 3);
                 @endphp
                 @if($from > 1)
-                    <button wire:click="gotoAssetPage(1)"
-                        style="padding:6px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;cursor:pointer;background:white;color:#374151">1</button>
-                    @if($from > 2) <span style="color:#9ca3af;font-size:12px">…</span> @endif
+                    <button class="ih-btn ih-btn--ghost ih-btn--sm" wire:click="gotoAssetPage(1)">1</button>
+                    @if($from > 2) <span style="color:var(--ih-text-faint);font-size:12px">…</span> @endif
                 @endif
                 @for($p = $from; $p <= $to; $p++)
                     <button wire:click="gotoAssetPage({{ $p }})"
-                        style="padding:6px 10px;border:1px solid {{ $p === $assetPage ? '#4f46e5' : '#d1d5db' }};border-radius:6px;font-size:12px;font-weight:{{ $p === $assetPage ? '700' : '500' }};cursor:pointer;background:{{ $p === $assetPage ? '#4f46e5' : 'white' }};color:{{ $p === $assetPage ? 'white' : '#374151' }}">
+                        style="padding:6px 10px;border:1px solid {{ $p === $assetPage ? '#4f46e5' : 'var(--ih-line-strong)' }};border-radius:6px;font-size:12px;font-weight:{{ $p === $assetPage ? '700' : '500' }};cursor:pointer;background:{{ $p === $assetPage ? '#4f46e5' : 'white' }};color:{{ $p === $assetPage ? 'white' : '#374151' }}">
                         {{ $p }}
                     </button>
                 @endfor
                 @if($to < $lastPage)
-                    @if($to < $lastPage - 1) <span style="color:#9ca3af;font-size:12px">…</span> @endif
-                    <button wire:click="gotoAssetPage({{ $lastPage }})"
-                        style="padding:6px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;cursor:pointer;background:white;color:#374151">{{ $lastPage }}</button>
+                    @if($to < $lastPage - 1) <span style="color:var(--ih-text-faint);font-size:12px">…</span> @endif
+                    <button class="ih-btn ih-btn--ghost ih-btn--sm" wire:click="gotoAssetPage({{ $lastPage }})">{{ $lastPage }}</button>
                 @endif
 
                 {{-- Next --}}
                 <button wire:click="gotoAssetPage({{ min($lastPage, $assetPage + 1) }})" @if($assetPage >= $lastPage) disabled
                 @endif
-                    style="padding:6px 12px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;background:white;color:{{ $assetPage >= $lastPage ? '#d1d5db' : '#374151' }}">
+                    style="padding:6px 12px;border:1px solid var(--ih-line-strong);border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;background:var(--ih-surface);color:{{ $assetPage >= $lastPage ? '#d1d5db' : '#374151' }}">
                     Next →
                 </button>
             </div>
@@ -1026,107 +859,86 @@
 
     {{-- ═══════════════ ADD PRODUCT MODAL ═══════════════ --}}
     @if($showProductModal ?? false)
-        <div style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5)"
-            wire:click.self="$set('showProductModal', false)">
-            <div style="background:white;border-radius:16px;padding:24px;width:100%;max-width:600px;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.2)"
-                class="inv-modal">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-                    <h3 style="font-size:18px;font-weight:700">{!! $iCube !!} {{ $editingProductId ? 'Edit' : 'Add' }}
+        <div class="ih-overlay" wire:click.self="$set('showProductModal', false)" role="dialog" aria-modal="true" x-on:keydown.escape.window="$wire.$set('showProductModal', false)">
+            <div class="ih-dialog" style="max-width:600px">
+                <div class="ih-dialog__head">
+                    <h3 class="ih-dialog__title">{!! $iCube !!} {{ $editingProductId ? 'Edit' : 'Add' }}
                         Product</h3>
-                    <button wire:click="$set('showProductModal', false)" type="button"
-                        style="background:none;border:none;font-size:20px;cursor:pointer">&times;</button>
+                    <button class="ih-close" wire:click="$set('showProductModal', false)" type="button" aria-label="Close">&times;</button>
                 </div>
                 <form wire:submit="submitProduct">
-                    <div style="display:grid;gap:12px">
+                    <div class="ih-grid">
                         <div>
-                            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Name *</label>
-                            <input type="text" wire:model="productForm.name" required
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                            <label class="ih-label">Name *</label>
+                            <input class="ih-input" type="text" wire:model="productForm.name" required>
                         </div>
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                        <div class="ih-grid-2">
                             <div>
-                                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">SKU</label>
-                                <input type="text" wire:model="productForm.sku"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                                <label class="ih-label">SKU</label>
+                                <input class="ih-input" type="text" wire:model="productForm.sku">
                             </div>
                             <div>
-                                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Brand</label>
-                                <input type="text" wire:model="productForm.brand"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                                <label class="ih-label">Brand</label>
+                                <input class="ih-input" type="text" wire:model="productForm.brand">
                             </div>
                         </div>
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                        <div class="ih-grid-2">
                             <div>
-                                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Model
+                                <label class="ih-label">Model
                                     #</label>
-                                <input type="text" wire:model="productForm.model_number"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                                <input class="ih-input" type="text" wire:model="productForm.model_number">
                             </div>
                             <div>
-                                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Serial
+                                <label class="ih-label">Serial
                                     #</label>
-                                <input type="text" wire:model="productForm.serial_number"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                                <input class="ih-input" type="text" wire:model="productForm.serial_number">
                             </div>
                         </div>
-                        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+                        <div class="ih-grid-3">
                             <div>
-                                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Unit</label>
-                                <select wire:model="productForm.unit_of_measure"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                                <label class="ih-label">Unit</label>
+                                <select class="ih-input" wire:model="productForm.unit_of_measure">
                                     @foreach(\App\Models\Product::$units as $k => $v) <option value="{{ $k }}">{{ $v }}
                                     </option> @endforeach
                                 </select>
                             </div>
                             <div>
-                                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Cost
+                                <label class="ih-label">Cost
                                     Price</label>
-                                <input type="number" wire:model="productForm.cost_price" step="0.01"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                                <input class="ih-input" type="number" wire:model="productForm.cost_price" step="0.01">
                             </div>
                             <div>
-                                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Sell
+                                <label class="ih-label">Sell
                                     Price</label>
-                                <input type="number" wire:model="productForm.selling_price" step="0.01"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                                <input class="ih-input" type="number" wire:model="productForm.selling_price" step="0.01">
                             </div>
                         </div>
-                        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+                        <div class="ih-grid-3">
                             <div>
-                                <label
-                                    style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Condition</label>
-                                <select wire:model="productForm.condition"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                                <label class="ih-label">Condition</label>
+                                <select class="ih-input" wire:model="productForm.condition">
                                     @foreach(\App\Models\Product::$conditions as $k => $v) <option value="{{ $k }}">{{ $v }}
                                     </option> @endforeach
                                 </select>
                             </div>
                             <div>
-                                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Reorder
+                                <label class="ih-label">Reorder
                                     Level</label>
-                                <input type="number" wire:model="productForm.reorder_level"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                                <input class="ih-input" type="number" wire:model="productForm.reorder_level">
                             </div>
                             <div>
-                                <label
-                                    style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Location</label>
-                                <input type="text" wire:model="productForm.location"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                                <label class="ih-label">Location</label>
+                                <input class="ih-input" type="text" wire:model="productForm.location">
                             </div>
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Description</label>
-                            <textarea wire:model="productForm.description" rows="2"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;resize:vertical"></textarea>
+                            <label class="ih-label">Description</label>
+                            <textarea class="ih-input" wire:model="productForm.description" rows="2"></textarea>
                         </div>
                     </div>
-                    <div
-                        style="display:flex;justify-content:flex-end;gap:8px;padding-top:16px;margin-top:16px;border-top:1px solid #e5e7eb">
-                        <button type="button" wire:click="$set('showProductModal', false)" class="inv-btn-cancel"
-                            style="padding:8px 20px;border-radius:8px;border:1px solid #d1d5db;background:white;font-size:13px;font-weight:600;cursor:pointer">Cancel</button>
-                        <button type="submit"
-                            style="padding:8px 20px;border-radius:8px;border:none;background:#4f46e5;color:white;font-size:13px;font-weight:600;cursor:pointer">
+                    <div class="ih-dialog__foot">
+                        <button class="ih-btn ih-btn--ghost" type="button" wire:click="$set('showProductModal', false)">Cancel</button>
+                        <button class="ih-btn" type="submit">
                             <span wire:loading.remove
                                 wire:target="submitProduct">{{ $editingProductId ? 'Save' : 'Add Product' }}</span>
                             <span wire:loading wire:target="submitProduct">Saving...</span>
@@ -1139,48 +951,38 @@
 
     {{-- ═══════════════ ADD STORE MODAL ═══════════════ --}}
     @if($showStoreModal ?? false)
-        <div style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5)"
-            wire:click.self="$set('showStoreModal', false)">
-            <div style="background:white;border-radius:16px;padding:24px;width:100%;max-width:500px;box-shadow:0 20px 60px rgba(0,0,0,.2)"
-                class="inv-modal">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-                    <h3 style="font-size:18px;font-weight:700">{!! $iStore !!} {{ $editingStoreId ? 'Edit' : 'Add' }} Store
+        <div class="ih-overlay" wire:click.self="$set('showStoreModal', false)" role="dialog" aria-modal="true" x-on:keydown.escape.window="$wire.$set('showStoreModal', false)">
+            <div class="ih-dialog" style="max-width:500px">
+                <div class="ih-dialog__head">
+                    <h3 class="ih-dialog__title">{!! $iStore !!} {{ $editingStoreId ? 'Edit' : 'Add' }} Store
                     </h3>
-                    <button wire:click="$set('showStoreModal', false)" type="button"
-                        style="background:none;border:none;font-size:20px;cursor:pointer">&times;</button>
+                    <button class="ih-close" wire:click="$set('showStoreModal', false)" type="button" aria-label="Close">&times;</button>
                 </div>
                 <form wire:submit="submitStore">
-                    <div style="display:grid;gap:12px">
+                    <div class="ih-grid">
                         <div>
-                            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Store Name
+                            <label class="ih-label">Store Name
                                 *</label>
-                            <input type="text" wire:model="storeForm.name" required
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                            <input class="ih-input" type="text" wire:model="storeForm.name" required>
                         </div>
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                        <div class="ih-grid-2">
                             <div>
-                                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Code</label>
-                                <input type="text" wire:model="storeForm.code"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                                <label class="ih-label">Code</label>
+                                <input class="ih-input" type="text" wire:model="storeForm.code">
                             </div>
                             <div>
-                                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">City</label>
-                                <input type="text" wire:model="storeForm.city"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                                <label class="ih-label">City</label>
+                                <input class="ih-input" type="text" wire:model="storeForm.city">
                             </div>
                         </div>
                         <div>
-                            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Address</label>
-                            <textarea wire:model="storeForm.address" rows="2"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;resize:vertical"></textarea>
+                            <label class="ih-label">Address</label>
+                            <textarea class="ih-input" wire:model="storeForm.address" rows="2"></textarea>
                         </div>
                     </div>
-                    <div
-                        style="display:flex;justify-content:flex-end;gap:8px;padding-top:16px;margin-top:16px;border-top:1px solid #e5e7eb">
-                        <button type="button" wire:click="$set('showStoreModal', false)" class="inv-btn-cancel"
-                            style="padding:8px 20px;border-radius:8px;border:1px solid #d1d5db;background:white;font-size:13px;font-weight:600;cursor:pointer">Cancel</button>
-                        <button type="submit"
-                            style="padding:8px 20px;border-radius:8px;border:none;background:#059669;color:white;font-size:13px;font-weight:600;cursor:pointer">
+                    <div class="ih-dialog__foot">
+                        <button class="ih-btn ih-btn--ghost" type="button" wire:click="$set('showStoreModal', false)">Cancel</button>
+                        <button class="ih-btn" type="submit">
                             <span wire:loading.remove
                                 wire:target="submitStore">{{ $editingStoreId ? 'Save' : 'Add Store' }}</span>
                             <span wire:loading wire:target="submitStore">Saving...</span>
@@ -1193,20 +995,17 @@
 
     {{-- ═══════════════ ISSUE MATERIALS MODAL ═══════════════ --}}
     @if($showIssuanceModal ?? false)
-        <div style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5)"
-            wire:click.self="$set('showIssuanceModal', false)">
-            <div style="background:white;border-radius:16px;padding:24px;width:100%;max-width:550px;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.2)"
-                class="inv-modal">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-                    <h3 style="font-size:18px;font-weight:700">{!! $iClipboard !!} Issue Materials</h3>
-                    <button wire:click="$set('showIssuanceModal', false)" type="button"
-                        style="background:none;border:none;font-size:20px;cursor:pointer">&times;</button>
+        <div class="ih-overlay" wire:click.self="$set('showIssuanceModal', false)" role="dialog" aria-modal="true" x-on:keydown.escape.window="$wire.$set('showIssuanceModal', false)">
+            <div class="ih-dialog" style="max-width:550px">
+                <div class="ih-dialog__head">
+                    <h3 class="ih-dialog__title">{!! $iClipboard !!} Issue Materials</h3>
+                    <button class="ih-close" wire:click="$set('showIssuanceModal', false)" type="button" aria-label="Close">&times;</button>
                 </div>
                 <form wire:submit="submitIssuance">
-                    <div style="display:grid;gap:12px">
+                    <div class="ih-grid">
                         {{-- Requisition (MANDATORY) --}}
                         <div style="background:#fffbeb;border:1px solid #fbbf24;border-radius:10px;padding:12px">
-                            <label style="display:block;font-size:12px;font-weight:700;margin-bottom:6px;color:#92400e">
+                            <label class="ih-label">
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:14px;height:14px;display:inline;vertical-align:text-bottom;">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
                                 </svg>
@@ -1222,93 +1021,79 @@
                                 </div>
                             @endif
                         </div>
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                        <div class="ih-grid-2">
                             <div>
-                                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Issued To
+                                <label class="ih-label">Issued To
                                     (User)</label>
                                 <x-searchable-select :wire-model="'issuanceForm.issued_to'"
                                     :options="$this->getTeamOptions()" placeholder="-- Select User --" />
                             </div>
                             <div>
-                                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Or External
+                                <label class="ih-label">Or External
                                     Name</label>
-                                <input type="text" wire:model="issuanceForm.issued_to_name"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                                <input class="ih-input" type="text" wire:model="issuanceForm.issued_to_name">
                             </div>
                         </div>
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                        <div class="ih-grid-2">
                             <div>
-                                <label
-                                    style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Purpose</label>
-                                <select wire:model="issuanceForm.purpose"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                                <label class="ih-label">Purpose</label>
+                                <select class="ih-input" wire:model="issuanceForm.purpose">
                                     @foreach(\App\Models\MaterialIssuance::$purposes as $k => $v) <option value="{{ $k }}">
                                         {{ $v }}
                                     </option> @endforeach
                                 </select>
                             </div>
                             <div>
-                                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">From Store
+                                <label class="ih-label">From Store
                                     *</label>
                                 <x-searchable-select :wire-model="'issuanceForm.warehouse_id'"
                                     :options="$this->getStoreOptions()" placeholder="-- Select Store --" :required="true" />
                             </div>
                         </div>
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                        <div class="ih-grid-2">
                             <div>
-                                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Issue
+                                <label class="ih-label">Issue
                                     Date</label>
-                                <input type="date" wire:model="issuanceForm.issue_date"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                                <input class="ih-input" type="date" wire:model="issuanceForm.issue_date">
                             </div>
                             <div>
-                                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Expected
+                                <label class="ih-label">Expected
                                     Return</label>
-                                <input type="date" wire:model="issuanceForm.expected_return_date"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                                <input class="ih-input" type="date" wire:model="issuanceForm.expected_return_date">
                             </div>
                         </div>
                         <div>
-                            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Product *</label>
+                            <label class="ih-label">Product *</label>
                             <div style="display:flex;gap:6px">
                                 <div style="flex:1"><x-searchable-select :wire-model="'issuanceForm.product_id'"
                                         :options="$this->getProductOptions()" placeholder="-- Select Product --"
                                         :required="true" /></div>
-                                <button type="button" wire:click="openQuickProduct"
-                                    style="padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;background:#f9fafb;cursor:pointer;font-size:14px;font-weight:700;color:#4f46e5;height:38px"
-                                    title="Add Product">+</button>
+                                <button class="ih-btn ih-btn--ghost" type="button" wire:click="openQuickProduct" title="Add Product">+</button>
                             </div>
                         </div>
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                        <div class="ih-grid-2">
                             <div>
-                                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Quantity
+                                <label class="ih-label">Quantity
                                     *</label>
-                                <input type="number" wire:model="issuanceForm.quantity" min="1" required
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                                <input class="ih-input" type="number" wire:model="issuanceForm.quantity" min="1" required>
                             </div>
                             <div>
-                                <label
-                                    style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Condition</label>
-                                <select wire:model="issuanceForm.condition"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                                <label class="ih-label">Condition</label>
+                                <select class="ih-input" wire:model="issuanceForm.condition">
                                     @foreach(\App\Models\Product::$conditions as $k => $v) <option value="{{ $k }}">{{ $v }}
                                     </option> @endforeach
                                 </select>
                             </div>
                         </div>
                         <div>
-                            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Notes</label>
-                            <textarea wire:model="issuanceForm.notes" rows="2"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;resize:vertical"></textarea>
+                            <label class="ih-label">Notes</label>
+                            <textarea class="ih-input" wire:model="issuanceForm.notes" rows="2"></textarea>
                         </div>
                     </div>
 
-                    <div
-                        style="display:flex;justify-content:flex-end;gap:8px;padding-top:16px;margin-top:16px;border-top:1px solid #e5e7eb">
-                        <button type="button" wire:click="$set('showIssuanceModal', false)" class="inv-btn-cancel"
-                            style="padding:8px 20px;border-radius:8px;border:1px solid #d1d5db;background:white;font-size:13px;font-weight:600;cursor:pointer">Cancel</button>
-                        <button type="submit"
-                            style="padding:8px 20px;border-radius:8px;border:none;background:#d97706;color:white;font-size:13px;font-weight:600;cursor:pointer">
+                    <div class="ih-dialog__foot">
+                        <button class="ih-btn ih-btn--ghost" type="button" wire:click="$set('showIssuanceModal', false)">Cancel</button>
+                        <button class="ih-btn" type="submit">
                             <span wire:loading.remove wire:target="submitIssuance">Issue Materials</span>
                             <span wire:loading wire:target="submitIssuance">Issuing...</span>
                         </button>
@@ -1320,105 +1105,86 @@
 
     {{-- ═══════════════ REGISTER ASSET MODAL ═══════════════ --}}
     @if($showAssetModal ?? false)
-        <div style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5)"
-            wire:click.self="$set('showAssetModal', false)">
-            <div style="background:white;border-radius:16px;padding:24px;width:100%;max-width:560px;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.2)"
-                class="inv-modal">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-                    <h3 style="font-size:18px;font-weight:700">{!! $iTag !!} Register Asset</h3>
-                    <button wire:click="$set('showAssetModal', false)" type="button"
-                        style="background:none;border:none;font-size:20px;cursor:pointer">&times;</button>
+        <div class="ih-overlay" wire:click.self="$set('showAssetModal', false)" role="dialog" aria-modal="true" x-on:keydown.escape.window="$wire.$set('showAssetModal', false)">
+            <div class="ih-dialog" style="max-width:560px">
+                <div class="ih-dialog__head">
+                    <h3 class="ih-dialog__title">{!! $iTag !!} Register Asset</h3>
+                    <button class="ih-close" wire:click="$set('showAssetModal', false)" type="button" aria-label="Close">&times;</button>
                 </div>
                 <form wire:submit="submitAsset">
-                    <div style="display:grid;gap:12px">
+                    <div class="ih-grid">
                         <div>
-                            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Name *</label>
-                            <input type="text" wire:model="assetForm.name" required
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                            <label class="ih-label">Name *</label>
+                            <input class="ih-input" type="text" wire:model="assetForm.name" required>
                         </div>
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                        <div class="ih-grid-2">
                             <div>
-                                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Product
+                                <label class="ih-label">Product
                                     Type</label>
                                 <div style="display:flex;gap:6px">
                                     <div style="flex:1"><x-searchable-select :wire-model="'assetForm.product_id'"
                                             :options="$this->getProductOptions()" placeholder="-- Select Product --" />
                                     </div>
-                                    <button type="button" wire:click="openQuickProduct"
-                                        style="padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;background:#f9fafb;cursor:pointer;font-size:14px;font-weight:700;color:#4f46e5;height:38px"
-                                        title="Add Product">+</button>
+                                    <button class="ih-btn ih-btn--ghost" type="button" wire:click="openQuickProduct" title="Add Product">+</button>
                                 </div>
                             </div>
                             <div>
-                                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Serial
+                                <label class="ih-label">Serial
                                     Number</label>
-                                <input type="text" wire:model="assetForm.serial_number"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                                <input class="ih-input" type="text" wire:model="assetForm.serial_number">
                             </div>
                         </div>
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                        <div class="ih-grid-2">
                             <div>
-                                <label
-                                    style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Condition</label>
-                                <select wire:model="assetForm.condition"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                                <label class="ih-label">Condition</label>
+                                <select class="ih-input" wire:model="assetForm.condition">
                                     @foreach(\App\Models\Asset::$conditions as $k => $v) <option value="{{ $k }}">{{ $v }}
                                     </option> @endforeach
                                 </select>
                             </div>
                             <div>
-                                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Store /
+                                <label class="ih-label">Store /
                                     Warehouse</label>
                                 <x-searchable-select :wire-model="'assetForm.warehouse_id'"
                                     :options="$this->getStoreOptions()" placeholder="-- Select Store --" />
                             </div>
                         </div>
-                        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+                        <div class="ih-grid-3">
                             <div>
-                                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Purchase
+                                <label class="ih-label">Purchase
                                     Date</label>
-                                <input type="date" wire:model="assetForm.purchase_date"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                                <input class="ih-input" type="date" wire:model="assetForm.purchase_date">
                             </div>
                             <div>
-                                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Purchase
+                                <label class="ih-label">Purchase
                                     Cost</label>
-                                <input type="number" wire:model="assetForm.purchase_cost" step="0.01"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                                <input class="ih-input" type="number" wire:model="assetForm.purchase_cost" step="0.01">
                             </div>
                             <div>
-                                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Warranty
+                                <label class="ih-label">Warranty
                                     Expiry</label>
-                                <input type="date" wire:model="assetForm.warranty_expiry"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                                <input class="ih-input" type="date" wire:model="assetForm.warranty_expiry">
                             </div>
                         </div>
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                        <div class="ih-grid-2">
                             <div>
-                                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Useful Life
+                                <label class="ih-label">Useful Life
                                     (years)</label>
-                                <input type="number" wire:model="assetForm.useful_life_years" min="1"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                                <input class="ih-input" type="number" wire:model="assetForm.useful_life_years" min="1">
                             </div>
                             <div>
-                                <label
-                                    style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Location</label>
-                                <input type="text" wire:model="assetForm.current_location"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                                <label class="ih-label">Location</label>
+                                <input class="ih-input" type="text" wire:model="assetForm.current_location">
                             </div>
                         </div>
                         <div>
-                            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Notes</label>
-                            <textarea wire:model="assetForm.notes" rows="2"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;resize:vertical"></textarea>
+                            <label class="ih-label">Notes</label>
+                            <textarea class="ih-input" wire:model="assetForm.notes" rows="2"></textarea>
                         </div>
                     </div>
-                    <div
-                        style="display:flex;justify-content:flex-end;gap:8px;padding-top:16px;margin-top:16px;border-top:1px solid #e5e7eb">
-                        <button type="button" wire:click="$set('showAssetModal', false)" class="inv-btn-cancel"
-                            style="padding:8px 20px;border-radius:8px;border:1px solid #d1d5db;background:white;font-size:13px;font-weight:600;cursor:pointer">Cancel</button>
-                        <button type="submit"
-                            style="padding:8px 20px;border-radius:8px;border:none;background:#7c3aed;color:white;font-size:13px;font-weight:600;cursor:pointer">
+                    <div class="ih-dialog__foot">
+                        <button class="ih-btn ih-btn--ghost" type="button" wire:click="$set('showAssetModal', false)">Cancel</button>
+                        <button class="ih-btn" type="submit">
                             <span wire:loading.remove wire:target="submitAsset">Register Asset</span>
                             <span wire:loading wire:target="submitAsset">Registering...</span>
                         </button>
@@ -1430,55 +1196,44 @@
 
     {{-- ═══════════════ CHECKOUT ASSET MODAL ═══════════════ --}}
     @if($showCheckoutModal ?? false)
-        <div style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5)"
-            wire:click.self="$set('showCheckoutModal', false)">
-            <div style="background:white;border-radius:16px;padding:24px;width:100%;max-width:450px;box-shadow:0 20px 60px rgba(0,0,0,.2)"
-                class="inv-modal">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-                    <h3 style="font-size:18px;font-weight:700">{!! $iCheckout !!} Checkout Asset</h3>
-                    <button wire:click="$set('showCheckoutModal', false)" type="button"
-                        style="background:none;border:none;font-size:20px;cursor:pointer">&times;</button>
+        <div class="ih-overlay" wire:click.self="$set('showCheckoutModal', false)" role="dialog" aria-modal="true" x-on:keydown.escape.window="$wire.$set('showCheckoutModal', false)">
+            <div class="ih-dialog" style="max-width:450px">
+                <div class="ih-dialog__head">
+                    <h3 class="ih-dialog__title">{!! $iCheckout !!} Checkout Asset</h3>
+                    <button class="ih-close" wire:click="$set('showCheckoutModal', false)" type="button" aria-label="Close">&times;</button>
                 </div>
                 <form wire:submit="submitCheckout">
-                    <div style="display:grid;gap:12px">
+                    <div class="ih-grid">
                         <div>
-                            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Assign To
+                            <label class="ih-label">Assign To
                                 (User)</label>
                             <x-searchable-select :wire-model="'checkoutForm.assigned_to'" :options="$this->getTeamOptions()"
                                 placeholder="-- Select User --" />
                         </div>
                         <div>
-                            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Or External
+                            <label class="ih-label">Or External
                                 Person</label>
-                            <input type="text" wire:model="checkoutForm.assigned_to_name"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                            <input class="ih-input" type="text" wire:model="checkoutForm.assigned_to_name">
                         </div>
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                        <div class="ih-grid-2">
                             <div>
-                                <label
-                                    style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Location</label>
-                                <input type="text" wire:model="checkoutForm.location"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                                <label class="ih-label">Location</label>
+                                <input class="ih-input" type="text" wire:model="checkoutForm.location">
                             </div>
                             <div>
-                                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Expected
+                                <label class="ih-label">Expected
                                     Return</label>
-                                <input type="date" wire:model="checkoutForm.expected_return_date"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                                <input class="ih-input" type="date" wire:model="checkoutForm.expected_return_date">
                             </div>
                         </div>
                         <div>
-                            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Notes</label>
-                            <textarea wire:model="checkoutForm.notes" rows="2"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;resize:vertical"></textarea>
+                            <label class="ih-label">Notes</label>
+                            <textarea class="ih-input" wire:model="checkoutForm.notes" rows="2"></textarea>
                         </div>
                     </div>
-                    <div
-                        style="display:flex;justify-content:flex-end;gap:8px;padding-top:16px;margin-top:16px;border-top:1px solid #e5e7eb">
-                        <button type="button" wire:click="$set('showCheckoutModal', false)" class="inv-btn-cancel"
-                            style="padding:8px 20px;border-radius:8px;border:1px solid #d1d5db;background:white;font-size:13px;font-weight:600;cursor:pointer">Cancel</button>
-                        <button type="submit"
-                            style="padding:8px 20px;border-radius:8px;border:none;background:#2563eb;color:white;font-size:13px;font-weight:600;cursor:pointer">
+                    <div class="ih-dialog__foot">
+                        <button class="ih-btn ih-btn--ghost" type="button" wire:click="$set('showCheckoutModal', false)">Cancel</button>
+                        <button class="ih-btn" type="submit">
                             <span wire:loading.remove wire:target="submitCheckout">Checkout</span>
                             <span wire:loading wire:target="submitCheckout">Processing...</span>
                         </button>
@@ -1490,36 +1245,29 @@
 
     {{-- ═══════════════ MAINTENANCE LOG MODAL (Enhanced) ═══════════════ --}}
     @if($showMaintenanceModal ?? false)
-        <div style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5)"
-            wire:click.self="$set('showMaintenanceModal', false)">
-            <div style="background:white;border-radius:16px;padding:24px;width:100%;max-width:540px;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.2)"
-                class="inv-modal">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-                    <h3 style="font-size:18px;font-weight:700;display:flex;align-items:center;gap:6px">{!! $iWrench !!} Log
+        <div class="ih-overlay" wire:click.self="$set('showMaintenanceModal', false)" role="dialog" aria-modal="true" x-on:keydown.escape.window="$wire.$set('showMaintenanceModal', false)">
+            <div class="ih-dialog" style="max-width:540px">
+                <div class="ih-dialog__head">
+                    <h3 class="ih-dialog__title">{!! $iWrench !!} Log
                         Maintenance</h3>
-                    <button wire:click="$set('showMaintenanceModal', false)" type="button"
-                        style="background:none;border:none;font-size:20px;cursor:pointer">&times;</button>
+                    <button class="ih-close" wire:click="$set('showMaintenanceModal', false)" type="button" aria-label="Close">&times;</button>
                 </div>
                 <form wire:submit="submitMaintenance">
-                    <div style="display:grid;gap:12px">
+                    <div class="ih-grid">
                         {{-- Row 1: Type + Priority --}}
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                        <div class="ih-grid-2">
                             <div>
-                                <label
-                                    style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Type
+                                <label class="ih-label">Type
                                     *</label>
-                                <select wire:model="maintenanceForm.type" required
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;box-sizing:border-box">
+                                <select class="ih-input" wire:model="maintenanceForm.type" required>
                                     @foreach(\App\Models\AssetMaintenanceLog::$types as $k => $v) <option value="{{ $k }}">
                                         {{ $v }}
                                     </option> @endforeach
                                 </select>
                             </div>
                             <div>
-                                <label
-                                    style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Priority</label>
-                                <select wire:model="maintenanceForm.priority"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;box-sizing:border-box">
+                                <label class="ih-label">Priority</label>
+                                <select class="ih-input" wire:model="maintenanceForm.priority">
                                     @foreach(\App\Models\AssetMaintenanceLog::$priorities as $k => $v) <option
                                     value="{{ $k }}">{{ $v }}</option> @endforeach
                                 </select>
@@ -1527,90 +1275,67 @@
                         </div>
                         {{-- Title --}}
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Title
+                            <label class="ih-label">Title
                                 *</label>
-                            <input type="text" wire:model="maintenanceForm.title" required
-                                placeholder="e.g. Engine oil change"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;box-sizing:border-box">
+                            <input class="ih-input" type="text" wire:model="maintenanceForm.title" required placeholder="e.g. Engine oil change">
                         </div>
                         {{-- Row 2: Cost + Vendor --}}
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                        <div class="ih-grid-2">
                             <div>
-                                <label
-                                    style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Cost
+                                <label class="ih-label">Cost
                                     ($)</label>
-                                <input type="number" wire:model="maintenanceForm.cost" step="0.01" min="0"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;box-sizing:border-box">
+                                <input class="ih-input" type="number" wire:model="maintenanceForm.cost" step="0.01" min="0">
                             </div>
                             <div>
-                                <label
-                                    style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Vendor
+                                <label class="ih-label">Vendor
                                     / Technician</label>
-                                <input type="text" wire:model="maintenanceForm.vendor" placeholder="Service provider"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;box-sizing:border-box">
+                                <input class="ih-input" type="text" wire:model="maintenanceForm.vendor" placeholder="Service provider">
                             </div>
                         </div>
                         {{-- Row 3: Condition After + Downtime --}}
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                        <div class="ih-grid-2">
                             <div>
-                                <label
-                                    style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Condition
+                                <label class="ih-label">Condition
                                     After</label>
-                                <select wire:model="maintenanceForm.condition_after"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;box-sizing:border-box">
+                                <select class="ih-input" wire:model="maintenanceForm.condition_after">
                                     @foreach(\App\Models\Asset::$conditions as $k => $v) <option value="{{ $k }}">{{ $v }}
                                     </option> @endforeach
                                 </select>
                             </div>
                             <div>
-                                <label
-                                    style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Downtime
+                                <label class="ih-label">Downtime
                                     (Hours)</label>
-                                <input type="number" wire:model="maintenanceForm.downtime_hours" step="0.5" min="0"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;box-sizing:border-box">
+                                <input class="ih-input" type="number" wire:model="maintenanceForm.downtime_hours" step="0.5" min="0">
                             </div>
                         </div>
                         {{-- Row 4: Meter Reading + Scheduled Date --}}
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                        <div class="ih-grid-2">
                             <div>
-                                <label
-                                    style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Meter
+                                <label class="ih-label">Meter
                                     / Hour Reading</label>
-                                <input type="number" wire:model="maintenanceForm.meter_reading" step="0.1" min="0"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;box-sizing:border-box">
+                                <input class="ih-input" type="number" wire:model="maintenanceForm.meter_reading" step="0.1" min="0">
                             </div>
                             <div>
-                                <label
-                                    style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Next
+                                <label class="ih-label">Next
                                     Service Due</label>
-                                <input type="date" wire:model="maintenanceForm.next_service_date"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;box-sizing:border-box">
+                                <input class="ih-input" type="date" wire:model="maintenanceForm.next_service_date">
                             </div>
                         </div>
                         {{-- Parts Used --}}
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Parts
+                            <label class="ih-label">Parts
                                 / Materials Used</label>
-                            <input type="text" wire:model="maintenanceForm.parts_used"
-                                placeholder="e.g. Oil filter, 5L engine oil"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;box-sizing:border-box">
+                            <input class="ih-input" type="text" wire:model="maintenanceForm.parts_used" placeholder="e.g. Oil filter, 5L engine oil">
                         </div>
                         {{-- Description --}}
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Description</label>
-                            <textarea wire:model="maintenanceForm.description" rows="2" placeholder="Work performed..."
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;resize:vertical;box-sizing:border-box"></textarea>
+                            <label class="ih-label">Description</label>
+                            <textarea class="ih-input" wire:model="maintenanceForm.description" rows="2" placeholder="Work performed..."></textarea>
                         </div>
                     </div>
-                    <div
-                        style="display:flex;justify-content:flex-end;gap:8px;padding-top:16px;margin-top:16px;border-top:1px solid #e5e7eb">
-                        <button type="button" wire:click="$set('showMaintenanceModal', false)"
-                            style="padding:8px 20px;border-radius:8px;border:1px solid #d1d5db;background:white;font-size:13px;font-weight:600;cursor:pointer">Cancel</button>
-                        <button type="submit"
-                            style="padding:8px 20px;border-radius:8px;border:none;background:#d97706;color:white;font-size:13px;font-weight:600;cursor:pointer">
+                    <div class="ih-dialog__foot">
+                        <button class="ih-btn ih-btn--ghost" type="button" wire:click="$set('showMaintenanceModal', false)">Cancel</button>
+                        <button class="ih-btn" type="submit">
                             <span wire:loading.remove wire:target="submitMaintenance">{!! $iWrench !!} Log
                                 Maintenance</span>
                             <span wire:loading wire:target="submitMaintenance">Saving...</span>
@@ -1623,123 +1348,101 @@
 
     {{-- ═══════════════ GRN MODAL (Full Page) ═══════════════ --}}
     @if($showGRNModal ?? false)
-        <div style="position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.4)">
-            <div class="inv-modal" style="position:absolute;inset:0;background:white;overflow-y:auto;padding:32px 48px">
+        <div class="ih-overlay" role="dialog" aria-modal="true">
+            <div class="ih-dialog" style="max-width:1100px">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
                     <div>
-                        <h3 style="font-size:20px;font-weight:800;margin:0">{!! $iInbox !!} Goods Received Note</h3>
-                        <div style="font-size:12px;color:#9ca3af;margin-top:2px">Record received goods and update stock
+                        <h3 class="ih-dialog__title">{!! $iInbox !!} Goods Received Note</h3>
+                        <div style="font-size:12px;color:var(--ih-text-faint);margin-top:2px">Record received goods and update stock
                         </div>
                     </div>
-                    <button wire:click="$set('showGRNModal', false)" type="button"
-                        style="background:none;border:none;font-size:24px;cursor:pointer;color:#9ca3af">&times;</button>
+                    <button class="ih-close" wire:click="$set('showGRNModal', false)" type="button" aria-label="Close">&times;</button>
                 </div>
 
                 <form wire:submit="submitGRN">
-                    <div
-                        style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:20px;padding-bottom:16px;border-bottom:2px solid #e5e7eb">
+                    <div class="ih-grid-3">
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Against
+                            <label class="ih-label">Against
                                 PO</label>
                             <x-searchable-select :wire-model="'grnHeader.purchase_order_id'"
                                 :options="$this->getAvailablePOs()" placeholder="-- No PO (Open Receipt) --" />
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Receiving
+                            <label class="ih-label">Receiving
                                 Warehouse *</label>
                             <div style="display:flex;gap:6px">
                                 <div style="flex:1"><x-searchable-select :wire-model="'grnHeader.warehouse_id'"
                                         :options="$this->getWarehouseOptions()" placeholder="-- Select --"
                                         :required="true" /></div>
-                                <button type="button" wire:click="openQuickWarehouse"
-                                    style="padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;background:#f9fafb;cursor:pointer;font-size:14px;font-weight:700;color:#4f46e5"
-                                    title="Add Warehouse">+</button>
+                                <button class="ih-btn ih-btn--ghost" type="button" wire:click="openQuickWarehouse" title="Add Warehouse">+</button>
                             </div>
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Received
+                            <label class="ih-label">Received
                                 Date</label>
-                            <input type="date" wire:model="grnHeader.received_date"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                            <input class="ih-input" type="date" wire:model="grnHeader.received_date">
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Delivery
+                            <label class="ih-label">Delivery
                                 Note Ref</label>
-                            <input type="text" wire:model="grnHeader.delivery_note_ref" placeholder="Supplier DN #"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                            <input class="ih-input" type="text" wire:model="grnHeader.delivery_note_ref" placeholder="Supplier DN #">
                         </div>
                         <div style="grid-column:span 2">
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Notes</label>
-                            <input type="text" wire:model="grnHeader.notes" placeholder="Optional notes..."
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                            <label class="ih-label">Notes</label>
+                            <input class="ih-input" type="text" wire:model="grnHeader.notes" placeholder="Optional notes...">
                         </div>
                     </div>
 
                     <div style="margin-bottom:16px">
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-                            <label style="font-size:13px;font-weight:700">{!! $iCube !!} Received Items</label>
+                            <label class="ih-label">{!! $iCube !!} Received Items</label>
                             <button type="button" wire:click="addGRNItem"
                                 style="display:inline-flex;align-items:center;gap:4px;padding:6px 14px;font-size:12px;font-weight:600;border-radius:6px;border:1px dashed #059669;background:#ecfdf5;color:#059669;cursor:pointer">+
                                 Add Line</button>
                         </div>
-                        <table class="inv-table" style="width:100%;border-collapse:collapse;font-size:13px">
+                        <table class="ih-table">
                             <thead>
-                                <tr style="background:#f9fafb;border-bottom:2px solid #e5e7eb">
-                                    <th style="padding:8px 6px;text-align:left;font-weight:700;color:#6b7280;width:30px">#
+                                <tr>
+                                    <th style="width:30px">#
                                     </th>
-                                    <th style="padding:8px 6px;text-align:left;font-weight:700;color:#6b7280">Product</th>
-                                    <th style="padding:8px 6px;text-align:left;font-weight:700;color:#6b7280">Description
+                                    <th>Product</th>
+                                    <th>Description
                                     </th>
-                                    <th style="padding:8px 6px;text-align:right;font-weight:700;color:#6b7280;width:80px">
+                                    <th style="text-align:right;width:80px">
                                         Expected</th>
-                                    <th style="padding:8px 6px;text-align:right;font-weight:700;color:#6b7280;width:80px">
+                                    <th style="text-align:right;width:80px">
                                         Received</th>
-                                    <th style="padding:8px 6px;text-align:right;font-weight:700;color:#6b7280;width:80px">
+                                    <th style="text-align:right;width:80px">
                                         Rejected</th>
-                                    <th style="padding:8px 6px;text-align:left;font-weight:700;color:#6b7280;width:100px">
+                                    <th style="width:100px">
                                         Condition</th>
-                                    <th style="padding:8px 6px;width:40px"></th>
+                                    <th style="width:40px"></th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @php $grnProductOpts = $this->getProductOptions(); @endphp
                                 @foreach($grnItems as $idx => $item)
-                                    <tr style="border-bottom:1px solid #f3f4f6">
-                                        <td style="padding:4px 6px;color:#9ca3af;font-weight:600">{{ $idx + 1 }}</td>
-                                        <td style="padding:4px 6px">
+                                    <tr>
+                                        <td style="font-weight:600">{{ $idx + 1 }}</td>
+                                        <td>
                                             <x-searchable-select :wire-model="'grnItems.'.$idx.'.product_id'"
                                                 :options="$grnProductOpts" placeholder="-- Optional --" />
                                         </td>
-                                        <td style="padding:4px 6px"><input type="text"
-                                                wire:model="grnItems.{{ $idx }}.description"
-                                                style="width:100%;padding:6px 8px;border:1px solid #e5e7eb;border-radius:6px;font-size:13px;background:transparent">
+                                        <td><input class="ih-input" type="text" wire:model="grnItems.{{ $idx }}.description">
                                         </td>
-                                        <td style="padding:4px 6px"><input type="number"
-                                                wire:model="grnItems.{{ $idx }}.qty_expected" min="0" step="any"
-                                                style="width:100%;padding:6px 8px;border:1px solid #e5e7eb;border-radius:6px;font-size:13px;text-align:right;background:#f9fafb"
-                                                readonly></td>
-                                        <td style="padding:4px 6px"><input type="number"
-                                                wire:model="grnItems.{{ $idx }}.qty_received" min="0" step="any"
-                                                style="width:100%;padding:6px 8px;border:1px solid #e5e7eb;border-radius:6px;font-size:13px;text-align:right;background:transparent">
+                                        <td><input class="ih-input ih-input--num" type="number" wire:model="grnItems.{{ $idx }}.qty_expected" min="0" step="any" readonly></td>
+                                        <td><input class="ih-input ih-input--num" type="number" wire:model="grnItems.{{ $idx }}.qty_received" min="0" step="any">
                                         </td>
-                                        <td style="padding:4px 6px"><input type="number"
-                                                wire:model="grnItems.{{ $idx }}.qty_rejected" min="0" step="any"
-                                                style="width:100%;padding:6px 8px;border:1px solid #e5e7eb;border-radius:6px;font-size:13px;text-align:right;background:transparent">
+                                        <td><input class="ih-input ih-input--num" type="number" wire:model="grnItems.{{ $idx }}.qty_rejected" min="0" step="any">
                                         </td>
-                                        <td style="padding:4px 6px">
-                                            <select wire:model="grnItems.{{ $idx }}.condition"
-                                                style="width:100%;padding:6px 8px;border:1px solid #e5e7eb;border-radius:6px;font-size:12px;background:transparent">
+                                        <td>
+                                            <select class="ih-input" wire:model="grnItems.{{ $idx }}.condition">
                                                 <option value="good">Good</option>
                                                 <option value="damaged">Damaged</option>
                                                 <option value="defective">Defective</option>
                                             </select>
                                         </td>
-                                        <td style="padding:4px 6px">@if(count($grnItems) > 1)<button type="button"
+                                        <td>@if(count($grnItems) > 1)<button type="button"
                                             wire:click="removeGRNItem({{ $idx }})"
                                         style="background:none;border:none;cursor:pointer;color:#ef4444;font-size:16px">✕</button>@endif
                                         </td>
@@ -1749,12 +1452,9 @@
                         </table>
                     </div>
 
-                    <div
-                        style="display:flex;justify-content:flex-end;gap:8px;padding-top:16px;border-top:1px solid #e5e7eb">
-                        <button type="button" wire:click="$set('showGRNModal', false)" class="inv-btn-cancel"
-                            style="padding:10px 24px;border-radius:8px;border:1px solid #d1d5db;background:white;font-size:13px;font-weight:600;cursor:pointer">Cancel</button>
-                        <button type="submit"
-                            style="padding:10px 24px;border-radius:8px;border:none;background:#059669;color:white;font-size:13px;font-weight:700;cursor:pointer">
+                    <div class="ih-dialog__foot">
+                        <button class="ih-btn ih-btn--ghost" type="button" wire:click="$set('showGRNModal', false)">Cancel</button>
+                        <button class="ih-btn" type="submit">
                             <span wire:loading.remove wire:target="submitGRN">{!! $iInbox !!} Receive Goods</span>
                             <span wire:loading wire:target="submitGRN">Processing...</span>
                         </button>
@@ -1766,103 +1466,86 @@
 
     {{-- ═══════════════ STOCK TRANSFER MODAL ═══════════════ --}}
     @if($showTransferModal ?? false)
-        <div style="position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.4)">
-            <div class="inv-modal" style="position:absolute;inset:0;background:white;overflow-y:auto;padding:32px 48px">
+        <div class="ih-overlay" role="dialog" aria-modal="true">
+            <div class="ih-dialog" style="max-width:1100px">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
                     <div>
-                        <h3 style="font-size:20px;font-weight:800;margin:0">{!! $iArrows !!} Stock Transfer</h3>
-                        <div style="font-size:12px;color:#9ca3af;margin-top:2px">Move products between warehouses</div>
+                        <h3 class="ih-dialog__title">{!! $iArrows !!} Stock Transfer</h3>
+                        <div style="font-size:12px;color:var(--ih-text-faint);margin-top:2px">Move products between warehouses</div>
                     </div>
-                    <button wire:click="$set('showTransferModal', false)" type="button"
-                        style="background:none;border:none;font-size:24px;cursor:pointer;color:#9ca3af">&times;</button>
+                    <button class="ih-close" wire:click="$set('showTransferModal', false)" type="button" aria-label="Close">&times;</button>
                 </div>
 
                 <form wire:submit="submitTransfer">
-                    <div
-                        style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:20px;padding-bottom:16px;border-bottom:2px solid #e5e7eb">
+                    <div class="ih-grid-3">
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">From
+                            <label class="ih-label">From
                                 Warehouse *</label>
                             <div style="display:flex;gap:6px">
                                 <div style="flex:1"><x-searchable-select :wire-model="'transferHeader.from_warehouse_id'"
                                         :options="$this->getWarehouseOptions()" placeholder="-- Select --"
                                         :required="true" /></div>
-                                <button type="button" wire:click="openQuickWarehouse"
-                                    style="padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;background:#f9fafb;cursor:pointer;font-size:14px;font-weight:700;color:#4f46e5"
-                                    title="Add Warehouse">+</button>
+                                <button class="ih-btn ih-btn--ghost" type="button" wire:click="openQuickWarehouse" title="Add Warehouse">+</button>
                             </div>
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">To
+                            <label class="ih-label">To
                                 Warehouse *</label>
                             <div style="display:flex;gap:6px">
                                 <div style="flex:1"><x-searchable-select :wire-model="'transferHeader.to_warehouse_id'"
                                         :options="$this->getWarehouseOptions()" placeholder="-- Select --"
                                         :required="true" /></div>
-                                <button type="button" wire:click="openQuickWarehouse"
-                                    style="padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;background:#f9fafb;cursor:pointer;font-size:14px;font-weight:700;color:#4f46e5"
-                                    title="Add Warehouse">+</button>
+                                <button class="ih-btn ih-btn--ghost" type="button" wire:click="openQuickWarehouse" title="Add Warehouse">+</button>
                             </div>
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Priority</label>
-                            <select wire:model="transferHeader.priority"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                            <label class="ih-label">Priority</label>
+                            <select class="ih-input" wire:model="transferHeader.priority">
                                 @foreach(\App\Models\StockTransfer::$priorities as $k => $v) <option value="{{ $k }}">
                                     {{ $v }}
                                 </option> @endforeach
                             </select>
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Reason</label>
-                            <input type="text" wire:model="transferHeader.reason"
-                                placeholder="Project requirement, restock..."
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                            <label class="ih-label">Reason</label>
+                            <input class="ih-input" type="text" wire:model="transferHeader.reason" placeholder="Project requirement, restock...">
                         </div>
                         <div style="grid-column:span 2">
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Notes</label>
-                            <input type="text" wire:model="transferHeader.notes" placeholder="Optional..."
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                            <label class="ih-label">Notes</label>
+                            <input class="ih-input" type="text" wire:model="transferHeader.notes" placeholder="Optional...">
                         </div>
                     </div>
 
                     <div style="margin-bottom:16px">
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-                            <label style="font-size:13px;font-weight:700">{!! $iCube !!} Transfer Items</label>
+                            <label class="ih-label">{!! $iCube !!} Transfer Items</label>
                             <button type="button" wire:click="addTransferItem"
                                 style="display:inline-flex;align-items:center;gap:4px;padding:6px 14px;font-size:12px;font-weight:600;border-radius:6px;border:1px dashed #7c3aed;background:#f5f3ff;color:#7c3aed;cursor:pointer">+
                                 Add Product</button>
                         </div>
-                        <table class="inv-table" style="width:100%;border-collapse:collapse;font-size:13px">
+                        <table class="ih-table">
                             <thead>
-                                <tr style="background:#f9fafb;border-bottom:2px solid #e5e7eb">
-                                    <th style="padding:8px 10px;text-align:left;font-weight:700;color:#6b7280;width:30px">#
+                                <tr>
+                                    <th style="width:30px">#
                                     </th>
-                                    <th style="padding:8px 10px;text-align:left;font-weight:700;color:#6b7280">Product</th>
-                                    <th style="padding:8px 10px;text-align:right;font-weight:700;color:#6b7280;width:120px">
+                                    <th>Product</th>
+                                    <th style="text-align:right;width:120px">
                                         Quantity</th>
-                                    <th style="padding:8px 10px;width:40px"></th>
+                                    <th style="width:40px"></th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach($transferItems as $idx => $item)
-                                    <tr style="border-bottom:1px solid #f3f4f6">
-                                        <td style="padding:6px 10px;color:#9ca3af;font-weight:600">{{ $idx + 1 }}</td>
-                                        <td style="padding:6px 10px">
+                                    <tr>
+                                        <td style="font-weight:600">{{ $idx + 1 }}</td>
+                                        <td>
                                             <x-searchable-select :wire-model="'transferItems.'.$idx.'.product_id'"
                                                 :options="$this->getProductOptions()" placeholder="-- Select --"
                                                 :required="true" />
                                         </td>
-                                        <td style="padding:6px 10px"><input type="number"
-                                                wire:model="transferItems.{{ $idx }}.quantity" min="1" step="any"
-                                                style="width:100%;padding:6px 8px;border:1px solid #e5e7eb;border-radius:6px;font-size:13px;text-align:right;background:transparent">
+                                        <td><input class="ih-input ih-input--num" type="number" wire:model="transferItems.{{ $idx }}.quantity" min="1" step="any">
                                         </td>
-                                        <td style="padding:6px 10px">@if(count($transferItems) > 1)<button type="button"
+                                        <td>@if(count($transferItems) > 1)<button type="button"
                                             wire:click="removeTransferItem({{ $idx }})"
                                         style="background:none;border:none;cursor:pointer;color:#ef4444;font-size:16px">✕</button>@endif
                                         </td>
@@ -1872,13 +1555,10 @@
                         </table>
                     </div>
 
-                    <div
-                        style="display:flex;justify-content:flex-end;gap:8px;padding-top:16px;border-top:1px solid #e5e7eb">
-                        <button type="button" wire:click="$set('showTransferModal', false)" class="inv-btn-cancel"
-                            style="padding:10px 24px;border-radius:8px;border:1px solid #d1d5db;background:white;font-size:13px;font-weight:600;cursor:pointer">Cancel</button>
-                        <button type="submit"
-                            style="padding:10px 24px;border-radius:8px;border:none;background:#7c3aed;color:white;font-size:13px;font-weight:700;cursor:pointer">
-                            <span wire:loading.remove wire:target="submitTransfer">{!! $iArrows !!} Complete Transfer</span>
+                    <div class="ih-dialog__foot">
+                        <button class="ih-btn ih-btn--ghost" type="button" wire:click="$set('showTransferModal', false)">Cancel</button>
+                        <button class="ih-btn" type="submit">
+                            <span wire:loading.remove wire:target="submitTransfer">{!! $iArrows !!} Send transfer</span>
                             <span wire:loading wire:target="submitTransfer">Processing...</span>
                         </button>
                     </div>
@@ -1889,87 +1569,66 @@
 
     {{-- ═══════════════ STOCK ADJUSTMENT MODAL ═══════════════ --}}
     @if($showAdjustmentModal ?? false)
-        <div
-            style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5)">
-            <div class="inv-modal"
-                style="background:white;border-radius:16px;padding:28px;width:100%;max-width:560px;box-shadow:0 20px 60px rgba(0,0,0,.25)">
+        <div class="ih-overlay" role="dialog" aria-modal="true">
+            <div class="ih-dialog" style="max-width:560px">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
                     <div>
-                        <h3 style="font-size:20px;font-weight:800;margin:0">{!! $iScale !!} Stock Adjustment</h3>
-                        <div style="font-size:12px;color:#9ca3af;margin-top:2px">Record physical count, damage, or
+                        <h3 class="ih-dialog__title">{!! $iScale !!} Stock Adjustment</h3>
+                        <div style="font-size:12px;color:var(--ih-text-faint);margin-top:2px">Record physical count, damage, or
                             correction</div>
                     </div>
-                    <button wire:click="$set('showAdjustmentModal', false)" type="button"
-                        style="background:none;border:none;font-size:24px;cursor:pointer;color:#9ca3af">&times;</button>
+                    <button class="ih-close" wire:click="$set('showAdjustmentModal', false)" type="button" aria-label="Close">&times;</button>
                 </div>
 
                 <form wire:submit="submitAdjustment">
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px">
+                    <div class="ih-grid-2">
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Warehouse
+                            <label class="ih-label">Warehouse
                                 *</label>
                             <div style="display:flex;gap:6px">
                                 <div style="flex:1"><x-searchable-select :wire-model="'adjustmentForm.warehouse_id'"
                                         :options="$this->getWarehouseOptions()" placeholder="-- Select --"
                                         :required="true" /></div>
-                                <button type="button" wire:click="openQuickWarehouse"
-                                    style="padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;background:#f9fafb;cursor:pointer;font-size:14px;font-weight:700;color:#4f46e5"
-                                    title="Add Warehouse">+</button>
+                                <button class="ih-btn ih-btn--ghost" type="button" wire:click="openQuickWarehouse" title="Add Warehouse">+</button>
                             </div>
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Product
+                            <label class="ih-label">Product
                                 *</label>
                             <div style="display:flex;gap:6px">
                                 <div style="flex:1"><x-searchable-select :wire-model="'adjustmentForm.product_id'"
                                         :options="$this->getProductOptions()" placeholder="-- Select Product --"
                                         :required="true" /></div>
-                                <button type="button" wire:click="openQuickProduct"
-                                    style="padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;background:#f9fafb;cursor:pointer;font-size:14px;font-weight:700;color:#4f46e5;height:38px"
-                                    title="Add Product">+</button>
+                                <button class="ih-btn ih-btn--ghost" type="button" wire:click="openQuickProduct" title="Add Product">+</button>
                             </div>
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Type
+                            <label class="ih-label">Type
                                 *</label>
-                            <select wire:model="adjustmentForm.type" required
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                            <select class="ih-input" wire:model="adjustmentForm.type" required>
                                 @foreach(\App\Models\StockAdjustment::$types as $k => $v) <option value="{{ $k }}">{{ $v }}
                                 </option> @endforeach
                             </select>
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">New
+                            <label class="ih-label">New
                                 Quantity *</label>
-                            <input type="number" wire:model="adjustmentForm.new_quantity" min="0" step="any" required
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;font-weight:700">
+                            <input class="ih-input" type="number" wire:model="adjustmentForm.new_quantity" min="0" step="any" required>
                         </div>
                         <div style="grid-column:span 2">
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Reason
+                            <label class="ih-label">Reason
                                 *</label>
-                            <input type="text" wire:model="adjustmentForm.reason" required
-                                placeholder="Reason for adjustment..."
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                            <input class="ih-input" type="text" wire:model="adjustmentForm.reason" required placeholder="Reason for adjustment...">
                         </div>
                         <div style="grid-column:span 2">
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Notes</label>
-                            <input type="text" wire:model="adjustmentForm.notes" placeholder="Additional details..."
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                            <label class="ih-label">Notes</label>
+                            <input class="ih-input" type="text" wire:model="adjustmentForm.notes" placeholder="Additional details...">
                         </div>
                     </div>
 
-                    <div
-                        style="display:flex;justify-content:flex-end;gap:8px;padding-top:16px;border-top:1px solid #e5e7eb">
-                        <button type="button" wire:click="$set('showAdjustmentModal', false)" class="inv-btn-cancel"
-                            style="padding:10px 24px;border-radius:8px;border:1px solid #d1d5db;background:white;font-size:13px;font-weight:600;cursor:pointer">Cancel</button>
-                        <button type="submit"
-                            style="padding:10px 24px;border-radius:8px;border:none;background:#dc2626;color:white;font-size:13px;font-weight:700;cursor:pointer">
+                    <div class="ih-dialog__foot">
+                        <button class="ih-btn ih-btn--ghost" type="button" wire:click="$set('showAdjustmentModal', false)">Cancel</button>
+                        <button class="ih-btn ih-btn--danger" type="submit">
                             <span wire:loading.remove wire:target="submitAdjustment">{!! $iScale !!} Apply Adjustment</span>
                             <span wire:loading wire:target="submitAdjustment">Saving...</span>
                         </button>
@@ -1981,129 +1640,101 @@
 
     {{-- ═══════════════ PO BUILDER MODAL (Invoice-Style) ═══════════════ --}}
     @if($showPOModal ?? false)
-        <div style="position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.4)">
-            <div class="inv-modal" style="position:absolute;inset:0;background:white;overflow-y:auto;padding:32px 48px">
+        <div class="ih-overlay" role="dialog" aria-modal="true">
+            <div class="ih-dialog" style="max-width:1100px">
 
                 {{-- Title --}}
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
                     <div>
-                        <h3 style="font-size:20px;font-weight:800;margin:0">{!! $iCart !!}
+                        <h3 class="ih-dialog__title">{!! $iCart !!}
                             {{ $editingPOId ? 'Edit' : 'New' }} Purchase
                             Order
                         </h3>
-                        <div style="font-size:12px;color:#9ca3af;margin-top:2px">Add items like a modern invoice</div>
+                        <div style="font-size:12px;color:var(--ih-text-faint);margin-top:2px">Saved as a draft. Submit it for approval when it is ready.</div>
                     </div>
-                    <button wire:click="$set('showPOModal', false)" type="button"
-                        style="background:none;border:none;font-size:24px;cursor:pointer;color:#9ca3af">&times;</button>
+                    <button class="ih-close" wire:click="$set('showPOModal', false)" type="button" aria-label="Close">&times;</button>
                 </div>
 
                 <form wire:submit="submitPO">
                     {{-- Header Fields --}}
-                    <div
-                        style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:20px;padding-bottom:16px;border-bottom:2px solid #e5e7eb">
+                    <div class="ih-grid-3">
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">PO
+                            <label class="ih-label">PO
                                 Number *</label>
-                            <input type="text" wire:model="poHeader.po_number" required
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;font-weight:700">
+                            <input class="ih-input" type="text" wire:model="poHeader.po_number" required>
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Supplier</label>
+                            <label class="ih-label">Supplier</label>
                             <div style="display:flex;gap:6px">
                                 <div style="flex:1"><x-searchable-select :wire-model="'poHeader.supplier_id'"
                                         :options="$this->getSupplierOptions()" placeholder="-- Select Supplier --" /></div>
-                                <button type="button" wire:click="openQuickSupplier"
-                                    style="padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;background:#f9fafb;cursor:pointer;font-size:14px;font-weight:700;color:#4f46e5"
-                                    title="Add Supplier">+</button>
+                                <button class="ih-btn ih-btn--ghost" type="button" wire:click="openQuickSupplier" title="Add Supplier">+</button>
                             </div>
                         </div>
-                        <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Status</label>
-                            <select wire:model="poHeader.status"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
-                                @foreach(\App\Models\PurchaseOrder::$statuses as $k => $v) <option value="{{ $k }}">{{ $v }}
-                                </option> @endforeach
-                            </select>
-                        </div>
-                        <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Order
+                                                <div>
+                            <label class="ih-label">Order
                                 Date</label>
-                            <input type="date" wire:model="poHeader.order_date"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                            <input class="ih-input" type="date" wire:model="poHeader.order_date">
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Expected
+                            <label class="ih-label">Expected
                                 Delivery</label>
-                            <input type="date" wire:model="poHeader.expected_date"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                            <input class="ih-input" type="date" wire:model="poHeader.expected_date">
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Notes</label>
-                            <input type="text" wire:model="poHeader.notes" placeholder="Optional notes..."
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                            <label class="ih-label">Notes</label>
+                            <input class="ih-input" type="text" wire:model="poHeader.notes" placeholder="Optional notes...">
                         </div>
                     </div>
 
                     {{-- Line Items Table --}}
                     <div style="margin-bottom:16px">
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-                            <label style="font-size:13px;font-weight:700">{!! $iCube !!} Line Items</label>
+                            <label class="ih-label">{!! $iCube !!} Line Items</label>
                             <button type="button" wire:click="addPOItem"
                                 style="display:inline-flex;align-items:center;gap:4px;padding:6px 14px;font-size:12px;font-weight:600;border-radius:6px;border:1px dashed #6366f1;background:#eef2ff;color:#4f46e5;cursor:pointer">
                                 + Add Line
                             </button>
                         </div>
 
-                        <table class="inv-table" style="width:100%;border-collapse:collapse;font-size:13px">
+                        <table class="ih-table">
                             <thead>
-                                <tr style="background:#f9fafb;border-bottom:2px solid #e5e7eb">
-                                    <th style="padding:8px 10px;text-align:left;font-weight:700;color:#6b7280;width:30px">#
+                                <tr>
+                                    <th style="width:30px">#
                                     </th>
-                                    <th style="padding:8px 10px;text-align:left;font-weight:700;color:#6b7280">Product</th>
-                                    <th style="padding:8px 10px;text-align:left;font-weight:700;color:#6b7280">Description
+                                    <th>Product</th>
+                                    <th>Description
                                     </th>
-                                    <th style="padding:8px 10px;text-align:right;font-weight:700;color:#6b7280;width:80px">
+                                    <th style="text-align:right;width:80px">
                                         Qty</th>
-                                    <th style="padding:8px 10px;text-align:right;font-weight:700;color:#6b7280;width:110px">
+                                    <th style="text-align:right;width:110px">
                                         Unit Price</th>
-                                    <th style="padding:8px 10px;text-align:right;font-weight:700;color:#6b7280;width:100px">
+                                    <th style="text-align:right;width:100px">
                                         Total</th>
-                                    <th style="padding:8px 10px;width:40px"></th>
+                                    <th style="width:40px"></th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach($poItems as $idx => $item)
-                                    <tr style="border-bottom:1px solid #f3f4f6">
-                                        <td style="padding:6px 10px;color:#9ca3af;font-weight:600">{{ $idx + 1 }}</td>
-                                        <td style="padding:6px 10px">
+                                    <tr>
+                                        <td style="font-weight:600">{{ $idx + 1 }}</td>
+                                        <td>
                                             <x-searchable-select :wire-model="'poItems.'.$idx.'.product_id'"
                                                 :options="$this->getProductOptions()" placeholder="-- Optional --" />
                                         </td>
-                                        <td style="padding:6px 10px">
-                                            <input type="text" wire:model="poItems.{{ $idx }}.description"
-                                                placeholder="Description..."
-                                                style="width:100%;padding:6px 8px;border:1px solid #e5e7eb;border-radius:6px;font-size:13px;background:transparent">
+                                        <td>
+                                            <input class="ih-input" type="text" wire:model="poItems.{{ $idx }}.description" placeholder="Description...">
                                         </td>
-                                        <td style="padding:6px 10px">
-                                            <input type="number" wire:model.live="poItems.{{ $idx }}.quantity" min="0"
-                                                step="any"
-                                                style="width:100%;padding:6px 8px;border:1px solid #e5e7eb;border-radius:6px;font-size:13px;text-align:right;background:transparent">
+                                        <td>
+                                            <input class="ih-input ih-input--num" type="number" wire:model.live="poItems.{{ $idx }}.quantity" min="0" step="any">
                                         </td>
-                                        <td style="padding:6px 10px">
-                                            <input type="number" wire:model.live="poItems.{{ $idx }}.unit_price" min="0"
-                                                step="0.01"
-                                                style="width:100%;padding:6px 8px;border:1px solid #e5e7eb;border-radius:6px;font-size:13px;text-align:right;background:transparent">
+                                        <td>
+                                            <input class="ih-input ih-input--num" type="number" wire:model.live="poItems.{{ $idx }}.unit_price" min="0" step="0.01">
                                         </td>
                                         <td style="padding:6px 10px;text-align:right;font-weight:700;font-family:monospace">
                                             {{ \App\Support\CurrencyHelper::format(((float) ($item['quantity'] ?? 0)) * ((float) ($item['unit_price'] ?? 0)), 2) }}
                                         </td>
-                                        <td style="padding:6px 10px">
+                                        <td>
                                             @if(count($poItems) > 1)
                                                 <button type="button" wire:click="removePOItem({{ $idx }})"
                                                     style="background:none;border:none;cursor:pointer;color:#ef4444;font-size:16px"
@@ -2117,30 +1748,29 @@
                     </div>
 
                     {{-- Totals --}}
-                    <div style="display:flex;justify-content:flex-end;margin-bottom:16px">
-                        <div style="width:300px;background:#f9fafb;border-radius:10px;padding:14ox;border:1px solid #e5e7eb"
-                            class="inv-card">
+                    <div class="ih-bar">
+                        <div class="ih-card" style="padding:14ox">
                             <div style="padding:14px">
                                 @php
                                     $subtotal = $this->getPOSubtotal();
                                     $total = $this->getPOTotal();
                                 @endphp
                                 <div style="display:flex;justify-content:space-between;padding:4px 0;font-size:13px">
-                                    <span class="inv-label" style="color:#6b7280">Subtotal</span>
+                                    <span class="ih-muted inv-label">Subtotal</span>
                                     <span
                                         style="font-weight:600;font-family:monospace">{{ \App\Support\CurrencyHelper::format($subtotal, 2) }}</span>
                                 </div>
                                 <div
                                     style="display:flex;justify-content:space-between;padding:4px 0;font-size:13px;align-items:center">
-                                    <span class="inv-label" style="color:#6b7280">Tax</span>
+                                    <span class="ih-muted inv-label">Tax</span>
                                     <input type="number" wire:model.live="poHeader.tax_amount" step="0.01" min="0"
-                                        style="width:100px;padding:4px 8px;border:1px solid #e5e7eb;border-radius:6px;font-size:13px;text-align:right;background:transparent">
+                                        style="width:100px;padding:4px 8px;border:1px solid var(--ih-line);border-radius:6px;font-size:13px;text-align:right;background:transparent">
                                 </div>
                                 <div
                                     style="display:flex;justify-content:space-between;padding:4px 0;font-size:13px;align-items:center">
-                                    <span class="inv-label" style="color:#6b7280">Shipping</span>
+                                    <span class="ih-muted inv-label">Shipping</span>
                                     <input type="number" wire:model.live="poHeader.shipping_cost" step="0.01" min="0"
-                                        style="width:100px;padding:4px 8px;border:1px solid #e5e7eb;border-radius:6px;font-size:13px;text-align:right;background:transparent">
+                                        style="width:100px;padding:4px 8px;border:1px solid var(--ih-line);border-radius:6px;font-size:13px;text-align:right;background:transparent">
                                 </div>
                                 <div
                                     style="display:flex;justify-content:space-between;padding:8px 0 0;margin-top:6px;border-top:2px solid #4f46e5;font-size:16px;font-weight:800">
@@ -2153,12 +1783,9 @@
                     </div>
 
                     {{-- Actions --}}
-                    <div
-                        style="display:flex;justify-content:flex-end;gap:8px;padding-top:16px;border-top:1px solid #e5e7eb">
-                        <button type="button" wire:click="$set('showPOModal', false)" class="inv-btn-cancel"
-                            style="padding:10px 24px;border-radius:8px;border:1px solid #d1d5db;background:white;font-size:13px;font-weight:600;cursor:pointer">Cancel</button>
-                        <button type="submit"
-                            style="padding:10px 24px;border-radius:8px;border:none;background:#4f46e5;color:white;font-size:13px;font-weight:700;cursor:pointer">
+                    <div class="ih-dialog__foot">
+                        <button class="ih-btn ih-btn--ghost" type="button" wire:click="$set('showPOModal', false)">Cancel</button>
+                        <button class="ih-btn" type="submit">
                             <span wire:loading.remove
                                 wire:target="submitPO">{!! $editingPOId ? $iSave . ' Update PO' : $iCart . ' Create PO' !!}</span>
                             <span wire:loading wire:target="submitPO">Saving...</span>
@@ -2171,25 +1798,24 @@
 
     {{-- ─── Requisition Builder Builder ──────────────────── --}}
     @if($showRequisitionModal ?? false)
-        <div style="position:fixed;inset:0;background:rgba(0,0,0,0.4);backdrop-filter:blur(2px);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;">
-            <div style="background:white;width:100%;max-width:900px;border-radius:16px;box-shadow:0 10px 25px rgba(0,0,0,0.15);overflow:hidden;display:flex;flex-direction:column;max-height:90vh;">
+        <div class="ih-overlay" role="dialog" aria-modal="true">
+            <div style="background:var(--ih-surface);width:100%;max-width:900px;border-radius:16px;box-shadow:0 10px 25px rgba(0,0,0,0.15);overflow:hidden;display:flex;flex-direction:column;max-height:90vh;">
                 <!-- Header -->
-                <div style="padding:24px 32px;border-bottom:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center;background:#f8fafc;">
+                <div style="padding:24px 32px;border-bottom:1px solid var(--ih-line);display:flex;justify-content:space-between;align-items:center;background:var(--ih-subtle);">
                     <div style="display:flex;align-items:center;gap:12px;">
                         <div style="width:40px;height:40px;border-radius:10px;background:#4f46e5;color:white;display:flex;align-items:center;justify-content:center;">
                             {!! $iCart !!}
                         </div>
                         <div>
-                            <h2 style="margin:0;font-size:18px;font-weight:800;color:#1e293b;letter-spacing:-.01em;">
+                            <h2 style="margin:0;font-size:18px;font-weight:800;color:var(--ih-text);letter-spacing:-.01em;">
                                 Create Material Requisition
                             </h2>
-                            <div style="font-size:13px;color:#64748b;margin-top:2px;font-weight:500;">
+                            <div style="font-size:13px;color:var(--ih-text-faint);margin-top:2px;font-weight:500;">
                                 Internal issue request for site or team.
                             </div>
                         </div>
                     </div>
-                    <button wire:click="$set('showRequisitionModal', false)" type="button"
-                        style="background:none;border:none;cursor:pointer;color:#9ca3af;padding:8px;border-radius:8px;">
+                    <button class="ih-btn ih-btn--ghost" wire:click="$set('showRequisitionModal', false)" type="button">
                         <svg width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                         </svg>
@@ -2209,10 +1835,10 @@
                             </div>
                         @endif
 
-                        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;margin-bottom:32px;">
+                        <div class="ih-grid-3">
                             <div class="inv-field">
-                                <label>Warehouse/Store (Optional)</label>
-                                <select wire:model.defer="reqHeader.warehouse_id" style="width:100%;padding:10px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;">
+                                <label class="ih-label">Warehouse/Store (Optional)</label>
+                                <select class="ih-input" wire:model.defer="reqHeader.warehouse_id">
                                     <option value="">Any available</option>
                                     @foreach(\App\Models\Warehouse::where('company_id', $this->cid())->get() as $wh)
                                         <option value="{{ $wh->id }}">{{ $wh->name }}</option>
@@ -2220,8 +1846,8 @@
                                 </select>
                             </div>
                             <div class="inv-field">
-                                <label>Priority <span style="color:#ef4444">*</span></label>
-                                <select wire:model.defer="reqHeader.priority" required style="width:100%;padding:10px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;">
+                                <label class="ih-label">Priority <span style="color:#ef4444">*</span></label>
+                                <select class="ih-input" wire:model.defer="reqHeader.priority" required>
                                     <option value="low">Low</option>
                                     <option value="normal">Normal</option>
                                     <option value="high">High</option>
@@ -2229,39 +1855,36 @@
                                 </select>
                             </div>
                             <div class="inv-field">
-                                <label>Date Required <span style="color:#ef4444">*</span></label>
-                                <input type="date" wire:model.defer="reqHeader.required_date" required
-                                    style="width:100%;padding:10px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;">
+                                <label class="ih-label">Date Required <span style="color:#ef4444">*</span></label>
+                                <input class="ih-input" type="date" wire:model.defer="reqHeader.required_date" required>
                             </div>
                         </div>
 
                         <div class="inv-field" style="margin-bottom:32px;">
-                            <label>Purpose <span style="color:#ef4444">*</span></label>
-                            <input type="text" wire:model.defer="reqHeader.purpose" required placeholder="e.g. For Phase 1 plumbing works"
-                                style="width:100%;padding:10px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;">
+                            <label class="ih-label">Purpose <span style="color:#ef4444">*</span></label>
+                            <input class="ih-input" type="text" wire:model.defer="reqHeader.purpose" required placeholder="e.g. For Phase 1 plumbing works">
                         </div>
 
                         <!-- Requisition Lines -->
-                        <div style="background:white;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,0.02);">
-                            <div style="background:#f8fafc;padding:12px 20px;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;">
-                                <h3 style="margin:0;font-size:14px;font-weight:700;color:#334155;">Requested Items</h3>
+                        <div style="background:var(--ih-surface);border:1px solid var(--ih-line);border-radius:12px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,0.02);">
+                            <div style="background:var(--ih-subtle);padding:12px 20px;border-bottom:1px solid var(--ih-line);display:flex;justify-content:space-between;align-items:center;">
+                                <h3 style="margin:0;font-size:14px;font-weight:700;color:var(--ih-text-soft);">Requested Items</h3>
                             </div>
 
-                            <table style="width:100%;border-collapse:collapse;font-size:13px;">
-                                <thead style="background:#f1f5f9;border-bottom:1px solid #e2e8f0;">
+                            <table class="ih-table">
+                                <thead style="background:var(--ih-subtle);border-bottom:1px solid var(--ih-line);">
                                     <tr>
-                                        <th style="padding:10px 16px;text-align:left;font-weight:600;color:#475569;width:40%;">Product / Item</th>
-                                        <th style="padding:10px 16px;text-align:left;font-weight:600;color:#475569;width:15%;">Quantity</th>
-                                        <th style="padding:10px 16px;text-align:left;font-weight:600;color:#475569;">Description / Notes</th>
-                                        <th style="padding:10px 16px;width:50px;"></th>
+                                        <th style="width:40%">Product / Item</th>
+                                        <th style="width:15%">Quantity</th>
+                                        <th>Description / Notes</th>
+                                        <th style="width:50px"></th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @foreach($reqItems as $index => $item)
-                                        <tr style="border-bottom:1px solid #f1f5f9;">
-                                            <td style="padding:12px 16px;">
-                                                <select wire:model="reqItems.{{ $index }}.product_id" required
-                                                    style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;">
+                                        <tr>
+                                            <td>
+                                                <select class="ih-input" wire:model="reqItems.{{ $index }}.product_id" required>
                                                     <option value="">Select Product...</option>
                                                     @foreach($this->getProductOptions() as $val => $label)
                                                         <option value="{{ $val }}">{{ $label }}</option>
@@ -2269,18 +1892,15 @@
                                                 </select>
                                                 @error("reqItems.{$index}.product_id") <span style="color:red;font-size:11px;">Required</span> @enderror
                                             </td>
-                                            <td style="padding:12px 16px;">
-                                                <input type="number" wire:model="reqItems.{{ $index }}.quantity_requested" required min="1" step="1"
-                                                    style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;">
+                                            <td>
+                                                <input class="ih-input" type="number" wire:model="reqItems.{{ $index }}.quantity_requested" required min="1" step="1">
                                             </td>
-                                            <td style="padding:12px 16px;">
-                                                <input type="text" wire:model.defer="reqItems.{{ $index }}.notes" placeholder="Optional notes"
-                                                    style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;">
+                                            <td>
+                                                <input class="ih-input" type="text" wire:model.defer="reqItems.{{ $index }}.notes" placeholder="Optional notes">
                                             </td>
-                                            <td style="padding:12px 16px;text-align:center;">
+                                            <td style="text-align:center">
                                                 @if(count($reqItems) > 1)
-                                                    <button type="button" wire:click="removeReqItem({{ $index }})"
-                                                        style="background:none;border:none;color:#ef4444;cursor:pointer;padding:4px;" title="Remove Line">
+                                                    <button class="ih-btn ih-btn--ghost ih-btn--sm" type="button" wire:click="removeReqItem({{ $index }})" title="Remove Line">
                                                         <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                                             <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                                                         </svg>
@@ -2292,9 +1912,8 @@
                                 </tbody>
                             </table>
 
-                            <div style="padding:12px 20px;background:#f8fafc;border-top:1px solid #e2e8f0;">
-                                <button type="button" wire:click="addReqItem"
-                                    style="display:flex;align-items:center;gap:6px;background:none;border:1px dashed #94a3b8;color:#4f46e5;font-weight:600;padding:6px 16px;border-radius:6px;cursor:pointer;font-size:13px;">
+                            <div style="padding:12px 20px;background:var(--ih-subtle);border-top:1px solid var(--ih-line);">
+                                <button class="ih-btn ih-btn--ghost ih-btn--sm" type="button" wire:click="addReqItem">
                                     + Add Item Line
                                 </button>
                             </div>
@@ -2303,13 +1922,11 @@
                     </div>
 
                     <!-- Footer -->
-                    <div style="padding:20px 32px;border-top:1px solid #e5e7eb;background:white;display:flex;justify-content:flex-end;gap:12px;align-items:center;">
-                        <button type="button" wire:click="$set('showRequisitionModal', false)" class="inv-btn-cancel"
-                            style="padding:10px 24px;border-radius:8px;border:1px solid #d1d5db;background:white;color:#374151;font-size:13px;font-weight:600;cursor:pointer">
+                    <div class="ih-dialog__foot" style="margin:0;bottom:0">
+                        <button class="ih-btn ih-btn--ghost" type="button" wire:click="$set('showRequisitionModal', false)">
                             Cancel
                         </button>
-                        <button type="submit"
-                            style="padding:10px 24px;border-radius:8px;border:none;background:#4f46e5;color:white;font-size:13px;font-weight:700;cursor:pointer">
+                        <button class="ih-btn" type="submit">
                             <span wire:loading.remove wire:target="submitRequisition">Submit Requisition</span>
                             <span wire:loading wire:target="submitRequisition">Saving...</span>
                         </button>
@@ -2321,49 +1938,35 @@
 
     {{-- ═══════════════ QUICK CREATE WAREHOUSE MODAL ═══════════════ --}}
     @if($showQuickWarehouseModal ?? false)
-        <div style="position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5)"
-            wire:click.self="$set('showQuickWarehouseModal', false)">
-            <div class="inv-modal"
-                style="background:white;border-radius:16px;padding:24px;width:100%;max-width:440px;box-shadow:0 20px 60px rgba(0,0,0,.3)">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-                    <h3 style="font-size:18px;font-weight:800;margin:0">{!! $iStore !!} New Warehouse</h3>
-                    <button wire:click="$set('showQuickWarehouseModal', false)" type="button"
-                        style="background:none;border:none;font-size:22px;cursor:pointer;color:#9ca3af">&times;</button>
+        <div class="ih-overlay ih-overlay--top" wire:click.self="$set('showQuickWarehouseModal', false)" role="dialog" aria-modal="true" x-on:keydown.escape.window="$wire.$set('showQuickWarehouseModal', false)">
+            <div class="ih-dialog" style="max-width:440px">
+                <div class="ih-dialog__head">
+                    <h3 class="ih-dialog__title">{!! $iStore !!} New Warehouse</h3>
+                    <button class="ih-close" wire:click="$set('showQuickWarehouseModal', false)" type="button" aria-label="Close">&times;</button>
                 </div>
                 <form wire:submit="submitQuickWarehouse">
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">
+                    <div class="ih-grid-2">
                         <div style="grid-column:span 2">
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Name
+                            <label class="ih-label">Name
                                 *</label>
-                            <input type="text" wire:model="quickWarehouseForm.name" required placeholder="Main Warehouse"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                            <input class="ih-input" type="text" wire:model="quickWarehouseForm.name" required placeholder="Main Warehouse">
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Code</label>
-                            <input type="text" wire:model="quickWarehouseForm.code" placeholder="WH-01"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                            <label class="ih-label">Code</label>
+                            <input class="ih-input" type="text" wire:model="quickWarehouseForm.code" placeholder="WH-01">
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">City</label>
-                            <input type="text" wire:model="quickWarehouseForm.city" placeholder="Kampala"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                            <label class="ih-label">City</label>
+                            <input class="ih-input" type="text" wire:model="quickWarehouseForm.city" placeholder="Kampala">
                         </div>
                         <div style="grid-column:span 2">
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Address</label>
-                            <input type="text" wire:model="quickWarehouseForm.address" placeholder="Optional address..."
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                            <label class="ih-label">Address</label>
+                            <input class="ih-input" type="text" wire:model="quickWarehouseForm.address" placeholder="Optional address...">
                         </div>
                     </div>
-                    <div
-                        style="display:flex;justify-content:flex-end;gap:8px;padding-top:12px;border-top:1px solid #e5e7eb">
-                        <button type="button" wire:click="$set('showQuickWarehouseModal', false)" class="inv-btn-cancel"
-                            style="padding:8px 20px;border-radius:8px;border:1px solid #d1d5db;background:white;font-size:13px;font-weight:600;cursor:pointer">Cancel</button>
-                        <button type="submit"
-                            style="padding:8px 20px;border-radius:8px;border:none;background:#4f46e5;color:white;font-size:13px;font-weight:700;cursor:pointer">
+                    <div class="ih-dialog__foot">
+                        <button class="ih-btn ih-btn--ghost" type="button" wire:click="$set('showQuickWarehouseModal', false)">Cancel</button>
+                        <button class="ih-btn" type="submit">
                             <span wire:loading.remove wire:target="submitQuickWarehouse">{!! $iStore !!} Create</span>
                             <span wire:loading wire:target="submitQuickWarehouse">Creating...</span>
                         </button>
@@ -2375,53 +1978,39 @@
 
     {{-- ═══════════════ QUICK CREATE SUPPLIER MODAL ═══════════════ --}}
     @if($showQuickSupplierModal ?? false)
-        <div style="position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5)"
-            wire:click.self="$set('showQuickSupplierModal', false)">
-            <div class="inv-modal"
-                style="background:white;border-radius:16px;padding:24px;width:100%;max-width:480px;box-shadow:0 20px 60px rgba(0,0,0,.3)">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-                    <h3 style="font-size:18px;font-weight:800;margin:0">
+        <div class="ih-overlay ih-overlay--top" wire:click.self="$set('showQuickSupplierModal', false)" role="dialog" aria-modal="true" x-on:keydown.escape.window="$wire.$set('showQuickSupplierModal', false)">
+            <div class="ih-dialog" style="max-width:480px">
+                <div class="ih-dialog__head">
+                    <h3 class="ih-dialog__title">
                         {!! $ico('M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z', 18) !!}
                         New Supplier
                     </h3>
-                    <button wire:click="$set('showQuickSupplierModal', false)" type="button"
-                        style="background:none;border:none;font-size:22px;cursor:pointer;color:#9ca3af">&times;</button>
+                    <button class="ih-close" wire:click="$set('showQuickSupplierModal', false)" type="button" aria-label="Close">&times;</button>
                 </div>
                 <form wire:submit="submitQuickSupplier">
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">
+                    <div class="ih-grid-2">
                         <div style="grid-column:span 2">
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Supplier
+                            <label class="ih-label">Supplier
                                 Name *</label>
-                            <input type="text" wire:model="quickSupplierForm.name" required placeholder="ABC Supplies Ltd"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                            <input class="ih-input" type="text" wire:model="quickSupplierForm.name" required placeholder="ABC Supplies Ltd">
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Contact
+                            <label class="ih-label">Contact
                                 Person</label>
-                            <input type="text" wire:model="quickSupplierForm.contact_person" placeholder="John Doe"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                            <input class="ih-input" type="text" wire:model="quickSupplierForm.contact_person" placeholder="John Doe">
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Phone</label>
-                            <input type="text" wire:model="quickSupplierForm.phone" placeholder="+256 700 000000"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                            <label class="ih-label">Phone</label>
+                            <input class="ih-input" type="text" wire:model="quickSupplierForm.phone" placeholder="+256 700 000000">
                         </div>
                         <div style="grid-column:span 2">
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Email</label>
-                            <input type="email" wire:model="quickSupplierForm.email" placeholder="supplier@example.com"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px">
+                            <label class="ih-label">Email</label>
+                            <input class="ih-input" type="email" wire:model="quickSupplierForm.email" placeholder="supplier@example.com">
                         </div>
                     </div>
-                    <div
-                        style="display:flex;justify-content:flex-end;gap:8px;padding-top:12px;border-top:1px solid #e5e7eb">
-                        <button type="button" wire:click="$set('showQuickSupplierModal', false)" class="inv-btn-cancel"
-                            style="padding:8px 20px;border-radius:8px;border:1px solid #d1d5db;background:white;font-size:13px;font-weight:600;cursor:pointer">Cancel</button>
-                        <button type="submit"
-                            style="padding:8px 20px;border-radius:8px;border:none;background:#4f46e5;color:white;font-size:13px;font-weight:700;cursor:pointer">
+                    <div class="ih-dialog__foot">
+                        <button class="ih-btn ih-btn--ghost" type="button" wire:click="$set('showQuickSupplierModal', false)">Cancel</button>
+                        <button class="ih-btn" type="submit">
                             <span wire:loading.remove wire:target="submitQuickSupplier">{!! $iPlus !!} Create</span>
                             <span wire:loading wire:target="submitQuickSupplier">Creating...</span>
                         </button>
@@ -2433,58 +2022,43 @@
 
     {{-- ═══════════ QUICK-ADD PRODUCT MODAL ═══════════ --}}
     @if($showQuickProductModal ?? false)
-        <div style="position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5)"
-            wire:click.self="$set('showQuickProductModal', false)">
-            <div class="inv-modal"
-                style="background:white;border-radius:16px;padding:24px;width:100%;max-width:480px;box-shadow:0 20px 60px rgba(0,0,0,.3)">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-                    <h3 style="font-size:18px;font-weight:800;margin:0">
+        <div class="ih-overlay ih-overlay--top" wire:click.self="$set('showQuickProductModal', false)" role="dialog" aria-modal="true" x-on:keydown.escape.window="$wire.$set('showQuickProductModal', false)">
+            <div class="ih-dialog" style="max-width:480px">
+                <div class="ih-dialog__head">
+                    <h3 class="ih-dialog__title">
                         {!! $ico('M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z', 18) !!}
                         New Product
                     </h3>
-                    <button wire:click="$set('showQuickProductModal', false)" type="button"
-                        style="background:none;border:none;font-size:22px;cursor:pointer;color:#9ca3af">&times;</button>
+                    <button class="ih-close" wire:click="$set('showQuickProductModal', false)" type="button" aria-label="Close">&times;</button>
                 </div>
                 <form wire:submit="submitQuickProduct">
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">
+                    <div class="ih-grid-2">
                         <div style="grid-column:span 2">
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Product
+                            <label class="ih-label">Product
                                 Name *</label>
-                            <input type="text" wire:model="quickProductForm.name" required
-                                placeholder="Portland Cement 50kg"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;box-sizing:border-box">
+                            <input class="ih-input" type="text" wire:model="quickProductForm.name" required placeholder="Portland Cement 50kg">
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">SKU</label>
-                            <input type="text" wire:model="quickProductForm.sku" placeholder="CEM-50KG"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;box-sizing:border-box">
+                            <label class="ih-label">SKU</label>
+                            <input class="ih-input" type="text" wire:model="quickProductForm.sku" placeholder="CEM-50KG">
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Unit</label>
-                            <select wire:model="quickProductForm.unit_of_measure"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;box-sizing:border-box">
+                            <label class="ih-label">Unit</label>
+                            <select class="ih-input" wire:model="quickProductForm.unit_of_measure">
                                 @foreach(\App\Models\Product::$units as $k => $v)
                                     <option value="{{ $k }}">{{ $v }}</option>
                                 @endforeach
                             </select>
                         </div>
                         <div style="grid-column:span 2">
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Cost
+                            <label class="ih-label">Cost
                                 Price</label>
-                            <input type="number" wire:model="quickProductForm.cost_price" step="0.01" min="0"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;box-sizing:border-box">
+                            <input class="ih-input" type="number" wire:model="quickProductForm.cost_price" step="0.01" min="0">
                         </div>
                     </div>
-                    <div
-                        style="display:flex;justify-content:flex-end;gap:8px;padding-top:12px;border-top:1px solid #e5e7eb">
-                        <button type="button" wire:click="$set('showQuickProductModal', false)" class="inv-btn-cancel"
-                            style="padding:8px 20px;border-radius:8px;border:1px solid #d1d5db;background:white;font-size:13px;font-weight:600;cursor:pointer">Cancel</button>
-                        <button type="submit"
-                            style="padding:8px 20px;border-radius:8px;border:none;background:#4f46e5;color:white;font-size:13px;font-weight:700;cursor:pointer">
+                    <div class="ih-dialog__foot">
+                        <button class="ih-btn ih-btn--ghost" type="button" wire:click="$set('showQuickProductModal', false)">Cancel</button>
+                        <button class="ih-btn" type="submit">
                             <span wire:loading.remove wire:target="submitQuickProduct">{!! $iPlus !!} Create</span>
                             <span wire:loading wire:target="submitQuickProduct">Creating...</span>
                         </button>
@@ -2496,70 +2070,67 @@
 
     {{-- ═══════════ ASSET DETAIL / TIMELINE MODAL ═══════════ --}}
     @if($showAssetDetailModal && $assetDetail)
-        <div style="position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5)"
-            wire:click.self="$set('showAssetDetailModal', false)">
-            <div class="inv-modal"
-                style="background:white;border-radius:16px;padding:28px;width:100%;max-width:700px;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)">
+        <div class="ih-overlay ih-overlay--top" wire:click.self="$set('showAssetDetailModal', false)" role="dialog" aria-modal="true" x-on:keydown.escape.window="$wire.$set('showAssetDetailModal', false)">
+            <div class="ih-dialog" style="max-width:700px">
                 {{-- Header --}}
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px">
                     <div>
-                        <h3 style="font-size:20px;font-weight:800;margin:0">{{ $assetDetail['_display_name'] }}</h3>
-                        <div style="font-size:12px;color:#9ca3af;font-family:monospace;margin-top:2px">
+                        <h3 class="ih-dialog__title">{{ $assetDetail['_display_name'] }}</h3>
+                        <div style="font-size:12px;color:var(--ih-text-faint);font-family:monospace;margin-top:2px">
                             {{ $assetDetail['asset_tag'] ?? '' }}
                         </div>
                     </div>
                     <div style="display:flex;align-items:center;gap:10px">
                         <img src="{{ $assetDetail['_qr_url'] }}" alt="QR"
-                            style="width:60px;height:60px;border-radius:6px;border:1px solid #e5e7eb">
-                        <button wire:click="$set('showAssetDetailModal', false)" type="button"
-                            style="background:none;border:none;font-size:24px;cursor:pointer;color:#9ca3af">&times;</button>
+                            style="width:60px;height:60px;border-radius:6px;border:1px solid var(--ih-line)">
+                        <button class="ih-close" wire:click="$set('showAssetDetailModal', false)" type="button" aria-label="Close">&times;</button>
                     </div>
                 </div>
 
                 {{-- Info Grid --}}
-                <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:20px">
+                <div class="ih-grid-3">
                     @php
                         $sc = ['available' => ['#dcfce7', '#16a34a'], 'assigned' => ['#dbeafe', '#2563eb'], 'maintenance' => ['#fef3c7', '#d97706'], 'retired' => ['#f3f4f6', '#6b7280'], 'lost' => ['#fee2e2', '#ef4444'], 'disposed' => ['#fecaca', '#dc2626']];
                         $s = $sc[$assetDetail['status'] ?? ''] ?? ['#f3f4f6', '#6b7280'];
                     @endphp
-                    <div style="background:#f9fafb;border-radius:10px;padding:12px">
+                    <div style="background:var(--ih-subtle);border-radius:10px;padding:12px">
                         <div
-                            style="font-size:10px;text-transform:uppercase;color:#9ca3af;letter-spacing:.5px;font-weight:700;margin-bottom:4px">
+                            style="font-size:10px;text-transform:uppercase;color:var(--ih-text-faint);letter-spacing:.5px;font-weight:700;margin-bottom:4px">
                             Status</div>
                         <span
                             style="padding:3px 10px;border-radius:6px;font-size:12px;font-weight:600;background:{{ $s[0] }};color:{{ $s[1] }}">{{ $assetDetail['_status_label'] }}</span>
                     </div>
-                    <div style="background:#f9fafb;border-radius:10px;padding:12px">
+                    <div style="background:var(--ih-subtle);border-radius:10px;padding:12px">
                         <div
-                            style="font-size:10px;text-transform:uppercase;color:#9ca3af;letter-spacing:.5px;font-weight:700;margin-bottom:4px">
+                            style="font-size:10px;text-transform:uppercase;color:var(--ih-text-faint);letter-spacing:.5px;font-weight:700;margin-bottom:4px">
                             Condition</div>
                         <div style="font-weight:600;font-size:14px">{{ $assetDetail['_condition_label'] }}</div>
                     </div>
-                    <div style="background:#f9fafb;border-radius:10px;padding:12px">
+                    <div style="background:var(--ih-subtle);border-radius:10px;padding:12px">
                         <div
-                            style="font-size:10px;text-transform:uppercase;color:#9ca3af;letter-spacing:.5px;font-weight:700;margin-bottom:4px">
+                            style="font-size:10px;text-transform:uppercase;color:var(--ih-text-faint);letter-spacing:.5px;font-weight:700;margin-bottom:4px">
                             Book Value</div>
                         <div style="font-weight:700;font-size:16px;font-family:monospace">
                             {{ \App\Support\CurrencyHelper::format($assetDetail['_book_value'], 0) }}
                         </div>
                     </div>
-                    <div style="background:#f9fafb;border-radius:10px;padding:12px">
+                    <div style="background:var(--ih-subtle);border-radius:10px;padding:12px">
                         <div
-                            style="font-size:10px;text-transform:uppercase;color:#9ca3af;letter-spacing:.5px;font-weight:700;margin-bottom:4px">
+                            style="font-size:10px;text-transform:uppercase;color:var(--ih-text-faint);letter-spacing:.5px;font-weight:700;margin-bottom:4px">
                             Holder</div>
                         <div style="font-weight:600;font-size:13px">{{ $assetDetail['_holder_name'] ?? '—' }}</div>
                     </div>
-                    <div style="background:#f9fafb;border-radius:10px;padding:12px">
+                    <div style="background:var(--ih-subtle);border-radius:10px;padding:12px">
                         <div
-                            style="font-size:10px;text-transform:uppercase;color:#9ca3af;letter-spacing:.5px;font-weight:700;margin-bottom:4px">
+                            style="font-size:10px;text-transform:uppercase;color:var(--ih-text-faint);letter-spacing:.5px;font-weight:700;margin-bottom:4px">
                             Location</div>
                         <div style="font-weight:600;font-size:13px">
                             {{ $assetDetail['current_location'] ?? $assetDetail['_warehouse_name'] ?? '—' }}
                         </div>
                     </div>
-                    <div style="background:#f9fafb;border-radius:10px;padding:12px">
+                    <div style="background:var(--ih-subtle);border-radius:10px;padding:12px">
                         <div
-                            style="font-size:10px;text-transform:uppercase;color:#9ca3af;letter-spacing:.5px;font-weight:700;margin-bottom:4px">
+                            style="font-size:10px;text-transform:uppercase;color:var(--ih-text-faint);letter-spacing:.5px;font-weight:700;margin-bottom:4px">
                             Product</div>
                         <div style="font-weight:600;font-size:13px">{{ $assetDetail['_product_name'] ?? '—' }}</div>
                     </div>
@@ -2567,17 +2138,17 @@
 
                 {{-- Purchase / Depreciation --}}
                 <div
-                    style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;font-size:12px;margin-bottom:20px;padding:12px;background:#f9fafb;border-radius:10px">
-                    <div><span style="color:#9ca3af">Purchase:</span>
+                    style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;font-size:12px;margin-bottom:20px;padding:12px;background:var(--ih-subtle);border-radius:10px">
+                    <div><span class="ih-muted">Purchase:</span>
                         <strong>{{ \App\Support\CurrencyHelper::format($assetDetail['purchase_cost'] ?? 0, 0) }}</strong>
                     </div>
-                    <div><span style="color:#9ca3af">Date:</span>
+                    <div><span class="ih-muted">Date:</span>
                         <strong>{{ $assetDetail['purchase_date'] ? \Carbon\Carbon::parse($assetDetail['purchase_date'])->format('M d, Y') : '—' }}</strong>
                     </div>
-                    <div><span style="color:#9ca3af">Useful Life:</span>
+                    <div><span class="ih-muted">Useful Life:</span>
                         <strong>{{ $assetDetail['useful_life_years'] ?? '—' }} yrs</strong>
                     </div>
-                    <div><span style="color:#9ca3af">Salvage:</span>
+                    <div><span class="ih-muted">Salvage:</span>
                         <strong>{{ \App\Support\CurrencyHelper::format($assetDetail['salvage_value'] ?? 0, 0) }}</strong>
                     </div>
                 </div>
@@ -2587,9 +2158,9 @@
                     <h4 style="font-size:14px;font-weight:700;margin:0 0 12px 0;display:flex;align-items:center;gap:6px">
                         {!! $iClock !!}
                         Activity Timeline <span
-                            style="font-size:11px;font-weight:500;color:#9ca3af">({{ count($assetTimeline) }} events)</span>
+                            style="font-size:11px;font-weight:500;color:var(--ih-text-faint)">({{ count($assetTimeline) }} events)</span>
                     </h4>
-                    <div style="max-height:300px;overflow-y:auto;border:1px solid #f3f4f6;border-radius:10px">
+                    <div style="max-height:300px;overflow-y:auto;border:1px solid var(--ih-line);border-radius:10px">
                         @forelse($assetTimeline as $event)
                             <div style="padding:10px 14px;border-bottom:1px solid #f9fafb;display:flex;gap:10px;align-items:flex-start;font-size:12px"
                                 onmouseenter="this.style.background='#f9fafb'" onmouseleave="this.style.background=''">
@@ -2597,28 +2168,28 @@
                                     $eventIcons = ['checkout' => $iCheckout, 'checkin' => $iCheckin, 'transfer' => $iTransfer, 'maintenance' => $iWrench, 'retire' => $iPause, 'lost' => $iWarn, 'dispose' => $iTrash];
                                 @endphp
                                 <span
-                                    style="flex-shrink:0;color:#6b7280">{!! $eventIcons[$event['icon']] ?? $iClipboard !!}</span>
+                                    style="flex-shrink:0;color:var(--ih-text-faint)">{!! $eventIcons[$event['icon']] ?? $iClipboard !!}</span>
                                 <div style="flex:1;min-width:0">
-                                    <div style="font-weight:600;color:#1e293b">{{ $event['action'] }}
-                                        @if($event['to']) <span style="color:#6b7280;font-weight:400">→
+                                    <div style="font-weight:600;color:var(--ih-text)">{{ $event['action'] }}
+                                        @if($event['to']) <span style="color:var(--ih-text-faint);font-weight:400">→
                                         {{ $event['to'] }}</span> @endif
                                     </div>
                                     @if($event['location'])
-                                    <div style="color:#9ca3af">{!! $iMapPin !!} {{ $event['location'] }}</div> @endif
+                                    <div class="ih-muted">{!! $iMapPin !!} {{ $event['location'] }}</div> @endif
                                     @if($event['notes'])
-                                    <div style="color:#6b7280;margin-top:2px">{{ Str::limit($event['notes'], 80) }}</div> @endif
+                                    <div style="color:var(--ih-text-faint);margin-top:2px">{{ Str::limit($event['notes'], 80) }}</div> @endif
                                     @if(isset($event['cost']) && $event['cost'] > 0)
                                         <span
                                             style="color:#d97706;font-weight:600">{{ \App\Support\CurrencyHelper::format($event['cost'], 0) }}</span>
                                     @endif
                                 </div>
                                 <div style="text-align:right;flex-shrink:0;white-space:nowrap">
-                                    <div style="color:#6b7280;font-weight:600">{{ $event['date'] ?? '—' }}</div>
-                                    <div style="color:#9ca3af;font-size:11px">{{ $event['by'] }}</div>
+                                    <div style="color:var(--ih-text-faint);font-weight:600">{{ $event['date'] ?? '—' }}</div>
+                                    <div style="color:var(--ih-text-faint);font-size:11px">{{ $event['by'] }}</div>
                                 </div>
                             </div>
                         @empty
-                            <div style="padding:24px;text-align:center;color:#9ca3af">No activity recorded yet</div>
+                            <div style="padding:24px;text-align:center;color:var(--ih-text-faint)">No activity recorded yet</div>
                         @endforelse
                     </div>
                 </div>
@@ -2628,44 +2199,32 @@
 
     {{-- ═══════════ TRANSFER ASSET MODAL ═══════════ --}}
     @if($showTransferAssetModal ?? false)
-        <div style="position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5)"
-            wire:click.self="$set('showTransferAssetModal', false)">
-            <div class="inv-modal"
-                style="background:white;border-radius:16px;padding:24px;width:100%;max-width:440px;box-shadow:0 20px 60px rgba(0,0,0,.3)">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-                    <h3 style="font-size:18px;font-weight:800;margin:0">{!! $iTransfer !!} Transfer Asset</h3>
-                    <button wire:click="$set('showTransferAssetModal', false)" type="button"
-                        style="background:none;border:none;font-size:22px;cursor:pointer;color:#9ca3af">&times;</button>
+        <div class="ih-overlay ih-overlay--top" wire:click.self="$set('showTransferAssetModal', false)" role="dialog" aria-modal="true" x-on:keydown.escape.window="$wire.$set('showTransferAssetModal', false)">
+            <div class="ih-dialog" style="max-width:440px">
+                <div class="ih-dialog__head">
+                    <h3 class="ih-dialog__title">{!! $iTransfer !!} Transfer Asset</h3>
+                    <button class="ih-close" wire:click="$set('showTransferAssetModal', false)" type="button" aria-label="Close">&times;</button>
                 </div>
                 <form wire:submit="submitTransferAsset">
                     <div style="display:grid;gap:12px;margin-bottom:16px">
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Warehouse</label>
+                            <label class="ih-label">Warehouse</label>
                             <x-searchable-select :wire-model="'transferAssetForm.warehouse_id'"
                                 :options="$this->getWarehouseOptions()" placeholder="-- Select Warehouse --" />
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Location
+                            <label class="ih-label">Location
                                 / Area</label>
-                            <input type="text" wire:model="transferAssetForm.location"
-                                placeholder="e.g. Building A, Floor 3"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;box-sizing:border-box">
+                            <input class="ih-input" type="text" wire:model="transferAssetForm.location" placeholder="e.g. Building A, Floor 3">
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Notes</label>
-                            <textarea wire:model="transferAssetForm.notes" rows="2" placeholder="Reason for transfer..."
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;box-sizing:border-box;resize:vertical"></textarea>
+                            <label class="ih-label">Notes</label>
+                            <textarea class="ih-input" wire:model="transferAssetForm.notes" rows="2" placeholder="Reason for transfer..."></textarea>
                         </div>
                     </div>
-                    <div
-                        style="display:flex;justify-content:flex-end;gap:8px;padding-top:12px;border-top:1px solid #e5e7eb">
-                        <button type="button" wire:click="$set('showTransferAssetModal', false)"
-                            style="padding:8px 20px;border-radius:8px;border:1px solid #d1d5db;background:white;font-size:13px;font-weight:600;cursor:pointer">Cancel</button>
-                        <button type="submit"
-                            style="padding:8px 20px;border-radius:8px;border:none;background:#4f46e5;color:white;font-size:13px;font-weight:700;cursor:pointer">
+                    <div class="ih-dialog__foot">
+                        <button class="ih-btn ih-btn--ghost" type="button" wire:click="$set('showTransferAssetModal', false)">Cancel</button>
+                        <button class="ih-btn" type="submit">
                             <span wire:loading.remove wire:target="submitTransferAsset">{!! $iTransfer !!} Transfer</span>
                             <span wire:loading wire:target="submitTransferAsset">Transferring...</span>
                         </button>
@@ -2677,21 +2236,18 @@
 
     {{-- ═══════════ DISPOSE / RETIRE / LOST MODAL ═══════════ --}}
     @if($showDisposeAssetModal ?? false)
-        <div style="position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5)"
-            wire:click.self="$set('showDisposeAssetModal', false)">
+        <div class="ih-overlay ih-overlay--top" wire:click.self="$set('showDisposeAssetModal', false)" role="dialog" aria-modal="true" x-on:keydown.escape.window="$wire.$set('showDisposeAssetModal', false)">
             @php
                 $dColors = ['retire' => ['#d97706', '#fef3c7', $ico('M14.25 9v6m-4.5 0V9M21 12a9 9 0 11-18 0 9 9 0 0118 0z', 14), 'Retire Asset'], 'dispose' => ['#dc2626', '#fee2e2', $ico('M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0', 14), 'Dispose Asset'], 'lost' => ['#ef4444', '#fee2e2', $ico('M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z', 14), 'Report Lost']];
                 $dc = $dColors[$disposeAssetForm['action'] ?? 'retire'] ?? $dColors['retire'];
             @endphp
-            <div class="inv-modal"
-                style="background:white;border-radius:16px;padding:24px;width:100%;max-width:440px;box-shadow:0 20px 60px rgba(0,0,0,.3)">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+            <div class="ih-dialog" style="max-width:440px">
+                <div class="ih-dialog__head">
                     <h3
                         style="font-size:18px;font-weight:800;margin:0;color:{{ $dc[0] }};display:flex;align-items:center;gap:6px">
                         {!! $dc[2] !!} {{ $dc[3] }}
                     </h3>
-                    <button wire:click="$set('showDisposeAssetModal', false)" type="button"
-                        style="background:none;border:none;font-size:22px;cursor:pointer;color:#9ca3af">&times;</button>
+                    <button class="ih-close" wire:click="$set('showDisposeAssetModal', false)" type="button" aria-label="Close">&times;</button>
                 </div>
                 <div
                     style="background:{{ $dc[1] }};border-radius:8px;padding:10px 14px;font-size:12px;color:{{ $dc[0] }};margin-bottom:16px;font-weight:500">
@@ -2700,20 +2256,15 @@
                 <form wire:submit="submitDisposeAsset">
                     <div style="display:grid;gap:12px;margin-bottom:16px">
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Reason
+                            <label class="ih-label">Reason
                                 *</label>
-                            <textarea wire:model="disposeAssetForm.reason" rows="2" required
-                                placeholder="Explain why this asset is being {{ $disposeAssetForm['action'] ?? 'retired' }}..."
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;box-sizing:border-box;resize:vertical"></textarea>
+                            <textarea class="ih-input" wire:model="disposeAssetForm.reason" rows="2" required placeholder="Explain why this asset is being {{ $disposeAssetForm['action'] ?? 'retired' }}..."></textarea>
                         </div>
                         @if(($disposeAssetForm['action'] ?? '') === 'dispose')
                             <div>
-                                <label
-                                    style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Disposal
+                                <label class="ih-label">Disposal
                                     Method</label>
-                                <select wire:model="disposeAssetForm.disposal_method"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;box-sizing:border-box">
+                                <select class="ih-input" wire:model="disposeAssetForm.disposal_method">
                                     <option value="">-- Select --</option>
                                     @foreach(\App\Filament\App\Resources\CdeProjectResource\Pages\Modules\InventoryPage::$disposalMethods as $k => $v)
                                         <option value="{{ $k }}">{{ $v }}</option>
@@ -2722,17 +2273,13 @@
                             </div>
                         @endif
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Additional
+                            <label class="ih-label">Additional
                                 Notes</label>
-                            <textarea wire:model="disposeAssetForm.notes" rows="2" placeholder="Any additional details..."
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;box-sizing:border-box;resize:vertical"></textarea>
+                            <textarea class="ih-input" wire:model="disposeAssetForm.notes" rows="2" placeholder="Any additional details..."></textarea>
                         </div>
                     </div>
-                    <div
-                        style="display:flex;justify-content:flex-end;gap:8px;padding-top:12px;border-top:1px solid #e5e7eb">
-                        <button type="button" wire:click="$set('showDisposeAssetModal', false)"
-                            style="padding:8px 20px;border-radius:8px;border:1px solid #d1d5db;background:white;font-size:13px;font-weight:600;cursor:pointer">Cancel</button>
+                    <div class="ih-dialog__foot">
+                        <button class="ih-btn ih-btn--ghost" type="button" wire:click="$set('showDisposeAssetModal', false)">Cancel</button>
                         <button type="submit"
                             style="padding:8px 20px;border-radius:8px;border:none;background:{{ $dc[0] }};color:white;font-size:13px;font-weight:700;cursor:pointer">
                             <span wire:loading.remove wire:target="submitDisposeAsset">{!! $dc[2] !!} Confirm</span>
@@ -2746,25 +2293,21 @@
 
     {{-- ═══════════ UPDATE CONDITION MODAL ═══════════ --}}
     @if($showConditionModal ?? false)
-        <div style="position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5)"
-            wire:click.self="$set('showConditionModal', false)">
-            <div class="inv-modal"
-                style="background:white;border-radius:16px;padding:24px;width:100%;max-width:400px;box-shadow:0 20px 60px rgba(0,0,0,.3)">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-                    <h3 style="font-size:18px;font-weight:800;margin:0">{!! $iClipboard !!} Update Condition</h3>
-                    <button wire:click="$set('showConditionModal', false)" type="button"
-                        style="background:none;border:none;font-size:22px;cursor:pointer;color:#9ca3af">&times;</button>
+        <div class="ih-overlay ih-overlay--top" wire:click.self="$set('showConditionModal', false)" role="dialog" aria-modal="true" x-on:keydown.escape.window="$wire.$set('showConditionModal', false)">
+            <div class="ih-dialog" style="max-width:400px">
+                <div class="ih-dialog__head">
+                    <h3 class="ih-dialog__title">{!! $iClipboard !!} Update Condition</h3>
+                    <button class="ih-close" wire:click="$set('showConditionModal', false)" type="button" aria-label="Close">&times;</button>
                 </div>
                 <form wire:submit="submitConditionUpdate">
                     <div style="display:grid;gap:12px;margin-bottom:16px">
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Condition
+                            <label class="ih-label">Condition
                                 *</label>
                             <div style="display:flex;flex-wrap:wrap;gap:6px">
                                 @foreach(\App\Models\Asset::$conditions as $k => $v)
                                     <label
-                                        style="display:flex;align-items:center;gap:6px;padding:8px 14px;border:2px solid {{ ($conditionForm['condition'] ?? '') === $k ? '#4f46e5' : '#e5e7eb' }};border-radius:8px;cursor:pointer;font-size:13px;font-weight:{{ ($conditionForm['condition'] ?? '') === $k ? '700' : '500' }};background:{{ ($conditionForm['condition'] ?? '') === $k ? '#eef2ff' : 'white' }};transition:all .15s">
+                                        style="display:flex;align-items:center;gap:6px;padding:8px 14px;border:2px solid {{ ($conditionForm['condition'] ?? '') === $k ? '#4f46e5' : 'var(--ih-line)' }};border-radius:8px;cursor:pointer;font-size:13px;font-weight:{{ ($conditionForm['condition'] ?? '') === $k ? '700' : '500' }};background:{{ ($conditionForm['condition'] ?? '') === $k ? '#eef2ff' : 'white' }};transition:all .15s">
                                         <input type="radio" wire:model.live="conditionForm.condition" value="{{ $k }}"
                                             style="display:none">
                                         {{ $v }}
@@ -2773,26 +2316,18 @@
                             </div>
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Meter
+                            <label class="ih-label">Meter
                                 / Hour Reading</label>
-                            <input type="number" wire:model="conditionForm.meter_reading" step="0.1" min="0"
-                                placeholder="Current reading"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;box-sizing:border-box">
+                            <input class="ih-input" type="number" wire:model="conditionForm.meter_reading" step="0.1" min="0" placeholder="Current reading">
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Notes</label>
-                            <textarea wire:model="conditionForm.notes" rows="2" placeholder="Inspection notes..."
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;box-sizing:border-box;resize:vertical"></textarea>
+                            <label class="ih-label">Notes</label>
+                            <textarea class="ih-input" wire:model="conditionForm.notes" rows="2" placeholder="Inspection notes..."></textarea>
                         </div>
                     </div>
-                    <div
-                        style="display:flex;justify-content:flex-end;gap:8px;padding-top:12px;border-top:1px solid #e5e7eb">
-                        <button type="button" wire:click="$set('showConditionModal', false)"
-                            style="padding:8px 20px;border-radius:8px;border:1px solid #d1d5db;background:white;font-size:13px;font-weight:600;cursor:pointer">Cancel</button>
-                        <button type="submit"
-                            style="padding:8px 20px;border-radius:8px;border:none;background:#4f46e5;color:white;font-size:13px;font-weight:700;cursor:pointer">
+                    <div class="ih-dialog__foot">
+                        <button class="ih-btn ih-btn--ghost" type="button" wire:click="$set('showConditionModal', false)">Cancel</button>
+                        <button class="ih-btn" type="submit">
                             <span wire:loading.remove wire:target="submitConditionUpdate">Update</span>
                             <span wire:loading wire:target="submitConditionUpdate">Updating...</span>
                         </button>
@@ -2804,97 +2339,71 @@
 
     {{-- ═══════════ EDIT ASSET MODAL ═══════════ --}}
     @if($showEditAssetModal ?? false)
-        <div style="position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5)"
-            wire:click.self="$set('showEditAssetModal', false)">
-            <div class="inv-modal"
-                style="background:white;border-radius:16px;padding:24px;width:100%;max-width:520px;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-                    <h3 style="font-size:18px;font-weight:800;margin:0">{!! $iPencil !!} Edit Asset</h3>
-                    <button wire:click="$set('showEditAssetModal', false)" type="button"
-                        style="background:none;border:none;font-size:22px;cursor:pointer;color:#9ca3af">&times;</button>
+        <div class="ih-overlay ih-overlay--top" wire:click.self="$set('showEditAssetModal', false)" role="dialog" aria-modal="true" x-on:keydown.escape.window="$wire.$set('showEditAssetModal', false)">
+            <div class="ih-dialog" style="max-width:520px">
+                <div class="ih-dialog__head">
+                    <h3 class="ih-dialog__title">{!! $iPencil !!} Edit Asset</h3>
+                    <button class="ih-close" wire:click="$set('showEditAssetModal', false)" type="button" aria-label="Close">&times;</button>
                 </div>
                 <form wire:submit="submitEditAsset">
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">
+                    <div class="ih-grid-2">
                         <div style="grid-column:span 2">
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Asset
+                            <label class="ih-label">Asset
                                 Name</label>
-                            <input type="text" wire:model="editAssetForm.name" placeholder="e.g. CAT 320 Excavator"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;box-sizing:border-box">
+                            <input class="ih-input" type="text" wire:model="editAssetForm.name" placeholder="e.g. CAT 320 Excavator">
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Serial
+                            <label class="ih-label">Serial
                                 Number</label>
-                            <input type="text" wire:model="editAssetForm.serial_number"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;box-sizing:border-box">
+                            <input class="ih-input" type="text" wire:model="editAssetForm.serial_number">
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Purchase
+                            <label class="ih-label">Purchase
                                 Cost ($)</label>
-                            <input type="number" wire:model="editAssetForm.purchase_cost" step="0.01" min="0"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;box-sizing:border-box">
+                            <input class="ih-input" type="number" wire:model="editAssetForm.purchase_cost" step="0.01" min="0">
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Purchase
+                            <label class="ih-label">Purchase
                                 Date</label>
-                            <input type="date" wire:model="editAssetForm.purchase_date"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;box-sizing:border-box">
+                            <input class="ih-input" type="date" wire:model="editAssetForm.purchase_date">
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Warranty
+                            <label class="ih-label">Warranty
                                 Expiry</label>
-                            <input type="date" wire:model="editAssetForm.warranty_expiry"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;box-sizing:border-box">
+                            <input class="ih-input" type="date" wire:model="editAssetForm.warranty_expiry">
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Useful
+                            <label class="ih-label">Useful
                                 Life (Years)</label>
-                            <input type="number" wire:model="editAssetForm.useful_life_years" min="1"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;box-sizing:border-box">
+                            <input class="ih-input" type="number" wire:model="editAssetForm.useful_life_years" min="1">
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Salvage
+                            <label class="ih-label">Salvage
                                 Value ($)</label>
-                            <input type="number" wire:model="editAssetForm.salvage_value" step="0.01" min="0"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;box-sizing:border-box">
+                            <input class="ih-input" type="number" wire:model="editAssetForm.salvage_value" step="0.01" min="0">
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Meter
+                            <label class="ih-label">Meter
                                 Reading</label>
-                            <input type="number" wire:model="editAssetForm.meter_reading" step="0.1" min="0"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;box-sizing:border-box">
+                            <input class="ih-input" type="number" wire:model="editAssetForm.meter_reading" step="0.1" min="0">
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Meter
+                            <label class="ih-label">Meter
                                 Unit</label>
-                            <select wire:model="editAssetForm.meter_unit"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;box-sizing:border-box">
+                            <select class="ih-input" wire:model="editAssetForm.meter_unit">
                                 <option value="">-- None --</option>
                                 @foreach(\App\Models\Asset::$meterUnits as $k => $v) <option value="{{ $k }}">{{ $v }}
                                 </option> @endforeach
                             </select>
                         </div>
                         <div style="grid-column:span 2">
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Notes</label>
-                            <textarea wire:model="editAssetForm.notes" rows="2"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;box-sizing:border-box;resize:vertical"></textarea>
+                            <label class="ih-label">Notes</label>
+                            <textarea class="ih-input" wire:model="editAssetForm.notes" rows="2"></textarea>
                         </div>
                     </div>
-                    <div
-                        style="display:flex;justify-content:flex-end;gap:8px;padding-top:12px;border-top:1px solid #e5e7eb">
-                        <button type="button" wire:click="$set('showEditAssetModal', false)"
-                            style="padding:8px 20px;border-radius:8px;border:1px solid #d1d5db;background:white;font-size:13px;font-weight:600;cursor:pointer">Cancel</button>
-                        <button type="submit"
-                            style="padding:8px 20px;border-radius:8px;border:none;background:#4f46e5;color:white;font-size:13px;font-weight:700;cursor:pointer">
+                    <div class="ih-dialog__foot">
+                        <button class="ih-btn ih-btn--ghost" type="button" wire:click="$set('showEditAssetModal', false)">Cancel</button>
+                        <button class="ih-btn" type="submit">
                             <span wire:loading.remove wire:target="submitEditAsset">{!! $iSave !!} Save Changes</span>
                             <span wire:loading wire:target="submitEditAsset">Saving...</span>
                         </button>
@@ -2906,16 +2415,13 @@
 
     {{-- ═══════════ REPLACE ASSET MODAL ═══════════ --}}
     @if($showReplaceAssetModal ?? false)
-        <div style="position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5)"
-            wire:click.self="$set('showReplaceAssetModal', false)">
-            <div class="inv-modal"
-                style="background:white;border-radius:16px;padding:24px;width:100%;max-width:520px;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-                    <h3 style="font-size:18px;font-weight:800;margin:0;display:flex;align-items:center;gap:6px">
+        <div class="ih-overlay ih-overlay--top" wire:click.self="$set('showReplaceAssetModal', false)" role="dialog" aria-modal="true" x-on:keydown.escape.window="$wire.$set('showReplaceAssetModal', false)">
+            <div class="ih-dialog" style="max-width:520px">
+                <div class="ih-dialog__head">
+                    <h3 class="ih-dialog__title">
                         {!! $iTransfer !!} Replace Asset
                     </h3>
-                    <button wire:click="$set('showReplaceAssetModal', false)" type="button"
-                        style="background:none;border:none;font-size:22px;cursor:pointer;color:#9ca3af">&times;</button>
+                    <button class="ih-close" wire:click="$set('showReplaceAssetModal', false)" type="button" aria-label="Close">&times;</button>
                 </div>
                 <div
                     style="background:#dbeafe;border-radius:8px;padding:10px 14px;font-size:12px;color:#1e40af;margin-bottom:16px;font-weight:500">
@@ -2925,84 +2431,64 @@
                     <div style="display:grid;gap:12px;margin-bottom:16px">
                         {{-- Reason --}}
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Reason
+                            <label class="ih-label">Reason
                                 for Replacement *</label>
-                            <textarea wire:model="replaceAssetForm.reason" rows="2" required
-                                placeholder="Why is this asset being replaced?"
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;box-sizing:border-box;resize:vertical"></textarea>
+                            <textarea class="ih-input" wire:model="replaceAssetForm.reason" rows="2" required placeholder="Why is this asset being replaced?"></textarea>
                         </div>
-                        <div style="border-top:1px solid #e5e7eb;padding-top:12px">
-                            <div style="font-size:12px;font-weight:700;color:#374151;margin-bottom:8px">New Replacement
+                        <div style="border-top:1px solid var(--ih-line);padding-top:12px">
+                            <div style="font-size:12px;font-weight:700;color:var(--ih-text-soft);margin-bottom:8px">New Replacement
                                 Asset</div>
                         </div>
                         {{-- Name + Serial --}}
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                        <div class="ih-grid-2">
                             <div>
-                                <label
-                                    style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Asset
+                                <label class="ih-label">Asset
                                     Name *</label>
-                                <input type="text" wire:model="replaceAssetForm.new_asset_name" required
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;box-sizing:border-box">
+                                <input class="ih-input" type="text" wire:model="replaceAssetForm.new_asset_name" required>
                             </div>
                             <div>
-                                <label
-                                    style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Serial
+                                <label class="ih-label">Serial
                                     Number</label>
-                                <input type="text" wire:model="replaceAssetForm.new_serial_number"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;box-sizing:border-box">
+                                <input class="ih-input" type="text" wire:model="replaceAssetForm.new_serial_number">
                             </div>
                         </div>
                         {{-- Cost + Date --}}
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                        <div class="ih-grid-2">
                             <div>
-                                <label
-                                    style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Purchase
+                                <label class="ih-label">Purchase
                                     Cost ($)</label>
-                                <input type="number" wire:model="replaceAssetForm.new_purchase_cost" step="0.01" min="0"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;box-sizing:border-box">
+                                <input class="ih-input" type="number" wire:model="replaceAssetForm.new_purchase_cost" step="0.01" min="0">
                             </div>
                             <div>
-                                <label
-                                    style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Purchase
+                                <label class="ih-label">Purchase
                                     Date</label>
-                                <input type="date" wire:model="replaceAssetForm.new_purchase_date"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;box-sizing:border-box">
+                                <input class="ih-input" type="date" wire:model="replaceAssetForm.new_purchase_date">
                             </div>
                         </div>
                         {{-- Warranty + Condition --}}
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                        <div class="ih-grid-2">
                             <div>
-                                <label
-                                    style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Warranty
+                                <label class="ih-label">Warranty
                                     Expiry</label>
-                                <input type="date" wire:model="replaceAssetForm.new_warranty_expiry"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;box-sizing:border-box">
+                                <input class="ih-input" type="date" wire:model="replaceAssetForm.new_warranty_expiry">
                             </div>
                             <div>
-                                <label
-                                    style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Condition</label>
-                                <select wire:model="replaceAssetForm.new_condition"
-                                    style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;box-sizing:border-box">
+                                <label class="ih-label">Condition</label>
+                                <select class="ih-input" wire:model="replaceAssetForm.new_condition">
                                     @foreach(\App\Models\Asset::$conditions as $k => $v) <option value="{{ $k }}">{{ $v }}
                                     </option> @endforeach
                                 </select>
                             </div>
                         </div>
                         <div>
-                            <label
-                                style="display:block;font-size:11px;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">Additional
+                            <label class="ih-label">Additional
                                 Notes</label>
-                            <textarea wire:model="replaceAssetForm.notes" rows="2" placeholder="Any additional details..."
-                                style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;box-sizing:border-box;resize:vertical"></textarea>
+                            <textarea class="ih-input" wire:model="replaceAssetForm.notes" rows="2" placeholder="Any additional details..."></textarea>
                         </div>
                     </div>
-                    <div
-                        style="display:flex;justify-content:flex-end;gap:8px;padding-top:12px;border-top:1px solid #e5e7eb">
-                        <button type="button" wire:click="$set('showReplaceAssetModal', false)"
-                            style="padding:8px 20px;border-radius:8px;border:1px solid #d1d5db;background:white;font-size:13px;font-weight:600;cursor:pointer">Cancel</button>
-                        <button type="submit"
-                            style="padding:8px 20px;border-radius:8px;border:none;background:#4f46e5;color:white;font-size:13px;font-weight:700;cursor:pointer">
+                    <div class="ih-dialog__foot">
+                        <button class="ih-btn ih-btn--ghost" type="button" wire:click="$set('showReplaceAssetModal', false)">Cancel</button>
+                        <button class="ih-btn" type="submit">
                             <span wire:loading.remove wire:target="submitReplaceAsset">{!! $iTransfer !!} Replace & Create
                                 New</span>
                             <span wire:loading wire:target="submitReplaceAsset">Processing...</span>
@@ -3015,25 +2501,26 @@
 
     {{-- ═══════════════ DELIVERY NOTES TAB ═══════════════ --}}
     @if($activeInventoryTab === 'delivery_notes')
-        <div style="display:flex; justify-content:flex-end; margin-bottom:12px;">
-            <button wire:click="initNewDN"
-                style="display:inline-flex; align-items:center; gap:6px; padding:8px 16px; font-size:13px; font-weight:600; border-radius:8px; border:none; background:#4f46e5; color:white; cursor:pointer;">
+        <div class="ih-bar">
+@if($canManage)
+            <button class="ih-btn" wire:click="initNewDN">
                 {!! $iPlus !!} New Delivery Note
             </button>
+@endif
         </div>
 
-        <table class="inv-table" style="width:100%;border-collapse:collapse;font-size:13px;">
+        <table class="ih-table">
             <thead>
-                <tr style="background:#f8fafc;border-bottom:2px solid #e5e7eb;">
-                    <th style="text-align:left;padding:10px 12px;font-size:11px;font-weight:700;text-transform:uppercase;color:#6b7280;">DN #</th>
-                    <th style="text-align:left;padding:10px 12px;font-size:11px;font-weight:700;text-transform:uppercase;color:#6b7280;">Destination</th>
-                    <th style="text-align:left;padding:10px 12px;font-size:11px;font-weight:700;text-transform:uppercase;color:#6b7280;">Vehicle</th>
-                    <th style="text-align:left;padding:10px 12px;font-size:11px;font-weight:700;text-transform:uppercase;color:#6b7280;">Driver</th>
-                    <th style="text-align:center;padding:10px 12px;font-size:11px;font-weight:700;text-transform:uppercase;color:#6b7280;">Items</th>
-                    <th style="text-align:left;padding:10px 12px;font-size:11px;font-weight:700;text-transform:uppercase;color:#6b7280;">Status</th>
-                    <th style="text-align:left;padding:10px 12px;font-size:11px;font-weight:700;text-transform:uppercase;color:#6b7280;">Dispatch</th>
-                    <th style="text-align:left;padding:10px 12px;font-size:11px;font-weight:700;text-transform:uppercase;color:#6b7280;">Milestone</th>
-                    <th style="text-align:center;padding:10px 12px;font-size:11px;font-weight:700;text-transform:uppercase;color:#6b7280;">Actions</th>
+                <tr>
+                    <th>DN #</th>
+                    <th>Destination</th>
+                    <th>Vehicle</th>
+                    <th>Driver</th>
+                    <th style="text-align:center">Items</th>
+                    <th>Status</th>
+                    <th>Dispatch</th>
+                    <th>Milestone</th>
+                    <th style="text-align:center">Actions</th>
                 </tr>
             </thead>
             <tbody>
@@ -3041,41 +2528,42 @@
                     @php
                         $statusColors = ['draft' => '#6b7280', 'dispatched' => '#f59e0b', 'in_transit' => '#3b82f6', 'delivered' => '#10b981', 'partial' => '#d97706'];
                     @endphp
-                    <tr style="border-bottom:1px solid #f3f4f6;">
-                        <td style="padding:10px 12px;font-weight:700;color:#4f46e5">{{ $dn->dn_number }}</td>
-                        <td style="padding:10px 12px;">
+                    <tr>
+                        <td style="font-weight:600">{{ $dn->dn_number }}</td>
+                        <td>
                             <div style="font-weight:600">{{ $dn->destination ?? '—' }}</div>
-                            @if($dn->destination_contact)<div style="font-size:11px;color:#9ca3af">{{ $dn->destination_contact }}</div>@endif
+                            @if($dn->destination_contact)<div style="font-size:11px;color:var(--ih-text-faint)">{{ $dn->destination_contact }}</div>@endif
                         </td>
-                        <td style="padding:10px 12px;">{{ $dn->vehicle_number ?? '—' }}</td>
-                        <td style="padding:10px 12px;">{{ $dn->driver_name ?? '—' }}</td>
-                        <td style="padding:10px 12px;text-align:center;">
+                        <td>{{ $dn->vehicle_number ?? '—' }}</td>
+                        <td>{{ $dn->driver_name ?? '—' }}</td>
+                        <td style="text-align:center">
                             <span style="background:#eef2ff;color:#4f46e5;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;">{{ $dn->items->count() }}</span>
                         </td>
-                        <td style="padding:10px 12px;">
+                        <td>
                             <span style="padding:3px 10px;border-radius:99px;font-size:10px;font-weight:700;color:white;background:{{ $statusColors[$dn->status] ?? '#6b7280' }}">
                                 {{ \App\Models\DeliveryNote::$statuses[$dn->status] ?? $dn->status }}
                             </span>
                         </td>
-                        <td style="padding:10px 12px;font-size:12px;">{{ $dn->dispatch_date?->format('M d, Y') ?? '—' }}</td>
-                        <td style="padding:10px 12px;font-size:12px;">{{ $dn->milestone?->name ?? '—' }}</td>
-                        <td style="padding:10px 12px;text-align:center;">
+                        <td>{{ $dn->dispatch_date?->format('M d, Y') ?? '—' }}</td>
+                        <td>{{ $dn->milestone?->name ?? '—' }}</td>
+                        <td style="text-align:center">
                             @if($dn->status !== 'delivered')
-                                <button wire:click="markDNDelivered({{ $dn->id }})" wire:confirm="Mark this delivery note as delivered?"
-                                    style="padding:4px 10px;font-size:11px;font-weight:600;border-radius:6px;border:none;background:#10b981;color:white;cursor:pointer;">
+@if($canManage)
+                                <button class="ih-btn ih-btn--sm" wire:click="markDNDelivered({{ $dn->id }})" wire:confirm="Mark this delivery note as delivered?">
                                     ✓ Delivered
                                 </button>
+@endif
                             @else
                                 <span style="font-size:11px;color:#10b981;font-weight:600">✓ Completed</span>
                             @endif
                         </td>
                     </tr>
                     @if($dn->items->count())
-                        <tr style="border-bottom:1px solid #e5e7eb;">
+                        <tr>
                             <td colspan="9" style="padding:0 12px 10px 40px;">
                                 <div style="display:flex;flex-wrap:wrap;gap:8px;">
                                     @foreach($dn->items as $di)
-                                        <span style="background:#f3f4f6;padding:3px 10px;border-radius:6px;font-size:11px;">
+                                        <span style="background:var(--ih-subtle);padding:3px 10px;border-radius:6px;font-size:11px;">
                                             {{ $di->product?->name ?? $di->description }} × {{ number_format($di->quantity_dispatched) }} {{ $di->unit }}
                                             @if($dn->status === 'delivered' && $di->condition !== 'good')
                                                 <span style="color:#ef4444;font-weight:600;">⚠ {{ $di->condition }}</span>
@@ -3088,7 +2576,7 @@
                     @endif
                 @empty
                     <tr>
-                        <td colspan="9" style="text-align:center;padding:40px;color:#9ca3af;">
+                        <td colspan="9" style="text-align:center;padding:40px;color:var(--ih-text-faint);">
                             <div style="margin-bottom:8px">{!! $iTruck !!}</div>
                             <div style="font-weight:600;">No Delivery Notes</div>
                             <div style="font-size:12px;">Create delivery notes to track dispatches to site.</div>
@@ -3106,7 +2594,7 @@
         {{-- Store-level summary cards --}}
         <div style="display:grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap:16px; margin-bottom:24px;">
             @forelse($storesSummary as $ws)
-                <div style="background:white;border:1px solid #e5e7eb;border-radius:12px;padding:16px;cursor:pointer;transition:all .2s;"
+                <div style="background:var(--ih-surface);border:1px solid var(--ih-line);border-radius:12px;padding:16px;cursor:pointer;transition:all .2s;"
                      wire:click="openStockMonitor({{ $ws['id'] }})"
                      onmouseover="this.style.borderColor='#4f46e5';this.style.boxShadow='0 4px 12px rgba(79,70,229,0.1)'"
                      onmouseout="this.style.borderColor='#e5e7eb';this.style.boxShadow='none'">
@@ -3116,14 +2604,14 @@
                         </div>
                         <div>
                             <div style="font-weight:700;font-size:15px">{{ $ws['name'] }}</div>
-                            <div style="font-size:11px;color:#9ca3af">{{ $ws['code'] ?? '—' }}</div>
+                            <div style="font-size:11px;color:var(--ih-text-faint)">{{ $ws['code'] ?? '—' }}</div>
                         </div>
                     </div>
 
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;">
-                        <div><span style="color:#9ca3af">Products:</span> <strong>{{ number_format($ws['total_products']) }}</strong></div>
-                        <div><span style="color:#9ca3af">Total Qty:</span> <strong>{{ number_format($ws['total_quantity']) }}</strong></div>
-                        <div><span style="color:#9ca3af">Value:</span> <strong>{{ \App\Support\CurrencyHelper::formatCompact($ws['total_value']) }}</strong></div>
+                    <div class="ih-grid-2">
+                        <div><span class="ih-muted">Products:</span> <strong>{{ number_format($ws['total_products']) }}</strong></div>
+                        <div><span class="ih-muted">Total Qty:</span> <strong>{{ number_format($ws['total_quantity']) }}</strong></div>
+                        <div><span class="ih-muted">Value:</span> <strong>{{ \App\Support\CurrencyHelper::formatCompact($ws['total_value']) }}</strong></div>
                         <div>
                             @if($ws['low_stock'] > 0)
                                 <span style="color:#f59e0b;font-weight:700">⚠ {{ $ws['low_stock'] }} low</span>
@@ -3135,12 +2623,12 @@
                         </div>
                     </div>
 
-                    <div style="text-align:center;margin-top:12px;padding-top:10px;border-top:1px solid #f3f4f6;">
+                    <div style="text-align:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--ih-line);">
                         <span style="font-size:11px;color:#4f46e5;font-weight:600;">Click to view full stock details →</span>
                     </div>
                 </div>
             @empty
-                <div style="grid-column:1/-1;text-align:center;padding:40px;color:#9ca3af;">
+                <div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--ih-text-faint);">
                     <div style="margin-bottom:8px">{!! $iSignal !!}</div>
                     <div style="font-weight:600;">No Stores to Monitor</div>
                     <div style="font-size:12px;">Add stores in the Stores tab first.</div>
@@ -3155,7 +2643,7 @@
         @php $trackingSummary = $this->getProductTrackingSummary(); @endphp
 
         <div style="margin-bottom:16px;">
-            <div style="font-size:13px;color:#6b7280;margin-bottom:12px;">Track products through their lifecycle: Ordered → Received → Stored → Issued → In Transit → Delivered → Installed</div>
+            <div style="font-size:13px;color:var(--ih-text-faint);margin-bottom:12px;">Track products through their lifecycle: Ordered → Received → Stored → Issued → In Transit → Delivered → Installed</div>
 
             {{-- Stage legend --}}
             <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px;">
@@ -3168,36 +2656,36 @@
             </div>
         </div>
 
-        <table class="inv-table" style="width:100%;border-collapse:collapse;font-size:13px;">
+        <table class="ih-table">
             <thead>
-                <tr style="background:#f8fafc;border-bottom:2px solid #e5e7eb;">
-                    <th style="text-align:left;padding:10px 12px;font-size:11px;font-weight:700;text-transform:uppercase;color:#6b7280;">Product</th>
-                    <th style="text-align:left;padding:10px 12px;font-size:11px;font-weight:700;text-transform:uppercase;color:#6b7280;">SKU</th>
-                    <th style="text-align:center;padding:10px 12px;font-size:11px;font-weight:700;text-transform:uppercase;color:#6b7280;">Current Stage</th>
-                    <th style="text-align:left;padding:10px 12px;font-size:11px;font-weight:700;text-transform:uppercase;color:#6b7280;">Location</th>
-                    <th style="text-align:center;padding:10px 12px;font-size:11px;font-weight:700;text-transform:uppercase;color:#6b7280;">Events</th>
-                    <th style="text-align:left;padding:10px 12px;font-size:11px;font-weight:700;text-transform:uppercase;color:#6b7280;">Last Updated</th>
+                <tr>
+                    <th>Product</th>
+                    <th>SKU</th>
+                    <th style="text-align:center">Current Stage</th>
+                    <th>Location</th>
+                    <th style="text-align:center">Events</th>
+                    <th>Last Updated</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($trackingSummary as $tp)
-                    <tr style="border-bottom:1px solid #f3f4f6;">
-                        <td style="padding:10px 12px;font-weight:600;">{{ $tp['name'] }}</td>
-                        <td style="padding:10px 12px;color:#6b7280;">{{ $tp['sku'] ?? '—' }}</td>
-                        <td style="padding:10px 12px;text-align:center;">
+                    <tr>
+                        <td style="font-weight:600">{{ $tp['name'] }}</td>
+                        <td>{{ $tp['sku'] ?? '—' }}</td>
+                        <td style="text-align:center">
                             <span style="padding:3px 12px;border-radius:99px;font-size:11px;font-weight:700;color:white;background:{{ $tp['latest_stage_color'] }}">
                                 {{ $tp['latest_stage_label'] }}
                             </span>
                         </td>
-                        <td style="padding:10px 12px;font-size:12px;">{{ $tp['latest_location'] }}</td>
-                        <td style="padding:10px 12px;text-align:center;">
-                            <span style="background:#f3f4f6;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600;">{{ $tp['total_events'] }}</span>
+                        <td>{{ $tp['latest_location'] }}</td>
+                        <td style="text-align:center">
+                            <span style="background:var(--ih-subtle);padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600;">{{ $tp['total_events'] }}</span>
                         </td>
-                        <td style="padding:10px 12px;font-size:12px;color:#6b7280;">{{ $tp['latest_date'] ?? '—' }}</td>
+                        <td>{{ $tp['latest_date'] ?? '—' }}</td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" style="text-align:center;padding:40px;color:#9ca3af;">
+                        <td colspan="6" style="text-align:center;padding:40px;color:var(--ih-text-faint);">
                             <div style="margin-bottom:8px">{!! $iRoute !!}</div>
                             <div style="font-weight:600;">No Product Tracking Data</div>
                             <div style="font-size:12px;">Product movements will appear here as POs are received, goods are issued, and delivery notes dispatched.</div>
@@ -3210,53 +2698,46 @@
 
     {{-- ═══════════════ DELIVERY NOTE MODAL ═══════════════ --}}
     @if($showDNModal)
-        <div style="position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px;"
-             wire:click.self="$set('showDNModal', false)">
-            <div style="background:white;border-radius:16px;width:100%;max-width:900px;max-height:90vh;overflow-y:auto;padding:24px;" wire:click.stop>
-                <h3 style="font-size:18px;font-weight:800;margin:0 0 20px;">🚚 New Delivery Note</h3>
+        <div class="ih-overlay" wire:click.self="$set('showDNModal', false)" role="dialog" aria-modal="true" x-on:keydown.escape.window="$wire.$set('showDNModal', false)">
+            <div style="background:var(--ih-surface);border-radius:16px;width:100%;max-width:900px;max-height:90vh;overflow-y:auto;padding:24px;" wire:click.stop>
+                <h3 class="ih-dialog__title">🚚 New Delivery Note</h3>
 
                 <form wire:submit.prevent="submitDN">
                     {{-- Header fields --}}
-                    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:16px;">
+                    <div class="ih-grid-3">
                         <div>
-                            <label style="font-size:11px;font-weight:700;color:#6b7280;display:block;margin-bottom:4px;">Destination / Site</label>
-                            <input type="text" wire:model="dnHeader.destination" placeholder="e.g. Karuma Dam Site A"
-                                style="width:100%;padding:8px 12px;border:1px solid #e5e7eb;border-radius:8px;font-size:13px;">
+                            <label class="ih-label">Destination / Site</label>
+                            <input class="ih-input" type="text" wire:model="dnHeader.destination" placeholder="e.g. Karuma Dam Site A">
                         </div>
                         <div>
-                            <label style="font-size:11px;font-weight:700;color:#6b7280;display:block;margin-bottom:4px;">Contact Person</label>
-                            <input type="text" wire:model="dnHeader.destination_contact" placeholder="Receiver name"
-                                style="width:100%;padding:8px 12px;border:1px solid #e5e7eb;border-radius:8px;font-size:13px;">
+                            <label class="ih-label">Contact Person</label>
+                            <input class="ih-input" type="text" wire:model="dnHeader.destination_contact" placeholder="Receiver name">
                         </div>
                         <div>
-                            <label style="font-size:11px;font-weight:700;color:#6b7280;display:block;margin-bottom:4px;">Contact Phone</label>
-                            <input type="text" wire:model="dnHeader.destination_phone"
-                                style="width:100%;padding:8px 12px;border:1px solid #e5e7eb;border-radius:8px;font-size:13px;">
+                            <label class="ih-label">Contact Phone</label>
+                            <input class="ih-input" type="text" wire:model="dnHeader.destination_phone">
                         </div>
                     </div>
 
-                    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:16px;">
+                    <div class="ih-grid-3">
                         <div>
-                            <label style="font-size:11px;font-weight:700;color:#6b7280;display:block;margin-bottom:4px;">Vehicle Number</label>
-                            <input type="text" wire:model="dnHeader.vehicle_number" placeholder="e.g. UAA 123B"
-                                style="width:100%;padding:8px 12px;border:1px solid #e5e7eb;border-radius:8px;font-size:13px;">
+                            <label class="ih-label">Vehicle Number</label>
+                            <input class="ih-input" type="text" wire:model="dnHeader.vehicle_number" placeholder="e.g. UAA 123B">
                         </div>
                         <div>
-                            <label style="font-size:11px;font-weight:700;color:#6b7280;display:block;margin-bottom:4px;">Driver Name</label>
-                            <input type="text" wire:model="dnHeader.driver_name"
-                                style="width:100%;padding:8px 12px;border:1px solid #e5e7eb;border-radius:8px;font-size:13px;">
+                            <label class="ih-label">Driver Name</label>
+                            <input class="ih-input" type="text" wire:model="dnHeader.driver_name">
                         </div>
                         <div>
-                            <label style="font-size:11px;font-weight:700;color:#6b7280;display:block;margin-bottom:4px;">Driver Phone</label>
-                            <input type="text" wire:model="dnHeader.driver_phone"
-                                style="width:100%;padding:8px 12px;border:1px solid #e5e7eb;border-radius:8px;font-size:13px;">
+                            <label class="ih-label">Driver Phone</label>
+                            <input class="ih-input" type="text" wire:model="dnHeader.driver_phone">
                         </div>
                     </div>
 
-                    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:16px;">
+                    <div class="ih-grid-3">
                         <div>
-                            <label style="font-size:11px;font-weight:700;color:#6b7280;display:block;margin-bottom:4px;">From Warehouse</label>
-                            <select wire:model="dnHeader.warehouse_id" style="width:100%;padding:8px 12px;border:1px solid #e5e7eb;border-radius:8px;font-size:13px;">
+                            <label class="ih-label">From Warehouse</label>
+                            <select class="ih-input" wire:model="dnHeader.warehouse_id">
                                 <option value="">— Select —</option>
                                 @foreach($this->getWarehouseOptions() as $wid => $wname)
                                     <option value="{{ $wid }}">{{ $wname }}</option>
@@ -3264,8 +2745,8 @@
                             </select>
                         </div>
                         <div>
-                            <label style="font-size:11px;font-weight:700;color:#6b7280;display:block;margin-bottom:4px;">Linked Milestone</label>
-                            <select wire:model="dnHeader.milestone_id" style="width:100%;padding:8px 12px;border:1px solid #e5e7eb;border-radius:8px;font-size:13px;">
+                            <label class="ih-label">Linked Milestone</label>
+                            <select class="ih-input" wire:model="dnHeader.milestone_id">
                                 <option value="">— None —</option>
                                 @foreach($this->getMilestoneOptions() as $mid => $mname)
                                     <option value="{{ $mid }}">{{ $mname }}</option>
@@ -3273,60 +2754,54 @@
                             </select>
                         </div>
                         <div>
-                            <label style="font-size:11px;font-weight:700;color:#6b7280;display:block;margin-bottom:4px;">Dispatch Date</label>
-                            <input type="date" wire:model="dnHeader.dispatch_date"
-                                style="width:100%;padding:8px 12px;border:1px solid #e5e7eb;border-radius:8px;font-size:13px;">
+                            <label class="ih-label">Dispatch Date</label>
+                            <input class="ih-input" type="date" wire:model="dnHeader.dispatch_date">
                         </div>
                     </div>
 
                     {{-- Line items --}}
                     <div style="margin-bottom:16px;">
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                            <label style="font-size:13px;font-weight:700;">Items to Deliver</label>
-                            <button type="button" wire:click="addDNItem"
-                                style="padding:4px 12px;font-size:12px;font-weight:600;border-radius:6px;border:1px solid #4f46e5;background:white;color:#4f46e5;cursor:pointer;">
+                            <label class="ih-label">Items to Deliver</label>
+                            <button class="ih-btn ih-btn--ghost ih-btn--sm" type="button" wire:click="addDNItem">
                                 {!! $iPlus !!} Add Item
                             </button>
                         </div>
-                        <table style="width:100%;border-collapse:collapse;font-size:12px;">
+                        <table class="ih-table">
                             <thead>
-                                <tr style="background:#f8fafc;border-bottom:1px solid #e5e7eb;">
-                                    <th style="text-align:left;padding:6px 8px;font-weight:600;">Product</th>
-                                    <th style="text-align:left;padding:6px 8px;font-weight:600;">Description</th>
-                                    <th style="text-align:center;padding:6px 8px;font-weight:600;width:80px;">Qty</th>
-                                    <th style="text-align:center;padding:6px 8px;font-weight:600;width:90px;">Unit</th>
-                                    <th style="width:40px;"></th>
+                                <tr>
+                                    <th>Product</th>
+                                    <th>Description</th>
+                                    <th style="text-align:center;width:80px">Qty</th>
+                                    <th style="text-align:center;width:90px">Unit</th>
+                                    <th style="width:40px"></th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach($dnItems as $idx => $di)
-                                    <tr style="border-bottom:1px solid #f3f4f6;">
-                                        <td style="padding:4px 8px;">
-                                            <select wire:model="dnItems.{{ $idx }}.product_id"
-                                                style="width:100%;padding:6px 8px;border:1px solid #e5e7eb;border-radius:6px;font-size:12px;">
+                                    <tr>
+                                        <td>
+                                            <select class="ih-input" wire:model="dnItems.{{ $idx }}.product_id">
                                                 <option value="">— Select —</option>
                                                 @foreach($this->getProductOptions() as $pid => $pname)
                                                     <option value="{{ $pid }}">{{ $pname }}</option>
                                                 @endforeach
                                             </select>
                                         </td>
-                                        <td style="padding:4px 8px;">
-                                            <input type="text" wire:model="dnItems.{{ $idx }}.description" placeholder="Description"
-                                                style="width:100%;padding:6px 8px;border:1px solid #e5e7eb;border-radius:6px;font-size:12px;">
+                                        <td>
+                                            <input class="ih-input" type="text" wire:model="dnItems.{{ $idx }}.description" placeholder="Description">
                                         </td>
-                                        <td style="padding:4px 8px;">
-                                            <input type="number" wire:model="dnItems.{{ $idx }}.quantity_dispatched" min="1"
-                                                style="width:100%;padding:6px 8px;border:1px solid #e5e7eb;border-radius:6px;font-size:12px;text-align:center;">
+                                        <td>
+                                            <input class="ih-input" type="number" wire:model="dnItems.{{ $idx }}.quantity_dispatched" min="1">
                                         </td>
-                                        <td style="padding:4px 8px;">
-                                            <select wire:model="dnItems.{{ $idx }}.unit"
-                                                style="width:100%;padding:6px 8px;border:1px solid #e5e7eb;border-radius:6px;font-size:12px;">
+                                        <td>
+                                            <select class="ih-input" wire:model="dnItems.{{ $idx }}.unit">
                                                 @foreach(\App\Models\Product::$units as $uk => $ul)
                                                     <option value="{{ $uk }}">{{ $ul }}</option>
                                                 @endforeach
                                             </select>
                                         </td>
-                                        <td style="padding:4px 8px;">
+                                        <td>
                                             @if(count($dnItems) > 1)
                                                 <button type="button" wire:click="removeDNItem({{ $idx }})"
                                                     style="background:none;border:none;cursor:pointer;color:#ef4444;font-size:16px">✕</button>
@@ -3340,18 +2815,15 @@
 
                     {{-- Notes --}}
                     <div style="margin-bottom:16px;">
-                        <label style="font-size:11px;font-weight:700;color:#6b7280;display:block;margin-bottom:4px;">Notes</label>
-                        <textarea wire:model="dnHeader.notes" rows="2"
-                            style="width:100%;padding:8px 12px;border:1px solid #e5e7eb;border-radius:8px;font-size:13px;"></textarea>
+                        <label class="ih-label">Notes</label>
+                        <textarea class="ih-input" wire:model="dnHeader.notes" rows="2"></textarea>
                     </div>
 
-                    <div style="display:flex;justify-content:flex-end;gap:8px;">
-                        <button type="button" wire:click="$set('showDNModal', false)"
-                            style="padding:8px 20px;font-size:13px;font-weight:600;border-radius:8px;border:1px solid #e5e7eb;background:white;cursor:pointer;">
+                    <div class="ih-bar">
+                        <button class="ih-btn ih-btn--ghost" type="button" wire:click="$set('showDNModal', false)">
                             Cancel
                         </button>
-                        <button type="submit"
-                            style="padding:8px 20px;font-size:13px;font-weight:600;border-radius:8px;border:none;background:#4f46e5;color:white;cursor:pointer;">
+                        <button class="ih-btn" type="submit">
                             <span wire:loading.remove wire:target="submitDN">Create & Dispatch</span>
                             <span wire:loading wire:target="submitDN">Processing...</span>
                         </button>
@@ -3364,12 +2836,11 @@
     {{-- Stock Monitor Modal (full store detail) - Can be triggered from Stores or Stock Monitor Tab --}}
     @if($showStockMonitorModal)
         @php $smd = $this->getStockMonitorData(); @endphp
-        <div style="position:fixed;inset:0;background:var(--gray-50, #f9fafb);z-index:9999;display:flex;flex-direction:column;"
-             wire:click.self="$set('showStockMonitorModal', false)">
-            <div style="background:white;width:100%;height:100vh;overflow-y:auto;padding:32px 48px;" wire:click.stop>
+        <div class="ih-overlay" wire:click.self="$set('showStockMonitorModal', false)" role="dialog" aria-modal="true" x-on:keydown.escape.window="$wire.$set('showStockMonitorModal', false)">
+            <div style="background:var(--ih-surface);width:100%;height:100vh;overflow-y:auto;padding:32px 48px;" wire:click.stop>
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
-                    <h3 style="font-size:18px;font-weight:800;margin:0;">📊 Stock Monitor — {{ $smd['warehouse']->name ?? '' }}</h3>
-                    <button wire:click="$set('showStockMonitorModal', false)" style="background:none;border:none;cursor:pointer;font-size:20px;">✕</button>
+                    <h3 class="ih-dialog__title">📊 Stock Monitor — {{ $smd['warehouse']->name ?? '' }}</h3>
+                    <button class="ih-close" wire:click="$set('showStockMonitorModal', false)" aria-label="Close">✕</button>
                 </div>
 
                 @if(!empty($smd['summary']))
@@ -3384,41 +2855,41 @@
                                 ['label' => 'Low Stock', 'value' => $smd['summary']['low_stock_count'], 'color' => $smd['summary']['low_stock_count'] > 0 ? '#f59e0b' : '#10b981'],
                                 ['label' => 'Out of Stock', 'value' => $smd['summary']['out_of_stock_count'], 'color' => $smd['summary']['out_of_stock_count'] > 0 ? '#ef4444' : '#10b981'],
                             ] as $card)
-                                                                                    <div style="background:#f9fafb;border-radius:10px;padding:12px;text-align:center;border:1px solid #e5e7eb;">
-                                                                                        <div style="font-size:10px;text-transform:uppercase;font-weight:700;color:#9ca3af;letter-spacing:.05em">{{ $card['label'] }}</div>
+                                                                                    <div style="background:var(--ih-subtle);border-radius:10px;padding:12px;text-align:center;border:1px solid var(--ih-line);">
+                                                                                        <div style="font-size:10px;text-transform:uppercase;font-weight:700;color:var(--ih-text-faint);letter-spacing:.05em">{{ $card['label'] }}</div>
                                                                                         <div style="font-size:20px;font-weight:800;color:{{ $card['color'] }};margin-top:4px;">{{ $card['value'] }}</div>
                                                                                     </div>
                         @endforeach
                     </div>
 
                     {{-- Item-by-item table --}}
-                    <table style="width:100%;border-collapse:collapse;font-size:12px;">
+                    <table class="ih-table">
                         <thead>
-                            <tr style="background:#f8fafc;border-bottom:2px solid #e5e7eb;">
-                                <th style="text-align:left;padding:8px;font-size:10px;font-weight:700;text-transform:uppercase;color:#6b7280;">Product</th>
-                                <th style="text-align:left;padding:8px;font-size:10px;font-weight:700;text-transform:uppercase;color:#6b7280;">SKU</th>
-                                <th style="text-align:center;padding:8px;font-size:10px;font-weight:700;text-transform:uppercase;color:#6b7280;">On Hand</th>
-                                <th style="text-align:center;padding:8px;font-size:10px;font-weight:700;text-transform:uppercase;color:#6b7280;">Reserved</th>
-                                <th style="text-align:center;padding:8px;font-size:10px;font-weight:700;text-transform:uppercase;color:#6b7280;">Available</th>
-                                <th style="text-align:center;padding:8px;font-size:10px;font-weight:700;text-transform:uppercase;color:#6b7280;">Reorder</th>
-                                <th style="text-align:right;padding:8px;font-size:10px;font-weight:700;text-transform:uppercase;color:#6b7280;">Value</th>
-                                <th style="text-align:left;padding:8px;font-size:10px;font-weight:700;text-transform:uppercase;color:#6b7280;">Bin</th>
-                                <th style="text-align:center;padding:8px;font-size:10px;font-weight:700;text-transform:uppercase;color:#6b7280;">Status</th>
-                                <th style="text-align:center;padding:8px;font-size:10px;font-weight:700;text-transform:uppercase;color:#6b7280;">Action</th>
+                            <tr>
+                                <th>Product</th>
+                                <th>SKU</th>
+                                <th style="text-align:center">On Hand</th>
+                                <th style="text-align:center">Reserved</th>
+                                <th style="text-align:center">Available</th>
+                                <th style="text-align:center">Reorder</th>
+                                <th style="text-align:right">Value</th>
+                                <th>Bin</th>
+                                <th style="text-align:center">Status</th>
+                                <th style="text-align:center">Action</th>
                             </tr>
                         </thead>
                         <tbody>
                             @forelse($smd['items'] as $si)
-                                <tr style="border-bottom:1px solid #f3f4f6; {{ $si['is_out'] ? 'background:#fef2f2;' : ($si['is_low'] ? 'background:#fffbeb;' : '') }}">
-                                    <td style="padding:8px;font-weight:600;">{{ $si['product_name'] }}</td>
-                                    <td style="padding:8px;color:#6b7280;">{{ $si['sku'] }}</td>
-                                    <td style="padding:8px;text-align:center;font-weight:700;">{{ number_format($si['on_hand']) }}</td>
-                                    <td style="padding:8px;text-align:center;">{{ number_format($si['reserved']) }}</td>
-                                    <td style="padding:8px;text-align:center;font-weight:600;color:#10b981;">{{ number_format($si['available']) }}</td>
-                                    <td style="padding:8px;text-align:center;color:#9ca3af;">{{ number_format($si['reorder_level']) }}</td>
-                                    <td style="padding:8px;text-align:right;font-weight:600;">{{ \App\Support\CurrencyHelper::format($si['stock_value'], 0) }}</td>
-                                    <td style="padding:8px;color:#6b7280;">{{ $si['bin_location'] }}</td>
-                                    <td style="padding:8px;text-align:center;">
+                                <tr style="border-bottom:1px solid var(--ih-line); {{ $si['is_out'] ? 'background:#fef2f2;' : ($si['is_low'] ? 'background:#fffbeb;' : '') }}">
+                                    <td style="font-weight:600">{{ $si['product_name'] }}</td>
+                                    <td>{{ $si['sku'] }}</td>
+                                    <td style="text-align:center;font-weight:600">{{ number_format($si['on_hand']) }}</td>
+                                    <td style="text-align:center">{{ number_format($si['reserved']) }}</td>
+                                    <td style="text-align:center;font-weight:600">{{ number_format($si['available']) }}</td>
+                                    <td style="text-align:center">{{ number_format($si['reorder_level']) }}</td>
+                                    <td style="text-align:right;font-weight:600">{{ \App\Support\CurrencyHelper::format($si['stock_value'], 0) }}</td>
+                                    <td>{{ $si['bin_location'] }}</td>
+                                    <td style="text-align:center">
                                         @if($si['is_out'])
                                             <span style="padding:2px 8px;border-radius:99px;font-size:10px;font-weight:700;background:#fee2e2;color:#ef4444;">Out</span>
                                         @elseif($si['is_low'])
@@ -3427,14 +2898,16 @@
                                             <span style="padding:2px 8px;border-radius:99px;font-size:10px;font-weight:700;background:#dcfce7;color:#16a34a;">OK</span>
                                         @endif
                                     </td>
-                                    <td style="padding:8px;text-align:center;">
+                                    <td style="text-align:center">
                                         @if(!$si['is_out'])
-                                            <button wire:click="initNewRequisition({{ $si['product_id'] }})" style="padding:4px 8px;font-size:10px;font-weight:600;background:#4f46e5;color:white;border:none;border-radius:4px;cursor:pointer;">Request</button>
+@if($canRequest)
+                                            <button class="ih-btn ih-btn--sm" wire:click="initNewRequisition({{ $si['product_id'] }})">Request</button>
+@endif
                                         @endif
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="9" style="text-align:center;padding:20px;color:#9ca3af;">No stock items in this store.</td></tr>
+                                <tr><td colspan="9" style="text-align:center;padding:20px;color:var(--ih-text-faint);">No stock items in this store.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -3444,7 +2917,7 @@
                             <div style="font-weight:700;font-size:13px;color:#d97706;margin-bottom:8px;">⚠ Low Stock Alerts</div>
                             <div style="display:flex;flex-wrap:wrap;gap:8px;">
                                 @foreach($smd['low_stock'] as $ls)
-                                    <span style="background:white;border:1px solid #fcd34d;padding:4px 12px;border-radius:8px;font-size:12px;">
+                                    <span style="background:var(--ih-surface);border:1px solid #fcd34d;padding:4px 12px;border-radius:8px;font-size:12px;">
                                         <strong>{{ $ls['product_name'] }}</strong>: {{ $ls['on_hand'] }}/{{ $ls['reorder_level'] }} (need {{ $ls['deficit'] }} more)
                                     </span>
                                 @endforeach
@@ -3468,20 +2941,20 @@
         {{-- Header --}}
         <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
             <div>
-                <h2 style="font-size:20px;font-weight:800;margin:0;color:#1f2937;">📊 Inventory Intelligence Reports</h2>
-                <p style="margin:4px 0 0;font-size:13px;color:#6b7280;">URA-compliant stock valuation, expiry tracking &amp; procurement analysis</p>
+                <h2 style="font-size:20px;font-weight:800;margin:0;color:var(--ih-text);">📊 Inventory Intelligence Reports</h2>
+                <p style="margin:4px 0 0;font-size:13px;color:var(--ih-text-faint);">URA-compliant stock valuation, expiry tracking &amp; procurement analysis</p>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <a wire:click="exportReport('stock_valuation')" style="padding:8px 14px;font-size:12px;font-weight:600;border-radius:8px;border:1px solid #4f46e5;background:white;color:#4f46e5;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:5px;">
+                <a class="ih-btn ih-btn--ghost" wire:click="exportReport('stock_valuation')">
                     {!! $ico('M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12M12 16.5V3', 14) !!} Stock Value CSV
                 </a>
-                <a wire:click="exportReport('slow_moving')" style="padding:8px 14px;font-size:12px;font-weight:600;border-radius:8px;border:1px solid #d97706;background:white;color:#d97706;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:5px;">
+                <a class="ih-btn ih-btn--ghost" wire:click="exportReport('slow_moving')">
                     {!! $ico('M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12M12 16.5V3', 14) !!} Slow-Moving CSV
                 </a>
-                <a wire:click="exportReport('expiry')" style="padding:8px 14px;font-size:12px;font-weight:600;border-radius:8px;border:1px solid #dc2626;background:white;color:#dc2626;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:5px;">
+                <a class="ih-btn ih-btn--ghost" wire:click="exportReport('expiry')">
                     {!! $ico('M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12M12 16.5V3', 14) !!} Expiry CSV
                 </a>
-                <a wire:click="exportReport('procurement')" style="padding:8px 14px;font-size:12px;font-weight:600;border-radius:8px;border:1px solid #059669;background:white;color:#059669;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:5px;">
+                <a class="ih-btn ih-btn--ghost" wire:click="exportReport('procurement')">
                     {!! $ico('M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12M12 16.5V3', 14) !!} Procurement CSV
                 </a>
             </div>
@@ -3505,7 +2978,7 @@
                         <div style="width:34px;height:34px;border-radius:8px;background:{{ $vc['color'] }};display:flex;align-items:center;justify-content:center;">
                             {!! $ico($vc['icon'], 18) !!}
                         </div>
-                        <span style="font-size:11px;font-weight:600;color:#6b7280;text-transform:uppercase;letter-spacing:.5px;">{{ $vc['label'] }}</span>
+                        <span style="font-size:11px;font-weight:600;color:var(--ih-text-faint);text-transform:uppercase;letter-spacing:.5px;">{{ $vc['label'] }}</span>
                     </div>
                     <div style="font-size:22px;font-weight:800;color:{{ $vc['color'] }};">{{ $vc['value'] }}</div>
                 </div>
@@ -3513,36 +2986,36 @@
         </div>
 
         {{-- ── Section 1: Stock Valuation Table ── --}}
-        <div class="inv-card" style="background:white;border-radius:12px;border:1px solid #e5e7eb;margin-bottom:20px;overflow:hidden;">
-            <div style="padding:14px 16px;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;justify-content:space-between;">
+        <div class="ih-card" style="margin-bottom:20px">
+            <div style="padding:14px 16px;border-bottom:1px solid var(--ih-line);display:flex;align-items:center;justify-content:space-between;">
                 <div style="font-size:15px;font-weight:700;">📦 Stock Valuation by Product</div>
-                <div style="font-size:12px;color:#6b7280;">Total: <strong style="color:#4f46e5;">UGX {{ number_format($invReport['summary']['total_value'], 0) }}</strong></div>
+                <div style="font-size:12px;color:var(--ih-text-faint);">Total: <strong style="color:#4f46e5;">UGX {{ number_format($invReport['summary']['total_value'], 0) }}</strong></div>
             </div>
             <div style="overflow-x:auto;">
-                <table class="inv-table" style="width:100%;border-collapse:collapse;font-size:13px;">
+                <table class="ih-table">
                     <thead>
-                        <tr style="background:#f9fafb;border-bottom:1px solid #e5e7eb;">
-                            <th style="padding:10px 14px;text-align:left;font-weight:700;color:#6b7280;font-size:11px;text-transform:uppercase;">Product</th>
-                            <th style="padding:10px 14px;text-align:left;font-weight:700;color:#6b7280;font-size:11px;text-transform:uppercase;">Category</th>
-                            <th style="padding:10px 14px;text-align:right;font-weight:700;color:#6b7280;font-size:11px;text-transform:uppercase;">Unit Cost</th>
-                            <th style="padding:10px 14px;text-align:right;font-weight:700;color:#6b7280;font-size:11px;text-transform:uppercase;">Qty On Hand</th>
-                            <th style="padding:10px 14px;text-align:right;font-weight:700;color:#6b7280;font-size:11px;text-transform:uppercase;">Total Value</th>
-                            <th style="padding:10px 14px;text-align:center;font-weight:700;color:#6b7280;font-size:11px;text-transform:uppercase;">Min/Max</th>
-                            <th style="padding:10px 14px;text-align:center;font-weight:700;color:#6b7280;font-size:11px;text-transform:uppercase;">Status</th>
+                        <tr>
+                            <th>Product</th>
+                            <th>Category</th>
+                            <th style="text-align:right">Unit Cost</th>
+                            <th style="text-align:right">Qty On Hand</th>
+                            <th style="text-align:right">Total Value</th>
+                            <th style="text-align:center">Min/Max</th>
+                            <th style="text-align:center">Status</th>
                         </tr>
                     </thead>
                     <tbody>
                         @forelse($invReport['by_product'] as $item)
-                            <tr style="border-bottom:1px solid #f3f4f6;" onmouseenter="this.style.background='#f9fafb'" onmouseleave="this.style.background=''">
-                                <td style="padding:10px 14px;">
+                            <tr onmouseenter="this.style.background='#f9fafb'" onmouseleave="this.style.background=''">
+                                <td>
                                     <div style="font-weight:600;">{{ $item['product_name'] }}</div>
-                                    <div style="font-size:11px;color:#9ca3af;">SKU: {{ $item['sku'] }} · {{ $item['unit'] }}</div>
+                                    <div style="font-size:11px;color:var(--ih-text-faint);">SKU: {{ $item['sku'] }} · {{ $item['unit'] }}</div>
                                 </td>
-                                <td style="padding:10px 14px;font-size:12px;color:#6b7280;">{{ $item['category'] }}</td>
+                                <td>{{ $item['category'] }}</td>
                                 <td style="padding:10px 14px;text-align:right;font-family:monospace;">UGX {{ number_format($item['unit_cost'], 0) }}</td>
-                                <td style="padding:10px 14px;text-align:right;font-weight:700;">{{ number_format($item['total_units'], 0) }}</td>
+                                <td style="text-align:right;font-weight:600">{{ number_format($item['total_units'], 0) }}</td>
                                 <td style="padding:10px 14px;text-align:right;font-weight:700;font-family:monospace;color:#4f46e5;">UGX {{ number_format($item['total_value'], 0) }}</td>
-                                <td style="padding:10px 14px;text-align:center;font-size:12px;">
+                                <td style="text-align:center">
                                     <span style="color:#059669;">{{ $item['reorder_level'] }}</span> /
                                     @if($item['max_level'] > 0)
                                         <span style="color:#2563eb;">{{ $item['max_level'] }}</span>
@@ -3550,7 +3023,7 @@
                                         <span style="color:#d1d5db;">∞</span>
                                     @endif
                                 </td>
-                                <td style="padding:10px 14px;text-align:center;">
+                                <td style="text-align:center">
                                     @if($item['is_low'])
                                         <span style="padding:3px 10px;border-radius:99px;font-size:10px;font-weight:700;background:#fee2e2;color:#dc2626;">⚠ LOW</span>
                                     @elseif($item['is_over'])
@@ -3561,7 +3034,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="7" style="text-align:center;padding:32px;color:#9ca3af;">No products with stock levels found.</td></tr>
+                            <tr><td colspan="7" style="text-align:center;padding:32px;color:var(--ih-text-faint);">No products with stock levels found.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -3569,12 +3042,12 @@
         </div>
 
         {{-- ── Section 2: Slow-Moving Items + Expiry Side by Side ── --}}
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;">
+        <div class="ih-grid-2">
 
             {{-- Slow-Moving --}}
-            <div class="inv-card" style="background:white;border-radius:12px;border:1px solid #e5e7eb;overflow:hidden;">
-                <div style="padding:14px 16px;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;justify-content:space-between;">
-                    <div style="font-size:14px;font-weight:700;">🕐 Slow-Moving Items <span style="font-size:11px;font-weight:500;color:#9ca3af;">(90+ days no movement)</span></div>
+            <div class="ih-card">
+                <div style="padding:14px 16px;border-bottom:1px solid var(--ih-line);display:flex;align-items:center;justify-content:space-between;">
+                    <div style="font-size:14px;font-weight:700;">🕐 Slow-Moving Items <span style="font-size:11px;font-weight:500;color:var(--ih-text-faint);">(90+ days no movement)</span></div>
                     <span style="padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;background:#fef3c7;color:#d97706;">{{ $slowReport['slow_moving_count'] }} items</span>
                 </div>
                 <div style="padding:4px 0;max-height:280px;overflow-y:auto;">
@@ -3582,18 +3055,18 @@
                         <div style="padding:10px 14px;border-bottom:1px solid #f9fafb;display:flex;justify-content:space-between;align-items:center;">
                             <div>
                                 <div style="font-size:13px;font-weight:600;">{{ $slow['name'] }}</div>
-                                <div style="font-size:11px;color:#9ca3af;">
+                                <div style="font-size:11px;color:var(--ih-text-faint);">
                                     Last: {{ $slow['last_movement'] }}
                                     @if($slow['days_static']) · <span style="color:#d97706;font-weight:600;">{{ $slow['days_static'] }} days static</span>@endif
                                 </div>
                             </div>
                             <div style="text-align:right;">
-                                <div style="font-size:12px;font-weight:700;color:#1f2937;">{{ number_format($slow['stock']) }} units</div>
-                                <div style="font-size:11px;color:#6b7280;">UGX {{ number_format($slow['stock_value'], 0) }}</div>
+                                <div style="font-size:12px;font-weight:700;color:var(--ih-text);">{{ number_format($slow['stock']) }} units</div>
+                                <div style="font-size:11px;color:var(--ih-text-faint);">UGX {{ number_format($slow['stock_value'], 0) }}</div>
                             </div>
                         </div>
                     @empty
-                        <div style="text-align:center;padding:32px;color:#9ca3af;font-size:13px;">✓ All items have recent movement</div>
+                        <div style="text-align:center;padding:32px;color:var(--ih-text-faint);font-size:13px;">✓ All items have recent movement</div>
                     @endforelse
                 </div>
                 @if($slowReport['locked_value'] > 0)
@@ -3604,8 +3077,8 @@
             </div>
 
             {{-- Expiry Tracking --}}
-            <div class="inv-card" style="background:white;border-radius:12px;border:1px solid #e5e7eb;overflow:hidden;">
-                <div style="padding:14px 16px;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;justify-content:space-between;">
+            <div class="ih-card">
+                <div style="padding:14px 16px;border-bottom:1px solid var(--ih-line);display:flex;align-items:center;justify-content:space-between;">
                     <div style="font-size:14px;font-weight:700;">📅 Expiry Tracking</div>
                     <div style="display:flex;gap:6px;">
                         @if($expiryRep['summary']['expired_count'] > 0)
@@ -3631,47 +3104,47 @@
                         <div style="padding:10px 14px;border-bottom:1px solid #f9fafb;display:flex;justify-content:space-between;align-items:center;border-left:3px solid {{ $borderColor }};">
                             <div>
                                 <div style="font-size:13px;font-weight:600;">{{ $item['name'] }}</div>
-                                <div style="font-size:11px;color:#9ca3af;">Expires: {{ $item['expiry_date'] }}</div>
+                                <div style="font-size:11px;color:var(--ih-text-faint);">Expires: {{ $item['expiry_date'] }}</div>
                             </div>
                             <div style="text-align:right;">
                                 <span style="padding:2px 8px;border-radius:99px;font-size:10px;font-weight:700;background:{{ $tagBg }};color:{{ $borderColor }};">{{ $tagText }}</span>
-                                <div style="font-size:11px;color:#6b7280;margin-top:2px;">{{ number_format($item['stock']) }} units</div>
+                                <div style="font-size:11px;color:var(--ih-text-faint);margin-top:2px;">{{ number_format($item['stock']) }} units</div>
                             </div>
                         </div>
                     @empty
-                        <div style="text-align:center;padding:32px;color:#9ca3af;font-size:13px;">No products with expiry tracking enabled</div>
+                        <div style="text-align:center;padding:32px;color:var(--ih-text-faint);font-size:13px;">No products with expiry tracking enabled</div>
                     @endforelse
                 </div>
             </div>
         </div>
 
         {{-- ── Section 3: Procurement Analysis ── --}}
-        <div class="inv-card" style="background:white;border-radius:12px;border:1px solid #e5e7eb;overflow:hidden;">
-            <div style="padding:14px 16px;border-bottom:1px solid #e5e7eb;">
+        <div class="ih-card">
+            <div style="padding:14px 16px;border-bottom:1px solid var(--ih-line);">
                 <div style="font-size:15px;font-weight:700;">🛒 Procurement Analysis</div>
-                <div style="font-size:12px;color:#6b7280;margin-top:2px;">
+                <div style="font-size:12px;color:var(--ih-text-faint);margin-top:2px;">
                     {{ $procReport['po_summary']['total_pos'] }} POs totalling
                     <strong>UGX {{ number_format($procReport['po_summary']['total_value'], 0) }}</strong>
                     in selected period
                 </div>
             </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:0;">
+            <div class="ih-grid-2">
                 {{-- Top Suppliers --}}
-                <div style="padding:14px 16px;border-right:1px solid #e5e7eb;">
+                <div style="padding:14px 16px;border-right:1px solid var(--ih-line);">
                     <div style="font-size:13px;font-weight:700;margin-bottom:10px;">Top Suppliers</div>
                     @forelse($procReport['by_supplier']->take(5) as $sup)
                         @php $maxVal = $procReport['by_supplier']->max('value') ?: 1; @endphp
                         <div style="margin-bottom:10px;">
                             <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;">
                                 <span style="font-weight:600;">{{ $sup['name'] }}</span>
-                                <span style="color:#6b7280;">{{ $sup['count'] }} PO{{ $sup['count'] > 1 ? 's' : '' }} · UGX {{ number_format($sup['value'], 0) }}</span>
+                                <span class="ih-muted">{{ $sup['count'] }} PO{{ $sup['count'] > 1 ? 's' : '' }} · UGX {{ number_format($sup['value'], 0) }}</span>
                             </div>
                             <div style="height:6px;background:#e5e7eb;border-radius:3px;overflow:hidden;">
                                 <div style="height:100%;border-radius:3px;background:#4f46e5;width:{{ round(($sup['value'] / $maxVal) * 100) }}%;"></div>
                             </div>
                         </div>
                     @empty
-                        <p style="color:#9ca3af;font-size:13px;">No supplier data available</p>
+                        <p style="color:var(--ih-text-faint);font-size:13px;">No supplier data available</p>
                     @endforelse
                 </div>
 
@@ -3683,7 +3156,7 @@
                         <div style="margin-bottom:10px;">
                             <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;">
                                 <span style="font-weight:600;">{{ $q['quarter'] }}</span>
-                                <span style="color:#6b7280;">{{ $q['count'] }} POs · UGX {{ number_format($q['value'], 0) }}</span>
+                                <span class="ih-muted">{{ $q['count'] }} POs · UGX {{ number_format($q['value'], 0) }}</span>
                             </div>
                             <div style="height:6px;background:#e5e7eb;border-radius:3px;overflow:hidden;">
                                 <div style="height:100%;border-radius:3px;background:#059669;width:{{ $maxQVal > 0 ? round(($q['value'] / $maxQVal) * 100) : 0 }}%;"></div>
@@ -3695,11 +3168,11 @@
 
             {{-- Issuance Summary --}}
             @if($procReport['issuance_summary']['total_issuances'] > 0)
-                <div style="padding:14px 16px;border-top:1px solid #e5e7eb;background:#f9fafb;">
+                <div style="padding:14px 16px;border-top:1px solid var(--ih-line);background:var(--ih-subtle);">
                     <div style="font-size:13px;font-weight:700;margin-bottom:8px;">Material Issuance Summary</div>
                     <div style="display:flex;flex-wrap:wrap;gap:8px;">
                         @foreach($procReport['issuance_summary']['by_person'] as $person => $count)
-                            <span style="padding:4px 12px;font-size:12px;font-weight:600;border-radius:8px;background:white;border:1px solid #e5e7eb;color:#374151;">
+                            <span style="padding:4px 12px;font-size:12px;font-weight:600;border-radius:8px;background:var(--ih-surface);border:1px solid var(--ih-line);color:var(--ih-text-soft);">
                                 {{ $person }}: {{ $count }} issuance{{ $count > 1 ? 's' : '' }}
                             </span>
                         @endforeach
@@ -3715,15 +3188,14 @@
 
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
             <div>
-                <h2 style="font-size:20px;font-weight:800;margin:0;color:#1f2937;">🔒 Inventory Audit Trail</h2>
-                <p style="margin:4px 0 0;font-size:13px;color:#6b7280;">
+                <h2 style="font-size:20px;font-weight:800;margin:0;color:var(--ih-text);">🔒 Inventory Audit Trail</h2>
+                <p style="margin:4px 0 0;font-size:13px;color:var(--ih-text-faint);">
                     Complete immutable log of stock movements for URA compliance.
                     Showing {{ $auditData['total_events'] }} events.
                     Total transacted value: <strong>UGX {{ number_format($auditData['total_value'], 0) }}</strong>
                 </p>
             </div>
-            <button wire:click="exportReport('inventory_audit')"
-                style="padding:10px 18px;font-size:13px;font-weight:700;border-radius:8px;border:none;background:#1f2937;color:white;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+            <button class="ih-btn" wire:click="exportReport('inventory_audit')">
                 {!! $ico('M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12M12 16.5V3', 14) !!}
                 Export Full Audit (CSV)
             </button>
@@ -3733,38 +3205,38 @@
         @if(!empty($auditData['by_event_type']))
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
                 @foreach($auditData['by_event_type'] as $evType => $cnt)
-                    <span style="padding:4px 12px;border-radius:99px;font-size:12px;font-weight:700;background:#f3f4f6;color:#374151;border:1px solid #e5e7eb;">
+                    <span style="padding:4px 12px;border-radius:99px;font-size:12px;font-weight:700;background:var(--ih-subtle);color:var(--ih-text-soft);border:1px solid var(--ih-line);">
                         {{ \App\Models\InventoryAuditLog::$eventTypes[$evType] ?? $evType }}: {{ $cnt }}
                     </span>
                 @endforeach
             </div>
         @endif
 
-        <div class="inv-card" style="background:white;border-radius:12px;border:1px solid #e5e7eb;overflow:hidden;">
+        <div class="ih-card">
             <div style="overflow-x:auto;">
-                <table class="inv-table" style="width:100%;border-collapse:collapse;font-size:12px;">
+                <table class="ih-table">
                     <thead>
-                        <tr style="background:#1f2937;">
-                            <th style="padding:10px 12px;text-align:left;font-weight:700;color:#9ca3af;font-size:10px;text-transform:uppercase;white-space:nowrap;">Date / Time</th>
-                            <th style="padding:10px 12px;text-align:left;font-weight:700;color:#9ca3af;font-size:10px;text-transform:uppercase;">Event Type</th>
-                            <th style="padding:10px 12px;text-align:left;font-weight:700;color:#9ca3af;font-size:10px;text-transform:uppercase;">Reference</th>
-                            <th style="padding:10px 12px;text-align:left;font-weight:700;color:#9ca3af;font-size:10px;text-transform:uppercase;">Product</th>
-                            <th style="padding:10px 12px;text-align:left;font-weight:700;color:#9ca3af;font-size:10px;text-transform:uppercase;">Location</th>
-                            <th style="padding:10px 12px;text-align:right;font-weight:700;color:#9ca3af;font-size:10px;text-transform:uppercase;">Qty Δ</th>
-                            <th style="padding:10px 12px;text-align:right;font-weight:700;color:#9ca3af;font-size:10px;text-transform:uppercase;">Value (UGX)</th>
-                            <th style="padding:10px 12px;text-align:left;font-weight:700;color:#9ca3af;font-size:10px;text-transform:uppercase;">Performed By</th>
+                        <tr>
+                            <th>Date / Time</th>
+                            <th>Event Type</th>
+                            <th>Reference</th>
+                            <th>Product</th>
+                            <th>Location</th>
+                            <th style="text-align:right">Qty Δ</th>
+                            <th style="text-align:right">Value (UGX)</th>
+                            <th>Performed By</th>
                         </tr>
                     </thead>
                     <tbody>
                         @forelse($auditData['events'] as $evt)
-                            <tr style="border-bottom:1px solid #f3f4f6;" onmouseenter="this.style.background='#f9fafb'" onmouseleave="this.style.background=''">
-                                <td style="padding:8px 12px;white-space:nowrap;font-family:monospace;font-size:11px;color:#6b7280;">{{ $evt['date'] }}</td>
-                                <td style="padding:8px 12px;">
+                            <tr onmouseenter="this.style.background='#f9fafb'" onmouseleave="this.style.background=''">
+                                <td style="padding:8px 12px;white-space:nowrap;font-family:monospace;font-size:11px;color:var(--ih-text-faint);">{{ $evt['date'] }}</td>
+                                <td>
                                     <span style="padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700;background:#eef2ff;color:#4f46e5;">{{ $evt['event_type'] }}</span>
                                 </td>
-                                <td style="padding:8px 12px;font-family:monospace;font-weight:600;color:#374151;">{{ $evt['reference'] }}</td>
-                                <td style="padding:8px 12px;font-weight:600;">{{ $evt['product'] }}</td>
-                                <td style="padding:8px 12px;color:#6b7280;">{{ $evt['warehouse'] }}</td>
+                                <td style="padding:8px 12px;font-family:monospace;font-weight:600;color:var(--ih-text-soft);">{{ $evt['reference'] }}</td>
+                                <td style="font-weight:600">{{ $evt['product'] }}</td>
+                                <td>{{ $evt['warehouse'] }}</td>
                                 <td style="padding:8px 12px;text-align:right;font-weight:700;font-family:monospace;color:{{ ($evt['qty_change'] ?? 0) >= 0 ? '#059669' : '#dc2626' }};">
                                     @if($evt['qty_change'] !== null)
                                         {{ $evt['qty_change'] >= 0 ? '+' : '' }}{{ number_format($evt['qty_change'], 2) }}
@@ -3775,11 +3247,11 @@
                                 <td style="padding:8px 12px;text-align:right;font-family:monospace;">
                                     @if($evt['total_value']) UGX {{ number_format($evt['total_value'], 0) }} @else — @endif
                                 </td>
-                                <td style="padding:8px 12px;color:#6b7280;">{{ $evt['performed_by'] }}</td>
+                                <td>{{ $evt['performed_by'] }}</td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="8" style="text-align:center;padding:48px;color:#9ca3af;">
+                                <td colspan="8" style="text-align:center;padding:48px;color:var(--ih-text-faint);">
                                     <div style="font-size:32px;margin-bottom:8px;">🔒</div>
                                     <div style="font-weight:700;">No audit events in selected period</div>
                                     <div style="font-size:12px;margin-top:4px;">Audit logs are created automatically as inventory transactions occur.</div>
@@ -3792,4 +3264,6 @@
         </div>
     @endif
 
+    {{-- Dialogs must also open on tabs that show no table --}}
+    <x-filament-actions::modals />
 </x-filament-panels::page>

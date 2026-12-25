@@ -474,7 +474,7 @@ class CostContractsPage extends BaseModulePage implements HasForms, HasTable
                         ->options(fn () => $this->record->contracts()->pluck('title', 'contracts.id'))
                         ->required()->searchable(),
                     Forms\Components\TextInput::make('claim_number')->label('Claim / Notice #')
-                        ->default(fn () => 'CLM-' . str_pad((string) (Claim::where('cde_project_id', $this->pid())->count() + 1), 4, '0', STR_PAD_LEFT))
+                        ->default(fn () => 'CLM-'.str_pad((string) (Claim::where('cde_project_id', $this->pid())->count() + 1), 4, '0', STR_PAD_LEFT))
                         ->required()->maxLength(50),
                     Forms\Components\TextInput::make('title')->required()->maxLength(255),
                     Forms\Components\DatePicker::make('notice_date')->label('Event / Notice Date')
@@ -497,13 +497,13 @@ class CostContractsPage extends BaseModulePage implements HasForms, HasTable
                     ]);
                     Notification::make()
                         ->title("Claim Notice {$claim->claim_number} recorded")
-                        ->body('Contract deadline: ' . ($claim->handOffDueDate()?->format('d M Y') ?? '—'))
+                        ->body('Contract deadline: '.($claim->handOffDueDate()?->format('d M Y') ?? '—'))
                         ->success()
                         ->send();
                 }),
 
             Action::make('viewClaimNotices')
-                ->label(fn () => 'Claims (' . Claim::where('cde_project_id', $this->pid())->count() . ')')
+                ->label(fn () => 'Claims ('.Claim::where('cde_project_id', $this->pid())->count().')')
                 ->icon('heroicon-o-scale')->color('gray')
                 ->modalWidth('4xl')
                 ->modalHeading('Claim Notices & Contract Deadlines')
@@ -522,14 +522,14 @@ class CostContractsPage extends BaseModulePage implements HasForms, HasTable
                         $due = e($c->handOffDueDate()?->format('d M Y') ?? '—');
                         $lock = $c->isLocked() ? '🔒 Locked' : 'Open';
 
-                        return "<tr>"
-                            . "<td style='padding:8px;border-bottom:1px solid rgba(148,163,184,0.2);font-weight:600;'>" . e($c->claim_number) . "</td>"
-                            . "<td style='padding:8px;border-bottom:1px solid rgba(148,163,184,0.2);'>" . e($c->title) . "</td>"
-                            . "<td style='padding:8px;border-bottom:1px solid rgba(148,163,184,0.2);'>{$status}</td>"
-                            . "<td style='padding:8px;border-bottom:1px solid rgba(148,163,184,0.2);'>{$turn}</td>"
-                            . "<td style='padding:8px;border-bottom:1px solid rgba(148,163,184,0.2);'>{$due}</td>"
-                            . "<td style='padding:8px;border-bottom:1px solid rgba(148,163,184,0.2);'>{$lock}</td>"
-                            . "</tr>";
+                        return '<tr>'
+                            ."<td style='padding:8px;border-bottom:1px solid rgba(148,163,184,0.2);font-weight:600;'>".e($c->claim_number).'</td>'
+                            ."<td style='padding:8px;border-bottom:1px solid rgba(148,163,184,0.2);'>".e($c->title).'</td>'
+                            ."<td style='padding:8px;border-bottom:1px solid rgba(148,163,184,0.2);'>{$status}</td>"
+                            ."<td style='padding:8px;border-bottom:1px solid rgba(148,163,184,0.2);'>{$turn}</td>"
+                            ."<td style='padding:8px;border-bottom:1px solid rgba(148,163,184,0.2);'>{$due}</td>"
+                            ."<td style='padding:8px;border-bottom:1px solid rgba(148,163,184,0.2);'>{$lock}</td>"
+                            .'</tr>';
                     })->implode('');
 
                     return new HtmlString("<table style='width:100%;border-collapse:collapse;font-size:13px;'><thead><tr><th style='text-align:left;padding:8px;'>#</th><th style='text-align:left;padding:8px;'>Title</th><th style='text-align:left;padding:8px;'>Status</th><th style='text-align:left;padding:8px;'>Whose Turn</th><th style='text-align:left;padding:8px;'>Deadline</th><th style='text-align:left;padding:8px;'>Lock</th></tr></thead><tbody>{$rows}</tbody></table>");

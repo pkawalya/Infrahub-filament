@@ -43,7 +43,7 @@ class MaterialIssuanceObserver
         }
 
         foreach ($productIds as $productId) {
-            SyncBoqVarianceByProductJob::dispatch($productId, $projectId);
+            SyncBoqVarianceByProductJob::dispatch($productId, $projectId)->afterCommit();
         }
     }
 }

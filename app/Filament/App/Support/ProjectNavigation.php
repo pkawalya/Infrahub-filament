@@ -106,6 +106,22 @@ class ProjectNavigation
         return null;
     }
 
+    /** The menu's name for a page, or null when the page has no menu item. */
+    public static function labelOf(object $page): ?string
+    {
+        foreach (self::GROUPS as $items) {
+            foreach ($items as $key => $item) {
+                foreach (self::PAGES[$key] ?? [] as $class) {
+                    if ($page instanceof $class) {
+                        return $item['label'];
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
     /** Pages that belong to each item (for highlighting the active one). */
     public const PAGES = [
         'overview' => [\App\Filament\App\Resources\CdeProjectResource\Pages\ViewCdeProject::class],

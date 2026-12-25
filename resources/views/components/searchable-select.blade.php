@@ -17,13 +17,19 @@
 }" x-on:click.outside="open = false; search = ''" style="position:relative;width:100%">
 
     {{-- Trigger --}}
-    <div x-on:click="toggle()" class="ss-trigger"
-        style="width:100%;padding:8px 32px 8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;background:#fff;cursor:pointer;position:relative;box-sizing:border-box;height:38px;display:flex;align-items:center;transition:all .15s"
-        :style="open && 'border-color:#6366f1;box-shadow:0 0 0 3px rgba(99,102,241,.1)'">
+    <div x-on:click="toggle()" class="ss-trigger" :class="open && 'ss-open'">
         <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2"
-            :style="value ? 'color:#1e293b' : 'color:#94a3b8'" x-text="label || '{{ $placeholder }}'"></span>
+            :class="value ? '' : 'ss-placeholder'" x-text="label || '{{ $placeholder }}'"></span>
     </div>
     <style>
+        .ss-trigger {
+            width: 100%; min-height: 36px; padding: 6px 32px 6px 10px; box-sizing: border-box; position: relative;
+            display: flex; align-items: center; cursor: pointer; font-size: 14px; border-radius: 8px;
+            border: 1px solid var(--ih-line-strong, #cbd5e1);
+            background: var(--ih-surface, #fff); color: var(--ih-text, #0f172a);
+        }
+        .ss-trigger.ss-open { outline: 2px solid var(--fi-accent, #2563eb); outline-offset: -1px; }
+        .ss-trigger .ss-placeholder { color: var(--ih-text-faint, #64748b); }
         .ss-trigger::after {
             content: '';
             position: absolute;
@@ -47,8 +53,8 @@
             position:absolute; z-index:9999; margin-top:4px;
             min-width:280px; width:max-content; max-width:400px;
             left:0;
-            background:#ffffff;
-            border:1px solid #e2e8f0;
+            background:var(--ih-surface,#fff);
+            border:1px solid var(--ih-line,#e2e8f0);
             border-radius:12px;
             box-shadow:0 20px 60px -12px rgba(0,0,0,.2), 0 0 0 1px rgba(0,0,0,.03);
             overflow:hidden; display:flex; flex-direction:column;
@@ -56,7 +62,7 @@
          ">
 
         {{-- Search --}}
-        <div style="padding:12px;background:#f8fafc;border-bottom:1px solid #e2e8f0">
+        <div style="padding:12px;background:var(--ih-subtle,#f8fafc);border-bottom:1px solid var(--ih-line,#e2e8f0)">
             <div style="position:relative">
                 <svg style="position:absolute;left:10px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:#94a3b8;pointer-events:none"
                     fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -65,7 +71,7 @@
                 </svg>
                 <input type="text" x-model="search" x-ref="q" x-on:keydown.escape="open = false"
                     placeholder="Type to search..."
-                    style="width:100%;padding:9px 12px 9px 34px;border:1px solid #e2e8f0;border-radius:8px;font-size:14px;outline:none;box-sizing:border-box;background:#fff;transition:border-color .15s,box-shadow .15s"
+                    style="width:100%;padding:9px 12px 9px 34px;border:1px solid var(--ih-line,#e2e8f0);border-radius:8px;font-size:14px;outline:none;box-sizing:border-box;background:var(--ih-surface,#fff);transition:border-color .15s,box-shadow .15s"
                     onfocus="this.style.borderColor='#6366f1';this.style.boxShadow='0 0 0 3px rgba(99,102,241,.08)'"
                     onblur="this.style.borderColor='#e2e8f0';this.style.boxShadow='none'">
             </div>
@@ -89,7 +95,7 @@
                     style="padding:9px 14px;font-size:14px;cursor:pointer;border-radius:8px;display:flex;align-items:center;gap:10px;transition:background .1s;margin-bottom:1px"
                     :style="key == value
                         ? 'background:#eef2ff;color:#4338ca;font-weight:600'
-                        : 'color:#334155'" onmouseover="if(!this.dataset.a)this.style.background='#f1f5f9'"
+                        : 'color:var(--ih-text,#1e293b)'" onmouseover="if(!this.dataset.a)this.style.background='var(--ih-subtle,#f1f5f9)'"
                     onmouseout="this.style.background=this.dataset.a?'#eef2ff':'transparent'"
                     :data-a="key == value ? '1' : ''">
                     <div style="width:18px;height:18px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border-radius:4px"

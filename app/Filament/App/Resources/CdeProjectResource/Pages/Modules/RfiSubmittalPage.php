@@ -154,10 +154,10 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
         $c = $this->rfiCounts();
 
         return [
-            ['label' => 'Open', 'count' => (int) $c->open, 'bg' => '#dbeafe', 'color' => '#2563eb'],
-            ['label' => 'Review', 'count' => (int) $c->under_review, 'bg' => '#fef3c7', 'color' => '#d97706'],
-            ['label' => 'Answered', 'count' => (int) $c->answered, 'bg' => '#dcfce7', 'color' => '#16a34a'],
-            ['label' => 'Closed', 'count' => (int) $c->closed, 'bg' => '#f1f5f9', 'color' => '#475569'],
+            ['label' => 'Open', 'count' => (int) $c->open, 'tone' => 'info'],
+            ['label' => 'Review', 'count' => (int) $c->under_review, 'tone' => 'warning'],
+            ['label' => 'Answered', 'count' => (int) $c->answered, 'tone' => 'success'],
+            ['label' => 'Closed', 'count' => (int) $c->closed, 'tone' => 'gray'],
         ];
     }
 
@@ -166,11 +166,11 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
         $c = $this->submittalCounts();
 
         return [
-            ['label' => 'Pending', 'count' => (int) $c->pending, 'bg' => '#fef3c7', 'color' => '#d97706'],
-            ['label' => 'Review', 'count' => (int) $c->under_review, 'bg' => '#dbeafe', 'color' => '#2563eb'],
-            ['label' => 'Approved', 'count' => (int) $c->approved, 'bg' => '#dcfce7', 'color' => '#16a34a'],
-            ['label' => 'Rejected', 'count' => (int) $c->rejected, 'bg' => '#fef2f2', 'color' => '#ef4444'],
-            ['label' => 'Revised', 'count' => (int) $c->revised, 'bg' => '#f3e8ff', 'color' => '#7c3aed'],
+            ['label' => 'Pending', 'count' => (int) $c->pending, 'tone' => 'warning'],
+            ['label' => 'Review', 'count' => (int) $c->under_review, 'tone' => 'info'],
+            ['label' => 'Approved', 'count' => (int) $c->approved, 'tone' => 'success'],
+            ['label' => 'Rejected', 'count' => (int) $c->rejected, 'tone' => 'danger'],
+            ['label' => 'Revised', 'count' => (int) $c->revised, 'tone' => 'primary'],
         ];
     }
 
@@ -309,6 +309,14 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
     }
 
     /* ────────────── header actions (Create RFI + Create Submittal) ────────────── */
+
+    protected function mainHeaderAction(): ?string
+    {
+        return match ($this->activeTab) {
+            'submittals' => 'createSubmittal',
+            default => 'createRfi',
+        };
+    }
 
     protected function getHeaderActions(): array
     {

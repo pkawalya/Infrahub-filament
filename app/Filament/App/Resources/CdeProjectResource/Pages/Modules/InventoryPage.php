@@ -10,21 +10,22 @@ use App\Models\AssetMaintenanceLog;
 use App\Models\DeliveryNote;
 use App\Models\GoodsReceivedNote;
 use App\Models\MaterialIssuance;
-use App\Models\MaterialIssuanceItem;
 use App\Models\MaterialRequisition;
 use App\Models\Milestone;
 use App\Models\Product;
 use App\Models\ProductTracking;
 use App\Models\PurchaseOrder;
-use App\Models\PurchaseOrderItem;
 use App\Models\StockAdjustment;
 use App\Models\StockLevel;
 use App\Models\StockTransfer;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\Inventory\InventoryOperations;
+use App\Services\Inventory\InventoryProblem;
 use App\Services\InventoryNotificationService;
 use App\Support\CurrencyHelper;
+use App\Support\RecordNumber;
 use Filament\Actions\Action;
 use Filament\Forms;
 use Filament\Forms\Concerns\InteractsWithForms;
@@ -34,6 +35,10 @@ use Filament\Tables;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 use Livewire\Attributes\Url;
 
 class InventoryPage extends BaseModulePage implements HasForms, HasTable
@@ -215,9 +220,8 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
     public function initNewPO(): void
     {
         $this->editingPOId = null;
-        $next = PurchaseOrder::where('cde_project_id', $this->pid())->count() + 1;
         $this->poHeader = [
-            'po_number' => 'PO-'.str_pad((string) $next, 5, '0', STR_PAD_LEFT),
+            'po_number' => $this->nextPoNumber(),
             'supplier_id' => '',
             'status' => 'draft',
             'order_date' => now()->format('Y-m-d'),
@@ -232,7 +236,7 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
 
     public function editPO(int $id): void
     {
-        $po = PurchaseOrder::with('items')->find($id);
+        $po = PurchaseOrder::with('items')->where('cde_project_id', $this->pid())->find($id);
         if (! $po) {
             return;
         }
@@ -299,8 +303,12 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
 
     public function submitQuickSupplier(): void
     {
+        if ($this->denied('manage_stock')) {
+            return;
+        }
+
         $this->validate(['quickSupplierForm.name' => 'required|string|max:255']);
-        $s = Supplier::create(array_merge($this->quickSupplierForm, [
+        $s = Supplier::create(array_merge(Arr::only($this->quickSupplierForm, ['name', 'email', 'phone', 'contact_person']), [
             'company_id' => $this->cid(),
             'is_active' => true,
         ]));
@@ -321,8 +329,12 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
 
     public function submitQuickProduct(): void
     {
+        if ($this->denied('manage_stock')) {
+            return;
+        }
+
         $this->validate(['quickProductForm.name' => 'required|string|max:255']);
-        $p = Product::create(array_merge($this->quickProductForm, [
+        $p = Product::create(array_merge(Arr::only($this->quickProductForm, ['name', 'sku', 'unit_of_measure', 'cost_price']), [
             'company_id' => $this->cid(),
             'condition' => 'new',
             'selling_price' => 0,
@@ -334,71 +346,96 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
 
     public function submitPO(): void
     {
-        $this->validate(['poHeader.po_number' => 'required|string|max:50', 'poItems' => 'required|array|min:1']);
-        $subtotal = $this->getPOSubtotal();
-        $total = $this->getPOTotal();
-        $poData = [
-            'company_id' => $this->cid(),
-            'cde_project_id' => $this->pid(),
-            'po_number' => $this->poHeader['po_number'],
-            'supplier_id' => $this->poHeader['supplier_id'] ?: null,
-            'status' => $this->poHeader['status'],
-            'order_date' => $this->poHeader['order_date'] ?: null,
-            'expected_date' => $this->poHeader['expected_date'] ?: null,
-            'subtotal' => $subtotal,
-            'tax_amount' => $this->poHeader['tax_amount'] ?? 0,
-            'shipping_cost' => $this->poHeader['shipping_cost'] ?? 0,
-            'total_amount' => $total,
-            'notes' => $this->poHeader['notes'] ?: null,
-            'created_by' => auth()->id(),
-        ];
-        if ($this->editingPOId) {
-            $po = PurchaseOrder::find($this->editingPOId);
-            $po->update($poData);
-            $po->items()->delete();
-        } else {
-            $po = PurchaseOrder::create($poData);
+        if ($this->denied('manage_stock')) {
+            return;
         }
-        foreach ($this->poItems as $item) {
-            if (empty($item['description']) && empty($item['product_id'])) {
-                continue;
+        $this->validate([
+            'poHeader.po_number' => 'required|string|max:50',
+            'poHeader.supplier_id' => ['nullable', $this->ownedRule('suppliers')],
+            'poHeader.tax_amount' => 'nullable|numeric|min:0',
+            'poHeader.shipping_cost' => 'nullable|numeric|min:0',
+            'poItems' => 'required|array|min:1',
+            'poItems.*.product_id' => ['nullable', $this->ownedRule('products')],
+            'poItems.*.quantity' => 'required|integer|min:1',
+            'poItems.*.unit_price' => 'required|numeric|min:0',
+        ], [], [
+            'poHeader.po_number' => 'PO number',
+            'poItems.*.quantity' => 'quantity',
+            'poItems.*.unit_price' => 'unit price',
+        ]);
+
+        $lines = array_filter($this->poItems, fn ($i) => ! empty($i['description']) || ! empty($i['product_id']));
+        if (! $lines) {
+            $this->addError('poItems', 'Add at least one item: choose a product or type a description.');
+
+            return;
+        }
+
+        $isNew = ! $this->editingPOId;
+        $po = $this->attempt(function () use ($lines, $isNew) {
+            $number = trim($this->poHeader['po_number']);
+            $taken = PurchaseOrder::withTrashed()->where('cde_project_id', $this->pid())->where('po_number', $number)
+                ->when(! $isNew, fn ($q) => $q->whereKeyNot($this->editingPOId))->exists();
+            if ($taken && ! $isNew) {
+                throw new InventoryProblem("PO number {$number} is already in use.");
             }
-            $lineTotal = round(((float) ($item['quantity'] ?? 0)) * ((float) ($item['unit_price'] ?? 0)), 2);
-            $po->items()->create([
-                'product_id' => $item['product_id'] ?: null,
-                'notes' => $item['description'] ?: null,
-                'quantity_ordered' => $item['quantity'],
-                'quantity_received' => 0,
-                'unit_price' => $item['unit_price'],
-                'total_price' => $lineTotal,
-            ]);
-            // Track product lifecycle
-            if ($item['product_id'] && ! $this->editingPOId) {
-                ProductTracking::create([
+
+            $data = [
+                'supplier_id' => $this->poHeader['supplier_id'] ?: null,
+                'order_date' => $this->poHeader['order_date'] ?: null,
+                'expected_date' => $this->poHeader['expected_date'] ?: null,
+                'subtotal' => $this->getPOSubtotal(),
+                'tax_amount' => $this->poHeader['tax_amount'] ?: 0,
+                'shipping_cost' => $this->poHeader['shipping_cost'] ?: 0,
+                'total_amount' => $this->getPOTotal(),
+                'notes' => $this->poHeader['notes'] ?: null,
+            ];
+
+            if ($isNew) {
+                // Every PO starts as a draft; its status then only changes through submit and approve.
+                $po = PurchaseOrder::create($data + [
                     'company_id' => $this->cid(),
                     'cde_project_id' => $this->pid(),
-                    'product_id' => $item['product_id'],
-                    'stage' => 'ordered',
-                    'purchase_order_id' => $po->id,
-                    'quantity' => $item['quantity'],
-                    'notes' => 'Ordered via PO '.$this->poHeader['po_number'],
-                    'recorded_by' => auth()->id(),
+                    'po_number' => $taken ? $this->nextPoNumber() : $number,
+                    'status' => 'draft',
+                    'created_by' => auth()->id(),
+                ]);
+            } else {
+                $po = PurchaseOrder::where('cde_project_id', $this->pid())->lockForUpdate()->find($this->editingPOId);
+                if (! $po?->canBeSubmitted()) {
+                    throw new InventoryProblem('Only draft or rejected purchase orders can be edited.');
+                }
+                $po->update($data + ['po_number' => $number]);
+                $po->items()->delete();
+            }
+
+            foreach ($lines as $item) {
+                $po->items()->create([
+                    'product_id' => $item['product_id'] ?: null,
+                    'notes' => $item['description'] ?: null,
+                    'quantity_ordered' => $item['quantity'],
+                    'quantity_received' => 0,
+                    'unit_price' => $item['unit_price'],
+                    'total_price' => round((float) $item['quantity'] * (float) $item['unit_price'], 2),
                 ]);
             }
-        }
-        $this->showPOModal = false;
-        $label = $this->editingPOId ? 'updated' : 'created';
-        Notification::make()->title("PO {$this->poHeader['po_number']} {$label}")->success()->send();
 
-        // ── Stakeholder notifications ──────────────────────────────────────────
-        if (! $this->editingPOId) {
-            try {
-                $po->load(['supplier', 'creator']);
-                app(InventoryNotificationService::class)->poCreated($po, auth()->user());
-            } catch (\Throwable) {
-            }
+            return $po;
+        });
+        if (! $po) {
+            return;
         }
-        // ──────────────────────────────────────────────────────────────────────
+
+        $this->showPOModal = false;
+        $this->editingPOId = null;
+        Notification::make()
+            ->title("PO {$po->po_number} ".($isNew ? 'saved as a draft' : 'updated'))
+            ->body('Next: open its menu and choose Submit for Approval.')
+            ->success()->send();
+
+        if ($isNew) {
+            $this->tell(fn ($notify) => $notify->poCreated($po->load(['supplier', 'creator']), auth()->user()));
+        }
     }
 
     // ─── GRN Builder ─────────────────────────────────────────
@@ -416,7 +453,7 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
 
     public function initNewGRN(?int $poId = null): void
     {
-        $next = GoodsReceivedNote::where('company_id', $this->cid())->count() + 1;
+        $this->grnItems = [];
         $this->grnHeader = [
             'purchase_order_id' => $poId ?? '',
             'warehouse_id' => '',
@@ -426,7 +463,10 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
         ];
         // Auto-fill from PO items
         if ($poId) {
-            $po = PurchaseOrder::with('items.product')->find($poId);
+            $po = PurchaseOrder::with('items.product')->where('cde_project_id', $this->pid())->find($poId);
+            if (! $po) {
+                return;
+            }
             $this->grnHeader['warehouse_id'] = $po->warehouse_id ?? '';
             $this->grnItems = $po->items->map(fn ($i) => [
                 'po_item_id' => $i->id,
@@ -460,83 +500,29 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
 
     public function submitGRN(): void
     {
-        $next = GoodsReceivedNote::where('company_id', $this->cid())->count() + 1;
-        $grn = GoodsReceivedNote::create([
-            'company_id' => $this->cid(),
-            'cde_project_id' => $this->pid(),
-            'grn_number' => 'GRN-'.str_pad((string) $next, 5, '0', STR_PAD_LEFT),
-            'purchase_order_id' => $this->grnHeader['purchase_order_id'] ?: null,
-            'supplier_id' => $this->grnHeader['purchase_order_id'] ? PurchaseOrder::find($this->grnHeader['purchase_order_id'])?->supplier_id : null,
-            'warehouse_id' => $this->grnHeader['warehouse_id'] ?: null,
-            'status' => 'accepted',
-            'received_date' => $this->grnHeader['received_date'] ?: now(),
-            'delivery_note_ref' => $this->grnHeader['delivery_note_ref'] ?: null,
-            'notes' => $this->grnHeader['notes'] ?: null,
-            'received_by' => auth()->id(),
+        if ($this->denied('manage_stock')) {
+            return;
+        }
+        $this->validate([
+            'grnHeader.warehouse_id' => ['required', $this->ownedRule('warehouses')],
+            'grnHeader.received_date' => 'nullable|date',
+            'grnItems' => 'required|array|min:1',
+            'grnItems.*.product_id' => ['nullable', $this->ownedRule('products')],
+            'grnItems.*.qty_received' => 'nullable|integer|min:0',
+            'grnItems.*.qty_rejected' => 'nullable|integer|min:0',
+        ], ['grnHeader.warehouse_id.required' => 'Choose the store that received the goods.'], [
+            'grnItems.*.qty_received' => 'quantity received',
+            'grnItems.*.qty_rejected' => 'quantity rejected',
         ]);
-        foreach ($this->grnItems as $item) {
-            $qtyAccepted = max(0, ((float) ($item['qty_received'] ?? 0)) - ((float) ($item['qty_rejected'] ?? 0)));
-            $grn->items()->create([
-                'purchase_order_item_id' => $item['po_item_id'] ?: null,
-                'product_id' => $item['product_id'] ?: null,
-                'description' => $item['description'] ?: null,
-                'quantity_expected' => $item['qty_expected'] ?? 0,
-                'quantity_received' => $item['qty_received'] ?? 0,
-                'quantity_accepted' => $qtyAccepted,
-                'quantity_rejected' => $item['qty_rejected'] ?? 0,
-                'condition' => $item['condition'] ?? 'good',
-                'rejection_reason' => $item['rejection_reason'] ?: null,
-            ]);
-            // Update PO item received qty
-            if ($item['po_item_id']) {
-                $poItem = PurchaseOrderItem::find($item['po_item_id']);
-                if ($poItem) {
-                    $poItem->increment('quantity_received', $qtyAccepted);
-                }
-            }
-            // Update stock level
-            if ($item['product_id'] && $this->grnHeader['warehouse_id'] && $qtyAccepted > 0) {
-                $stock = StockLevel::firstOrCreate(
-                    ['product_id' => $item['product_id'], 'warehouse_id' => $this->grnHeader['warehouse_id']],
-                    ['quantity_on_hand' => 0, 'quantity_reserved' => 0, 'quantity_available' => 0]
-                );
-                $stock->increment('quantity_on_hand', $qtyAccepted);
-                $stock->increment('quantity_available', $qtyAccepted);
-            }
-            // Track product lifecycle
-            if ($item['product_id'] && $qtyAccepted > 0) {
-                ProductTracking::create([
-                    'company_id' => $this->cid(),
-                    'cde_project_id' => $this->pid(),
-                    'product_id' => $item['product_id'],
-                    'stage' => 'received',
-                    'purchase_order_id' => $this->grnHeader['purchase_order_id'] ?: null,
-                    'quantity' => $qtyAccepted,
-                    'location' => Warehouse::find($this->grnHeader['warehouse_id'])?->name,
-                    'notes' => 'Received via GRN '.$grn->grn_number,
-                    'recorded_by' => auth()->id(),
-                ]);
-            }
-        }
-        // Update PO status
-        if ($this->grnHeader['purchase_order_id']) {
-            $po = PurchaseOrder::with('items')->find($this->grnHeader['purchase_order_id']);
-            if ($po) {
-                $allReceived = $po->items->every(fn ($i) => $i->quantity_received >= $i->quantity_ordered);
-                $anyReceived = $po->items->contains(fn ($i) => $i->quantity_received > 0);
-                $po->update(['status' => $allReceived ? 'received' : ($anyReceived ? 'partially_received' : $po->status)]);
-            }
-        }
-        $this->showGRNModal = false;
-        Notification::make()->title("GRN {$grn->grn_number} created")->success()->send();
 
-        // ── Stakeholder notifications ──────────────────────────────────────────
-        try {
-            $grn->load(['warehouse', 'purchaseOrder.creator', 'items']);
-            app(InventoryNotificationService::class)->grnCreated($grn, auth()->user());
-        } catch (\Throwable) {
+        $grn = $this->attempt(fn () => $this->operations()->receiveGoods($this->record, auth()->user(), $this->grnHeader, $this->grnItems));
+        if (! $grn) {
+            return;
         }
-        // ──────────────────────────────────────────────────────────────────────
+
+        $this->showGRNModal = false;
+        Notification::make()->title("Goods received: {$grn->grn_number}")->body('Stock has been updated.')->success()->send();
+        $this->tell(fn ($notify) => $notify->grnCreated($grn->load(['warehouse', 'purchaseOrder.creator', 'items']), auth()->user()));
     }
 
     // ─── Stock Transfer Builder ──────────────────────────────
@@ -574,98 +560,33 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
 
     public function submitTransfer(): void
     {
-        $this->validate([
-            'transferHeader.from_warehouse_id' => 'required',
-            'transferHeader.to_warehouse_id' => 'required',
-            'transferItems' => 'required|array|min:1',
-        ]);
-        $next = StockTransfer::where('company_id', $this->cid())->count() + 1;
-        $tNumber = 'TRF-'.str_pad((string) $next, 5, '0', STR_PAD_LEFT);
-
-        $transfer = StockTransfer::create([
-            'company_id' => $this->cid(),
-            'cde_project_id' => $this->pid(),
-            'transfer_number' => $tNumber,
-            'from_warehouse_id' => $this->transferHeader['from_warehouse_id'],
-            'to_warehouse_id' => $this->transferHeader['to_warehouse_id'],
-            'status' => 'in_transit',
-            'priority' => $this->transferHeader['priority'],
-            'transfer_date' => now(),
-            'requested_date' => now(),
-            'reason' => $this->transferHeader['reason'] ?: null,
-            'notes' => $this->transferHeader['notes'] ?: null,
-            'created_by' => auth()->id(),
-            'requested_by' => auth()->id(),
-        ]);
-        foreach ($this->transferItems as $item) {
-            if (empty($item['product_id'])) {
-                continue;
-            }
-            $qty = (float) ($item['quantity'] ?? 0);
-            $transfer->items()->create([
-                'product_id' => $item['product_id'],
-                'quantity_requested' => $qty,
-                'quantity_shipped' => $qty,
-                'quantity_received' => 0,
-            ]);
+        if ($this->denied('manage_stock')) {
+            return;
         }
+        $this->validate([
+            'transferHeader.from_warehouse_id' => ['required', $this->ownedRule('warehouses')],
+            'transferHeader.to_warehouse_id' => ['required', 'different:transferHeader.from_warehouse_id', $this->ownedRule('warehouses')],
+            'transferItems' => 'required|array|min:1',
+            'transferItems.*.product_id' => ['required', $this->ownedRule('products')],
+            'transferItems.*.quantity' => 'required|integer|min:1',
+        ], ['transferHeader.to_warehouse_id.different' => 'Choose two different stores.'], [
+            'transferHeader.from_warehouse_id' => 'sending store',
+            'transferHeader.to_warehouse_id' => 'receiving store',
+            'transferItems.*.product_id' => 'product',
+            'transferItems.*.quantity' => 'quantity',
+        ]);
 
-        // ── Auto-generate Delivery Note for this transfer ─────────────────
-        $this->generateDNForTransfer($transfer);
-        // ──────────────────────────────────────────────────────────────────
+        $transfer = $this->attempt(fn () => $this->operations()->sendTransfer($this->record, auth()->user(), $this->transferHeader, $this->transferItems));
+        if (! $transfer) {
+            return;
+        }
 
         $this->showTransferModal = false;
-        Notification::make()->title("Transfer {$tNumber} created — Delivery Note issued")->success()->send();
-
-        // ── Stakeholder notifications ──────────────────────────────────────
-        try {
-            $transfer->load(['fromWarehouse', 'toWarehouse', 'items']);
-            app(InventoryNotificationService::class)->stockTransferred($transfer, auth()->user());
-        } catch (\Throwable) {
-        }
-        // ──────────────────────────────────────────────────────────────────
-    }
-
-    /**
-     * Generate a Delivery Note for a stock transfer.
-     * Called automatically after submitTransfer() and available as an
-     * on-demand action for existing transfers.
-     */
-    public function generateDNForTransfer(StockTransfer $transfer): void
-    {
-        $dnCount = DeliveryNote::where('company_id', $this->cid())->count() + 1;
-        $dnNumber = 'DN-'.str_pad((string) $dnCount, 5, '0', STR_PAD_LEFT);
-
-        $dn = DeliveryNote::create([
-            'company_id' => $this->cid(),
-            'cde_project_id' => $this->pid(),
-            'dn_number' => $dnNumber,
-            'stock_transfer_id' => $transfer->id,
-            'from_warehouse_id' => $transfer->from_warehouse_id,
-            'to_warehouse_id' => $transfer->to_warehouse_id,
-            'warehouse_id' => $transfer->from_warehouse_id,   // issuing store
-            'destination' => $transfer->toWarehouse?->name ?? 'Destination Store',
-            'destination_contact' => null,
-            'dispatch_date' => now()->format('Y-m-d'),
-            'status' => 'dispatched',
-            'notes' => "Auto-generated DN for Transfer {$transfer->transfer_number}".($transfer->reason ? " — {$transfer->reason}" : ''),
-            'dispatched_by' => auth()->id(),
-        ]);
-
-        // Mirror transfer items into DN items
-        foreach ($transfer->items as $item) {
-            $dn->items()->create([
-                'product_id' => $item->product_id,
-                'description' => $item->product?->name ?? 'Item',
-                'unit' => $item->product?->unit_of_measure ?? 'each',
-                'quantity_dispatched' => $item->quantity_shipped,
-                'quantity_received' => 0,
-                'condition' => 'good',
-            ]);
-        }
-
-        // Stamp DN number back onto the transfer for quick reference
-        $transfer->update(['delivery_note_number' => $dnNumber]);
+        Notification::make()
+            ->title("Transfer {$transfer->transfer_number} sent")
+            ->body("Delivery note {$transfer->delivery_note_number} was created. Confirm the delivery when the goods arrive.")
+            ->success()->send();
+        $this->tell(fn ($notify) => $notify->stockTransferred($transfer->load(['fromWarehouse', 'toWarehouse', 'items']), auth()->user()));
     }
 
     /**
@@ -673,17 +594,13 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
      */
     public function generateDNForExistingTransfer(int $transferId): void
     {
-        $transfer = StockTransfer::with('items.product', 'fromWarehouse', 'toWarehouse')->find($transferId);
-        if (! $transfer) {
+        if ($this->denied('manage_stock')) {
             return;
         }
-        if ($transfer->delivery_note_number) {
-            Notification::make()->title("DN {$transfer->delivery_note_number} already exists")->warning()->send();
-
-            return;
+        $transfer = StockTransfer::where('company_id', $this->cid())->find($transferId);
+        if ($transfer && $dn = $this->attempt(fn () => $this->operations()->deliveryNoteFor($this->record, auth()->user(), $transfer))) {
+            Notification::make()->title("Delivery note {$dn->dn_number} is ready")->success()->send();
         }
-        $this->generateDNForTransfer($transfer);
-        Notification::make()->title("Delivery Note {$transfer->delivery_note_number} generated")->success()->send();
     }
 
     // ─── Stock Adjustment ────────────────────────────────────
@@ -706,49 +623,31 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
 
     public function submitAdjustment(): void
     {
-        $this->validate([
-            'adjustmentForm.warehouse_id' => 'required',
-            'adjustmentForm.product_id' => 'required',
-            'adjustmentForm.type' => 'required',
-            'adjustmentForm.reason' => 'required|string|max:255',
-        ]);
-        $stock = StockLevel::firstOrCreate(
-            ['product_id' => $this->adjustmentForm['product_id'], 'warehouse_id' => $this->adjustmentForm['warehouse_id']],
-            ['quantity_on_hand' => 0, 'quantity_reserved' => 0, 'quantity_available' => 0]
-        );
-        $qtyBefore = $stock->quantity_on_hand;
-        $qtyAfter = (float) $this->adjustmentForm['new_quantity'];
-        $change = $qtyAfter - $qtyBefore;
-        $next = StockAdjustment::where('company_id', $this->cid())->count() + 1;
-        StockAdjustment::create([
-            'company_id' => $this->cid(),
-            'cde_project_id' => $this->pid(),
-            'adjustment_number' => 'ADJ-'.str_pad((string) $next, 5, '0', STR_PAD_LEFT),
-            'warehouse_id' => $this->adjustmentForm['warehouse_id'],
-            'product_id' => $this->adjustmentForm['product_id'],
-            'type' => $this->adjustmentForm['type'],
-            'quantity_before' => $qtyBefore,
-            'quantity_after' => $qtyAfter,
-            'quantity_change' => $change,
-            'reason' => $this->adjustmentForm['reason'],
-            'notes' => $this->adjustmentForm['notes'] ?: null,
-            'performed_by' => auth()->id(),
-        ]);
-        $stock->update(['quantity_on_hand' => $qtyAfter, 'quantity_available' => max(0, $qtyAfter - $stock->quantity_reserved)]);
-        $this->showAdjustmentModal = false;
-        $dir = $change >= 0 ? '+' : '';
-        Notification::make()->title("Stock adjusted ({$dir}{$change})")->success()->send();
-
-        // ── Stakeholder notification──────────────────────────────────────────
-        try {
-            $adj = StockAdjustment::where('company_id', $this->cid())->latest()->first();
-            if ($adj) {
-                $adj->load(['product', 'warehouse']);
-                app(InventoryNotificationService::class)->stockAdjusted($adj, auth()->user());
-            }
-        } catch (\Throwable) {
+        if ($this->denied('manage_stock')) {
+            return;
         }
-        // ──────────────────────────────────────────────────────────────────────
+        $this->validate([
+            'adjustmentForm.warehouse_id' => ['required', $this->ownedRule('warehouses')],
+            'adjustmentForm.product_id' => ['required', $this->ownedRule('products')],
+            'adjustmentForm.type' => 'required',
+            'adjustmentForm.new_quantity' => 'required|integer|min:0',
+            'adjustmentForm.reason' => 'required|string|max:255',
+        ], [], [
+            'adjustmentForm.warehouse_id' => 'store',
+            'adjustmentForm.product_id' => 'product',
+            'adjustmentForm.new_quantity' => 'new quantity',
+            'adjustmentForm.reason' => 'reason',
+        ]);
+
+        $adjustment = $this->attempt(fn () => $this->operations()->adjust($this->record, auth()->user(), $this->adjustmentForm));
+        if (! $adjustment) {
+            return;
+        }
+
+        $this->showAdjustmentModal = false;
+        $change = (int) $adjustment->quantity_change;
+        Notification::make()->title('Stock adjusted ('.($change >= 0 ? '+' : '').$change.')')->success()->send();
+        $this->tell(fn ($notify) => $notify->stockAdjusted($adjustment->load(['product', 'warehouse']), auth()->user()));
     }
 
     // ─── Data Methods for New Tabs ───────────────────────────
@@ -785,14 +684,16 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
 
     public function getPOPipeline(): array
     {
-        $base = PurchaseOrder::where('cde_project_id', $this->pid());
+        $counts = PurchaseOrder::where('cde_project_id', $this->pid())
+            ->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
 
         return [
-            ['label' => 'Draft', 'count' => (clone $base)->where('status', 'draft')->count(), 'bg' => '#f1f5f9', 'color' => '#475569'],
-            ['label' => 'Sent', 'count' => (clone $base)->where('status', 'sent')->count(), 'bg' => '#dbeafe', 'color' => '#2563eb'],
-            ['label' => 'Partial', 'count' => (clone $base)->where('status', 'partially_received')->count(), 'bg' => '#fef3c7', 'color' => '#d97706'],
-            ['label' => 'Received', 'count' => (clone $base)->where('status', 'received')->count(), 'bg' => '#dcfce7', 'color' => '#16a34a'],
-            ['label' => 'Cancelled', 'count' => (clone $base)->where('status', 'cancelled')->count(), 'bg' => '#fef2f2', 'color' => '#ef4444'],
+            ['label' => 'Draft', 'count' => (int) ($counts['draft'] ?? 0), 'tone' => 'gray'],
+            ['label' => 'Awaiting approval', 'count' => (int) ($counts['submitted'] ?? 0), 'tone' => 'warning'],
+            ['label' => 'Approved', 'count' => (int) ($counts['approved'] ?? 0), 'tone' => 'primary'],
+            ['label' => 'Ordered', 'count' => (int) ($counts['ordered'] ?? 0), 'tone' => 'info'],
+            ['label' => 'Part received', 'count' => (int) ($counts['partially_received'] ?? 0), 'tone' => 'warning'],
+            ['label' => 'Received', 'count' => (int) ($counts['received'] ?? 0), 'tone' => 'success'],
         ];
     }
 
@@ -806,7 +707,6 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
     // ─── Delivery Notes ─────────────────────────────────────
     public function initNewDN(): void
     {
-        $next = DeliveryNote::where('cde_project_id', $this->pid())->count() + 1;
         $this->dnHeader = [
             'destination' => '',
             'destination_contact' => '',
@@ -839,52 +739,71 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
 
     public function submitDN(): void
     {
-        $next = DeliveryNote::where('cde_project_id', $this->pid())->count() + 1;
-        $dn = DeliveryNote::create([
-            'company_id' => $this->cid(),
-            'cde_project_id' => $this->pid(),
-            'dn_number' => 'DN-'.str_pad((string) $next, 5, '0', STR_PAD_LEFT),
-            'destination' => $this->dnHeader['destination'] ?: null,
-            'destination_contact' => $this->dnHeader['destination_contact'] ?: null,
-            'destination_phone' => $this->dnHeader['destination_phone'] ?: null,
-            'vehicle_number' => $this->dnHeader['vehicle_number'] ?: null,
-            'driver_name' => $this->dnHeader['driver_name'] ?: null,
-            'driver_phone' => $this->dnHeader['driver_phone'] ?: null,
-            'warehouse_id' => $this->dnHeader['warehouse_id'] ?: null,
-            'material_issuance_id' => $this->dnHeader['material_issuance_id'] ?: null,
-            'milestone_id' => $this->dnHeader['milestone_id'] ?: null,
-            'dispatch_date' => $this->dnHeader['dispatch_date'] ?: null,
-            'notes' => $this->dnHeader['notes'] ?: null,
-            'status' => 'dispatched',
-            'dispatched_by' => auth()->id(),
-        ]);
+        if ($this->denied('manage_stock')) {
+            return;
+        }
+        $this->validate([
+            'dnHeader.destination' => 'required|string|max:255',
+            'dnHeader.warehouse_id' => ['nullable', $this->ownedRule('warehouses')],
+            'dnHeader.milestone_id' => ['nullable', Rule::exists('milestones', 'id')->where('cde_project_id', $this->pid())],
+            'dnHeader.material_issuance_id' => ['nullable', Rule::exists('material_issuances', 'id')->where('cde_project_id', $this->pid())],
+            'dnItems' => 'required|array|min:1',
+            'dnItems.*.product_id' => ['nullable', $this->ownedRule('products')],
+            'dnItems.*.quantity_dispatched' => 'required|numeric|gt:0',
+        ], [], ['dnHeader.destination' => 'destination', 'dnItems.*.quantity_dispatched' => 'quantity']);
 
-        foreach ($this->dnItems as $item) {
-            if (empty($item['description']) && empty($item['product_id'])) {
-                continue;
-            }
-            $dn->items()->create([
-                'product_id' => $item['product_id'] ?: null,
-                'description' => $item['description'] ?: (Product::find($item['product_id'])?->name ?? ''),
-                'unit' => $item['unit'] ?? 'each',
-                'quantity_dispatched' => $item['quantity_dispatched'] ?? 0,
-                'quantity_received' => 0,
+        $dn = $this->attempt(function () {
+            $dn = DeliveryNote::create([
+                'company_id' => $this->cid(),
+                'cde_project_id' => $this->pid(),
+                'dn_number' => RecordNumber::next(DeliveryNote::class, 'dn_number', 'DN-', $this->cid()),
+                'destination' => $this->dnHeader['destination'] ?: null,
+                'destination_contact' => $this->dnHeader['destination_contact'] ?: null,
+                'destination_phone' => $this->dnHeader['destination_phone'] ?: null,
+                'vehicle_number' => $this->dnHeader['vehicle_number'] ?: null,
+                'driver_name' => $this->dnHeader['driver_name'] ?: null,
+                'driver_phone' => $this->dnHeader['driver_phone'] ?: null,
+                'warehouse_id' => $this->dnHeader['warehouse_id'] ?: null,
+                'material_issuance_id' => $this->dnHeader['material_issuance_id'] ?: null,
+                'milestone_id' => $this->dnHeader['milestone_id'] ?: null,
+                'dispatch_date' => $this->dnHeader['dispatch_date'] ?: null,
+                'notes' => $this->dnHeader['notes'] ?: null,
+                'status' => 'dispatched',
+                'dispatched_by' => auth()->id(),
             ]);
 
-            // Track the product lifecycle
-            if ($item['product_id']) {
-                ProductTracking::create([
-                    'company_id' => $this->cid(),
-                    'cde_project_id' => $this->pid(),
-                    'product_id' => $item['product_id'],
-                    'stage' => 'in_transit',
-                    'delivery_note_id' => $dn->id,
-                    'milestone_id' => $this->dnHeader['milestone_id'] ?: null,
-                    'quantity' => $item['quantity_dispatched'] ?? 0,
-                    'location' => $this->dnHeader['destination'],
-                    'recorded_by' => auth()->id(),
+            foreach ($this->dnItems as $item) {
+                if (empty($item['description']) && empty($item['product_id'])) {
+                    continue;
+                }
+                $dn->items()->create([
+                    'product_id' => $item['product_id'] ?: null,
+                    'description' => $item['description'] ?: (Product::find($item['product_id'])?->name ?? ''),
+                    'unit' => $item['unit'] ?? 'each',
+                    'quantity_dispatched' => $item['quantity_dispatched'] ?? 0,
+                    'quantity_received' => 0,
                 ]);
+
+                // Track the product lifecycle
+                if ($item['product_id']) {
+                    ProductTracking::create([
+                        'company_id' => $this->cid(),
+                        'cde_project_id' => $this->pid(),
+                        'product_id' => $item['product_id'],
+                        'stage' => 'in_transit',
+                        'delivery_note_id' => $dn->id,
+                        'milestone_id' => $this->dnHeader['milestone_id'] ?: null,
+                        'quantity' => $item['quantity_dispatched'] ?? 0,
+                        'location' => $this->dnHeader['destination'],
+                        'recorded_by' => auth()->id(),
+                    ]);
+                }
             }
+
+            return $dn;
+        });
+        if (! $dn) {
+            return;
         }
 
         $this->showDNModal = false;
@@ -893,36 +812,15 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
 
     public function markDNDelivered(int $id): void
     {
-        $dn = DeliveryNote::with('items')->find($id);
-        if (! $dn) {
+        if ($this->denied('manage_stock')) {
             return;
         }
-
-        foreach ($dn->items as $item) {
-            $item->update(['quantity_received' => $item->quantity_dispatched, 'condition' => 'good']);
-
-            if ($item->product_id) {
-                ProductTracking::create([
-                    'company_id' => $this->cid(),
-                    'cde_project_id' => $this->pid(),
-                    'product_id' => $item->product_id,
-                    'stage' => 'delivered',
-                    'delivery_note_id' => $dn->id,
-                    'milestone_id' => $dn->milestone_id,
-                    'quantity' => $item->quantity_dispatched,
-                    'location' => $dn->destination,
-                    'recorded_by' => auth()->id(),
-                ]);
-            }
+        if ($dn = $this->attempt(fn () => $this->operations()->confirmDelivery($this->record, auth()->user(), $id))) {
+            Notification::make()
+                ->title("{$dn->dn_number} delivered")
+                ->body($dn->stock_transfer_id ? 'The goods are now in stock at the receiving store.' : null)
+                ->success()->send();
         }
-
-        $dn->update([
-            'status' => 'delivered',
-            'delivery_date' => now(),
-            'received_by_user' => auth()->id(),
-        ]);
-
-        Notification::make()->title("DN {$dn->dn_number} marked as delivered")->success()->send();
     }
 
     public function getDeliveryNotes()
@@ -969,7 +867,7 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
             return [];
         }
 
-        $warehouse = Warehouse::find($this->stockMonitorStoreId);
+        $warehouse = Warehouse::where('company_id', $this->cid())->find($this->stockMonitorStoreId);
         if (! $warehouse) {
             return [];
         }
@@ -1094,6 +992,45 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
     }
 
     // ─── Helpers ────────────────────────────────────────────
+    private function operations(): InventoryOperations
+    {
+        return app(InventoryOperations::class);
+    }
+
+    /** Save everything in $work or nothing; a step that cannot go ahead is explained to the user. */
+    private function attempt(callable $work): mixed
+    {
+        try {
+            return DB::transaction($work);
+        } catch (InventoryProblem $e) {
+            Notification::make()->title($e->getMessage())->danger()->send();
+
+            return null;
+        }
+    }
+
+    /** Tell the people involved. The work is already saved, so a failed message is logged, not shown. */
+    private function tell(callable $message): void
+    {
+        rescue(fn () => $message(app(InventoryNotificationService::class)));
+    }
+
+    /** The chosen record must belong to this project's company. */
+    private function ownedRule(string $table): Exists
+    {
+        return Rule::exists($table, 'id')->where('company_id', $this->cid());
+    }
+
+    private function asset(?int $id): ?Asset
+    {
+        return Asset::where('company_id', $this->cid())->find($id);
+    }
+
+    private function nextPoNumber(): string
+    {
+        return RecordNumber::next(PurchaseOrder::class, 'po_number', 'PO-', $this->cid(), $this->pid());
+    }
+
     private function pid(): int
     {
         return $this->record->id;
@@ -1160,6 +1097,7 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
     public function getIssuances()
     {
         return MaterialIssuance::where('company_id', $this->cid())
+            ->where('cde_project_id', $this->pid())
             ->with(['issuedTo', 'warehouse', 'items'])
             ->orderByDesc('created_at')->get();
     }
@@ -1247,8 +1185,12 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
 
     public function submitQuickWarehouse(): void
     {
+        if ($this->denied('manage_stock')) {
+            return;
+        }
+
         $this->validate(['quickWarehouseForm.name' => 'required|string|max:255']);
-        $w = Warehouse::create(array_merge($this->quickWarehouseForm, [
+        $w = Warehouse::create(array_merge(Arr::only($this->quickWarehouseForm, ['name', 'code', 'city', 'address']), [
             'company_id' => $this->cid(),
             'is_active' => true,
         ]));
@@ -1259,7 +1201,7 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
     // ─── Product CRUD ───────────────────────────────────────
     public function openEditProductModal(int $id): void
     {
-        $p = Product::find($id);
+        $p = Product::where('company_id', $this->cid())->find($id);
         if (! $p) {
             return;
         }
@@ -1283,18 +1225,22 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
 
     public function submitProduct(): void
     {
+        if ($this->denied('manage_stock')) {
+            return;
+        }
+
         $this->validate(['productForm.name' => 'required|string|max:255']);
-        $data = $this->productForm;
+        $data = Arr::only($this->productForm, ['name', 'sku', 'brand', 'model_number', 'serial_number', 'unit_of_measure', 'cost_price', 'selling_price', 'condition', 'reorder_level', 'location', 'description']);
         $data['company_id'] = $this->cid();
         $data['is_active'] = true;
         $data['track_inventory'] = true;
 
         if ($this->editingProductId) {
-            Product::find($this->editingProductId)?->update($data);
+            Product::where('company_id', $this->cid())->find($this->editingProductId)?->update($data);
             Notification::make()->title('Product updated')->success()->send();
         } else {
             if (empty($data['sku'])) {
-                $data['sku'] = 'PRD-'.str_pad((string) (Product::where('company_id', $this->cid())->count() + 1), 5, '0', STR_PAD_LEFT);
+                $data['sku'] = RecordNumber::next(Product::class, 'sku', 'PRD-', $this->cid());
             }
             Product::create($data);
             Notification::make()->title('Product added')->success()->send();
@@ -1308,7 +1254,7 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
     // ─── Store CRUD ─────────────────────────────────────────
     public function openEditStoreModal(int $id): void
     {
-        $s = Warehouse::find($id);
+        $s = Warehouse::where('company_id', $this->cid())->find($id);
         if (! $s) {
             return;
         }
@@ -1319,13 +1265,17 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
 
     public function submitStore(): void
     {
+        if ($this->denied('manage_stock')) {
+            return;
+        }
+
         $this->validate(['storeForm.name' => 'required|string|max:255']);
-        $data = $this->storeForm;
+        $data = Arr::only($this->storeForm, ['name', 'code', 'city', 'address']);
         $data['company_id'] = $this->cid();
         $data['is_active'] = true;
 
         if ($this->editingStoreId) {
-            Warehouse::find($this->editingStoreId)?->update($data);
+            Warehouse::where('company_id', $this->cid())->find($this->editingStoreId)?->update($data);
             Notification::make()->title('Store updated')->success()->send();
         } else {
             Warehouse::create($data);
@@ -1340,167 +1290,63 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
     // ─── Material Issuance (requisition-backed only) ──────────
     public function submitIssuance(): void
     {
+        if ($this->denied('manage_stock')) {
+            return;
+        }
         $this->validate([
-            'issuanceForm.warehouse_id' => 'required',
+            'issuanceForm.requisition_id' => 'required',
+            'issuanceForm.warehouse_id' => ['required', $this->ownedRule('warehouses')],
             'issuanceForm.product_id' => 'required',
             'issuanceForm.quantity' => 'required|integer|min:1',
-            'issuanceForm.requisition_id' => 'required',
-        ], [
-            'issuanceForm.requisition_id.required' => 'Materials can only be issued against an approved requisition.',
+        ], ['issuanceForm.requisition_id.required' => 'Choose the approved requisition you are issuing against.'], [
+            'issuanceForm.warehouse_id' => 'store',
+            'issuanceForm.product_id' => 'product',
+            'issuanceForm.quantity' => 'quantity',
         ]);
 
-        $data = $this->issuanceForm;
-
-        // ── Validate requisition is approved ──
-        $req = MaterialRequisition::with('items')->find($data['requisition_id']);
-        if (! $req || ! in_array($req->status, ['approved', 'partially_issued'])) {
-            Notification::make()
-                ->title('Invalid Requisition')
-                ->body('Materials can only be issued against requisitions with status "Approved" or "Partially Issued".')
-                ->danger()->send();
-
+        $issuance = $this->attempt(fn () => $this->operations()->issue($this->record, auth()->user(), $this->issuanceForm));
+        if (! $issuance) {
             return;
         }
 
-        // ── Validate quantity does not exceed remaining ──
-        $reqItem = $req->items()->where('product_id', $data['product_id'])->first();
-        if (! $reqItem) {
-            Notification::make()
-                ->title('Product Not on Requisition')
-                ->body('The selected product is not part of the chosen requisition.')
-                ->danger()->send();
-
-            return;
-        }
-
-        $target = $reqItem->quantity_approved ?? $reqItem->quantity_requested;
-        $remaining = $target - $reqItem->quantity_issued;
-        if ($data['quantity'] > $remaining) {
-            Notification::make()
-                ->title('Quantity Exceeds Remaining')
-                ->body("Only {$remaining} remaining on this requisition item (approved: {$target}, already issued: {$reqItem->quantity_issued}).")
-                ->danger()->send();
-
-            return;
-        }
-
-        $number = 'ISS-'.str_pad((string) (MaterialIssuance::where('company_id', $this->cid())->count() + 1), 5, '0', STR_PAD_LEFT);
-
-        $issuance = MaterialIssuance::create([
-            'company_id' => $this->cid(),
-            'cde_project_id' => $this->pid(),
-            'issuance_number' => $number,
-            'warehouse_id' => $data['warehouse_id'],
-            'issued_to' => $data['issued_to'] ?: null,
-            'issued_to_name' => $data['issued_to_name'] ?: null,
-            'purpose' => $data['purpose'],
-            'status' => 'issued',
-            'issue_date' => $data['issue_date'] ?: now()->format('Y-m-d'),
-            'expected_return_date' => $data['expected_return_date'] ?: null,
-            'notes' => $data['notes'] ?: null,
-            'created_by' => auth()->id(),
-            'material_requisition_id' => $req->id,
-        ]);
-
-        MaterialIssuanceItem::create([
-            'material_issuance_id' => $issuance->id,
-            'product_id' => $data['product_id'],
-            'quantity_issued' => $data['quantity'],
-            'condition_on_issue' => $data['condition'] ?? 'good',
-        ]);
-
-        // ── Deduct from stock level ──────────────────────────────────────────
-        $stock = StockLevel::firstOrCreate(
-            ['product_id' => $data['product_id'], 'warehouse_id' => $data['warehouse_id']],
-            ['quantity_on_hand' => 0, 'quantity_reserved' => 0, 'quantity_available' => 0]
-        );
-
-        // Validate sufficient available stock before issuing
-        if ($stock->quantity_available < $data['quantity']) {
-            // Roll back issuance creation
-            $issuance->items()->delete();
-            $issuance->delete();
-            Notification::make()
-                ->title('Insufficient Stock')
-                ->body("Only {$stock->quantity_available} units available in this warehouse (requested: {$data['quantity']}).")
-                ->danger()->send();
-
-            return;
-        }
-
-        $stock->decrement('quantity_available', $data['quantity']);
-        $stock->increment('quantity_reserved', $data['quantity']);
-        // ────────────────────────────────────────────────────────────────────
-
-        // Track product lifecycle
-        ProductTracking::create([
-            'company_id' => $this->cid(),
-            'cde_project_id' => $this->pid(),
-            'product_id' => $data['product_id'],
-            'stage' => 'issued',
-            'material_issuance_id' => $issuance->id,
-            'quantity' => $data['quantity'],
-            'location' => Warehouse::find($data['warehouse_id'])?->name,
-            'notes' => 'Issued via '.$number.' against '.$req->requisition_number,
-            'recorded_by' => auth()->id(),
-        ]);
-
-        // Update Requisition item + status
-        $reqItem->increment('quantity_issued', $data['quantity']);
-
-        $allIssued = true;
-        foreach ($req->fresh()->items as $ri) {
-            $riTarget = $ri->quantity_approved ?? $ri->quantity_requested;
-            if ($ri->quantity_issued < $riTarget) {
-                $allIssued = false;
-                break;
-            }
-        }
-        $req->update(['status' => $allIssued ? 'issued' : 'partially_issued']);
-
+        $issuance->load(['warehouse', 'issuedTo', 'requisition', 'items.product']);
         $this->showIssuanceModal = false;
-        $this->issuanceForm = ['issued_to' => '', 'issued_to_name' => '', 'purpose' => 'site_use', 'warehouse_id' => '', 'issue_date' => '', 'expected_return_date' => '', 'product_id' => '', 'quantity' => 1, 'condition' => 'good', 'notes' => '', 'requisition_id' => null];
-        Notification::make()->title("Materials issued: {$number}")->body("Against requisition {$req->requisition_number}")->success()->send();
+        $this->reset('issuanceForm');
+        Notification::make()->title("Materials issued: {$issuance->issuance_number}")
+            ->body("Against requisition {$issuance->requisition?->requisition_number}")->success()->send();
+        $this->tell(fn ($notify) => $notify->materialsIssued($issuance, auth()->user()));
 
-        // ── Stakeholder notifications ──────────────────────────────────────────
-        try {
-            $issuance->load(['warehouse', 'issuedTo', 'requisition', 'items']);
-            app(InventoryNotificationService::class)->materialsIssued($issuance, auth()->user());
-        } catch (\Throwable) {
+        $product = $issuance->items->first()?->product;
+        $onHand = StockLevel::where('product_id', $product?->id)->where('warehouse_id', $issuance->warehouse_id)->value('quantity_on_hand');
+        if ($product && $product->reorder_level > 0 && $onHand <= $product->reorder_level) {
+            $this->tell(fn ($notify) => $notify->lowStockAlert(
+                companyId: $this->cid(),
+                projectId: $this->pid(),
+                productName: $product->name,
+                onHand: (float) $onHand,
+                reorderLevel: (float) $product->reorder_level,
+            ));
         }
-
-        // ── Low-stock check after issuance ─────────────────────────────────────
-        try {
-            $stockFresh = $stock->fresh();
-            $productItem = Product::find($data['product_id']);
-            if (
-                $productItem && $productItem->reorder_level > 0
-                && $stockFresh->quantity_on_hand <= $productItem->reorder_level
-            ) {
-                app(InventoryNotificationService::class)->lowStockAlert(
-                    companyId: $this->cid(),
-                    projectId: $this->pid(),
-                    productName: $productItem->name,
-                    onHand: (float) $stockFresh->quantity_on_hand,
-                    reorderLevel: (float) $productItem->reorder_level,
-                );
-            }
-        } catch (\Throwable) {
-        }
-        // ──────────────────────────────────────────────────────────────────────
     }
 
     // ─── Asset CRUD ─────────────────────────────────────────
     public function submitAsset(): void
     {
-        $this->validate(['assetForm.name' => 'required|string|max:255']);
-        $data = $this->assetForm;
-        $tag = 'AST-'.str_pad((string) (Asset::where('company_id', $this->cid())->count() + 1), 5, '0', STR_PAD_LEFT);
+        if ($this->denied('manage_stock')) {
+            return;
+        }
 
-        Asset::create([
+        $this->validate([
+            'assetForm.name' => 'required|string|max:255',
+            'assetForm.product_id' => ['nullable', $this->ownedRule('products')],
+            'assetForm.warehouse_id' => ['nullable', $this->ownedRule('warehouses')],
+            'assetForm.purchase_cost' => 'nullable|numeric|min:0',
+        ], [], ['assetForm.name' => 'name']);
+        $data = $this->assetForm;
+        $asset = $this->attempt(fn () => Asset::create([
             'company_id' => $this->cid(),
             'cde_project_id' => $this->pid(),
-            'asset_tag' => $tag,
+            'asset_tag' => RecordNumber::next(Asset::class, 'asset_tag', 'AST-', $this->cid()),
             'name' => $data['name'],
             'product_id' => $data['product_id'] ?: null,
             'serial_number' => $data['serial_number'] ?: null,
@@ -1514,11 +1360,14 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
             'useful_life_years' => $data['useful_life_years'] ?: 5,
             'notes' => $data['notes'] ?: null,
             'created_by' => auth()->id(),
-        ]);
+        ]));
+        if (! $asset) {
+            return;
+        }
 
         $this->showAssetModal = false;
         $this->assetForm = ['name' => '', 'product_id' => '', 'serial_number' => '', 'condition' => 'new', 'warehouse_id' => '', 'purchase_date' => '', 'purchase_cost' => 0, 'warranty_expiry' => '', 'useful_life_years' => 5, 'current_location' => '', 'notes' => ''];
-        Notification::make()->title("Asset registered: {$tag}")->success()->send();
+        Notification::make()->title("Asset registered: {$asset->asset_tag}")->success()->send();
     }
 
     public function openCheckoutModal(int $id): void
@@ -1530,78 +1379,80 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
 
     public function submitCheckout(): void
     {
-        $asset = Asset::find($this->activeAssetId);
+        if ($this->denied('manage_stock')) {
+            return;
+        }
+
+        $asset = $this->asset($this->activeAssetId);
         if (! $asset) {
             return;
         }
 
         $data = $this->checkoutForm;
 
-        AssetAssignment::create([
-            'asset_id' => $asset->id,
-            'action' => 'checkout',
-            'assigned_to' => $data['assigned_to'] ?: null,
-            'assigned_to_name' => $data['assigned_to_name'] ?: null,
-            'location' => $data['location'] ?: null,
-            'project_id' => $this->pid(),
-            'condition_before' => $asset->condition,
-            'checkout_date' => now()->format('Y-m-d'),
-            'expected_return_date' => $data['expected_return_date'] ?: null,
-            'notes' => $data['notes'] ?: null,
-            'performed_by' => auth()->id(),
-        ]);
+        DB::transaction(function () use ($asset, $data) {
+            AssetAssignment::create([
+                'asset_id' => $asset->id,
+                'action' => 'checkout',
+                'assigned_to' => $data['assigned_to'] ?: null,
+                'assigned_to_name' => $data['assigned_to_name'] ?: null,
+                'location' => $data['location'] ?: null,
+                'project_id' => $this->pid(),
+                'condition_before' => $asset->condition,
+                'checkout_date' => now()->format('Y-m-d'),
+                'expected_return_date' => $data['expected_return_date'] ?: null,
+                'notes' => $data['notes'] ?: null,
+                'performed_by' => auth()->id(),
+            ]);
 
-        $asset->update([
-            'status' => 'assigned',
-            'current_holder_id' => $data['assigned_to'] ?: null,
-            'current_location' => $data['location'] ?: $asset->current_location,
-        ]);
+            $asset->update([
+                'status' => 'assigned',
+                'current_holder_id' => $data['assigned_to'] ?: null,
+                'current_location' => $data['location'] ?: $asset->current_location,
+            ]);
+        });
 
         $this->showCheckoutModal = false;
         Notification::make()->title('Asset checked out')->success()->send();
 
-        // ── Stakeholder notification
-        try {
-            $asset->load(['product', 'currentHolder', 'warehouse']);
-            $holder = $data['assigned_to'] ? User::find($data['assigned_to']) : null;
-            if ($holder) {
-                app(InventoryNotificationService::class)->assetCheckedOut($asset, $holder, auth()->user());
-            }
-        } catch (\Throwable) {
+        if ($holder = User::find($data['assigned_to'] ?: 0)) {
+            $this->tell(fn ($notify) => $notify->assetCheckedOut($asset->load(['product', 'currentHolder', 'warehouse']), $holder, auth()->user()));
         }
     }
 
     public function checkinAsset(int $id): void
     {
-        $asset = Asset::find($id);
+        if ($this->denied('manage_stock')) {
+            return;
+        }
+
+        $asset = $this->asset($id);
         if (! $asset) {
             return;
         }
 
-        AssetAssignment::create([
-            'asset_id' => $asset->id,
-            'action' => 'checkin',
-            'assigned_from' => $asset->current_holder_id,
-            'condition_before' => $asset->condition,
-            'checkout_date' => now()->format('Y-m-d'),
-            'return_date' => now()->format('Y-m-d'),
-            'performed_by' => auth()->id(),
-        ]);
+        DB::transaction(function () use ($asset) {
+            AssetAssignment::create([
+                'asset_id' => $asset->id,
+                'action' => 'checkin',
+                'assigned_from' => $asset->current_holder_id,
+                'condition_before' => $asset->condition,
+                'checkout_date' => now()->format('Y-m-d'),
+                'return_date' => now()->format('Y-m-d'),
+                'performed_by' => auth()->id(),
+            ]);
 
-        $asset->update(['status' => 'available', 'current_holder_id' => null]);
+            $asset->update(['status' => 'available', 'current_holder_id' => null]);
+        });
+
         Notification::make()->title('Asset checked in')->success()->send();
 
-        // ── Stakeholder notification
-        try {
-            $asset->load(['product', 'warehouse']);
-            app(InventoryNotificationService::class)->assetCheckedIn($asset, auth()->user());
-        } catch (\Throwable) {
-        }
+        $this->tell(fn ($notify) => $notify->assetCheckedIn($asset->load(['product', 'warehouse']), auth()->user()));
     }
 
     public function openMaintenanceModal(int $id): void
     {
-        $asset = Asset::find($id);
+        $asset = $this->asset($id);
         if (! $asset) {
             return;
         }
@@ -1625,56 +1476,57 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
 
     public function submitMaintenance(): void
     {
+        if ($this->denied('manage_stock')) {
+            return;
+        }
+
         $this->validate(['maintenanceForm.title' => 'required|string|max:255']);
-        $asset = Asset::find($this->activeAssetId);
+        $asset = $this->asset($this->activeAssetId);
         if (! $asset) {
             return;
         }
 
         $f = $this->maintenanceForm;
 
-        AssetMaintenanceLog::create([
-            'asset_id' => $asset->id,
-            'type' => $f['type'],
-            'priority' => $f['priority'] ?: 'normal',
-            'title' => $f['title'],
-            'description' => $f['description'] ?: null,
-            'cost' => $f['cost'] ?: 0,
-            'vendor' => $f['vendor'] ?: null,
-            'downtime_hours' => $f['downtime_hours'] ?: null,
-            'meter_reading' => $f['meter_reading'] ?: null,
-            'parts_used' => $f['parts_used'] ?: null,
-            'status' => 'completed',
-            'scheduled_date' => $f['scheduled_date'] ?: null,
-            'completed_date' => now()->format('Y-m-d'),
-            'next_service_date' => $f['next_service_date'] ?: null,
-            'condition_before' => $asset->condition,
-            'condition_after' => $f['condition_after'] ?: $asset->condition,
-            'performed_by' => auth()->id(),
-        ]);
+        DB::transaction(function () use ($asset, $f) {
+            AssetMaintenanceLog::create([
+                'asset_id' => $asset->id,
+                'type' => $f['type'],
+                'priority' => $f['priority'] ?: 'normal',
+                'title' => $f['title'],
+                'description' => $f['description'] ?: null,
+                'cost' => $f['cost'] ?: 0,
+                'vendor' => $f['vendor'] ?: null,
+                'downtime_hours' => $f['downtime_hours'] ?: null,
+                'meter_reading' => $f['meter_reading'] ?: null,
+                'parts_used' => $f['parts_used'] ?: null,
+                'status' => 'completed',
+                'scheduled_date' => $f['scheduled_date'] ?: null,
+                'completed_date' => now()->format('Y-m-d'),
+                'next_service_date' => $f['next_service_date'] ?: null,
+                'condition_before' => $asset->condition,
+                'condition_after' => $f['condition_after'] ?: $asset->condition,
+                'performed_by' => auth()->id(),
+            ]);
 
-        // Update asset with new data
-        $updates = ['last_service_date' => now()->format('Y-m-d')];
-        if ($f['condition_after'] && $f['condition_after'] !== $asset->condition) {
-            $updates['condition'] = $f['condition_after'];
-        }
-        if ($f['next_service_date']) {
-            $updates['next_service_date'] = $f['next_service_date'];
-        }
-        if ($f['meter_reading']) {
-            $updates['meter_reading'] = $f['meter_reading'];
-        }
-        $asset->update($updates);
+            // Update asset with new data
+            $updates = ['last_service_date' => now()->format('Y-m-d')];
+            if ($f['condition_after'] && $f['condition_after'] !== $asset->condition) {
+                $updates['condition'] = $f['condition_after'];
+            }
+            if ($f['next_service_date']) {
+                $updates['next_service_date'] = $f['next_service_date'];
+            }
+            if ($f['meter_reading']) {
+                $updates['meter_reading'] = $f['meter_reading'];
+            }
+            $asset->update($updates);
+        });
 
         $this->showMaintenanceModal = false;
         Notification::make()->title('Maintenance logged')->success()->send();
 
-        // ── Stakeholder notification
-        try {
-            $asset->load(['product', 'warehouse']);
-            app(InventoryNotificationService::class)->assetMaintenance($asset, auth()->user(), $f['type']);
-        } catch (\Throwable) {
-        }
+        $this->tell(fn ($notify) => $notify->assetMaintenance($asset->load(['product', 'warehouse']), auth()->user(), $f['type']));
     }
 
     // ── Asset Detail / Timeline ────────────────────────────
@@ -1694,7 +1546,7 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
             'assignments.assignedTo',
             'assignments.performedBy',
             'maintenanceLogs.performer',
-        ])->find($id);
+        ])->where('company_id', $this->cid())->find($id);
         if (! $asset) {
             return;
         }
@@ -1759,30 +1611,36 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
 
     public function submitTransferAsset(): void
     {
-        $asset = Asset::find($this->activeAssetId);
+        if ($this->denied('manage_stock')) {
+            return;
+        }
+
+        $asset = $this->asset($this->activeAssetId);
         if (! $asset) {
             return;
         }
 
         $data = $this->transferAssetForm;
-        $wh = $data['warehouse_id'] ? Warehouse::find($data['warehouse_id']) : null;
+        $wh = $data['warehouse_id'] ? Warehouse::where('company_id', $this->cid())->find($data['warehouse_id']) : null;
 
-        AssetAssignment::create([
-            'asset_id' => $asset->id,
-            'action' => 'transfer',
-            'assigned_from' => $asset->current_holder_id,
-            'location' => $data['location'] ?: ($wh?->name),
-            'project_id' => $this->pid(),
-            'condition_before' => $asset->condition,
-            'checkout_date' => now()->format('Y-m-d'),
-            'notes' => $data['notes'] ?: null,
-            'performed_by' => auth()->id(),
-        ]);
+        DB::transaction(function () use ($asset, $data, $wh) {
+            AssetAssignment::create([
+                'asset_id' => $asset->id,
+                'action' => 'transfer',
+                'assigned_from' => $asset->current_holder_id,
+                'location' => $data['location'] ?: ($wh?->name),
+                'project_id' => $this->pid(),
+                'condition_before' => $asset->condition,
+                'checkout_date' => now()->format('Y-m-d'),
+                'notes' => $data['notes'] ?: null,
+                'performed_by' => auth()->id(),
+            ]);
 
-        $asset->update([
-            'warehouse_id' => $data['warehouse_id'] ?: $asset->warehouse_id,
-            'current_location' => $data['location'] ?: ($wh?->name ?? $asset->current_location),
-        ]);
+            $asset->update([
+                'warehouse_id' => $wh?->id ?? $asset->warehouse_id,
+                'current_location' => $data['location'] ?: ($wh?->name ?? $asset->current_location),
+            ]);
+        });
 
         $this->showTransferAssetModal = false;
         Notification::make()->title('Asset transferred to '.($wh?->name ?? $data['location']))->success()->send();
@@ -1810,8 +1668,12 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
 
     public function submitDisposeAsset(): void
     {
+        if ($this->denied('manage_stock')) {
+            return;
+        }
+
         $this->validate(['disposeAssetForm.reason' => 'required|string|max:500']);
-        $asset = Asset::find($this->activeAssetId);
+        $asset = $this->asset($this->activeAssetId);
         if (! $asset) {
             return;
         }
@@ -1819,37 +1681,34 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
         $data = $this->disposeAssetForm;
         $action = $data['action']; // 'retire', 'dispose', 'lost'
 
-        AssetAssignment::create([
-            'asset_id' => $asset->id,
-            'action' => $action === 'dispose' ? 'retire' : $action,
-            'condition_before' => $asset->condition,
-            'checkout_date' => now()->format('Y-m-d'),
-            'notes' => trim(($data['reason'] ?? '').($data['disposal_method'] ? ' | Method: '.(self::$disposalMethods[$data['disposal_method']] ?? $data['disposal_method']) : '').($data['notes'] ? ' | '.$data['notes'] : '')),
-            'performed_by' => auth()->id(),
-        ]);
+        DB::transaction(function () use ($asset, $data, $action) {
+            AssetAssignment::create([
+                'asset_id' => $asset->id,
+                'action' => $action === 'dispose' ? 'retire' : $action,
+                'condition_before' => $asset->condition,
+                'checkout_date' => now()->format('Y-m-d'),
+                'notes' => trim(($data['reason'] ?? '').($data['disposal_method'] ? ' | Method: '.(self::$disposalMethods[$data['disposal_method']] ?? $data['disposal_method']) : '').($data['notes'] ? ' | '.$data['notes'] : '')),
+                'performed_by' => auth()->id(),
+            ]);
 
-        $newStatus = match ($action) {
-            'retire' => 'retired',
-            'dispose' => 'disposed',
-            'lost' => 'lost',
-            default => 'retired',
-        };
+            $newStatus = match ($action) {
+                'retire' => 'retired',
+                'dispose' => 'disposed',
+                'lost' => 'lost',
+                default => 'retired',
+            };
 
-        $asset->update([
-            'status' => $newStatus,
-            'current_holder_id' => null,
-        ]);
+            $asset->update([
+                'status' => $newStatus,
+                'current_holder_id' => null,
+            ]);
+        });
 
         $this->showDisposeAssetModal = false;
         $labels = ['retire' => 'retired', 'dispose' => 'disposed', 'lost' => 'marked as lost'];
         Notification::make()->title('Asset '.($labels[$action] ?? 'updated'))->success()->send();
 
-        // ── Stakeholder notification
-        try {
-            $asset->load(['product', 'warehouse']);
-            app(InventoryNotificationService::class)->assetDisposed($asset, auth()->user(), $action);
-        } catch (\Throwable) {
-        }
+        $this->tell(fn ($notify) => $notify->assetDisposed($asset->load(['product', 'warehouse']), auth()->user(), $action));
     }
 
     // ── Update Condition ────────────────────────────────────
@@ -1859,7 +1718,7 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
 
     public function openConditionModal(int $id): void
     {
-        $asset = Asset::find($id);
+        $asset = $this->asset($id);
         if (! $asset) {
             return;
         }
@@ -1874,7 +1733,11 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
 
     public function submitConditionUpdate(): void
     {
-        $asset = Asset::find($this->activeAssetId);
+        if ($this->denied('manage_stock')) {
+            return;
+        }
+
+        $asset = $this->asset($this->activeAssetId);
         if (! $asset) {
             return;
         }
@@ -1915,7 +1778,7 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
 
     public function openEditAssetModal(int $id): void
     {
-        $asset = Asset::find($id);
+        $asset = $this->asset($id);
         if (! $asset) {
             return;
         }
@@ -1937,12 +1800,16 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
 
     public function submitEditAsset(): void
     {
-        $asset = Asset::find($this->activeAssetId);
+        if ($this->denied('manage_stock')) {
+            return;
+        }
+
+        $asset = $this->asset($this->activeAssetId);
         if (! $asset) {
             return;
         }
 
-        $asset->update(array_filter($this->editAssetForm, fn ($v) => $v !== '' && $v !== null));
+        $asset->update(array_filter(Arr::only($this->editAssetForm, ['name', 'serial_number', 'purchase_cost', 'purchase_date', 'warranty_expiry', 'useful_life_years', 'salvage_value', 'meter_reading', 'meter_unit', 'notes']), fn ($v) => $v !== '' && $v !== null));
         $this->showEditAssetModal = false;
         Notification::make()->title('Asset updated')->success()->send();
     }
@@ -1963,7 +1830,7 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
 
     public function openReplaceAssetModal(int $id): void
     {
-        $asset = Asset::find($id);
+        $asset = $this->asset($id);
         if (! $asset) {
             return;
         }
@@ -1983,12 +1850,16 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
 
     public function submitReplaceAsset(): void
     {
+        if ($this->denied('manage_stock')) {
+            return;
+        }
+
         $this->validate([
             'replaceAssetForm.reason' => 'required|string|max:500',
             'replaceAssetForm.new_asset_name' => 'required|string|max:255',
         ]);
 
-        $oldAsset = Asset::find($this->activeAssetId);
+        $oldAsset = $this->asset($this->activeAssetId);
         if (! $oldAsset) {
             return;
         }
@@ -1996,49 +1867,51 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
         $f = $this->replaceAssetForm;
         $projectId = $this->pid();
 
-        // Generate tag for new asset
-        $nextNum = Asset::where('cde_project_id', $projectId)->count() + 1;
-        $newTag = 'AST-'.str_pad((string) $nextNum, 5, '0', STR_PAD_LEFT);
+        $newTag = DB::transaction(function () use ($oldAsset, $f, $projectId) {
+            $newTag = RecordNumber::next(Asset::class, 'asset_tag', 'AST-', $this->cid());
 
-        // Create the replacement asset
-        $newAsset = Asset::create([
-            'company_id' => $oldAsset->company_id,
-            'product_id' => $oldAsset->product_id,
-            'cde_project_id' => $projectId,
-            'asset_tag' => $newTag,
-            'name' => $f['new_asset_name'],
-            'serial_number' => $f['new_serial_number'] ?: null,
-            'status' => 'available',
-            'condition' => $f['new_condition'],
-            'warehouse_id' => $oldAsset->warehouse_id,
-            'current_location' => $oldAsset->current_location,
-            'purchase_date' => $f['new_purchase_date'] ?: null,
-            'purchase_cost' => $f['new_purchase_cost'] ?: 0,
-            'warranty_expiry' => $f['new_warranty_expiry'] ?: null,
-            'useful_life_years' => $oldAsset->useful_life_years,
-            'salvage_value' => $oldAsset->salvage_value,
-            'depreciation_method' => $oldAsset->depreciation_method,
-            'meter_unit' => $oldAsset->meter_unit,
-            'replaces_id' => $oldAsset->id,
-            'created_by' => auth()->id(),
-        ]);
+            // Create the replacement asset
+            $newAsset = Asset::create([
+                'company_id' => $oldAsset->company_id,
+                'product_id' => $oldAsset->product_id,
+                'cde_project_id' => $projectId,
+                'asset_tag' => $newTag,
+                'name' => $f['new_asset_name'],
+                'serial_number' => $f['new_serial_number'] ?: null,
+                'status' => 'available',
+                'condition' => $f['new_condition'],
+                'warehouse_id' => $oldAsset->warehouse_id,
+                'current_location' => $oldAsset->current_location,
+                'purchase_date' => $f['new_purchase_date'] ?: null,
+                'purchase_cost' => $f['new_purchase_cost'] ?: 0,
+                'warranty_expiry' => $f['new_warranty_expiry'] ?: null,
+                'useful_life_years' => $oldAsset->useful_life_years,
+                'salvage_value' => $oldAsset->salvage_value,
+                'depreciation_method' => $oldAsset->depreciation_method,
+                'meter_unit' => $oldAsset->meter_unit,
+                'replaces_id' => $oldAsset->id,
+                'created_by' => auth()->id(),
+            ]);
 
-        // Link old → new
-        $oldAsset->update([
-            'status' => 'retired',
-            'current_holder_id' => null,
-            'replaced_by_id' => $newAsset->id,
-        ]);
+            // Link old → new
+            $oldAsset->update([
+                'status' => 'retired',
+                'current_holder_id' => null,
+                'replaced_by_id' => $newAsset->id,
+            ]);
 
-        // Audit trail on old asset
-        AssetAssignment::create([
-            'asset_id' => $oldAsset->id,
-            'action' => 'retire',
-            'condition_before' => $oldAsset->condition,
-            'checkout_date' => now()->format('Y-m-d'),
-            'notes' => 'Replaced by '.$newTag.'. Reason: '.$f['reason'].($f['notes'] ? ' | '.$f['notes'] : ''),
-            'performed_by' => auth()->id(),
-        ]);
+            // Audit trail on old asset
+            AssetAssignment::create([
+                'asset_id' => $oldAsset->id,
+                'action' => 'retire',
+                'condition_before' => $oldAsset->condition,
+                'checkout_date' => now()->format('Y-m-d'),
+                'notes' => 'Replaced by '.$newTag.'. Reason: '.$f['reason'].($f['notes'] ? ' | '.$f['notes'] : ''),
+                'performed_by' => auth()->id(),
+            ]);
+
+            return $newTag;
+        });
 
         $this->showReplaceAssetModal = false;
         Notification::make()
@@ -2088,78 +1961,104 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
 
     public function submitRequisition(): void
     {
+        if ($this->denied('create_record')) {
+            return;
+        }
+
         $this->validate([
             'reqHeader.priority' => 'required',
+            'reqHeader.warehouse_id' => ['nullable', $this->ownedRule('warehouses')],
             'reqHeader.purpose' => 'required|string|max:255',
-            'reqItems.*.product_id' => 'required',
+            'reqItems.*.product_id' => ['required', $this->ownedRule('products')],
             'reqItems.*.quantity_requested' => 'required|integer|min:1',
+        ], [], [
+            'reqHeader.purpose' => 'purpose',
+            'reqItems.*.product_id' => 'product',
+            'reqItems.*.quantity_requested' => 'quantity',
         ]);
 
-        $next = MaterialRequisition::where('cde_project_id', $this->pid())->count() + 1;
-
-        $req = MaterialRequisition::create([
-            'company_id' => $this->cid(),
-            'cde_project_id' => $this->pid(),
-            'requisition_number' => 'REQ-'.str_pad((string) $next, 5, '0', STR_PAD_LEFT),
-            'requester_id' => auth()->id(),
-            'warehouse_id' => $this->reqHeader['warehouse_id'] ?: null,
-            'status' => 'pending',
-            'priority' => $this->reqHeader['priority'],
-            'purpose' => $this->reqHeader['purpose'],
-            'required_date' => $this->reqHeader['required_date'] ?: null,
-            'notes' => $this->reqHeader['notes'] ?: null,
-        ]);
-
-        foreach ($this->reqItems as $item) {
-            $req->items()->create([
-                'product_id' => $item['product_id'],
-                'quantity_requested' => $item['quantity_requested'],
-                'notes' => $item['notes'] ?? null,
+        $req = $this->attempt(function () {
+            $req = MaterialRequisition::create([
+                'company_id' => $this->cid(),
+                'cde_project_id' => $this->pid(),
+                'requisition_number' => RecordNumber::next(MaterialRequisition::class, 'requisition_number', 'REQ-', $this->cid(), $this->pid()),
+                'requester_id' => auth()->id(),
+                'warehouse_id' => $this->reqHeader['warehouse_id'] ?: null,
+                'status' => 'pending',
+                'priority' => $this->reqHeader['priority'],
+                'purpose' => $this->reqHeader['purpose'],
+                'required_date' => $this->reqHeader['required_date'] ?: null,
+                'notes' => $this->reqHeader['notes'] ?: null,
             ]);
+            foreach ($this->reqItems as $item) {
+                $req->items()->create([
+                    'product_id' => $item['product_id'],
+                    'quantity_requested' => $item['quantity_requested'],
+                    'notes' => $item['notes'] ?? null,
+                ]);
+            }
+
+            return $req;
+        });
+        if (! $req) {
+            return;
         }
 
         $this->showRequisitionModal = false;
-        Notification::make()->title("Requisition {$req->requisition_number} submitted")->success()->send();
-
-        // ── Stakeholder notification
-        try {
-            $req->load(['requester', 'items', 'warehouse']);
-            app(InventoryNotificationService::class)->requisitionCreated($req, auth()->user());
-        } catch (\Throwable) {
-        }
+        Notification::make()->title("Requisition {$req->requisition_number} sent for approval")->success()->send();
+        $this->tell(fn ($notify) => $notify->requisitionCreated($req->load(['requester', 'items', 'warehouse']), auth()->user()));
     }
 
     public function approveRequisition(int $id): void
     {
-        $req = MaterialRequisition::find($id);
-        if ($req && $req->status === 'pending') {
-            $req->update([
-                'status' => 'approved',
-                'approved_by' => auth()->id(),
-                'approved_at' => now(),
-            ]);
-            foreach ($req->items as $item) {
-                $item->update(['quantity_approved' => $item->quantity_requested]);
-            }
-            Notification::make()->title("Requisition {$req->requisition_number} approved.")->success()->send();
-
-            // ── Stakeholder notification
-            try {
-                $req->load(['requester', 'items']);
-                app(InventoryNotificationService::class)->requisitionApproved($req, auth()->user());
-            } catch (\Throwable) {
-            }
+        if ($this->denied('approve_procurement')) {
+            return;
         }
+        $req = $this->attempt(fn () => $this->operations()->decideRequisition($this->record, $id, auth()->user(), approve: true));
+        if ($req) {
+            Notification::make()->title("Requisition {$req->requisition_number} approved")->success()->send();
+            $this->tell(fn ($notify) => $notify->requisitionApproved($req->load(['requester', 'items']), auth()->user()));
+        }
+    }
+
+    public function rejectRequisitionAction(): Action
+    {
+        return Action::make('rejectRequisition')
+            ->label('Reject')->color('danger')
+            ->modalHeading('Reject requisition')
+            ->modalSubmitActionLabel('Reject')
+            ->visible(fn () => $this->canOnProject('approve_procurement'))
+            ->schema([
+                Forms\Components\Textarea::make('reason')->label('Reason')->required()->maxLength(500)->rows(3)
+                    ->helperText('The person who asked will see this.'),
+            ])
+            ->action(function (array $data, array $arguments): void {
+                $req = $this->attempt(fn () => $this->operations()->decideRequisition(
+                    $this->record, (int) ($arguments['id'] ?? 0), auth()->user(), approve: false, reason: $data['reason'],
+                ));
+                if ($req) {
+                    Notification::make()->title("Requisition {$req->requisition_number} rejected")->warning()->send();
+                }
+            });
+    }
+
+    /** May the signed-in user approve or reject something this person asked for? */
+    public function canDecide(?int $requestedBy): bool
+    {
+        return $this->canOnProject('approve_procurement') && InventoryOperations::mayDecide(auth()->user(), $requestedBy);
     }
 
     public function promptIssueRequisition(int $id): void
     {
-        $req = MaterialRequisition::with('items')->find($id);
+        $req = MaterialRequisition::with('items')->where('cde_project_id', $this->pid())->find($id);
         if (! $req || ! in_array($req->status, ['approved', 'partially_issued'])) {
             return;
         }
 
-        // Auto-fill an issuance form for this requisition
+        // Start with the first item that still has something to issue.
+        $left = fn ($item) => ($item->quantity_approved ?? $item->quantity_requested) - $item->quantity_issued;
+        $next = $req->items->first(fn ($item) => $left($item) > 0);
+
         $this->issuanceForm = [
             'issued_to' => $req->requester_id,
             'issued_to_name' => '',
@@ -2168,9 +2067,9 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
             'issue_date' => now()->format('Y-m-d'),
             'expected_return_date' => '',
             'notes' => "Issuing against Requisition {$req->requisition_number}",
-            'requisition_id' => $req->id, // Add tracking logic later inside submitIssuance
-            'product_id' => $req->items->first()->product_id ?? '',
-            'quantity' => ($req->items->first()->quantity_approved ?? $req->items->first()->quantity_requested) - $req->items->first()->quantity_issued,
+            'requisition_id' => $req->id,
+            'product_id' => $next?->product_id ?? '',
+            'quantity' => $next ? $left($next) : 1,
             'condition' => 'good',
         ];
 
@@ -2228,12 +2127,14 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
                 \Filament\Actions\ActionGroup::make([
                     \Filament\Actions\Action::make('edit')
                         ->icon('heroicon-o-pencil')->color('primary')
+                        ->visible(fn () => $this->canOnProject('manage_stock'))
                         ->action(fn (Product $record) => $this->openEditProductModal($record->id)),
                     \Filament\Actions\Action::make('qrCode')
                         ->label('QR Code')->icon('heroicon-o-qr-code')->color('info')
                         ->url(fn (Product $record) => $record->qr_code_url, shouldOpenInNewTab: true),
                     \Filament\Actions\Action::make('delete')
                         ->icon('heroicon-o-trash')->color('danger')->requiresConfirmation()
+                        ->visible(fn () => $this->canOnProject('manage_stock'))
                         ->action(fn (Product $record) => $record->delete()),
                 ]),
             ])
@@ -2275,53 +2176,40 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
                     // ── Edit (only draft/rejected) ──
                     \Filament\Actions\Action::make('editPO')
                         ->label('Edit PO')->icon('heroicon-o-pencil-square')->color('primary')
-                        ->visible(fn (PurchaseOrder $record) => $record->canBeSubmitted())
+                        ->visible(fn (PurchaseOrder $record) => $this->canOnProject('manage_stock') && $record->canBeSubmitted())
                         ->action(fn (PurchaseOrder $record) => $this->editPO($record->id)),
 
                     // ── Submit for Approval ──
                     \Filament\Actions\Action::make('submitForApproval')
                         ->label('Submit for Approval')->icon('heroicon-o-paper-airplane')->color('info')
-                        ->visible(fn (PurchaseOrder $record) => $record->canBeSubmitted())
+                        ->visible(fn (PurchaseOrder $record) => $this->canOnProject('manage_stock') && $record->canBeSubmitted())
                         ->requiresConfirmation()
                         ->modalHeading('Submit PO for Approval')
                         ->modalDescription(fn (PurchaseOrder $record) => "Submit {$record->po_number} for approval? It will be locked for editing until approved or rejected.")
                         ->action(function (PurchaseOrder $record): void {
                             $record->update(['status' => 'submitted', 'submitted_at' => now(), 'rejection_reason' => null]);
                             Notification::make()->title("PO {$record->po_number} submitted for approval")->success()->send();
-                            // ── Stakeholder notification
-                            try {
-                                $record->load(['supplier', 'creator']);
-                                app(InventoryNotificationService::class)->poSubmitted($record, auth()->user());
-                            } catch (\Throwable) {
-                            }
+                            $this->tell(fn ($notify) => $notify->poSubmitted($record->load(['supplier', 'creator']), auth()->user()));
                         }),
 
                     // ── Approve ──
                     \Filament\Actions\Action::make('approvePO')
                         ->label('Approve')->icon('heroicon-o-check-circle')->color('success')
-                        ->visible(fn (PurchaseOrder $record) => $record->canBeApproved())
+                        ->visible(fn (PurchaseOrder $record) => $record->canBeApproved() && $this->canDecide($record->created_by))
                         ->requiresConfirmation()
                         ->modalHeading('Approve Purchase Order')
                         ->modalDescription(fn (PurchaseOrder $record) => "Approve {$record->po_number} ({$record->supplier?->name}) for ".number_format((float) $record->total_amount, 2).'?')
                         ->action(function (PurchaseOrder $record): void {
-                            $record->update([
-                                'status' => 'approved',
-                                'approved_by' => auth()->id(),
-                                'approved_at' => now(),
-                            ]);
-                            Notification::make()->title("PO {$record->po_number} approved")->success()->send();
-                            // ── Stakeholder notification
-                            try {
-                                $record->load(['supplier', 'creator']);
-                                app(InventoryNotificationService::class)->poApproved($record, auth()->user());
-                            } catch (\Throwable) {
+                            if ($po = $this->attempt(fn () => $this->operations()->decidePurchaseOrder($this->record, $record->id, auth()->user(), approve: true))) {
+                                Notification::make()->title("PO {$po->po_number} approved")->success()->send();
+                                $this->tell(fn ($notify) => $notify->poApproved($po->load(['supplier', 'creator']), auth()->user()));
                             }
                         }),
 
                     // ── Reject ──
                     \Filament\Actions\Action::make('rejectPO')
                         ->label('Reject')->icon('heroicon-o-x-circle')->color('danger')
-                        ->visible(fn (PurchaseOrder $record) => $record->canBeRejected())
+                        ->visible(fn (PurchaseOrder $record) => $record->canBeRejected() && $this->canDecide($record->created_by))
                         ->schema([
                             Forms\Components\Textarea::make('rejection_reason')
                                 ->label('Reason for Rejection')
@@ -2330,47 +2218,34 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
                                 ->rows(3),
                         ])
                         ->action(function (array $data, PurchaseOrder $record): void {
-                            $record->update([
-                                'status' => 'rejected',
-                                'rejection_reason' => $data['rejection_reason'],
-                                'approved_by' => null,
-                                'approved_at' => null,
-                            ]);
-                            Notification::make()->title("PO {$record->po_number} rejected")->warning()->send();
-                            // ── Stakeholder notification
-                            try {
-                                $record->load(['supplier', 'creator']);
-                                app(InventoryNotificationService::class)->poRejected($record, auth()->user(), $data['rejection_reason']);
-                            } catch (\Throwable) {
+                            $po = $this->attempt(fn () => $this->operations()->decidePurchaseOrder($this->record, $record->id, auth()->user(), approve: false, reason: $data['rejection_reason']));
+                            if ($po) {
+                                Notification::make()->title("PO {$po->po_number} rejected")->warning()->send();
+                                $this->tell(fn ($notify) => $notify->poRejected($po->load(['supplier', 'creator']), auth()->user(), $data['rejection_reason']));
                             }
                         }),
 
                     // ── Receive GRN ──
                     \Filament\Actions\Action::make('receiveGRN')
                         ->label('Receive (GRN)')->icon('heroicon-o-inbox-arrow-down')->color('success')
-                        ->visible(fn (PurchaseOrder $record) => in_array($record->status, ['approved', 'ordered', 'partially_received']))
+                        ->visible(fn (PurchaseOrder $record) => $this->canOnProject('manage_stock') && in_array($record->status, ['approved', 'ordered', 'partially_received']))
                         ->action(fn (PurchaseOrder $record) => $this->initNewGRN($record->id)),
 
                     // ── Mark as Ordered ──
                     \Filament\Actions\Action::make('markOrdered')
                         ->label('Mark Ordered')->icon('heroicon-o-truck')->color('info')
-                        ->visible(fn (PurchaseOrder $record) => $record->status === 'approved')
+                        ->visible(fn (PurchaseOrder $record) => $this->canOnProject('manage_stock') && $record->status === 'approved')
                         ->requiresConfirmation()
                         ->action(function (PurchaseOrder $record): void {
                             $record->update(['status' => 'ordered', 'order_date' => $record->order_date ?? now()]);
                             Notification::make()->title("PO {$record->po_number} marked as ordered")->success()->send();
-                            // ── Stakeholder notification
-                            try {
-                                $record->load(['supplier', 'creator']);
-                                app(InventoryNotificationService::class)->poOrdered($record);
-                            } catch (\Throwable) {
-                            }
+                            $this->tell(fn ($notify) => $notify->poOrdered($record->load(['supplier', 'creator'])));
                         }),
 
                     // ── Cancel ──
                     \Filament\Actions\Action::make('cancelPO')
                         ->label('Cancel')->icon('heroicon-o-x-mark')->color('danger')
-                        ->visible(fn (PurchaseOrder $record) => ! in_array($record->status, ['received', 'cancelled']))
+                        ->visible(fn (PurchaseOrder $record) => $this->canOnProject('manage_stock') && ! in_array($record->status, ['partially_received', 'received', 'cancelled']))
                         ->requiresConfirmation()
                         ->modalHeading('Cancel Purchase Order')
                         ->action(function (PurchaseOrder $record): void {
@@ -2381,7 +2256,7 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
                     // ── Delete (draft only) ──
                     \Filament\Actions\Action::make('delete')
                         ->icon('heroicon-o-trash')->color('danger')->requiresConfirmation()
-                        ->visible(fn (PurchaseOrder $record) => $record->status === 'draft')
+                        ->visible(fn (PurchaseOrder $record) => $this->canOnProject('manage_stock') && $record->status === 'draft')
                         ->action(fn (PurchaseOrder $record) => $record->delete()),
                 ]),
             ])

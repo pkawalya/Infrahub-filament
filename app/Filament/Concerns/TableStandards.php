@@ -2,7 +2,9 @@
 
 namespace App\Filament\Concerns;
 
+use Filament\Actions\Action;
 use Filament\Tables\Columns\Column;
+use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Support\Str;
 
@@ -32,8 +34,19 @@ class TableStandards
             ->persistSearchInSession()
             ->persistSortInSession()
             // Full-width screens show more rows; 10 left most of the screen empty.
+            // No "0" bubble on the filter button when nothing is filtered.
+            ->filtersTriggerAction(fn (Action $action) => $action->extraAttributes(
+                fn () => $table->getActiveFiltersCount() ? [] : ['class' => 'ih-no-filters']
+            ))
             ->paginated([10, 25, 50, 100])
             ->defaultPaginationPageOption(25));
+
+        // Stored codes read as words: under_review -> Under review. A column's own format still wins.
+        TextColumn::configureUsing(fn (TextColumn $column) => $column->formatStateUsing(
+            static fn (TextColumn $column, $state) => $column->isBadge() && is_string($state) && preg_match('/^[a-z]+(_[a-z0-9]+)*$/', $state)
+                ? Str::ucfirst(str_replace('_', ' ', $state))
+                : $state
+        ));
 
         Column::configureUsing(function (Column $column): void {
             // Relation columns ("creator.email") are judged by their last segment.

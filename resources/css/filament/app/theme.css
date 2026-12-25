@@ -3,6 +3,7 @@
 @import './modules/cde.css';
 @import './modules/rfi-submittals.css';
 @import './modules/records.css';
+@import './modules/ui.css';
 
 @source '../../../../app/Filament/**/*';
 @source '../../../../resources/views/filament/**/*';

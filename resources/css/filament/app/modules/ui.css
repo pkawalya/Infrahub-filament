@@ -1,0 +1,156 @@
+/*
+ * One look for every project module page: spacing, tabs, buttons, tables,
+ * forms and pop-ups. Use these classes instead of inline styles, so a change
+ * here reaches every page, in light and dark mode.
+ */
+:root {
+    --ih-surface: #ffffff; --ih-subtle: #f8fafc; --ih-line: #e2e8f0; --ih-line-strong: #cbd5e1;
+    --ih-text: #0f172a; --ih-text-soft: #475569; --ih-text-faint: #64748b;
+    --ih-main: #1d4ed8; --ih-main-hover: #1e40af;
+}
+.dark {
+    --ih-surface: rgb(17 24 39); --ih-subtle: rgb(30 41 59); --ih-line: rgba(255, 255, 255, .1); --ih-line-strong: rgba(255, 255, 255, .2);
+    --ih-text: #f1f5f9; --ih-text-soft: #cbd5e1; --ih-text-faint: #94a3b8;
+    --ih-main: #2563eb; --ih-main-hover: #3b82f6;
+}
+
+/* ── Page rhythm: one gap between blocks, so the list starts high on the screen ── */
+.ih-module .fi-page-header-main-ctn { padding-block: .875rem 4.5rem; gap: .875rem; }
+.ih-module .fi-page-content { row-gap: .875rem; }
+.ih-module .fi-page-content > * { margin-block: 0 !important; min-width: 0; }
+.ih-module .mod-stat-grid { gap: .625rem; }
+.ih-module .mod-stat-card { border-radius: .75rem; padding: .625rem .875rem; }
+.ih-module .mod-stat-card::before { display: none; }
+.ih-module .mod-stat-card.primary .mod-stat-label,
+.ih-module .mod-stat-card.primary .mod-stat-sub { color: rgba(255, 255, 255, .92); }
+.ih-module .fi-header-actions .fi-btn, .ih-module .fi-header-actions .fi-btn .fi-btn-label { font-size: .8125rem; }
+@media (max-width: 640px) {
+    .ih-module .mod-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ── Tabs ── */
+.ih-module .mod-tabs {
+    flex-wrap: nowrap; overflow-x: auto; gap: .25rem; padding: 0; border: 0; border-radius: 0;
+    background: none; border-bottom: 1px solid var(--ih-line); scrollbar-width: none;
+}
+.ih-module .mod-tab {
+    flex: none; padding: .5rem .75rem; border: 0; border-bottom: 2px solid transparent; border-radius: .375rem .375rem 0 0;
+    background: none; color: var(--ih-text-soft); font-size: .8125rem; font-weight: 600; margin-bottom: -1px; white-space: nowrap;
+}
+.ih-module .mod-tab:hover { background: var(--ih-subtle); color: var(--ih-text); }
+.ih-module .mod-tab.active { color: var(--fi-accent); border-bottom-color: var(--fi-accent); background: none; box-shadow: none; }
+.ih-module .mod-tab svg { width: 1rem; height: 1rem; flex: none; }
+.ih-module .mod-tab :is(.badge, .smt-badge, .rfi-tab-badge, .inv-badge) {
+    padding: 0 .4rem; border-radius: 9999px; font-size: .6875rem; font-weight: 700; line-height: 1.25rem;
+    background: var(--ih-subtle); color: var(--ih-text-soft); border: 1px solid var(--ih-line);
+}
+.ih-module .mod-tab .badge-danger { background: #fee2e2; color: #b91c1c; border-color: transparent; }
+.ih-module .mod-tab .badge-warning { background: #fef3c7; color: #92400e; border-color: transparent; }
+.ih-module :is(.mod-tab, .ih-btn, .ih-close, .ih-group, .ih-menu__item):focus-visible { outline: 2px solid var(--fi-accent); outline-offset: 2px; }
+
+/* First-level choice when a page has many tabs (Inventory) */
+.ih-groups { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
+.ih-group { text-align: left; padding: .5rem .75rem; border-radius: .625rem; border: 1px solid var(--ih-line); background: var(--ih-surface); color: var(--ih-text); cursor: pointer; }
+.ih-group:hover { border-color: var(--ih-line-strong); }
+.ih-group b { display: block; font-size: .875rem; }
+.ih-group small { font-size: .75rem; color: var(--ih-text-faint); }
+.ih-group.active { border-color: var(--fi-accent); background: var(--fi-accent-soft); }
+.ih-group.active b { color: var(--fi-accent); }
+@media (max-width: 640px) { .ih-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ih-group small { display: none; } }
+
+/* ── Toolbar above a list ── */
+.ih-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.ih-bar p { font-size: .8125rem; color: var(--ih-text-faint); }
+.ih-bar > :only-child { margin-left: auto; }
+
+/* ── Buttons ── */
+.ih-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .375rem; min-height: 2.25rem; padding: .375rem .875rem;
+    border: 1px solid transparent; border-radius: .5rem; background: var(--ih-main); color: #fff;
+    font-size: .8125rem; font-weight: 600; line-height: 1.25rem; cursor: pointer; white-space: nowrap;
+}
+.ih-btn:hover { background: var(--ih-main-hover); }
+.ih-btn:disabled { opacity: .5; cursor: not-allowed; }
+.ih-btn--ghost { background: var(--ih-surface); color: var(--ih-text-soft); border-color: var(--ih-line-strong); }
+.ih-btn--ghost:hover { background: var(--ih-subtle); color: var(--ih-text); }
+.ih-btn--danger { background: #b91c1c; }
+.ih-btn--danger:hover { background: #991b1b; }
+.ih-btn--sm { min-height: 1.875rem; padding: .125rem .625rem; font-size: .75rem; border-radius: .375rem; }
+.ih-close { width: 2.25rem; height: 2.25rem; border: 0; border-radius: .5rem; background: none; color: var(--ih-text-faint); font-size: 1.375rem; line-height: 1; cursor: pointer; }
+.ih-close:hover { background: var(--ih-subtle); color: var(--ih-text); }
+
+/* ── Tables and cards ── */
+.ih-card { background: var(--ih-surface); border: 1px solid var(--ih-line); border-radius: .75rem; color: var(--ih-text); }
+.ih-scroll { overflow-x: auto; position: relative; }
+.ih-table { width: 100%; border-collapse: collapse; font-size: .8125rem; color: var(--ih-text); }
+.ih-table th { padding: .5rem .75rem; text-align: left; font-size: .75rem; font-weight: 600; color: var(--ih-text-soft); background: var(--ih-subtle); border-bottom: 1px solid var(--ih-line); white-space: nowrap; }
+.ih-table td { padding: .5rem .75rem; border-bottom: 1px solid var(--ih-line); vertical-align: middle; }
+.ih-table tbody tr:last-child td { border-bottom: 0; }
+.ih-table tbody tr:hover td { background: var(--ih-subtle); }
+.ih-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.ih-actions { display: flex; justify-content: flex-end; gap: .375rem; }
+.ih-muted { color: var(--ih-text-faint); }
+.ih-chip { display: inline-flex; padding: .0625rem .5rem; border-radius: 9999px; font-size: .75rem; font-weight: 600; background: #f1f5f9; color: #334155; white-space: nowrap; }
+.ih-chip--success { background: #dcfce7; color: #166534; }
+.ih-chip--info, .ih-chip--primary { background: #dbeafe; color: #1e40af; }
+.ih-chip--warning { background: #fef3c7; color: #92400e; }
+.ih-chip--danger { background: #fee2e2; color: #991b1b; }
+.dark .ih-chip { background: rgba(148, 163, 184, .18); color: #cbd5e1; }
+.dark .ih-chip--success { background: rgba(34, 197, 94, .18); color: #86efac; }
+.dark .ih-chip--info, .dark .ih-chip--primary { background: rgba(59, 130, 246, .2); color: #93c5fd; }
+.dark .ih-chip--warning { background: rgba(245, 158, 11, .18); color: #fcd34d; }
+.dark .ih-chip--danger { background: rgba(239, 68, 68, .18); color: #fca5a5; }
+.ih-empty { padding: 2.5rem 1rem; text-align: center; color: var(--ih-text-faint); font-size: .8125rem; }
+.ih-empty b { display: block; font-size: .9375rem; color: var(--ih-text); margin-bottom: .125rem; }
+.ih-empty .ih-btn { margin-top: .75rem; }
+
+/* ── Where things stand: a slim row of counts ── */
+.ih-steps { display: flex; flex-wrap: wrap; gap: .375rem .5rem; }
+.ih-steps .ih-chip { gap: .375rem; padding: .1875rem .625rem; }
+
+/* ── Forms ── */
+.ih-label { display: block; margin-bottom: .25rem; font-size: .8125rem; font-weight: 600; color: var(--ih-text-soft); }
+.ih-input {
+    width: 100%; min-height: 2.25rem; padding: .375rem .625rem; box-sizing: border-box; font-size: .875rem;
+    border: 1px solid var(--ih-line-strong); border-radius: .5rem; background: var(--ih-surface); color: var(--ih-text);
+}
+.ih-input--num { text-align: right; font-variant-numeric: tabular-nums; }
+.ih-input:focus { outline: 2px solid var(--fi-accent); outline-offset: -1px; border-color: transparent; }
+.ih-grid, .ih-grid-2, .ih-grid-3 { display: grid; gap: .75rem; }
+.ih-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ih-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ih-errors { padding: .625rem .875rem; margin-bottom: .75rem; border-radius: .5rem; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; font-size: .8125rem; }
+.dark .ih-errors { background: rgba(220, 38, 38, .12); border-color: rgba(220, 38, 38, .3); color: #fca5a5; }
+
+/* Tick box with its text on one line */
+.ih-check { display: inline-flex; align-items: center; gap: .375rem; font-size: .8125rem; color: var(--ih-text-soft); cursor: pointer; }
+.ih-no-filters .fi-icon-btn-badge-ctn { display: none; }
+
+/* ── Pop-ups ── */
+.ih-overlay { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(15, 23, 42, .5); }
+.ih-overlay--top { z-index: 10000; }
+.ih-dialog { width: 100%; max-height: calc(100dvh - 2rem); overflow-y: auto; padding: 1.25rem; border-radius: .875rem; background: var(--ih-surface); color: var(--ih-text); box-shadow: 0 20px 60px rgba(0, 0, 0, .25); }
+.ih-dialog__head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+.ih-dialog__title { font-size: 1.0625rem; font-weight: 700; margin: 0; }
+.ih-dialog__foot { position: sticky; bottom: -1.25rem; margin: 1rem -1.25rem -1.25rem; padding: .75rem 1.25rem; display: flex; justify-content: flex-end; gap: .5rem; background: var(--ih-surface); border-top: 1px solid var(--ih-line); }
+@media (max-width: 640px) {
+    .ih-grid-2, .ih-grid-3 { grid-template-columns: 1fr; }
+    .ih-overlay { padding: 0; align-items: flex-end; }
+    .ih-dialog { max-width: none !important; max-height: 92dvh; border-radius: .875rem .875rem 0 0; }
+    .ih-btn, .ih-input { min-height: 2.75rem; }
+    /* Item lines keep usable fields and scroll sideways */
+    .ih-overlay .ih-table { display: block; overflow-x: auto; }
+    .ih-overlay .ih-table .ih-input { min-width: 5.5rem; }
+    .ih-overlay .ih-table td:nth-child(-n+3) :is(.ih-input, [x-data]) { min-width: 9rem; }
+    .ih-input { font-size: 1rem; }
+}
+
+/* ── The suggestion button stays clear of row menus ── */
+.floating-suggestion-box { bottom: .75rem !important; right: .75rem !important; }
+.suggestion-fab { width: 2.25rem !important; height: 2.25rem !important; }
+
+/* Schedule toolbar wraps in rows on a phone instead of one control per line */
+@media (max-width: 768px) {
+    .ih-module .gantt-toolbar { flex-direction: row !important; justify-content: flex-start !important; align-items: center !important; }
+    .ih-module .gantt-toolbar > div[style*="width:1px"], .ih-module .gantt-indent-controls { display: none !important; }
+}

@@ -635,6 +635,27 @@ class CdeDocumentModuleTest extends TestCase
         $this->assertFalse($page->selectAll);
     }
 
+    public function test_bulk_delete_only_removes_your_own_documents_unless_you_run_the_project(): void
+    {
+        [$company, $admin, $project, $page] = $this->setupCdeEnvironment();
+        $member = User::create(['name' => 'M', 'email' => uniqid().'@test.com', 'password' => bcrypt('x'), 'company_id' => $company->id, 'user_type' => 'member', 'is_active' => true]);
+        \Illuminate\Support\Facades\DB::table('cde_project_members')->insert(['cde_project_id' => $project->id, 'user_id' => $member->id, 'role' => 'member']);
+        $folder = CdeFolder::create(['company_id' => $company->id, 'cde_project_id' => $project->id, 'name' => 'Bulk']);
+        $doc = fn (User $by) => CdeDocument::create(['cde_folder_id' => $folder->id, 'company_id' => $company->id, 'cde_project_id' => $project->id, 'title' => 'Doc', 'document_number' => uniqid(), 'status' => 'wip', 'uploaded_by' => $by->id]);
+        [$mine, $theirs] = [$doc($member), $doc($admin)];
+
+        $this->actingAs($member);
+        $page->selectedDocIds = [$mine->id, $theirs->id];
+        $page->batchDelete();
+        $this->assertSoftDeleted($mine);
+        $this->assertNotSoftDeleted($theirs);
+
+        $this->actingAs($admin);
+        $page->selectedDocIds = [$theirs->id];
+        $page->batchDelete();
+        $this->assertSoftDeleted($theirs);
+    }
+
     // ──────────────────────────────────────────────────────────────────────────
     // Section 6: Document Detail Drawer, Revisions, Status & Audit Trail
     // ──────────────────────────────────────────────────────────────────────────

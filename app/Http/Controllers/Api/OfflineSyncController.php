@@ -7,10 +7,13 @@ use App\Models\CrewAttendance;
 use App\Models\DailySiteDiary;
 use App\Models\SafetyIncident;
 use App\Models\User;
+use App\Support\RecordNumber;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 /**
  * Handles sync of offline-collected data from field workers.
@@ -50,30 +53,112 @@ class OfflineSyncController extends Controller
         'snag-items' => \App\Models\SnagItem::class,
     ];
 
-    /**
-     * Required module permission prefix per offline-syncable resource.
-     */
+    private const NUMBERED = [
+        'safety-incidents' => ['incident_number', 'INC-'],
+        'snag-items' => ['snag_number', 'SNG-'],
+    ];
+
+    /** The permission group (see ModulePermissions) that covers each resource. */
     private const RESOURCE_MODULES = [
         'tasks' => 'tasks',
-        'work-orders' => 'field_management',
-        'daily-site-diaries' => 'field_management',
-        'crew-attendances' => 'field_management',
-        'safety-incidents' => 'sheq',
-        'snag-items' => 'field_management',
+        'work-orders' => 'work_orders',
+        'daily-site-diaries' => 'field_logs',
+        'crew-attendances' => 'crew',
+        'safety-incidents' => 'safety',
+        'snag-items' => 'quality',
     ];
 
     /**
-     * Protected fields that must never be overwritten via generic offline sync.
+     * The only fields each resource accepts from an offline device. Anything
+     * else is dropped, so sign-offs (approved, verified, investigated, permit
+     * to work), costs and baselines can only change through their own screens.
      */
-    private const PROTECTED_FIELDS = [
-        'id',
-        'company_id',
-        'approved_by',
-        'approved_at',
-        'created_by',
-        'reported_by',
-        'prepared_by',
-    ];
+    private function genericRules(string $resource, int $companyId, bool $creating): array
+    {
+        $project = Rule::exists('cde_projects', 'id')->where('company_id', $companyId);
+        $member = $this->companyMember($companyId);
+        $own = fn (string $table) => ['nullable', 'integer', Rule::exists($table, 'id')->where('company_id', $companyId)];
+        $need = $creating ? 'required' : 'sometimes|required';
+        $needs = fn (...$rules) => [...explode('|', $need), ...$rules];
+        $text = 'nullable|string|max:10000';
+        $short = 'nullable|string|max:255';
+        $number = 'nullable|numeric|min:0';
+
+        return match ($resource) {
+            'tasks' => [
+                'cde_project_id' => ['nullable', 'integer', $project],
+                'work_order_id' => $own('work_orders'), 'parent_id' => $own('tasks'),
+                'title' => $needs('string', 'max:255'), 'description' => $text, 'notes' => $text,
+                'type' => $short, 'priority' => 'nullable|in:low,medium,high,urgent',
+                'status' => 'nullable|in:to_do,in_progress,review,done,blocked,cancelled',
+                'start_date' => 'nullable|date', 'due_date' => 'nullable|date',
+                'actual_start' => 'nullable|date', 'actual_finish' => 'nullable|date',
+                'estimated_hours' => $number, 'actual_hours' => $number,
+                'progress_percent' => 'nullable|numeric|between:0,100',
+                'assigned_to' => ['nullable', 'integer', $member],
+                'chainage_from' => $short, 'chainage_to' => $short, 'road_layer' => $short,
+            ],
+            'work-orders' => [
+                'cde_project_id' => ['nullable', 'integer', $project],
+                'title' => $needs('string', 'max:255'), 'description' => $text, 'notes' => $text,
+                'work_order_type_id' => $own('work_order_types'), 'client_id' => $own('clients'), 'asset_id' => $own('assets'),
+                'priority' => 'nullable|in:low,medium,high,urgent',
+                // Approval happens on the work order itself.
+                'status' => 'nullable|in:pending,in_progress,on_hold,completed',
+                'assigned_to' => ['nullable', 'integer', $member],
+                'due_date' => 'nullable|date', 'preferred_date' => 'nullable|date',
+                'preferred_time' => $short, 'preferred_notes' => $text,
+                'started_at' => 'nullable|date', 'completed_at' => 'nullable|date',
+            ],
+            'daily-site-diaries' => [
+                'cde_project_id' => $needs('integer', $project), 'diary_date' => $needs('date'),
+                'weather' => $short, 'temperature' => 'nullable|numeric',
+                'workers_on_site' => 'nullable|integer|min:0', 'subcontractor_workers' => 'nullable|integer|min:0',
+                'equipment_on_site' => 'nullable|integer|min:0',
+                'work_performed' => $text, 'work_planned_tomorrow' => $text, 'delays' => $text,
+                'safety_observations' => $text, 'quality_observations' => $text, 'visitor_log' => $text, 'deliveries' => $text,
+                'environmental_notes' => $text, 'traffic_management_notes' => $text,
+                'humidity_percent' => 'nullable|numeric|between:0,100', 'wind_speed_kmh' => $number, 'wind_direction' => $short,
+                'chainage_from' => $short, 'chainage_to' => $short, 'road_layer' => $short,
+                'layer_thickness_mm' => $number, 'material_source' => $short, 'truck_loads' => 'nullable|integer|min:0',
+            ],
+            'crew-attendances' => [
+                'user_id' => $needs('integer', $member), 'cde_project_id' => ['nullable', 'integer', $project],
+                'attendance_date' => $needs('date'), 'clock_in' => $short, 'clock_out' => $short,
+                'hours_worked' => $number, 'overtime_hours' => $number, 'status' => 'nullable|string|max:20',
+                'site_location' => $short, 'notes' => $text,
+            ],
+            'safety-incidents' => [
+                'cde_project_id' => ['nullable', 'integer', $project],
+                'title' => $needs('string', 'max:255'), 'description' => $text,
+                'type' => 'nullable|string|max:50', 'severity' => 'nullable|string|max:20',
+                'status' => 'nullable|in:reported,investigating',
+                'location' => $short, 'incident_date' => 'nullable|date',
+                'ppe_requirements' => $text, 'incident_chainage' => $short,
+            ],
+            'snag-items' => [
+                'cde_project_id' => $needs('integer', $project),
+                'title' => $needs('string', 'max:255'), 'description' => $text,
+                'category' => $short, 'severity' => 'nullable|string|max:20',
+                // Verified and closed are signed off on the snag itself.
+                'status' => 'nullable|in:open,in_progress,resolved',
+                'location' => $short, 'trade' => $short, 'due_date' => 'nullable|date',
+                'assigned_to' => ['nullable', 'integer', $member],
+                'punch_category' => $short, 'discipline' => $short, 'chainage' => $short, 'road_side' => $short,
+                'defect_length_m' => $number, 'defect_width_m' => $number, 'defect_depth_mm' => $number,
+            ],
+        };
+    }
+
+    /** The chosen person must belong to the same company. */
+    private function companyMember(int $companyId): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) use ($companyId): void {
+            if (! User::memberOf($companyId)->whereKey($value)->exists()) {
+                $fail('Choose someone from your own company.');
+            }
+        };
+    }
 
     /**
      * Generic sync endpoint — handles ANY whitelisted resource type.
@@ -117,33 +202,24 @@ class OfflineSyncController extends Controller
             ], 403);
         }
 
+        $validator = Validator::make(
+            array_filter($data, fn ($value) => $value !== null && $value !== ''),
+            $this->genericRules($resource, (int) $user->company_id, $action !== 'update'),
+        );
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'message' => $validator->errors()->first(), 'errors' => $validator->errors()], 422);
+        }
+        $cleanData = $validator->validated();
+        if ($action === 'update' && ! $recordId) {
+            return response()->json(['success' => false, 'message' => 'Which record should be updated?'], 422);
+        }
+
         $modelClass = self::RESOURCE_MAP[$resource];
 
         try {
             // Get fillable fields from the model to filter out junk
             $model = new $modelClass;
             $fillable = $model->getFillable();
-
-            // Filter data to only include fillable, non-protected fields
-            $cleanData = [];
-            foreach ($data as $key => $value) {
-                if (in_array($key, $fillable, true) && ! in_array($key, self::PROTECTED_FIELDS, true) && $value !== null && $value !== '') {
-                    $cleanData[$key] = $value;
-                }
-            }
-
-            // Validate cde_project_id belongs to the user's company if provided
-            if (isset($cleanData['cde_project_id'])) {
-                $ownsProject = \App\Models\CdeProject::where('id', $cleanData['cde_project_id'])
-                    ->where('company_id', $user->company_id)
-                    ->exists();
-                if (! $ownsProject) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Invalid project reference.',
-                    ], 422);
-                }
-            }
 
             // Auto-inject company_id if the model has it
             if (in_array('company_id', $fillable)) {
@@ -158,7 +234,7 @@ class OfflineSyncController extends Controller
                 'assigned_to' => null, // Don't override
             ];
             foreach ($userFieldMap as $field => $value) {
-                if ($value && in_array($field, $fillable) && ! isset($cleanData[$field])) {
+                if ($action !== 'update' && $value && in_array($field, $fillable) && ! isset($cleanData[$field])) {
                     $cleanData[$field] = $value;
                 }
             }
@@ -195,7 +271,19 @@ class OfflineSyncController extends Controller
                 ]);
             } else {
                 // Create new record
-                $record = $modelClass::create($cleanData);
+                $record = DB::transaction(function () use ($modelClass, $resource, $cleanData, $user) {
+                    // [column, prefix]: these records cannot be saved without a number.
+                    [$column, $prefix] = self::NUMBERED[$resource] ?? [null, null];
+                    if ($column) {
+                        $cleanData[$column] = RecordNumber::next($modelClass, $column, $prefix, (int) $user->company_id, pad: 4);
+                    }
+
+                    if ($resource === 'safety-incidents') {
+                        $cleanData['incident_date'] ??= now();
+                    }
+
+                    return $modelClass::create($cleanData);
+                });
 
                 Log::info("Offline sync: {$resource} created", [
                     'id' => $record->id,
@@ -233,7 +321,7 @@ class OfflineSyncController extends Controller
         }
 
         $validator = Validator::make($request->all(), [
-            'cde_project_id' => 'required|integer|exists:cde_projects,id',
+            'cde_project_id' => ['required', 'integer', Rule::exists('cde_projects', 'id')->where('company_id', $user->company_id)],
             'diary_date' => 'required|date',
             'weather' => 'nullable|string|max:50',
             'temperature' => 'nullable|numeric',
@@ -315,8 +403,8 @@ class OfflineSyncController extends Controller
         }
 
         $validator = Validator::make($request->all(), [
-            'user_id' => 'required|integer|exists:users,id',
-            'cde_project_id' => 'nullable|integer|exists:cde_projects,id',
+            'user_id' => ['required', 'integer', $this->companyMember((int) $user->company_id)],
+            'cde_project_id' => ['nullable', 'integer', Rule::exists('cde_projects', 'id')->where('company_id', $user->company_id)],
             'attendance_date' => 'required|date',
             'clock_in' => 'nullable|date_format:H:i',
             'clock_out' => 'nullable|date_format:H:i',
@@ -392,7 +480,7 @@ class OfflineSyncController extends Controller
         }
 
         $validator = Validator::make($request->all(), [
-            'cde_project_id' => 'nullable|integer|exists:cde_projects,id',
+            'cde_project_id' => ['nullable', 'integer', Rule::exists('cde_projects', 'id')->where('company_id', $user->company_id)],
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
             'type' => 'nullable|string|max:50',
@@ -416,11 +504,13 @@ class OfflineSyncController extends Controller
             $data['reported_by'] = $user->id;
             $data['status'] = $data['status'] ?? 'reported';
 
-            // Generate incident number
-            $count = SafetyIncident::where('company_id', $user->company_id)->count() + 1;
-            $data['incident_number'] = 'INC-'.str_pad($count, 4, '0', STR_PAD_LEFT);
+            $record = DB::transaction(function () use (&$data, $user) {
+                $data['incident_number'] = RecordNumber::next(SafetyIncident::class, 'incident_number', 'INC-', (int) $user->company_id, pad: 4);
 
-            $record = SafetyIncident::create($data);
+                $data['incident_date'] ??= now();
+
+                return SafetyIncident::create($data);
+            });
 
             Log::info('Offline sync: Safety incident created', [
                 'id' => $record->id,

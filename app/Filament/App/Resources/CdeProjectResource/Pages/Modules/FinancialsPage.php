@@ -323,18 +323,26 @@ class FinancialsPage extends BaseModulePage implements HasForms, HasTable
         $base = Invoice::where('cde_project_id', $this->pid());
 
         return [
-            ['label' => 'Draft', 'count' => (clone $base)->where('status', 'draft')->count(), 'bg' => '#f1f5f9', 'color' => '#475569'],
-            ['label' => 'Sent', 'count' => (clone $base)->where('status', 'sent')->count(), 'bg' => '#dbeafe', 'color' => '#2563eb'],
-            ['label' => 'Partial', 'count' => (clone $base)->where('status', 'partially_paid')->count(), 'bg' => '#fef3c7', 'color' => '#d97706'],
-            ['label' => 'Paid', 'count' => (clone $base)->where('status', 'paid')->count(), 'bg' => '#dcfce7', 'color' => '#16a34a'],
+            ['label' => 'Draft', 'count' => (clone $base)->where('status', 'draft')->count(), 'tone' => 'gray'],
+            ['label' => 'Sent', 'count' => (clone $base)->where('status', 'sent')->count(), 'tone' => 'info'],
+            ['label' => 'Partial', 'count' => (clone $base)->where('status', 'partially_paid')->count(), 'tone' => 'warning'],
+            ['label' => 'Paid', 'count' => (clone $base)->where('status', 'paid')->count(), 'tone' => 'success'],
             [
                 'label' => 'Overdue',
                 'count' => (clone $base)->whereNotIn('status', ['paid', 'cancelled'])
                     ->whereNotNull('due_date')->where('due_date', '<', now())->count(),
-                'bg' => '#fef2f2',
-                'color' => '#ef4444',
+                'tone' => 'danger',
             ],
         ];
+    }
+
+    protected function mainHeaderAction(): ?string
+    {
+        return match ($this->activeTab) {
+            'quotations' => 'createQuotation',
+            'expenses' => 'recordExpense',
+            default => 'createInvoice',
+        };
     }
 
     protected function getHeaderActions(): array

@@ -3,18 +3,6 @@
 
     @push('styles')
         <style>
-            /* ─── Tab Navigation ─── */
-            .financials-tabs { display:flex; gap:4px; border-bottom:2px solid #e5e7eb; margin-bottom:1rem; }
-            .dark .financials-tabs { border-bottom-color: rgba(255,255,255,0.06); }
-            .financials-tab { padding:10px 20px; font-size:13px; font-weight:600; border:none; cursor:pointer; border-radius:8px 8px 0 0; transition:all 0.2s; background:transparent; color:#6b7280; display:flex; align-items:center; gap:6px; }
-            .dark .financials-tab { color:#9ca3af; }
-            .financials-tab:hover { opacity:0.85; }
-            .financials-tab.active { background:var(--primary-600, #2563eb); color:white; }
-            .financials-tab .badge { font-size:11px; padding:2px 7px; border-radius:99px; margin-left:2px; }
-            .financials-tab .badge-danger { background:rgba(239,68,68,.15); color:#ef4444; }
-            .financials-tab .badge-warning { background:rgba(245,158,11,.15); color:#f59e0b; }
-            .financials-tab .badge-success { background:rgba(16,185,129,.15); color:#10b981; }
-            .financials-tab .badge-info { background:rgba(59,130,246,.15); color:#3b82f6; }
 
             /* ─── Summary Strip ─── */
             .fin-summary-strip { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:1rem; }
@@ -81,72 +69,8 @@
         </div>
     @endif
 
-    {{-- Budget vs Actuals + P&L --}}
-    @php $bva = $this->getBudgetVsActuals(); @endphp
-    @if($bva['budget'] > 0)
-        <div class="mod-grid-2" style="margin-bottom:14px;">
-            {{-- Budget Progress --}}
-            <div class="mod-surface" style="padding:16px;">
-                <div class="text-slate-500 dark:text-slate-400" style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;display:flex;align-items:center;gap:5px;">
-                    <x-heroicon-o-calculator style="width:13px;height:13px;" />
-                    Budget vs Actuals · {{ $bva['budget_fmt'] }} Budget
-                </div>
-                @foreach([
-                    ['Invoiced', $bva['invoiced_pct'], $bva['invoiced_fmt'], '#6366f1'],
-                    ['Received', $bva['received_pct'], $bva['received_fmt'], '#10b981'],
-                    ['Expenses', $bva['expenses_pct'], $bva['expenses_fmt'], '#ef4444'],
-                ] as [$label, $pct, $fmt, $color])
-                    <div style="margin-bottom:8px;">
-                        <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:2px;">
-                            <span class="font-semibold text-slate-600 dark:text-slate-300">{{ $label }}</span>
-                            <span style="font-weight:700;color:{{ $color }};">{{ $fmt }} <span class="font-normal text-slate-400">({{ $pct }}%)</span></span>
-                        </div>
-                        <div class="bg-slate-100 dark:bg-white/10" style="height:6px;border-radius:3px;overflow:hidden;">
-                            <div style="width:{{ min($pct, 100) }}%;height:100%;background:{{ $color }};border-radius:3px;transition:width .4s;"></div>
-                        </div>
-                    </div>
-                @endforeach
-            </div>
-
-            {{-- Profit / Loss Summary --}}
-            <div class="mod-surface" style="padding:16px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;">
-                <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;margin-bottom:8px;">
-                    Net Position
-                </div>
-                <div style="font-size:36px;font-weight:800;color:{{ $bva['profit_positive'] ? '#10b981' : '#ef4444' }};line-height:1.1;letter-spacing:-0.02em;">
-                    {{ $bva['profit_positive'] ? '+' : '-' }}{{ $bva['profit_fmt'] }}
-                </div>
-                <div style="font-size:11px;color:#94a3b8;margin-top:4px;">
-                    {{ $bva['profit_positive'] ? '🟢 Profit' : '🔴 Loss' }} · Received {{ $bva['received_fmt'] }} − Expenses {{ $bva['expenses_fmt'] }}
-                </div>
-                {{-- Mini gauge --}}
-                <div style="width:100%;max-width:200px;margin-top:12px;">
-                    <div style="display:flex;justify-content:space-between;font-size:9px;color:#94a3b8;margin-bottom:2px;">
-                        <span>Expenses</span>
-                        <span>Received</span>
-                    </div>
-                    <div style="height:8px;background:#fef2f2;border-radius:4px;overflow:hidden;position:relative;">
-                        @php $ratio = ($bva['received'] + $bva['expenses']) > 0 ? ($bva['received'] / ($bva['received'] + $bva['expenses'])) * 100 : 50; @endphp
-                        <div style="width:{{ $ratio }}%;height:100%;background:#10b981;border-radius:4px;"></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    @endif
-
-    {{-- Invoice Pipeline Bar --}}
-    @php $invPipe = $this->getInvoicePipeline(); @endphp
-    <div class="mod-surface flex flex-wrap gap-1 p-1 mb-3.5">
-        @foreach($invPipe as $p)
-            <div style="flex:1;min-width:60px;text-align:center;padding:6px 4px;border-radius:6px;background:{{ $p['bg'] }};color:{{ $p['color'] }};">
-                <div style="font-size:16px;font-weight:800;line-height:1.2;">{{ $p['count'] }}</div>
-                <div style="font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;margin-top:1px;opacity:0.7;">{{ $p['label'] }}</div>
-            </div>
-        @endforeach
-    </div>
-
     {{-- Tab Navigation --}}
-    <div class="financials-tabs" role="tablist" aria-label="Financial views" style="flex-wrap:wrap;">
+    <div class="mod-tabs" role="tablist" aria-label="Financial views">
         @foreach([
             'invoices' => ['icon' => 'heroicon-o-document-text', 'label' => 'Invoices'],
             'quotations' => ['icon' => 'heroicon-o-clipboard-document-list', 'label' => 'Quotations'],
@@ -157,7 +81,7 @@
                 role="tab"
                 aria-selected="{{ $this->activeTab === $tab ? 'true' : 'false' }}"
                 wire:click="$set('activeTab', '{{ $tab }}')"
-                class="financials-tab {{ $this->activeTab === $tab ? 'active' : '' }}">
+                class="mod-tab {{ $this->activeTab === $tab ? 'active' : '' }}">
                 <x-dynamic-component :component="$meta['icon']" style="width:14px;height:14px;" />
                 {{ $meta['label'] }}
                 @if($tab === 'invoices')
@@ -189,76 +113,6 @@
     </div>
 
     @if($this->activeTab === 'invoices')
-        {{-- Cash Flow Mini Chart + Aging Analysis --}}
-        @php
-            $analytics = $this->getFinancialAnalytics();
-            $cashFlow = $analytics['cash_flow'];
-            $maxVal = max(1, max(array_column($cashFlow, 'invoiced') ?: [1]), max(array_column($cashFlow, 'received') ?: [1]), max(array_column($cashFlow, 'expenses') ?: [1]));
-            $aging = $this->getAgingAnalysis();
-        @endphp
-
-        <div class="mod-grid-2 mb-4">
-            {{-- Cash Flow Chart --}}
-            <div class="mod-surface" style="padding:12px 16px;">
-                <div class="text-slate-500 dark:text-slate-400" style="font-size:0.7rem;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:4px;display:flex;align-items:center;gap:4px;">
-                    <x-heroicon-o-chart-bar style="width:14px;height:14px;" />
-                    Cash Flow (12 Months)
-                </div>
-                <div class="cashflow-chart">
-                    @foreach($cashFlow as $m)
-                        <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;">
-                            <div style="display:flex;gap:1px;align-items:flex-end;height:80px;width:100%;">
-                                <div class="cashflow-bar" style="background:#6366f1;height:{{ $maxVal > 0 ? max(2, ($m['invoiced'] / $maxVal) * 80) : 2 }}px;" title="Invoiced: {{ \App\Support\CurrencyHelper::format($m['invoiced'], 0) }}"></div>
-                                <div class="cashflow-bar" style="background:#10b981;height:{{ $maxVal > 0 ? max(2, ($m['received'] / $maxVal) * 80) : 2 }}px;" title="Received: {{ \App\Support\CurrencyHelper::format($m['received'], 0) }}"></div>
-                                <div class="cashflow-bar" style="background:#ef4444;height:{{ $maxVal > 0 ? max(2, ($m['expenses'] / $maxVal) * 80) : 2 }}px;" title="Expenses: {{ \App\Support\CurrencyHelper::format($m['expenses'], 0) }}"></div>
-                            </div>
-                            <div class="cashflow-label">{{ $m['label'] }}</div>
-                        </div>
-                    @endforeach
-                </div>
-                <div class="cashflow-legend">
-                    <span class="inv">Invoiced</span>
-                    <span class="rec">Received</span>
-                    <span class="exp">Expenses</span>
-                </div>
-            </div>
-
-            {{-- Aging Analysis --}}
-            <div class="mod-surface" style="padding:12px 16px;">
-                <div class="text-slate-500 dark:text-slate-400" style="font-size:0.7rem;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;display:flex;align-items:center;gap:4px;">
-                    <x-heroicon-o-clock style="width:14px;height:14px;" />
-                    Receivables Aging · {{ $aging['total_fmt'] }} outstanding
-                </div>
-                <div class="aging-grid">
-                    @foreach([
-                        'current' => ['label' => 'Current', 'color' => '#059669'],
-                        '1_30'    => ['label' => '1-30 Days', 'color' => '#3b82f6'],
-                        '31_60'   => ['label' => '31-60 Days', 'color' => '#d97706'],
-                        '61_90'   => ['label' => '61-90 Days', 'color' => '#ea580c'],
-                        '90_plus' => ['label' => '90+ Days', 'color' => '#dc2626'],
-                    ] as $key => $meta)
-                        <div class="aging-bucket">
-                            <div class="bucket-label">{{ $meta['label'] }}</div>
-                            <div class="bucket-value" style="color:{{ $meta['color'] }};">{{ \App\Support\CurrencyHelper::formatCompact($aging['buckets'][$key]) }}</div>
-                            <div class="bucket-count">{{ $aging['counts'][$key] }} inv.</div>
-                        </div>
-                    @endforeach
-                </div>
-                {{-- Aging bar --}}
-                @if($aging['total'] > 0)
-                    <div style="display:flex;height:6px;border-radius:3px;overflow:hidden;">
-                        @foreach([
-                            'current' => '#059669', '1_30' => '#3b82f6', '31_60' => '#d97706', '61_90' => '#ea580c', '90_plus' => '#dc2626'
-                        ] as $key => $color)
-                            @if($aging['buckets'][$key] > 0)
-                                <div style="width:{{ ($aging['buckets'][$key] / $aging['total']) * 100 }}%;background:{{ $color }};"></div>
-                            @endif
-                        @endforeach
-                    </div>
-                @endif
-            </div>
-        </div>
-
         {{-- Invoice summary strip --}}
         @php
             $invBase = \App\Models\Invoice::where('cde_project_id', $this->record->id);
@@ -416,4 +270,135 @@
         </div>
         {{ $this->table }}
     @endif
+
+    <x-filament::section collapsible compact>
+        <x-slot name="heading">Financial analysis</x-slot>
+        <x-slot name="description">Budget against actuals, cash flow and money owed</x-slot>
+
+    {{-- Budget vs Actuals + P&L --}}
+    @php $bva = $this->getBudgetVsActuals(); @endphp
+    @if($bva['budget'] > 0)
+        <div class="mod-grid-2" style="margin-bottom:14px;">
+            {{-- Budget Progress --}}
+            <div class="mod-surface" style="padding:16px;">
+                <div class="text-slate-500 dark:text-slate-400" style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;display:flex;align-items:center;gap:5px;">
+                    <x-heroicon-o-calculator style="width:13px;height:13px;" />
+                    Budget vs Actuals · {{ $bva['budget_fmt'] }} Budget
+                </div>
+                @foreach([
+                    ['Invoiced', $bva['invoiced_pct'], $bva['invoiced_fmt'], '#6366f1'],
+                    ['Received', $bva['received_pct'], $bva['received_fmt'], '#10b981'],
+                    ['Expenses', $bva['expenses_pct'], $bva['expenses_fmt'], '#ef4444'],
+                ] as [$label, $pct, $fmt, $color])
+                    <div style="margin-bottom:8px;">
+                        <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:2px;">
+                            <span class="font-semibold text-slate-600 dark:text-slate-300">{{ $label }}</span>
+                            <span style="font-weight:700;color:{{ $color }};">{{ $fmt }} <span class="font-normal text-slate-400">({{ $pct }}%)</span></span>
+                        </div>
+                        <div class="bg-slate-100 dark:bg-white/10" style="height:6px;border-radius:3px;overflow:hidden;">
+                            <div style="width:{{ min($pct, 100) }}%;height:100%;background:{{ $color }};border-radius:3px;transition:width .4s;"></div>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+
+            {{-- Profit / Loss Summary --}}
+            <div class="mod-surface" style="padding:16px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;">
+                <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;margin-bottom:8px;">
+                    Net Position
+                </div>
+                <div style="font-size:36px;font-weight:800;color:{{ $bva['profit_positive'] ? '#10b981' : '#ef4444' }};line-height:1.1;letter-spacing:-0.02em;">
+                    {{ $bva['profit_positive'] ? '+' : '-' }}{{ $bva['profit_fmt'] }}
+                </div>
+                <div style="font-size:11px;color:#94a3b8;margin-top:4px;">
+                    {{ $bva['profit_positive'] ? '🟢 Profit' : '🔴 Loss' }} · Received {{ $bva['received_fmt'] }} − Expenses {{ $bva['expenses_fmt'] }}
+                </div>
+                {{-- Mini gauge --}}
+                <div style="width:100%;max-width:200px;margin-top:12px;">
+                    <div style="display:flex;justify-content:space-between;font-size:9px;color:#94a3b8;margin-bottom:2px;">
+                        <span>Expenses</span>
+                        <span>Received</span>
+                    </div>
+                    <div style="height:8px;background:#fef2f2;border-radius:4px;overflow:hidden;position:relative;">
+                        @php $ratio = ($bva['received'] + $bva['expenses']) > 0 ? ($bva['received'] / ($bva['received'] + $bva['expenses'])) * 100 : 50; @endphp
+                        <div style="width:{{ $ratio }}%;height:100%;background:#10b981;border-radius:4px;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
+
+        {{-- Cash Flow Mini Chart + Aging Analysis --}}
+        @php
+            $analytics = $this->getFinancialAnalytics();
+            $cashFlow = $analytics['cash_flow'];
+            $maxVal = max(1, max(array_column($cashFlow, 'invoiced') ?: [1]), max(array_column($cashFlow, 'received') ?: [1]), max(array_column($cashFlow, 'expenses') ?: [1]));
+            $aging = $this->getAgingAnalysis();
+        @endphp
+
+        <div class="mod-grid-2 mb-4">
+            {{-- Cash Flow Chart --}}
+            <div class="mod-surface" style="padding:12px 16px;">
+                <div class="text-slate-500 dark:text-slate-400" style="font-size:0.7rem;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:4px;display:flex;align-items:center;gap:4px;">
+                    <x-heroicon-o-chart-bar style="width:14px;height:14px;" />
+                    Cash Flow (12 Months)
+                </div>
+                <div class="cashflow-chart">
+                    @foreach($cashFlow as $m)
+                        <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;">
+                            <div style="display:flex;gap:1px;align-items:flex-end;height:80px;width:100%;">
+                                <div class="cashflow-bar" style="background:#6366f1;height:{{ $maxVal > 0 ? max(2, ($m['invoiced'] / $maxVal) * 80) : 2 }}px;" title="Invoiced: {{ \App\Support\CurrencyHelper::format($m['invoiced'], 0) }}"></div>
+                                <div class="cashflow-bar" style="background:#10b981;height:{{ $maxVal > 0 ? max(2, ($m['received'] / $maxVal) * 80) : 2 }}px;" title="Received: {{ \App\Support\CurrencyHelper::format($m['received'], 0) }}"></div>
+                                <div class="cashflow-bar" style="background:#ef4444;height:{{ $maxVal > 0 ? max(2, ($m['expenses'] / $maxVal) * 80) : 2 }}px;" title="Expenses: {{ \App\Support\CurrencyHelper::format($m['expenses'], 0) }}"></div>
+                            </div>
+                            <div class="cashflow-label">{{ $m['label'] }}</div>
+                        </div>
+                    @endforeach
+                </div>
+                <div class="cashflow-legend">
+                    <span class="inv">Invoiced</span>
+                    <span class="rec">Received</span>
+                    <span class="exp">Expenses</span>
+                </div>
+            </div>
+
+            {{-- Aging Analysis --}}
+            <div class="mod-surface" style="padding:12px 16px;">
+                <div class="text-slate-500 dark:text-slate-400" style="font-size:0.7rem;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;display:flex;align-items:center;gap:4px;">
+                    <x-heroicon-o-clock style="width:14px;height:14px;" />
+                    Receivables Aging · {{ $aging['total_fmt'] }} outstanding
+                </div>
+                <div class="aging-grid">
+                    @foreach([
+                        'current' => ['label' => 'Current', 'color' => '#059669'],
+                        '1_30'    => ['label' => '1-30 Days', 'color' => '#3b82f6'],
+                        '31_60'   => ['label' => '31-60 Days', 'color' => '#d97706'],
+                        '61_90'   => ['label' => '61-90 Days', 'color' => '#ea580c'],
+                        '90_plus' => ['label' => '90+ Days', 'color' => '#dc2626'],
+                    ] as $key => $meta)
+                        <div class="aging-bucket">
+                            <div class="bucket-label">{{ $meta['label'] }}</div>
+                            <div class="bucket-value" style="color:{{ $meta['color'] }};">{{ \App\Support\CurrencyHelper::formatCompact($aging['buckets'][$key]) }}</div>
+                            <div class="bucket-count">{{ $aging['counts'][$key] }} inv.</div>
+                        </div>
+                    @endforeach
+                </div>
+                {{-- Aging bar --}}
+                @if($aging['total'] > 0)
+                    <div style="display:flex;height:6px;border-radius:3px;overflow:hidden;">
+                        @foreach([
+                            'current' => '#059669', '1_30' => '#3b82f6', '31_60' => '#d97706', '61_90' => '#ea580c', '90_plus' => '#dc2626'
+                        ] as $key => $color)
+                            @if($aging['buckets'][$key] > 0)
+                                <div style="width:{{ ($aging['buckets'][$key] / $aging['total']) * 100 }}%;background:{{ $color }};"></div>
+                            @endif
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+        </div>
+    </x-filament::section>
+
+    {{-- Dialogs must also open on tabs that show no table --}}
+    <x-filament-actions::modals />
 </x-filament-panels::page>

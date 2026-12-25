@@ -1,8 +1,8 @@
 <x-filament-panels::page>
     {{-- ═══════════════ MODULE SUB-TABS ═══════════════ --}}
     @php $schedStats = $this->getScheduleStats(); @endphp
-    <div class="schedule-module-tabs">
-        <button class="smt-btn {{ $activeTab === 'schedule' ? 'active' : '' }}" data-module="schedule"
+    <div class="mod-tabs" role="tablist">
+        <button class="mod-tab smt-btn {{ $activeTab === 'schedule' ? 'active' : '' }}" data-module="schedule"
             onclick="switchModuleTab('schedule')" wire:click="$set('activeTab','schedule')">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <rect x="3" y="4" width="18" height="4" rx="1" />
@@ -11,7 +11,7 @@
             </svg>
             Schedule <span class="smt-badge">{{ $schedStats['tasks_total'] }}</span>
         </button>
-        <button class="smt-btn {{ $activeTab === 'work_orders' ? 'active' : '' }}" data-module="work_orders"
+        <button class="mod-tab smt-btn {{ $activeTab === 'work_orders' ? 'active' : '' }}" data-module="work_orders"
             onclick="switchModuleTab('work_orders')" wire:click="$set('activeTab','work_orders')">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round"
@@ -19,7 +19,7 @@
             </svg>
             Work Orders <span class="smt-badge wo">{{ $schedStats['wo_total'] }}</span>
         </button>
-        <button class="smt-btn {{ $activeTab === 'milestones' ? 'active' : '' }}" data-module="milestones"
+        <button class="mod-tab smt-btn {{ $activeTab === 'milestones' ? 'active' : '' }}" data-module="milestones"
             onclick="switchModuleTab('milestones')" wire:click="$set('activeTab','milestones')">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M12 2l3 9h9l-7 5 3 9-8-6-8 6 3-9-7-5h9z" />
@@ -32,8 +32,7 @@
     <div
         style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:12px; width:100%;">
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-            <button wire:click="openTaskModal" type="button"
-                style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;border:none;background:#4f46e5;color:white;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s">
+            <button class="ih-btn" wire:click="openTaskModal" type="button">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="12" cy="12" r="10" />
                     <line x1="12" y1="8" x2="12" y2="16" />
@@ -41,34 +40,33 @@
                 </svg>
                 New Task
             </button>
-            <button wire:click="openMilestoneModal" type="button"
-                style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;border:none;background:#f59e0b;color:white;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s">
+            <button class="ih-btn ih-btn--ghost" wire:click="openMilestoneModal" type="button">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M12 2l3 9h9l-7 5 3 9-8-6-8 6 3-9-7-5h9z" />
                 </svg>
                 Add Milestone
             </button>
-            <button wire:click="doSaveBaseline"
+            <button class="ih-btn ih-btn--ghost" wire:click="doSaveBaseline"
                 wire:confirm="This will snapshot all current task dates as the baseline. Continue?" type="button"
-                style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;border:1px solid var(--c-300,#d1d5db);background:var(--c-50,#f9fafb);color:var(--c-700,#374151);font-size:13px;font-weight:600;cursor:pointer;transition:all .15s">
+                >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z" />
                     <circle cx="12" cy="13" r="4" />
                 </svg>
                 Save Baseline
             </button>
-            <button wire:click="doRebuildWbs"
+            <button class="ih-btn ih-btn--ghost" wire:click="doRebuildWbs"
                 wire:confirm="Regenerate all WBS codes based on the current task hierarchy and sort order?"
                 type="button"
-                style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;border:1px solid var(--c-300,#d1d5db);background:var(--c-50,#f9fafb);color:var(--c-700,#374151);font-size:13px;font-weight:600;cursor:pointer;transition:all .15s">
+                >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M1 4v6h6M23 20v-6h-6" />
                     <path d="M20.49 9A9 9 0 005.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 013.51 15" />
                 </svg>
                 Rebuild WBS
             </button>
-            <div wire:loading wire:target="submitNewTask,submitMilestone,doSaveBaseline,doRebuildWbs"
-                style="display:inline-flex;align-items:center;gap:6px;color:#6366f1;font-size:12px;">
+            <div wire:loading.inline-flex wire:target="submitNewTask,submitMilestone,doSaveBaseline,doRebuildWbs"
+                style="align-items:center;gap:6px;color:#6366f1;font-size:12px;">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                     style="animation:spin 1s linear infinite">
                     <path d="M21 12a9 9 0 11-6.219-8.56" />
@@ -79,10 +77,7 @@
 
         {{-- ── Import / Export Dropdown ── --}}
         <div x-data="{ open: false }" @click.outside="open = false" style="position:relative;">
-            <button @click="open = !open" type="button"
-                style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;border:1px solid #6366f1;background:#eef2ff;color:#4f46e5;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;"
-                onmouseover="this.style.background='#e0e7ff'"
-                onmouseout="this.style.background='#eef2ff'">
+            <button @click="open = !open" type="button" class="ih-btn ih-btn--ghost">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
                 </svg>
@@ -98,13 +93,13 @@
                 x-transition:leave="transition ease-in duration-75"
                 x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95"
                 x-cloak
-                style="position:absolute;right:0;top:calc(100% + 6px);z-index:50;min-width:210px;background:white;border:1px solid #e5e7eb;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);overflow:hidden;">
+                style="position:absolute;right:0;top:calc(100% + 6px);z-index:50;min-width:210px;background:var(--ih-surface);border:1px solid var(--ih-line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);overflow:hidden;">
 
                 {{-- Import MS Project --}}
                 <button type="button"
                     wire:click="openImportMspModal" @click="open = false"
-                    style="display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px;background:none;border:none;cursor:pointer;font-size:13px;font-weight:500;color:#374151;text-align:left;transition:background .1s"
-                    onmouseover="this.style.background='#f0f4ff'"
+                    style="display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px;background:none;border:none;cursor:pointer;font-size:13px;font-weight:500;color:var(--ih-text-soft);text-align:left;transition:background .1s"
+                    onmouseover="this.style.background='var(--ih-subtle)'"
                     onmouseout="this.style.background='none'">
                     <span style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:7px;background:#e0e7ff;flex-shrink:0">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="2">
@@ -113,17 +108,17 @@
                     </span>
                     <div>
                         <div style="font-weight:600">Import MS Project</div>
-                        <div style="font-size:11px;color:#9ca3af">Upload .xml file</div>
+                        <div style="font-size:11px;color:var(--ih-text-faint)">Upload .xml file</div>
                     </div>
                 </button>
 
-                <div style="height:1px;background:#f3f4f6;margin:0 10px"></div>
+                <div style="height:1px;background:var(--ih-subtle);margin:0 10px"></div>
 
                 {{-- Import Excel Schedule --}}
                 <button type="button"
                     wire:click="openImportExcelModal" @click="open = false"
-                    style="display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px;background:none;border:none;cursor:pointer;font-size:13px;font-weight:500;color:#374151;text-align:left;transition:background .1s"
-                    onmouseover="this.style.background='#f0fdf4'"
+                    style="display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px;background:none;border:none;cursor:pointer;font-size:13px;font-weight:500;color:var(--ih-text-soft);text-align:left;transition:background .1s"
+                    onmouseover="this.style.background='var(--ih-subtle)'"
                     onmouseout="this.style.background='none'">
                     <span style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:7px;background:#d1fae5;flex-shrink:0">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2">
@@ -135,17 +130,17 @@
                     </span>
                     <div>
                         <div style="font-weight:600">Import Excel Schedule</div>
-                        <div style="font-size:11px;color:#9ca3af">Upload .xlsx file</div>
+                        <div style="font-size:11px;color:var(--ih-text-faint)">Upload .xlsx file</div>
                     </div>
                 </button>
 
-                <div style="height:1px;background:#f3f4f6;margin:0 10px"></div>
+                <div style="height:1px;background:var(--ih-subtle);margin:0 10px"></div>
 
                 {{-- Export to MS Project --}}
                 <a href="{{ route('filament.app.schedule.export-msp', ['record' => $this->record->id]) }}"
                     target="_blank" @click="open = false"
-                    style="display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px;background:none;border:none;cursor:pointer;font-size:13px;font-weight:500;color:#374151;text-align:left;transition:background .1s;text-decoration:none"
-                    onmouseover="this.style.background='#fffbeb'"
+                    style="display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px;background:none;border:none;cursor:pointer;font-size:13px;font-weight:500;color:var(--ih-text-soft);text-align:left;transition:background .1s;text-decoration:none"
+                    onmouseover="this.style.background='var(--ih-subtle)'"
                     onmouseout="this.style.background='none'">
                     <span style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:7px;background:#fef3c7;flex-shrink:0">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2">
@@ -154,7 +149,7 @@
                     </span>
                     <div>
                         <div style="font-weight:600">Export to MS Project</div>
-                        <div style="font-size:11px;color:#9ca3af">Download .xml file</div>
+                        <div style="font-size:11px;color:var(--ih-text-faint)">Download .xml file</div>
                     </div>
                 </a>
             </div>
@@ -165,7 +160,7 @@
     {{-- ═══════════════ SCHEDULE TAB ═══════════════ --}}
     <div id="scheduleModule" class="module-content" style="display:{{ $activeTab === 'schedule' ? 'block' : 'none' }};">
         <div class="gantt-toolbar"
-            style="display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding-bottom:8px; border-bottom:1px solid var(--c-200,#e5e7eb); margin-bottom:8px;">
+            style="display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding-bottom:8px; border-bottom:1px solid var(--ih-line); margin-bottom:8px;">
             <div class="gantt-view-switcher">
                 <button class="gantt-view-btn active" data-view="gantt" title="Gantt Chart">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -194,67 +189,52 @@
                 </button>
             </div>
 
-            <div style="width:1px;height:20px;background:var(--c-300,#d1d5db)"></div>
+            <div style="width:1px;height:20px;background:#d1d5db"></div>
 
             <div class="gantt-indent-controls" style="display:flex;gap:2px;">
-                <button class="gantt-indent-btn"
-                    onclick="if(window.selectedTaskId) @this.outdentTask(window.selectedTaskId)" title="Outdent"
-                    style="background:none;border:none;cursor:pointer;padding:3px;border-radius:4px;color:var(--c-600,#4b5563)"
-                    onmouseover="this.style.background='var(--c-200,#e5e7eb)'"
-                    onmouseout="this.style.background='none'">
+                <button class="ih-btn ih-btn--ghost ih-btn--sm gantt-indent-btn" onclick="if(window.selectedTaskId) @this.outdentTask(window.selectedTaskId)" title="Outdent" onmouseover="this.style.background='var(--ih-subtle)'" onmouseout="this.style.background='none'">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M11 18h10M7 6h14M11 12h10M3 12l4-4v8z" />
                     </svg>
                 </button>
-                <button class="gantt-indent-btn"
-                    onclick="if(window.selectedTaskId) @this.indentTask(window.selectedTaskId)" title="Indent"
-                    style="background:none;border:none;cursor:pointer;padding:3px;border-radius:4px;color:var(--c-600,#4b5563)"
-                    onmouseover="this.style.background='var(--c-200,#e5e7eb)'"
-                    onmouseout="this.style.background='none'">
+                <button class="ih-btn ih-btn--ghost ih-btn--sm gantt-indent-btn" onclick="if(window.selectedTaskId) @this.indentTask(window.selectedTaskId)" title="Indent" onmouseover="this.style.background='var(--ih-subtle)'" onmouseout="this.style.background='none'">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M13 18h8M9 6h12M13 12h8M7 12l-4-4v8z" />
                     </svg>
                 </button>
             </div>
 
-            <div style="width:1px;height:20px;background:var(--c-300,#d1d5db)"></div>
+            <div style="width:1px;height:20px;background:#d1d5db"></div>
 
-            <label
-                style="display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;font-weight:500;color:var(--c-600,#4b5563);white-space:nowrap"
-                title="Toggle progress bars on Gantt bars">
+            <label class="ih-check" title="Toggle progress bars on Gantt bars">
                 <input type="checkbox" id="showProgress" checked
                     onchange="window.ganttToggle('showProgress', this.checked)"
                     style="cursor:pointer;accent-color:#4f46e5;width:14px;height:14px;">
                 <div style="width:10px;height:3px;background:#4f46e5;border-radius:2px"></div>Progress
             </label>
-            <label
-                style="display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;font-weight:500;color:var(--c-600,#4b5563);white-space:nowrap"
-                title="Highlight critical path tasks">
+            <label class="ih-check" title="Highlight critical path tasks">
                 <input type="checkbox" id="showCritical" onchange="window.ganttToggle('showCritical', this.checked)"
                     style="cursor:pointer;accent-color:#ef4444;width:14px;height:14px;">
                 <div style="width:10px;height:3px;background:#ef4444;border-radius:2px"></div>Critical
             </label>
-            <label
-                style="display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;font-weight:500;color:var(--c-600,#4b5563);white-space:nowrap"
-                title="Show baseline comparison bars">
+            <label class="ih-check" title="Show baseline comparison bars">
                 <input type="checkbox" id="showBaseline" onchange="window.ganttToggle('showBaseline', this.checked)"
                     style="cursor:pointer;accent-color:#9ca3af;width:14px;height:14px;">
                 <div style="width:10px;height:3px;background:#d1d5db;border-radius:2px"></div>Baseline
             </label>
 
-            <div style="width:1px;height:20px;background:var(--c-300,#d1d5db)"></div>
+            <div style="width:1px;height:20px;background:#d1d5db"></div>
 
             <div class="gantt-search-wrapper" style="position:relative; flex-grow:1; max-width:200px; min-width:120px;">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                    style="position:absolute;left:6px;top:50%;transform:translateY(-50%);color:var(--c-400,#94a3b8);pointer-events:none">
+                    style="position:absolute;left:6px;top:50%;transform:translateY(-50%);color:var(--ih-text-faint);pointer-events:none">
                     <circle cx="11" cy="11" r="8" />
                     <line x1="21" y1="21" x2="16.65" y2="16.65" />
                 </svg>
-                <input type="text" id="ganttSearch" class="gantt-search-input" placeholder="Search..."
-                    style="padding-left:24px; border-radius:6px; border:1px solid var(--c-300,#d1d5db); padding-top:4px; padding-bottom:4px; font-size:12px; outline:none; transition:box-shadow .2s; width:100%;" />
+                <input class="ih-input gantt-search-input" type="text" id="ganttSearch" placeholder="Search..." />
             </div>
             <span class="gantt-task-count" id="ganttTaskCount"
-                style="font-size:11px; color:var(--c-500,#64748b); font-weight:600;"></span>
+                style="font-size:11px; color:var(--ih-text-faint); font-weight:600;"></span>
 
             <div style="margin-left:auto; display:flex; align-items:center; gap:6px;">
                 <div class="gantt-zoom-controls">
@@ -263,9 +243,9 @@
                     <button class="gantt-zoom-btn" data-zoom="month">Months</button>
                     <button class="gantt-zoom-btn" data-zoom="quarter">Quarters</button>
                 </div>
-                <div style="width:1px;height:20px;background:var(--c-300,#d1d5db)"></div>
+                <div style="width:1px;height:20px;background:#d1d5db"></div>
                 <button onclick="window.toggleGanttFullscreen()" class="gantt-fullscreen-btn" title="Toggle Fullscreen"
-                    style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:6px;border:1px solid var(--c-300,#d1d5db);background:white;color:var(--c-600,#4b5563);cursor:pointer;transition:all .2s;">
+                    style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:6px;border:1px solid var(--ih-line-strong);background:var(--ih-surface);color:var(--ih-text-soft);cursor:pointer;transition:all .2s;">
                     <svg id="fsExpandIcon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                         stroke-width="2">
                         <polyline points="15 3 21 3 21 9" />
@@ -327,53 +307,44 @@
         {{-- Toolbar --}}
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap">
             <div style="position:relative;flex:1;min-width:200px;max-width:320px">
-                <svg style="position:absolute;left:10px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:#9ca3af"
+                <svg style="position:absolute;left:10px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--ih-text-faint)"
                     fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round"
                         d="m21 21-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
                 </svg>
-                <input type="text" wire:model.live.debounce.300ms="woSearch" placeholder="Search work orders..."
-                    style="width:100%;padding:7px 10px 7px 32px;border:1px solid #e5e7eb;border-radius:8px;font-size:13px;outline:none">
+                <input class="ih-input" type="text" wire:model.live.debounce.300ms="woSearch" placeholder="Search work orders...">
             </div>
             @php $woStatuses = ['' => 'All', 'pending' => 'Pending', 'approved' => 'Approved', 'in_progress' => 'In Progress', 'on_hold' => 'On Hold', 'completed' => 'Completed', 'cancelled' => 'Cancelled']; @endphp
             <div style="display:flex;gap:4px;flex-wrap:wrap">
                 @foreach($woStatuses as $val => $lbl)
                     <button wire:click="$set('woStatusFilter','{{ $val }}')"
-                        style="padding:4px 12px;border-radius:6px;font-size:12px;font-weight:600;border:1px solid {{ $woStatusFilter === $val ? '#4f46e5' : '#e5e7eb' }};background:{{ $woStatusFilter === $val ? '#4f46e5' : 'white' }};color:{{ $woStatusFilter === $val ? 'white' : '#6b7280' }};cursor:pointer">{{ $lbl }}</button>
+                        style="padding:4px 12px;border-radius:6px;font-size:12px;font-weight:600;border:1px solid {{ $woStatusFilter === $val ? '#4f46e5' : 'var(--ih-line)' }};background:{{ $woStatusFilter === $val ? '#4f46e5' : 'white' }};color:{{ $woStatusFilter === $val ? 'white' : '#6b7280' }};cursor:pointer">{{ $lbl }}</button>
                 @endforeach
             </div>
-            <span style="font-size:12px;color:#9ca3af;margin-left:auto">{{ $woData['total'] }} total</span>
+            <span style="font-size:12px;color:var(--ih-text-faint);margin-left:auto">{{ $woData['total'] }} total</span>
         </div>
 
         {{-- Table --}}
         @if(count($woData['data']) > 0)
-            <div style="overflow-x:auto;border:1px solid #e5e7eb;border-radius:10px">
-                <table style="width:100%;border-collapse:collapse;font-size:13px">
+            <div style="overflow-x:auto;border:1px solid var(--ih-line);border-radius:10px">
+                <table class="ih-table">
                     <thead>
-                        <tr style="background:#f9fafb;border-bottom:2px solid #e5e7eb">
-                            <th
-                                style="padding:10px 12px;text-align:left;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">
+                        <tr>
+                            <th>
                                 WO #</th>
-                            <th
-                                style="padding:10px 12px;text-align:left;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">
+                            <th>
                                 Title</th>
-                            <th
-                                style="padding:10px 12px;text-align:left;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">
+                            <th>
                                 Status</th>
-                            <th
-                                style="padding:10px 12px;text-align:left;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">
+                            <th>
                                 Priority</th>
-                            <th
-                                style="padding:10px 12px;text-align:left;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">
+                            <th>
                                 Assignee</th>
-                            <th
-                                style="padding:10px 12px;text-align:left;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">
+                            <th>
                                 Due Date</th>
-                            <th
-                                style="padding:10px 12px;text-align:right;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">
+                            <th style="text-align:right">
                                 Cost</th>
-                            <th
-                                style="padding:10px 12px;text-align:center;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">
+                            <th style="text-align:center">
                                 Items</th>
                         </tr>
                     </thead>
@@ -383,32 +354,32 @@
                                 $sc = match ($wo['status']) { 'in_progress' => '#3b82f6', 'approved' => '#6366f1', 'pending' => '#94a3b8', 'on_hold' => '#f59e0b', 'completed' => '#059669', 'cancelled' => '#ef4444', default => '#94a3b8'};
                                 $pi = match ($wo['priority'] ?? '') { 'urgent' => '🔴', 'high' => '🟠', 'medium' => '🔵', 'low' => '⚪', default => ''};
                             @endphp
-                            <tr style="border-bottom:1px solid #f3f4f6;{{ $wo['is_overdue'] ? 'background:#fef2f2' : '' }}"
+                            <tr style="border-bottom:1px solid var(--ih-line);{{ $wo['is_overdue'] ? 'background:#fef2f2' : '' }}"
                                 onmouseover="this.style.background='#f9fafb'"
                                 onmouseout="this.style.background='{{ $wo['is_overdue'] ? '#fef2f2' : '' }}'">
-                                <td style="padding:10px 12px;font-family:monospace;font-size:12px;color:#6b7280">
+                                <td style="padding:10px 12px;font-family:monospace;font-size:12px;color:var(--ih-text-faint)">
                                     {{ $wo['wo_number'] ?? '—' }}</td>
                                 <td
                                     style="padding:10px 12px;font-weight:600;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
                                     {{ $wo['title'] }}
-                                    @if($wo['type'])<span style="font-size:10px;color:#9ca3af;font-weight:400;margin-left:4px">·
+                                    @if($wo['type'])<span style="font-size:10px;color:var(--ih-text-faint);font-weight:400;margin-left:4px">·
                                     {{ $wo['type'] }}</span>@endif
                                 </td>
-                                <td style="padding:10px 12px"><span
+                                <td><span
                                         style="padding:3px 10px;border-radius:10px;font-size:11px;font-weight:600;background:{{ $sc }}15;color:{{ $sc }}">{{ str_replace('_', ' ', ucfirst($wo['status'])) }}</span>
                                 </td>
-                                <td style="padding:10px 12px;font-size:12px">{{ $pi }} {{ ucfirst($wo['priority'] ?? '') }}</td>
-                                <td style="padding:10px 12px;font-size:12px;color:#6b7280">{{ $wo['assignee'] ?? '—' }}</td>
-                                <td style="padding:10px 12px;font-size:12px">
+                                <td>{{ $pi }} {{ ucfirst($wo['priority'] ?? '') }}</td>
+                                <td>{{ $wo['assignee'] ?? '—' }}</td>
+                                <td>
                                     {{ $wo['due_date'] ?? '—' }}
                                     @if($wo['is_overdue'])<span
                                         style="color:#ef4444;font-weight:600;font-size:10px;margin-left:4px">⚠
                                     {{ abs($wo['days_until_due']) }}d late</span>@endif
                                 </td>
-                                <td style="padding:10px 12px;text-align:right;font-weight:700;color:#4f46e5">
+                                <td style="text-align:right;font-weight:600">
                                     {{ \App\Support\CurrencyHelper::format($wo['items_cost'] ?? 0) }}</td>
-                                <td style="padding:10px 12px;text-align:center"><span
-                                        style="padding:2px 8px;border-radius:8px;background:#f1f5f9;font-size:11px;font-weight:600">{{ $wo['items_count'] }}</span>
+                                <td style="text-align:center"><span
+                                        style="padding:2px 8px;border-radius:8px;background:var(--ih-subtle);font-size:11px;font-weight:600">{{ $wo['items_count'] }}</span>
                                 </td>
                             </tr>
                         @endforeach
@@ -419,33 +390,33 @@
             {{-- Pagination --}}
             @if($woData['pages'] > 1)
                 <div
-                    style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;font-size:12px;color:#6b7280">
+                    style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;font-size:12px;color:var(--ih-text-faint)">
                     <span>Showing
                         {{ ($woData['page'] - 1) * $woData['per_page'] + 1 }}–{{ min($woData['page'] * $woData['per_page'], $woData['total']) }}
                         of {{ $woData['total'] }}</span>
                     <div style="display:flex;gap:4px">
                         <button wire:click="woGoPage({{ max(1, $woData['page'] - 1) }})" @if($woData['page'] <= 1) disabled @endif
-                            style="padding:4px 10px;border:1px solid #e5e7eb;border-radius:6px;font-size:12px;cursor:pointer;background:white{{ $woData['page'] <= 1 ? ';opacity:.4' : '' }}">←
+                            style="padding:4px 10px;border:1px solid var(--ih-line);border-radius:6px;font-size:12px;cursor:pointer;background:var(--ih-surface){{ $woData['page'] <= 1 ? ';opacity:.4' : '' }}">←
                             Prev</button>
                         @for($p = max(1, $woData['page'] - 2); $p <= min($woData['pages'], $woData['page'] + 2); $p++)
                             <button wire:click="woGoPage({{ $p }})"
-                                style="padding:4px 10px;border-radius:6px;font-size:12px;cursor:pointer;border:1px solid {{ $p == $woData['page'] ? '#4f46e5' : '#e5e7eb' }};background:{{ $p == $woData['page'] ? '#4f46e5' : 'white' }};color:{{ $p == $woData['page'] ? 'white' : '#6b7280' }}">{{ $p }}</button>
+                                style="padding:4px 10px;border-radius:6px;font-size:12px;cursor:pointer;border:1px solid {{ $p == $woData['page'] ? '#4f46e5' : 'var(--ih-line)' }};background:{{ $p == $woData['page'] ? '#4f46e5' : 'white' }};color:{{ $p == $woData['page'] ? 'white' : '#6b7280' }}">{{ $p }}</button>
                         @endfor
                         <button wire:click="woGoPage({{ min($woData['pages'], $woData['page'] + 1) }})"
                             @if($woData['page'] >= $woData['pages']) disabled @endif
-                            style="padding:4px 10px;border:1px solid #e5e7eb;border-radius:6px;font-size:12px;cursor:pointer;background:white{{ $woData['page'] >= $woData['pages'] ? ';opacity:.4' : '' }}">Next
+                            style="padding:4px 10px;border:1px solid var(--ih-line);border-radius:6px;font-size:12px;cursor:pointer;background:var(--ih-surface){{ $woData['page'] >= $woData['pages'] ? ';opacity:.4' : '' }}">Next
                             →</button>
                     </div>
                 </div>
             @endif
         @else
-            <div style="text-align:center;padding:60px 20px;color:#9ca3af">
+            <div style="text-align:center;padding:60px 20px;color:var(--ih-text-faint)">
                 <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
                     style="margin:0 auto 12px">
                     <path
                         d="M11.42 15.17L17.25 21A2.652 2.652 0 0021 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 11-3.586-3.586l6.837-5.63" />
                 </svg>
-                <div style="font-weight:700;font-size:15px;color:#6b7280">
+                <div style="font-weight:700;font-size:15px;color:var(--ih-text-faint)">
                     {{ $woSearch || $woStatusFilter ? 'No matching work orders' : 'No Work Orders' }}</div>
                 <div style="font-size:13px;margin-top:6px">
                     {{ $woSearch || $woStatusFilter ? 'Try a different search or filter.' : 'Create work orders from the main module.' }}
@@ -461,47 +432,40 @@
         {{-- Toolbar --}}
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap">
             <div style="position:relative;flex:1;min-width:200px;max-width:320px">
-                <svg style="position:absolute;left:10px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:#9ca3af"
+                <svg style="position:absolute;left:10px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--ih-text-faint)"
                     fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round"
                         d="m21 21-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
                 </svg>
-                <input type="text" wire:model.live.debounce.300ms="msSearch" placeholder="Search milestones..."
-                    style="width:100%;padding:7px 10px 7px 32px;border:1px solid #e5e7eb;border-radius:8px;font-size:13px;outline:none">
+                <input class="ih-input" type="text" wire:model.live.debounce.300ms="msSearch" placeholder="Search milestones...">
             </div>
             @php $msStatuses = ['' => 'All', 'in_progress' => 'In Progress', 'pending' => 'Pending', 'delayed' => 'Delayed', 'completed' => 'Completed', 'cancelled' => 'Cancelled']; @endphp
             <div style="display:flex;gap:4px;flex-wrap:wrap">
                 @foreach($msStatuses as $val => $lbl)
                     <button wire:click="$set('msStatusFilter','{{ $val }}')"
-                        style="padding:4px 12px;border-radius:6px;font-size:12px;font-weight:600;border:1px solid {{ $msStatusFilter === $val ? '#4f46e5' : '#e5e7eb' }};background:{{ $msStatusFilter === $val ? '#4f46e5' : 'white' }};color:{{ $msStatusFilter === $val ? 'white' : '#6b7280' }};cursor:pointer">{{ $lbl }}</button>
+                        style="padding:4px 12px;border-radius:6px;font-size:12px;font-weight:600;border:1px solid {{ $msStatusFilter === $val ? '#4f46e5' : 'var(--ih-line)' }};background:{{ $msStatusFilter === $val ? '#4f46e5' : 'white' }};color:{{ $msStatusFilter === $val ? 'white' : '#6b7280' }};cursor:pointer">{{ $lbl }}</button>
                 @endforeach
             </div>
-            <span style="font-size:12px;color:#9ca3af;margin-left:auto">{{ $msData['total'] }} total</span>
+            <span style="font-size:12px;color:var(--ih-text-faint);margin-left:auto">{{ $msData['total'] }} total</span>
         </div>
 
         {{-- Table --}}
         @if(count($msData['data']) > 0)
-            <div style="overflow-x:auto;border:1px solid #e5e7eb;border-radius:10px">
-                <table style="width:100%;border-collapse:collapse;font-size:13px">
+            <div style="overflow-x:auto;border:1px solid var(--ih-line);border-radius:10px">
+                <table class="ih-table">
                     <thead>
-                        <tr style="background:#f9fafb;border-bottom:2px solid #e5e7eb">
-                            <th
-                                style="padding:10px 12px;text-align:left;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">
+                        <tr>
+                            <th>
                                 Milestone</th>
-                            <th
-                                style="padding:10px 12px;text-align:left;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">
+                            <th>
                                 Status</th>
-                            <th
-                                style="padding:10px 12px;text-align:left;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">
+                            <th>
                                 Priority</th>
-                            <th
-                                style="padding:10px 12px;text-align:left;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">
+                            <th>
                                 Target Date</th>
-                            <th
-                                style="padding:10px 12px;text-align:left;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">
+                            <th>
                                 Actual Date</th>
-                            <th
-                                style="padding:10px 12px;text-align:left;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280">
+                            <th>
                                 Remaining</th>
                         </tr>
                     </thead>
@@ -511,28 +475,28 @@
                                 $msc = match ($ms['status']) { 'in_progress' => '#6366f1', 'pending' => '#94a3b8', 'delayed' => '#ef4444', 'completed' => '#059669', 'cancelled' => '#6b7280', default => '#94a3b8'};
                                 $mpc = match ($ms['priority'] ?? '') { 'critical' => '#ef4444', 'high' => '#f59e0b', 'medium' => '#6366f1', 'low' => '#94a3b8', default => '#94a3b8'};
                             @endphp
-                            <tr style="border-bottom:1px solid #f3f4f6;{{ $ms['is_overdue'] ? 'background:#fef2f2' : '' }}"
+                            <tr style="border-bottom:1px solid var(--ih-line);{{ $ms['is_overdue'] ? 'background:#fef2f2' : '' }}"
                                 onmouseover="this.style.background='#f9fafb'"
                                 onmouseout="this.style.background='{{ $ms['is_overdue'] ? '#fef2f2' : '' }}'">
-                                <td style="padding:10px 12px">
+                                <td>
                                     <div style="display:flex;align-items:center;gap:6px">
                                         <span style="color:{{ $msc }};font-size:12px">◆</span>
                                         <span style="font-weight:600">{{ $ms['name'] }}</span>
                                     </div>
                                     @if($ms['description'])
                                         <div
-                                            style="font-size:11px;color:#9ca3af;margin-top:2px;margin-left:18px;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+                                            style="font-size:11px;color:var(--ih-text-faint);margin-top:2px;margin-left:18px;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
                                     {{ $ms['description'] }}</div>@endif
                                 </td>
-                                <td style="padding:10px 12px"><span
+                                <td><span
                                         style="padding:3px 10px;border-radius:10px;font-size:11px;font-weight:600;background:{{ $msc }}15;color:{{ $msc }}">{{ str_replace('_', ' ', ucfirst($ms['status'])) }}</span>
                                 </td>
-                                <td style="padding:10px 12px"><span
+                                <td><span
                                         style="padding:2px 8px;border-radius:8px;font-size:11px;font-weight:600;background:{{ $mpc }}12;color:{{ $mpc }}">{{ ucfirst($ms['priority'] ?? 'low') }}</span>
                                 </td>
-                                <td style="padding:10px 12px;font-size:12px">{{ $ms['target_date'] ?? '—' }}</td>
-                                <td style="padding:10px 12px;font-size:12px">{{ $ms['actual_date'] ?? '—' }}</td>
-                                <td style="padding:10px 12px;font-size:12px">
+                                <td>{{ $ms['target_date'] ?? '—' }}</td>
+                                <td>{{ $ms['actual_date'] ?? '—' }}</td>
+                                <td>
                                     @if($ms['days_remaining'] !== null)
                                         @if($ms['days_remaining'] < 0)
                                             <span style="color:#ef4444;font-weight:600">⚠ {{ abs($ms['days_remaining']) }}d
@@ -555,32 +519,32 @@
             {{-- Pagination --}}
             @if($msData['pages'] > 1)
                 <div
-                    style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;font-size:12px;color:#6b7280">
+                    style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;font-size:12px;color:var(--ih-text-faint)">
                     <span>Showing
                         {{ ($msData['page'] - 1) * $msData['per_page'] + 1 }}–{{ min($msData['page'] * $msData['per_page'], $msData['total']) }}
                         of {{ $msData['total'] }}</span>
                     <div style="display:flex;gap:4px">
                         <button wire:click="msGoPage({{ max(1, $msData['page'] - 1) }})" @if($msData['page'] <= 1) disabled @endif
-                            style="padding:4px 10px;border:1px solid #e5e7eb;border-radius:6px;font-size:12px;cursor:pointer;background:white{{ $msData['page'] <= 1 ? ';opacity:.4' : '' }}">←
+                            style="padding:4px 10px;border:1px solid var(--ih-line);border-radius:6px;font-size:12px;cursor:pointer;background:var(--ih-surface){{ $msData['page'] <= 1 ? ';opacity:.4' : '' }}">←
                             Prev</button>
                         @for($p = max(1, $msData['page'] - 2); $p <= min($msData['pages'], $msData['page'] + 2); $p++)
                             <button wire:click="msGoPage({{ $p }})"
-                                style="padding:4px 10px;border-radius:6px;font-size:12px;cursor:pointer;border:1px solid {{ $p == $msData['page'] ? '#4f46e5' : '#e5e7eb' }};background:{{ $p == $msData['page'] ? '#4f46e5' : 'white' }};color:{{ $p == $msData['page'] ? 'white' : '#6b7280' }}">{{ $p }}</button>
+                                style="padding:4px 10px;border-radius:6px;font-size:12px;cursor:pointer;border:1px solid {{ $p == $msData['page'] ? '#4f46e5' : 'var(--ih-line)' }};background:{{ $p == $msData['page'] ? '#4f46e5' : 'white' }};color:{{ $p == $msData['page'] ? 'white' : '#6b7280' }}">{{ $p }}</button>
                         @endfor
                         <button wire:click="msGoPage({{ min($msData['pages'], $msData['page'] + 1) }})"
                             @if($msData['page'] >= $msData['pages']) disabled @endif
-                            style="padding:4px 10px;border:1px solid #e5e7eb;border-radius:6px;font-size:12px;cursor:pointer;background:white{{ $msData['page'] >= $msData['pages'] ? ';opacity:.4' : '' }}">Next
+                            style="padding:4px 10px;border:1px solid var(--ih-line);border-radius:6px;font-size:12px;cursor:pointer;background:var(--ih-surface){{ $msData['page'] >= $msData['pages'] ? ';opacity:.4' : '' }}">Next
                             →</button>
                     </div>
                 </div>
             @endif
         @else
-            <div style="text-align:center;padding:60px 20px;color:#9ca3af">
+            <div style="text-align:center;padding:60px 20px;color:var(--ih-text-faint)">
                 <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor"
                     style="margin:0 auto 12px;color:#f59e0b">
                     <path d="M12 2l3 9h9l-7 5 3 9-8-6-8 6 3-9-7-5h9z" />
                 </svg>
-                <div style="font-weight:700;font-size:15px;color:#6b7280">
+                <div style="font-weight:700;font-size:15px;color:var(--ih-text-faint)">
                     {{ $msSearch || $msStatusFilter ? 'No matching milestones' : 'No Milestones Yet' }}</div>
                 <div style="font-size:13px;margin-top:6px">
                     {{ $msSearch || $msStatusFilter ? 'Try a different search or filter.' : 'Add milestones using the button above.' }}
@@ -649,73 +613,6 @@
         .gantt-chart-body {
             position: relative;
             overflow: hidden;
-        }
-
-        /* ── Module Sub-Tabs ── */
-        .schedule-module-tabs {
-            display: flex;
-            gap: 4px;
-            padding: 0 0 8px 0;
-            border-bottom: 2px solid var(--c-200, #e2e8f0);
-            margin-bottom: 8px;
-        }
-
-        .smt-btn {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            padding: 8px 18px;
-            border: none;
-            background: transparent;
-            cursor: pointer;
-            font-size: 13px;
-            font-weight: 600;
-            color: var(--c-500, #64748b);
-            border-radius: 8px 8px 0 0;
-            border-bottom: 2px solid transparent;
-            margin-bottom: -2px;
-            transition: all .2s;
-        }
-
-        .smt-btn:hover {
-            color: var(--c-700);
-            background: var(--c-50, #f8fafc);
-        }
-
-        .smt-btn.active {
-            color: var(--primary-600, #4f46e5);
-            border-bottom-color: var(--primary-600, #4f46e5);
-            background: var(--primary-50, #eef2ff);
-        }
-
-        .dark .smt-btn.active {
-            color: var(--primary-400, #818cf8);
-            border-bottom-color: var(--primary-400);
-            background: rgba(99, 102, 241, .1);
-        }
-
-        .smt-badge {
-            font-size: 10px;
-            font-weight: 700;
-            padding: 1px 6px;
-            border-radius: 10px;
-            background: var(--c-200, #e2e8f0);
-            color: var(--c-600, #475569);
-        }
-
-        .smt-btn.active .smt-badge {
-            background: var(--primary-100, #e0e7ff);
-            color: var(--primary-700, #4338ca);
-        }
-
-        .smt-badge.wo {
-            background: #dbeafe;
-            color: #1d4ed8;
-        }
-
-        .smt-badge.ms {
-            background: #fef3c7;
-            color: #92400e;
         }
 
         /* ── WO Table ── */
@@ -850,10 +747,10 @@
 
         .gantt-view-switcher {
             display: flex;
-            background: var(--c-50, #f8fafc);
+            background: var(--ih-subtle);
             border-radius: 8px;
             padding: 2px;
-            border: 1px solid var(--c-200, #e2e8f0);
+            border: 1px solid var(--ih-line);
         }
 
         .gantt-view-btn {
@@ -866,17 +763,17 @@
             cursor: pointer;
             font-size: 12px;
             font-weight: 600;
-            color: var(--c-500, #64748b);
+            color: var(--ih-text-soft);
             border-radius: 6px;
             transition: all .2s;
         }
 
         .gantt-view-btn:hover {
-            background: var(--c-100, #f1f5f9);
+            background: var(--ih-line);
         }
 
         .gantt-view-btn.active {
-            background: white;
+            background: var(--ih-surface);
             color: var(--primary-600, #4f46e5);
             box-shadow: 0 1px 3px rgba(0, 0, 0, .1);
         }
@@ -888,10 +785,10 @@
 
         .gantt-zoom-controls {
             display: flex;
-            background: var(--c-50, #f8fafc);
+            background: var(--ih-subtle);
             border-radius: 8px;
             padding: 2px;
-            border: 1px solid var(--c-200, #e2e8f0);
+            border: 1px solid var(--ih-line);
         }
 
         .gantt-zoom-btn {
@@ -901,13 +798,13 @@
             cursor: pointer;
             font-size: 11px;
             font-weight: 600;
-            color: var(--c-500, #64748b);
+            color: var(--ih-text-soft);
             border-radius: 6px;
             transition: all .15s;
         }
 
         .gantt-zoom-btn:hover {
-            background: var(--c-100, #f1f5f9);
+            background: var(--ih-line);
         }
 
         .gantt-zoom-btn.active {
@@ -2587,37 +2484,33 @@
     @endscript
     {{-- ═══════════════ NEW TASK MODAL ═══════════════ --}}
     @if($showTaskModal)
-        <div style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5);backdrop-filter:blur(2px)"
-             wire:click.self="$set('showTaskModal', false)">
-            <div style="background:white;border-radius:12px;width:100%;max-width:700px;max-height:90vh;overflow-y:auto;box-shadow:0 25px 50px rgba(0,0,0,.25);padding:24px"
+        <div class="ih-overlay" wire:click.self="$set('showTaskModal', false)" role="dialog" aria-modal="true" x-on:keydown.escape.window="$wire.$set('showTaskModal', false)">
+            <div style="background:var(--ih-surface);border-radius:12px;width:100%;max-width:700px;max-height:90vh;overflow-y:auto;box-shadow:0 25px 50px rgba(0,0,0,.25);padding:24px"
                  class="dark:!bg-gray-800">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
                     <h2 style="font-size:18px;font-weight:700;margin:0">New Task</h2>
-                    <button wire:click="$set('showTaskModal', false)" type="button"
-                        style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--c-500,#6b7280)">&times;</button>
+                    <button class="ih-close" wire:click="$set('showTaskModal', false)" type="button" aria-label="Close">&times;</button>
                 </div>
                 <form wire:submit="submitNewTask">
                     @php $teamOpts = $this->teamOptions();
                     $taskOpts = $this->taskOptions(); @endphp
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px">
+                    <div class="ih-grid-2">
                         <div style="grid-column:span 2">
-                            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--c-600,#4b5563)">Title *</label>
-                            <input type="text" wire:model="newTask.title" required
-                                style="width:100%;padding:8px 12px;border:1px solid var(--c-300,#d1d5db);border-radius:8px;font-size:14px"
-                                placeholder="Task name...">
+                            <label class="ih-label">Title *</label>
+                            <input class="ih-input" type="text" wire:model="newTask.title" required placeholder="Task name...">
                             @error('newTask.title') <span style="color:#ef4444;font-size:11px">{{ $message }}</span> @enderror
                         </div>
                         <div>
-                            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--c-600,#4b5563)">Type</label>
-                            <select wire:model="newTask.type" style="width:100%;padding:8px 12px;border:1px solid var(--c-300,#d1d5db);border-radius:8px;font-size:14px">
+                            <label class="ih-label">Type</label>
+                            <select class="ih-input" wire:model="newTask.type">
                                 <option value="task">Task</option>
                                 <option value="milestone">Milestone</option>
                                 <option value="phase">Phase/Summary</option>
                             </select>
                         </div>
                         <div>
-                            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--c-600,#4b5563)">Priority</label>
-                            <select wire:model="newTask.priority" style="width:100%;padding:8px 12px;border:1px solid var(--c-300,#d1d5db);border-radius:8px;font-size:14px">
+                            <label class="ih-label">Priority</label>
+                            <select class="ih-input" wire:model="newTask.priority">
                                 <option value="low">Low</option>
                                 <option value="medium">Medium</option>
                                 <option value="high">High</option>
@@ -2625,24 +2518,21 @@
                             </select>
                         </div>
                         <div>
-                            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--c-600,#4b5563)">Start Date *</label>
-                            <input type="date" wire:model="newTask.start_date" required
-                                style="width:100%;padding:8px 12px;border:1px solid var(--c-300,#d1d5db);border-radius:8px;font-size:14px">
+                            <label class="ih-label">Start Date *</label>
+                            <input class="ih-input" type="date" wire:model="newTask.start_date" required>
                             @error('newTask.start_date') <span style="color:#ef4444;font-size:11px">{{ $message }}</span> @enderror
                         </div>
                         <div>
-                            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--c-600,#4b5563)">Due Date</label>
-                            <input type="date" wire:model="newTask.due_date"
-                                style="width:100%;padding:8px 12px;border:1px solid var(--c-300,#d1d5db);border-radius:8px;font-size:14px">
+                            <label class="ih-label">Due Date</label>
+                            <input class="ih-input" type="date" wire:model="newTask.due_date">
                         </div>
                         <div>
-                            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--c-600,#4b5563)">Duration (days)</label>
-                            <input type="number" wire:model="newTask.duration_days" min="0"
-                                style="width:100%;padding:8px 12px;border:1px solid var(--c-300,#d1d5db);border-radius:8px;font-size:14px">
+                            <label class="ih-label">Duration (days)</label>
+                            <input class="ih-input" type="number" wire:model="newTask.duration_days" min="0">
                         </div>
                         <div>
-                            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--c-600,#4b5563)">Status</label>
-                            <select wire:model="newTask.status" style="width:100%;padding:8px 12px;border:1px solid var(--c-300,#d1d5db);border-radius:8px;font-size:14px">
+                            <label class="ih-label">Status</label>
+                            <select class="ih-input" wire:model="newTask.status">
                                 <option value="to_do">To Do</option>
                                 <option value="in_progress">In Progress</option>
                                 <option value="review">Review</option>
@@ -2650,8 +2540,8 @@
                             </select>
                         </div>
                         <div>
-                            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--c-600,#4b5563)">Assigned To</label>
-                            <select wire:model="newTask.assigned_to" style="width:100%;padding:8px 12px;border:1px solid var(--c-300,#d1d5db);border-radius:8px;font-size:14px">
+                            <label class="ih-label">Assigned To</label>
+                            <select class="ih-input" wire:model="newTask.assigned_to">
                                 <option value="">-- Unassigned --</option>
                                 @foreach($teamOpts as $id => $name)
                                     <option value="{{ $id }}">{{ $name }}</option>
@@ -2659,8 +2549,8 @@
                             </select>
                         </div>
                         <div>
-                            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--c-600,#4b5563)">Parent Task</label>
-                            <select wire:model="newTask.parent_id" style="width:100%;padding:8px 12px;border:1px solid var(--c-300,#d1d5db);border-radius:8px;font-size:14px">
+                            <label class="ih-label">Parent Task</label>
+                            <select class="ih-input" wire:model="newTask.parent_id">
                                 <option value="">-- None --</option>
                                 @foreach($taskOpts as $id => $name)
                                     <option value="{{ $id }}">{{ $name }}</option>
@@ -2668,25 +2558,19 @@
                             </select>
                         </div>
                         <div>
-                            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--c-600,#4b5563)">Resources</label>
-                            <input type="text" wire:model="newTask.resource_names"
-                                style="width:100%;padding:8px 12px;border:1px solid var(--c-300,#d1d5db);border-radius:8px;font-size:14px"
-                                placeholder="e.g. Crane, Electricians">
+                            <label class="ih-label">Resources</label>
+                            <input class="ih-input" type="text" wire:model="newTask.resource_names" placeholder="e.g. Crane, Electricians">
                         </div>
                         <div style="grid-column:span 2">
-                            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--c-600,#4b5563)">Description</label>
-                            <textarea wire:model="newTask.description" rows="2"
-                                style="width:100%;padding:8px 12px;border:1px solid var(--c-300,#d1d5db);border-radius:8px;font-size:14px;resize:vertical"
-                                placeholder="Optional description..."></textarea>
+                            <label class="ih-label">Description</label>
+                            <textarea class="ih-input" wire:model="newTask.description" rows="2" placeholder="Optional description..."></textarea>
                         </div>
                     </div>
-                    <div style="display:flex;justify-content:flex-end;gap:8px;padding-top:12px;border-top:1px solid var(--c-200,#e5e7eb)">
-                        <button type="button" wire:click="$set('showTaskModal', false)"
-                            style="padding:8px 20px;border-radius:8px;border:1px solid var(--c-300,#d1d5db);background:white;font-size:13px;font-weight:600;cursor:pointer">
+                    <div class="ih-dialog__foot">
+                        <button class="ih-btn ih-btn--ghost" type="button" wire:click="$set('showTaskModal', false)">
                             Cancel
                         </button>
-                        <button type="submit"
-                            style="padding:8px 20px;border-radius:8px;border:none;background:#4f46e5;color:white;font-size:13px;font-weight:600;cursor:pointer">
+                        <button class="ih-btn" type="submit">
                             <span wire:loading.remove wire:target="submitNewTask">Create Task</span>
                             <span wire:loading wire:target="submitNewTask">Creating...</span>
                         </button>
@@ -2698,34 +2582,29 @@
 
     {{-- ═══════════════ ADD MILESTONE MODAL ═══════════════ --}}
     @if($showMilestoneModal)
-        <div style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5);backdrop-filter:blur(2px)"
-             wire:click.self="$set('showMilestoneModal', false)">
-            <div style="background:white;border-radius:12px;width:100%;max-width:450px;max-height:90vh;overflow-y:auto;box-shadow:0 25px 50px rgba(0,0,0,.25);padding:24px"
+        <div class="ih-overlay" wire:click.self="$set('showMilestoneModal', false)" role="dialog" aria-modal="true" x-on:keydown.escape.window="$wire.$set('showMilestoneModal', false)">
+            <div style="background:var(--ih-surface);border-radius:12px;width:100%;max-width:450px;max-height:90vh;overflow-y:auto;box-shadow:0 25px 50px rgba(0,0,0,.25);padding:24px"
                  class="dark:!bg-gray-800">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
                     <h2 style="font-size:18px;font-weight:700;margin:0">◆ Add Milestone</h2>
-                    <button wire:click="$set('showMilestoneModal', false)" type="button"
-                        style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--c-500,#6b7280)">&times;</button>
+                    <button class="ih-close" wire:click="$set('showMilestoneModal', false)" type="button" aria-label="Close">&times;</button>
                 </div>
                 <form wire:submit="submitMilestone">
                     @php $taskOpts2 = $this->taskOptions(); @endphp
                     <div style="display:grid;gap:12px;margin-bottom:16px">
                         <div>
-                            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--c-600,#4b5563)">Title *</label>
-                            <input type="text" wire:model="newMilestone.title" required
-                                style="width:100%;padding:8px 12px;border:1px solid var(--c-300,#d1d5db);border-radius:8px;font-size:14px"
-                                placeholder="Milestone name...">
+                            <label class="ih-label">Title *</label>
+                            <input class="ih-input" type="text" wire:model="newMilestone.title" required placeholder="Milestone name...">
                             @error('newMilestone.title') <span style="color:#ef4444;font-size:11px">{{ $message }}</span> @enderror
                         </div>
                         <div>
-                            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--c-600,#4b5563)">Target Date *</label>
-                            <input type="date" wire:model="newMilestone.start_date" required
-                                style="width:100%;padding:8px 12px;border:1px solid var(--c-300,#d1d5db);border-radius:8px;font-size:14px">
+                            <label class="ih-label">Target Date *</label>
+                            <input class="ih-input" type="date" wire:model="newMilestone.start_date" required>
                             @error('newMilestone.start_date') <span style="color:#ef4444;font-size:11px">{{ $message }}</span> @enderror
                         </div>
                         <div>
-                            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--c-600,#4b5563)">Phase (optional)</label>
-                            <select wire:model="newMilestone.parent_id" style="width:100%;padding:8px 12px;border:1px solid var(--c-300,#d1d5db);border-radius:8px;font-size:14px">
+                            <label class="ih-label">Phase (optional)</label>
+                            <select class="ih-input" wire:model="newMilestone.parent_id">
                                 <option value="">-- None --</option>
                                 @foreach($taskOpts2 as $id => $name)
                                     <option value="{{ $id }}">{{ $name }}</option>
@@ -2733,13 +2612,11 @@
                             </select>
                         </div>
                     </div>
-                    <div style="display:flex;justify-content:flex-end;gap:8px;padding-top:12px;border-top:1px solid var(--c-200,#e5e7eb)">
-                        <button type="button" wire:click="$set('showMilestoneModal', false)"
-                            style="padding:8px 20px;border-radius:8px;border:1px solid var(--c-300,#d1d5db);background:white;font-size:13px;font-weight:600;cursor:pointer">
+                    <div class="ih-dialog__foot">
+                        <button class="ih-btn ih-btn--ghost" type="button" wire:click="$set('showMilestoneModal', false)">
                             Cancel
                         </button>
-                        <button type="submit"
-                            style="padding:8px 20px;border-radius:8px;border:none;background:#f59e0b;color:white;font-size:13px;font-weight:600;cursor:pointer">
+                        <button class="ih-btn" type="submit">
                             <span wire:loading.remove wire:target="submitMilestone">Add Milestone</span>
                             <span wire:loading wire:target="submitMilestone">Adding...</span>
                         </button>
@@ -2751,51 +2628,50 @@
 
     {{-- ═══════════════ EDIT TASK MODAL ═══════════════ --}}
     @if($showEditModal)
-        <div style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5)"
-             wire:click.self="$set('showEditModal', false)">
-            <div style="background:white;border-radius:16px;padding:24px;width:100%;max-width:500px;box-shadow:0 20px 60px rgba(0,0,0,.2)" class="dark:!bg-gray-800">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-                    <h3 style="font-size:18px;font-weight:700">✏️ Edit Task</h3>
-                    <button wire:click="$set('showEditModal', false)" type="button" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--c-400)">&times;</button>
+        <div class="ih-overlay" wire:click.self="$set('showEditModal', false)" role="dialog" aria-modal="true" x-on:keydown.escape.window="$wire.$set('showEditModal', false)">
+            <div style="background:var(--ih-surface);border-radius:16px;padding:24px;width:100%;max-width:500px;box-shadow:0 20px 60px rgba(0,0,0,.2)" class="dark:!bg-gray-800">
+                <div class="ih-dialog__head">
+                    <h3 class="ih-dialog__title">✏️ Edit Task</h3>
+                    <button class="ih-close" wire:click="$set('showEditModal', false)" type="button" aria-label="Close">&times;</button>
                 </div>
                 <form wire:submit="submitEditTask">
-                    <div style="display:grid;gap:12px">
+                    <div class="ih-grid">
                         <div>
-                            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--c-600)">Title</label>
-                            <input type="text" wire:model="editTask.title" required style="width:100%;padding:8px 12px;border:1px solid var(--c-300);border-radius:8px;font-size:14px">
+                            <label class="ih-label">Title</label>
+                            <input class="ih-input" type="text" wire:model="editTask.title" required>
                         </div>
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                        <div class="ih-grid-2">
                             <div>
-                                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--c-600)">Status</label>
-                                <select wire:model="editTask.status" style="width:100%;padding:8px 12px;border:1px solid var(--c-300);border-radius:8px;font-size:14px">
+                                <label class="ih-label">Status</label>
+                                <select class="ih-input" wire:model="editTask.status">
                                     @foreach(\App\Models\Task::$statuses as $k => $v) <option value="{{ $k }}">{{ $v }}</option> @endforeach
                                 </select>
                             </div>
                             <div>
-                                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--c-600)">Priority</label>
-                                <select wire:model="editTask.priority" style="width:100%;padding:8px 12px;border:1px solid var(--c-300);border-radius:8px;font-size:14px">
+                                <label class="ih-label">Priority</label>
+                                <select class="ih-input" wire:model="editTask.priority">
                                     @foreach(\App\Models\Task::$priorities as $k => $v) <option value="{{ $k }}">{{ $v }}</option> @endforeach
                                 </select>
                             </div>
                         </div>
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                        <div class="ih-grid-2">
                             <div>
-                                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--c-600)">Start Date</label>
-                                <input type="date" wire:model="editTask.start_date" style="width:100%;padding:8px 12px;border:1px solid var(--c-300);border-radius:8px;font-size:14px">
+                                <label class="ih-label">Start Date</label>
+                                <input class="ih-input" type="date" wire:model="editTask.start_date">
                             </div>
                             <div>
-                                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--c-600)">Due Date</label>
-                                <input type="date" wire:model="editTask.due_date" style="width:100%;padding:8px 12px;border:1px solid var(--c-300);border-radius:8px;font-size:14px">
+                                <label class="ih-label">Due Date</label>
+                                <input class="ih-input" type="date" wire:model="editTask.due_date">
                             </div>
                         </div>
                         <div>
-                            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--c-600)">Description</label>
-                            <textarea wire:model="editTask.description" rows="3" style="width:100%;padding:8px 12px;border:1px solid var(--c-300);border-radius:8px;font-size:14px;resize:vertical"></textarea>
+                            <label class="ih-label">Description</label>
+                            <textarea class="ih-input" wire:model="editTask.description" rows="3"></textarea>
                         </div>
                     </div>
-                    <div style="display:flex;justify-content:flex-end;gap:8px;padding-top:16px;margin-top:16px;border-top:1px solid var(--c-200)">
-                        <button type="button" wire:click="$set('showEditModal', false)" style="padding:8px 20px;border-radius:8px;border:1px solid var(--c-300);background:white;font-size:13px;font-weight:600;cursor:pointer">Cancel</button>
-                        <button type="submit" style="padding:8px 20px;border-radius:8px;border:none;background:#4f46e5;color:white;font-size:13px;font-weight:600;cursor:pointer">
+                    <div class="ih-dialog__foot">
+                        <button class="ih-btn ih-btn--ghost" type="button" wire:click="$set('showEditModal', false)">Cancel</button>
+                        <button class="ih-btn" type="submit">
                             <span wire:loading.remove wire:target="submitEditTask">Save Changes</span>
                             <span wire:loading wire:target="submitEditTask">Saving...</span>
                         </button>
@@ -2807,33 +2683,32 @@
 
     {{-- ═══════════════ UPDATE PROGRESS MODAL ═══════════════ --}}
     @if($showProgressModal)
-        <div style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5)"
-             wire:click.self="$set('showProgressModal', false)">
-            <div style="background:white;border-radius:16px;padding:24px;width:100%;max-width:420px;box-shadow:0 20px 60px rgba(0,0,0,.2)" class="dark:!bg-gray-800">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-                    <h3 style="font-size:18px;font-weight:700">📊 Update Progress</h3>
-                    <button wire:click="$set('showProgressModal', false)" type="button" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--c-400)">&times;</button>
+        <div class="ih-overlay" wire:click.self="$set('showProgressModal', false)" role="dialog" aria-modal="true" x-on:keydown.escape.window="$wire.$set('showProgressModal', false)">
+            <div style="background:var(--ih-surface);border-radius:16px;padding:24px;width:100%;max-width:420px;box-shadow:0 20px 60px rgba(0,0,0,.2)" class="dark:!bg-gray-800">
+                <div class="ih-dialog__head">
+                    <h3 class="ih-dialog__title">📊 Update Progress</h3>
+                    <button class="ih-close" wire:click="$set('showProgressModal', false)" type="button" aria-label="Close">&times;</button>
                 </div>
                 <form wire:submit="submitProgress">
-                    <div style="display:grid;gap:12px">
+                    <div class="ih-grid">
                         <div>
-                            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--c-600)">Status</label>
-                            <select wire:model="progressTask.status" style="width:100%;padding:8px 12px;border:1px solid var(--c-300);border-radius:8px;font-size:14px">
+                            <label class="ih-label">Status</label>
+                            <select class="ih-input" wire:model="progressTask.status">
                                 @foreach(\App\Models\Task::$statuses as $k => $v) <option value="{{ $k }}">{{ $v }}</option> @endforeach
                             </select>
                         </div>
                         <div>
-                            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--c-600)">% Complete</label>
-                            <input type="number" wire:model="progressTask.progress_percent" min="0" max="100" style="width:100%;padding:8px 12px;border:1px solid var(--c-300);border-radius:8px;font-size:14px">
+                            <label class="ih-label">% Complete</label>
+                            <input class="ih-input" type="number" wire:model="progressTask.progress_percent" min="0" max="100">
                         </div>
                         <div>
-                            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--c-600)">Actual Hours Worked</label>
-                            <input type="number" wire:model="progressTask.actual_hours" step="0.5" style="width:100%;padding:8px 12px;border:1px solid var(--c-300);border-radius:8px;font-size:14px">
+                            <label class="ih-label">Actual Hours Worked</label>
+                            <input class="ih-input" type="number" wire:model="progressTask.actual_hours" step="0.5">
                         </div>
                     </div>
-                    <div style="display:flex;justify-content:flex-end;gap:8px;padding-top:16px;margin-top:16px;border-top:1px solid var(--c-200)">
-                        <button type="button" wire:click="$set('showProgressModal', false)" style="padding:8px 20px;border-radius:8px;border:1px solid var(--c-300);background:white;font-size:13px;font-weight:600;cursor:pointer">Cancel</button>
-                        <button type="submit" style="padding:8px 20px;border-radius:8px;border:none;background:#6366f1;color:white;font-size:13px;font-weight:600;cursor:pointer">
+                    <div class="ih-dialog__foot">
+                        <button class="ih-btn ih-btn--ghost" type="button" wire:click="$set('showProgressModal', false)">Cancel</button>
+                        <button class="ih-btn" type="submit">
                             <span wire:loading.remove wire:target="submitProgress">Update</span>
                             <span wire:loading wire:target="submitProgress">Updating...</span>
                         </button>
@@ -2846,27 +2721,25 @@
     {{-- ──────────── IMPORT MS PROJECT MODAL ──────────────────── --}}
     {{-- ══════════════════════════════════════════════════════════ --}}
     @if($showImportMspModal)
-    <div style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;">
+    <div class="ih-overlay" role="dialog" aria-modal="true">
         {{-- Backdrop --}}
         <div wire:click="$set('showImportMspModal',false)"
              style="position:absolute;inset:0;background:rgba(0,0,0,.45);backdrop-filter:blur(2px)"></div>
 
         {{-- Panel --}}
-        <div style="position:relative;z-index:10;width:100%;max-width:560px;background:white;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.2);overflow:hidden;">
+        <div style="position:relative;z-index:10;width:100%;max-width:560px;background:var(--ih-surface);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.2);overflow:hidden;">
             {{-- Header --}}
-            <div style="display:flex;align-items:center;justify-content:space-between;padding:20px 24px 16px;border-bottom:1px solid #e5e7eb;">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:20px 24px 16px;border-bottom:1px solid var(--ih-line);">
                 <div style="display:flex;align-items:center;gap:10px;">
                     <span style="display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:9px;background:#e0e7ff;">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
                     </span>
                     <div>
-                        <div style="font-weight:700;font-size:15px;color:#111827">Import MS Project</div>
-                        <div style="font-size:12px;color:#6b7280">Upload an MS Project XML file (.xml)</div>
+                        <div style="font-weight:700;font-size:15px;color:var(--ih-text)">Import MS Project</div>
+                        <div style="font-size:12px;color:var(--ih-text-faint)">Upload an MS Project XML file (.xml)</div>
                     </div>
                 </div>
-                <button wire:click="$set('showImportMspModal',false)" type="button"
-                    style="background:none;border:none;cursor:pointer;color:#9ca3af;padding:4px;border-radius:6px"
-                    onmouseover="this.style.color='#374151'" onmouseout="this.style.color='#9ca3af'">
+                <button class="ih-btn ih-btn--ghost ih-btn--sm" wire:click="$set('showImportMspModal',false)" type="button" onmouseover="this.style.color='#374151'" onmouseout="this.style.color='#9ca3af'">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                 </button>
             </div>
@@ -2876,46 +2749,43 @@
                 <div style="padding:24px;display:flex;flex-direction:column;gap:18px;">
                     {{-- File upload --}}
                     <div>
-                        <label style="display:block;font-size:13px;font-weight:600;color:#374151;margin-bottom:6px">
+                        <label class="ih-label">
                             MS Project XML File (.xml) <span style="color:#ef4444">*</span>
                         </label>
-                        <input type="file" wire:model="importMsp.msp_file" accept=".xml,text/xml,application/xml"
-                            style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;cursor:pointer;outline:none">
-                        <div style="font-size:11px;color:#6b7280;margin-top:4px">
+                        <input class="ih-input" type="file" wire:model="importMsp.msp_file" accept=".xml,text/xml,application/xml">
+                        <div style="font-size:11px;color:var(--ih-text-faint);margin-top:4px">
                             💡 Export from MS Project: File → Save As → XML Format (*.xml)
                         </div>
                     </div>
 
                     {{-- Options --}}
-                    <div style="background:#f9fafb;border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:12px;">
-                        <div style="font-size:12px;font-weight:700;color:#374151;text-transform:uppercase;letter-spacing:.5px">Import Options</div>
-                        <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer">
+                    <div style="background:var(--ih-subtle);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:12px;">
+                        <div style="font-size:12px;font-weight:700;color:var(--ih-text-soft);text-transform:uppercase;letter-spacing:.5px">Import Options</div>
+                        <label class="ih-check">
                             <input type="checkbox" wire:model="importMsp.import_milestones"
                                 style="margin-top:2px;width:15px;height:15px;accent-color:#4f46e5;cursor:pointer">
                             <div>
-                                <div style="font-size:13px;font-weight:600;color:#374151">Auto-create Milestones</div>
-                                <div style="font-size:11px;color:#6b7280">Convert MS Project milestones to Infrahub milestones</div>
+                                <div style="font-size:13px;font-weight:600;color:var(--ih-text-soft)">Auto-create Milestones</div>
+                                <div style="font-size:11px;color:var(--ih-text-faint)">Convert MS Project milestones to Infrahub milestones</div>
                             </div>
                         </label>
-                        <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer">
+                        <label class="ih-check">
                             <input type="checkbox" wire:model="importMsp.clear_existing"
                                 style="margin-top:2px;width:15px;height:15px;accent-color:#ef4444;cursor:pointer">
                             <div>
                                 <div style="font-size:13px;font-weight:600;color:#ef4444">Replace existing tasks</div>
-                                <div style="font-size:11px;color:#6b7280">⚠️ Permanently deletes all current tasks before importing</div>
+                                <div style="font-size:11px;color:var(--ih-text-faint)">⚠️ Permanently deletes all current tasks before importing</div>
                             </div>
                         </label>
                     </div>
                 </div>
 
                 {{-- Footer --}}
-                <div style="display:flex;justify-content:flex-end;gap:10px;padding:14px 24px;border-top:1px solid #e5e7eb;">
-                    <button type="button" wire:click="$set('showImportMspModal',false)"
-                        style="padding:8px 18px;border:1px solid #d1d5db;background:white;color:#374151;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer">
+                <div class="ih-dialog__foot">
+                    <button class="ih-btn ih-btn--ghost" type="button" wire:click="$set('showImportMspModal',false)">
                         Cancel
                     </button>
-                    <button type="submit"
-                        style="padding:8px 20px;border:none;background:#4f46e5;color:white;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px">
+                    <button class="ih-btn" type="submit">
                         <svg wire:loading wire:target="submitImportMsp" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation:spin 1s linear infinite"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
                         <span wire:loading wire:target="submitImportMsp">Importing...</span>
                         <span wire:loading.remove wire:target="submitImportMsp">Import Tasks</span>
@@ -2930,25 +2800,23 @@
     {{-- ──────────── IMPORT EXCEL SCHEDULE MODAL ───────────────── --}}
     {{-- ══════════════════════════════════════════════════════════ --}}
     @if($showImportExcelModal)
-    <div style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;">
+    <div class="ih-overlay" role="dialog" aria-modal="true">
         <div wire:click="$set('showImportExcelModal',false)"
              style="position:absolute;inset:0;background:rgba(0,0,0,.45);backdrop-filter:blur(2px)"></div>
 
-        <div style="position:relative;z-index:10;width:100%;max-width:560px;background:white;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.2);overflow:hidden;">
+        <div style="position:relative;z-index:10;width:100%;max-width:560px;background:var(--ih-surface);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.2);overflow:hidden;">
             {{-- Header --}}
-            <div style="display:flex;align-items:center;justify-content:space-between;padding:20px 24px 16px;border-bottom:1px solid #e5e7eb;">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:20px 24px 16px;border-bottom:1px solid var(--ih-line);">
                 <div style="display:flex;align-items:center;gap:10px;">
                     <span style="display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:9px;background:#d1fae5;">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
                     </span>
                     <div>
-                        <div style="font-weight:700;font-size:15px;color:#111827">Import Excel Schedule</div>
-                        <div style="font-size:12px;color:#6b7280">Upload a construction schedule (.xlsx)</div>
+                        <div style="font-weight:700;font-size:15px;color:var(--ih-text)">Import Excel Schedule</div>
+                        <div style="font-size:12px;color:var(--ih-text-faint)">Upload a construction schedule (.xlsx)</div>
                     </div>
                 </div>
-                <button wire:click="$set('showImportExcelModal',false)" type="button"
-                    style="background:none;border:none;cursor:pointer;color:#9ca3af;padding:4px;border-radius:6px"
-                    onmouseover="this.style.color='#374151'" onmouseout="this.style.color='#9ca3af'">
+                <button class="ih-btn ih-btn--ghost ih-btn--sm" wire:click="$set('showImportExcelModal',false)" type="button" onmouseover="this.style.color='#374151'" onmouseout="this.style.color='#9ca3af'">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                 </button>
             </div>
@@ -2956,43 +2824,38 @@
             <form wire:submit.prevent="submitImportExcel">
                 <div style="padding:24px;display:flex;flex-direction:column;gap:18px;">
                     <div>
-                        <label style="display:block;font-size:13px;font-weight:600;color:#374151;margin-bottom:6px">
+                        <label class="ih-label">
                             Excel Schedule File (.xlsx) <span style="color:#ef4444">*</span>
                         </label>
-                        <input type="file" wire:model="importExcel.xlsx_file"
-                            accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                            style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;cursor:pointer;outline:none">
-                        <div style="font-size:11px;color:#6b7280;margin-top:4px">
+                        <input class="ih-input" type="file" wire:model="importExcel.xlsx_file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+                        <div style="font-size:11px;color:var(--ih-text-faint);margin-top:4px">
                             📋 Columns: A = Task Name · B = Duration (e.g. "5 days") · C = Predecessors (e.g. "3,4")
                         </div>
                     </div>
 
-                    <div style="background:#f9fafb;border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:12px;">
-                        <div style="font-size:12px;font-weight:700;color:#374151;text-transform:uppercase;letter-spacing:.5px">Import Options</div>
+                    <div style="background:var(--ih-subtle);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:12px;">
+                        <div style="font-size:12px;font-weight:700;color:var(--ih-text-soft);text-transform:uppercase;letter-spacing:.5px">Import Options</div>
                         <div>
-                            <label style="display:block;font-size:13px;font-weight:600;color:#374151;margin-bottom:4px">Project Start Date</label>
-                            <input type="date" wire:model="importExcel.project_start"
-                                style="padding:7px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;outline:none;width:100%">
-                            <div style="font-size:11px;color:#6b7280;margin-top:2px">Leave blank to use today as Day 1</div>
+                            <label class="ih-label">Project Start Date</label>
+                            <input class="ih-input" type="date" wire:model="importExcel.project_start">
+                            <div style="font-size:11px;color:var(--ih-text-faint);margin-top:2px">Leave blank to use today as Day 1</div>
                         </div>
-                        <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer">
+                        <label class="ih-check">
                             <input type="checkbox" wire:model="importExcel.clear_existing"
                                 style="margin-top:2px;width:15px;height:15px;accent-color:#ef4444;cursor:pointer">
                             <div>
                                 <div style="font-size:13px;font-weight:600;color:#ef4444">Replace existing tasks</div>
-                                <div style="font-size:11px;color:#6b7280">⚠️ Deletes all current tasks before importing</div>
+                                <div style="font-size:11px;color:var(--ih-text-faint)">⚠️ Deletes all current tasks before importing</div>
                             </div>
                         </label>
                     </div>
                 </div>
 
-                <div style="display:flex;justify-content:flex-end;gap:10px;padding:14px 24px;border-top:1px solid #e5e7eb;">
-                    <button type="button" wire:click="$set('showImportExcelModal',false)"
-                        style="padding:8px 18px;border:1px solid #d1d5db;background:white;color:#374151;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer">
+                <div class="ih-dialog__foot">
+                    <button class="ih-btn ih-btn--ghost" type="button" wire:click="$set('showImportExcelModal',false)">
                         Cancel
                     </button>
-                    <button type="submit"
-                        style="padding:8px 20px;border:none;background:#059669;color:white;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px">
+                    <button class="ih-btn" type="submit">
                         <svg wire:loading wire:target="submitImportExcel" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation:spin 1s linear infinite"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
                         <span wire:loading wire:target="submitImportExcel">Importing...</span>
                         <span wire:loading.remove wire:target="submitImportExcel">Import Schedule</span>
@@ -3003,4 +2866,6 @@
     </div>
     @endif
 
+    {{-- Dialogs must also open on tabs that show no table --}}
+    <x-filament-actions::modals />
 </x-filament-panels::page>

@@ -1214,25 +1214,32 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
             return;
         }
 
-        $query = CdeDocument::whereIn('id', $this->selectedDocIds)
-            ->where('cde_project_id', $this->record->id);
+        $user = auth()->user();
+        $anyone = $user->isSuperAdmin() || $user->canManageCompany() || (int) $this->record->manager_id === (int) $user->id;
+        $deleted = $locked = $notOwn = 0;
 
-        $lockedCount = (clone $query)->whereNotNull('locked_at')->count();
-        $deletedCount = (clone $query)->whereNull('locked_at')->delete();
+        // One by one, so the lock guard and the activity log run for each document.
+        foreach (CdeDocument::whereIn('id', $this->selectedDocIds)->where('cde_project_id', $this->record->id)->get() as $doc) {
+            if ($doc->isLocked()) {
+                $locked++;
+            } elseif (! $anyone && (int) $doc->uploaded_by !== (int) $user->id) {
+                $notOwn++;
+            } else {
+                $doc->delete();
+                $deleted++;
+            }
+        }
 
         $this->selectedDocIds = [];
         $this->selectAll = false;
 
-        if ($lockedCount > 0) {
-            Notification::make()
-                ->title("{$deletedCount} document(s) deleted; {$lockedCount} locked document(s) skipped")
-                ->warning()
-                ->send();
-
-            return;
-        }
-
-        Notification::make()->title('Selected documents deleted')->success()->send();
+        $skipped = array_filter([
+            $locked ? "{$locked} approved and locked" : null,
+            $notOwn ? "{$notOwn} uploaded by someone else" : null,
+        ]);
+        $notice = Notification::make()->title($deleted === 1 ? '1 document deleted' : "{$deleted} documents deleted");
+        $skipped ? $notice->body('Skipped: '.implode(', ', $skipped).'.')->warning() : $notice->success();
+        $notice->send();
     }
 
     public function batchFlag(): void

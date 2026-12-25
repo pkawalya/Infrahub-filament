@@ -17,6 +17,11 @@ class ViewCdeProject extends ViewRecord
 
     protected string $view = 'filament.app.pages.view-cde-project';
 
+    public function getTitle(): string|\Illuminate\Contracts\Support\Htmlable
+    {
+        return $this->record->name;
+    }
+
     protected function getHeaderActions(): array
     {
         return [
@@ -45,7 +50,7 @@ class ViewCdeProject extends ViewRecord
                 ->modalSubmitAction(false)
                 ->modalCancelActionLabel('Close'),
 
-            Actions\EditAction::make(),
+            Actions\EditAction::make()->color('gray'),
         ];
     }
 

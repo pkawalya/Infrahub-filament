@@ -54,14 +54,79 @@ abstract class BaseModulePage extends Page
         return true;
     }
 
+    /** A page is called what the project menu calls it. */
     public function getTitle(): string|Htmlable
     {
-        return static::$title ?? static::getNavigationLabel();
+        return \App\Filament\App\Support\ProjectNavigation::labelOf($this) ?? static::$title ?? static::getNavigationLabel();
     }
 
-    protected function canOnProject(string $capability = 'create_record'): bool
+    /** @return array<string> */
+    public function getPageClasses(): array
+    {
+        return ['ih-module'];
+    }
+
+    /** The header button this page is mostly opened for (an action name); null = the first one. */
+    protected function mainHeaderAction(): ?string
+    {
+        return null;
+    }
+
+    /**
+     * One coloured button for the main action, one plain button next to it and
+     * the rest under "More", so every module header reads the same way.
+     */
+    public function getCachedHeaderActions(): array
+    {
+        $actions = array_values(array_filter($this->cachedHeaderActions, fn ($action) => $action->isVisible()));
+
+        if (count($actions) < 2 || collect($actions)->contains(fn ($action) => $action instanceof ActionGroup)) {
+            return $actions;
+        }
+
+        $main = $this->mainHeaderAction();
+        usort($actions, fn ($a, $b) => ($b->getName() === $main) <=> ($a->getName() === $main));
+
+        $actions[0]->color('primary');
+        foreach (array_slice($actions, 1) as $action) {
+            $action->color('gray');
+        }
+
+        if (count($actions) < 4) {
+            return $actions;
+        }
+
+        return [
+            $actions[0],
+            $actions[1],
+            ActionGroup::make(array_slice($actions, 2))
+                ->label('More')
+                ->icon('heroicon-m-ellipsis-horizontal')
+                ->color('gray')
+                ->button()
+                ->livewire($this)
+                ->dropdownPlacement('bottom-end'),
+        ];
+    }
+
+    public function canOnProject(string $capability = 'create_record'): bool
     {
         return \App\Filament\App\Support\GovernanceUiHelper::canOnProject($this->record, $capability);
+    }
+
+    /** For page methods that save: true, with a message to the user, when they may not do this. */
+    protected function denied(string $capability = 'create_record'): bool
+    {
+        if ($this->canOnProject($capability)) {
+            return false;
+        }
+
+        \Filament\Notifications\Notification::make()
+            ->title('You do not have permission to do this')
+            ->body('Ask your project manager if you need access.')
+            ->danger()->send();
+
+        return true;
     }
 
     protected function canModifyRecord(?\Illuminate\Database\Eloquent\Model $record = null, string $capability = 'create_record'): bool
@@ -78,7 +143,7 @@ abstract class BaseModulePage extends Page
         return [
             CdeProjectResource::getUrl() => 'Projects',
             CdeProjectResource::getUrl('view', ['record' => $this->record]) => $this->record->name,
-            static::getNavigationLabel(),
+            $this->getTitle(),
         ];
     }
 

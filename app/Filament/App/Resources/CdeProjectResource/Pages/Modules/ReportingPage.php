@@ -225,7 +225,7 @@ CONTEXT;
         $from = $this->from();
         $to = $this->to();
 
-        $taskBreakdown = ['todo' => 0, 'in_progress' => 0, 'review' => 0, 'done' => 0, 'blocked' => 0];
+        $taskBreakdown = ['to_do' => 0, 'in_progress' => 0, 'review' => 0, 'done' => 0, 'blocked' => 0];
         $tasks = $r->tasks()->selectRaw('status, count(*) as cnt')->groupBy('status')->pluck('cnt', 'status');
         foreach ($tasks as $s => $c) {
             $taskBreakdown[$s] = $c;

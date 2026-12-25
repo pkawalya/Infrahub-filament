@@ -317,6 +317,17 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
         ];
     }
 
+    protected function mainHeaderAction(): ?string
+    {
+        return match ($this->activeTab) {
+            'inspections' => 'scheduleInspection',
+            'snags' => 'reportSnag',
+            'social' => 'logSocial',
+            'ncrs' => 'reportNcr',
+            default => 'reportIncident',
+        };
+    }
+
     protected function getHeaderActions(): array
     {
         return [
