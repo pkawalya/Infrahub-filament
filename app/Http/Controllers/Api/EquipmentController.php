@@ -27,9 +27,9 @@ class EquipmentController extends BaseApiController
     public function storeAllocation(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'asset_id' => 'required|exists:assets,id',
-            'cde_project_id' => 'required|exists:cde_projects,id',
-            'operator_id' => 'nullable|exists:users,id',
+            'asset_id' => ['required', 'integer', $this->ownedIn('assets', $request)],
+            'cde_project_id' => ['required', 'integer', $this->ownedIn('cde_projects', $request)],
+            'operator_id' => ['nullable', 'integer', $this->teamMemberOf($request->user()->company_id)],
             'start_date' => 'required|date',
             'end_date' => 'nullable|date|after_or_equal:start_date',
             'daily_rate' => 'nullable|numeric|min:0',
@@ -62,8 +62,8 @@ class EquipmentController extends BaseApiController
     public function storeFuelLog(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'asset_id' => 'required|exists:assets,id',
-            'cde_project_id' => 'required|exists:cde_projects,id',
+            'asset_id' => ['required', 'integer', $this->ownedIn('assets', $request)],
+            'cde_project_id' => ['required', 'integer', $this->ownedIn('cde_projects', $request)],
             'log_date' => 'required|date',
             'liters' => 'required|numeric|min:0.1',
             'cost_per_liter' => 'nullable|numeric|min:0',

@@ -172,6 +172,15 @@ class Ncr extends Model
         return $result;
     }
 
+    /** Closing an NCR also approves its document under review, if the person closing it may approve documents. */
+    public function approveLinkedDocument(User $by): void
+    {
+        if ($this->document?->status === 'under_review' && $this->project
+            && app(\App\Services\ProjectResponsibilityMatrix::class)->can($by, $this->project, 'approve_document')) {
+            $this->document->transitionTo('approved');
+        }
+    }
+
     protected function passesTransitionGuards(string $newStatus): bool
     {
         return match ($newStatus) {

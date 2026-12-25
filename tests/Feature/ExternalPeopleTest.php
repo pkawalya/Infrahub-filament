@@ -511,6 +511,9 @@ class ExternalPeopleTest extends TestCase
 
         $consultant = $this->apiAs('consultant');
         $this->postJson("{$url}/{$id}/verify", ['verification_notes' => 'Fine'])->assertOk()->assertJsonPath('data.verified_by', $consultant->id);
+        $this->apiAs('main_contractor');
+        $this->putJson("{$url}/{$id}", ['cde_document_id' => null])->assertUnprocessable();
+        \Laravel\Sanctum\Sanctum::actingAs($consultant);
         $this->postJson("{$url}/{$id}/close", ['closure_notes' => 'Done'])->assertOk()->assertJsonPath('data.closure_notes', 'Done');
         $this->assertSame('approved', $doc->fresh()->status);
         $this->deleteJson("{$url}/{$id}")->assertUnprocessable();
@@ -529,6 +532,30 @@ class ExternalPeopleTest extends TestCase
         $this->assertSame(['closed', 'under_review'], [$ncr->fresh()->status, $doc->fresh()->status]);
     }
 
+    public function test_closing_an_ncr_on_the_web_approves_its_document_only_for_a_reviewer(): void
+    {
+        $verified = function (): array {
+            $doc = $this->document('under_review');
+
+            return [$this->make(Ncr::class, ['ncr_number' => 'NCR-'.uniqid(), 'title' => 'x', 'reported_by' => $this->admin->id, 'type' => 'product', 'severity' => 'minor', 'status' => 'verified', 'verification_notes' => 'ok', 'cde_document_id' => $doc->id]), $doc];
+        };
+        $close = function (array $one, array $many): array {
+            $this->page(Modules\SheqPage::class)->set('activeTab', 'ncrs')->call('$refresh')
+                ->callTableAction('closeNcr', $one[0], ['closure_notes' => 'Done'])->assertHasNoTableActionErrors()
+                ->callTableBulkAction('bulkCloseNcr', [$many[0]]);
+
+            return [$one[0]->fresh()->status, $one[1]->fresh()->status, $many[0]->fresh()->status, $many[1]->fresh()->status];
+        };
+
+        $this->external('consultant');
+        $this->assertSame(['closed', 'approved', 'closed', 'approved'], $close($verified(), $verified()));
+
+        $this->project->update(['standards' => ['matrix' => ['consultant' => ['approve_document' => false]]]]);
+        ProjectResponsibilityMatrix::forget();
+        \App\Services\ProjectVisibility::forget();
+        $this->assertSame(['closed', 'under_review', 'closed', 'under_review'], $close($verified(), $verified()));
+    }
+
     public function test_a_document_submission_is_sent_reviewed_and_kept_through_the_api(): void
     {
         $url = "/api/v1/projects/{$this->project->getRouteKey()}/document-submissions";
@@ -540,6 +567,8 @@ class ExternalPeopleTest extends TestCase
         $this->getJson($url)->assertOk()->assertJsonPath('meta.total', 1);
         $this->postJson("{$url}/{$id}/submit")->assertOk()->assertJsonPath('data.status', 'submitted');
         $this->postJson("{$url}/{$id}/approve")->assertForbidden();
+        $this->putJson("{$url}/{$id}", ['title' => 'Swapped during review'])->assertUnprocessable();
+        $this->deleteJson("{$url}/{$id}")->assertUnprocessable();
 
         $this->apiAs('consultant');
         $this->postJson("{$url}/{$id}/reject", ['rejection_reason' => 'Incomplete'])->assertOk()->assertJsonPath('data.status', 'rejected');
@@ -570,6 +599,70 @@ class ExternalPeopleTest extends TestCase
         $this->postJson("{$url}/ncrs", ['title' => 'x', 'ncr_number' => 'NCR-1'])->assertJsonValidationErrors('ncr_number');
         $this->postJson("{$url}/document-submissions", ['title' => 'x', 'stage' => 'design', 'cde_document_id' => $foreign->id])->assertJsonValidationErrors('cde_document_id');
         $this->getJson("/api/v1/projects/{$this->otherProject->getRouteKey()}/ncrs/{$ncr->getRouteKey()}")->assertNotFound();
+    }
+
+    public function test_an_overdue_submission_can_still_be_sent_and_reviewed(): void
+    {
+        $this->apiAs('consultant');
+        $submission = $this->make(\App\Models\DocumentSubmission::class, ['title' => 'x', 'stage' => 'design', 'status' => 'overdue', 'due_date' => '2026-12-01']);
+        $url = "/api/v1/projects/{$this->project->getRouteKey()}/document-submissions/{$submission->getRouteKey()}";
+        $this->postJson("{$url}/approve")->assertUnprocessable();
+        $this->postJson("{$url}/submit")->assertOk();
+        $submission->fresh()->update(['status' => 'overdue']);
+        $this->putJson($url, ['title' => 'Changed'])->assertUnprocessable();
+        $this->postJson("{$url}/approve")->assertOk()->assertJsonPath('data.status', 'approved');
+    }
+
+    public function test_staff_who_are_not_on_the_project_cannot_read_its_ncrs_or_submissions(): void
+    {
+        $ncr = $this->make(Ncr::class, ['ncr_number' => 'NCR-1', 'title' => 'x', 'reported_by' => $this->admin->id, 'type' => 'product', 'severity' => 'minor', 'status' => 'open']);
+        $submission = $this->make(\App\Models\DocumentSubmission::class, ['title' => 'x', 'stage' => 'design', 'status' => 'pending']);
+        $user = $this->user('member');
+        foreach (['quality.view', 'documents.view'] as $name) {
+            $user->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate($name, 'web'));
+        }
+        \Laravel\Sanctum\Sanctum::actingAs($user->fresh());
+        $url = "/api/v1/projects/{$this->project->getRouteKey()}";
+        foreach (['ncrs', "ncrs/{$ncr->getRouteKey()}", 'document-submissions', "document-submissions/{$submission->getRouteKey()}"] as $path) {
+            $this->getJson("{$url}/{$path}")->assertForbidden();
+        }
+        \Laravel\Sanctum\Sanctum::actingAs($this->admin);
+        $this->getJson("{$url}/ncrs")->assertOk()->assertJsonPath('meta.total', 1);
+    }
+
+    public function test_the_api_refuses_people_and_records_of_another_company(): void
+    {
+        $rival = Company::create(['name' => 'Rival '.uniqid(), 'slug' => 'rival-'.uniqid(), 'is_active' => true]);
+        $stranger = User::create(['name' => 'Stranger', 'email' => uniqid().'@test.com', 'password' => bcrypt('x'), 'company_id' => $rival->id, 'user_type' => 'member', 'is_active' => true])->id;
+        $theirProject = CdeProject::withoutGlobalScopes()->create(['company_id' => $rival->id, 'name' => 'Theirs', 'code' => uniqid(), 'status' => 'active'])->id;
+        $theirClient = Client::withoutGlobalScopes()->create(['company_id' => $rival->id, 'name' => 'Their client'])->id;
+        $theirAsset = \App\Models\Asset::withoutGlobalScopes()->create(['company_id' => $rival->id, 'name' => 'Their crane', 'asset_tag' => uniqid(), 'status' => 'active'])->id;
+        $colleague = $this->user('member');
+        \Laravel\Sanctum\Sanctum::actingAs($this->admin);
+        $url = "/api/v1/projects/{$this->project->getRouteKey()}";
+
+        foreach ([
+            ["{$url}/rfis", 'assigned_to', ['subject' => 'x', 'question' => 'x']],
+            ["{$url}/submittals", 'reviewer_id', ['title' => 'x', 'type' => array_key_first(Submittal::$types)]],
+            ["{$url}/tasks", 'assigned_to', ['title' => 'x']],
+            ["{$url}/work-orders", 'assigned_to', ['title' => 'x']],
+            ['/api/v1/attendance', 'user_id', ['cde_project_id' => $this->project->id, 'attendance_date' => '2026-12-01', 'status' => 'present']],
+            ['/api/v1/projects', 'manager_id', ['name' => 'New '.uniqid()]],
+        ] as [$to, $field, $data]) {
+            $this->postJson($to, $data + [$field => $stranger])->assertJsonValidationErrors($field)->assertDontSee('Stranger');
+            $this->postJson($to, $data + [$field => $colleague->id])->assertCreated();
+        }
+        $this->postJson('/api/v1/equipment/allocations', ['asset_id' => $theirAsset, 'cde_project_id' => $theirProject, 'operator_id' => $stranger, 'start_date' => '2026-12-01'])
+            ->assertJsonValidationErrors(['asset_id', 'cde_project_id', 'operator_id']);
+        $this->postJson('/api/v1/equipment/fuel-logs', ['asset_id' => $theirAsset, 'cde_project_id' => $theirProject, 'log_date' => '2026-12-01', 'liters' => 5])
+            ->assertJsonValidationErrors(['asset_id', 'cde_project_id']);
+        $this->putJson($url, ['client_id' => $theirClient, 'manager_id' => $stranger])->assertJsonValidationErrors(['client_id', 'manager_id']);
+
+        // Someone who left stays on the records they had, but gets no new ones.
+        $task = $this->make(Task::class, ['title' => 'Old', 'status' => 'todo', 'priority' => 'medium', 'assigned_to' => $colleague->id, 'created_by' => $this->admin->id]);
+        $colleague->update(['is_active' => false]);
+        $this->putJson("{$url}/tasks/{$task->getRouteKey()}", ['title' => 'Renamed', 'assigned_to' => $colleague->id])->assertOk();
+        $this->postJson("{$url}/tasks", ['title' => 'x', 'assigned_to' => $colleague->id])->assertJsonValidationErrors('assigned_to');
     }
 
     public function test_print_pages_are_only_for_people_on_the_project_or_in_the_company_invoice_list(): void

@@ -11,7 +11,7 @@ class DocumentSubmissionController extends BaseApiController
 {
     public function index(Request $request, CdeProject $project): JsonResponse
     {
-        $this->authorizeProject($request, $project);
+        $this->requireOpenProject($request, $project);
 
         $query = DocumentSubmission::where('cde_project_id', $project->id)
             ->with(['submitter:id,name', 'reviewer:id,name', 'document:id,document_number,title']);
@@ -32,7 +32,7 @@ class DocumentSubmissionController extends BaseApiController
 
     public function store(Request $request, CdeProject $project): JsonResponse
     {
-        $this->authorizeProject($request, $project);
+        $this->requireOpenProject($request, $project);
         $this->requireOnProject($request, $project, 'upload_document');
 
         $data = $request->validate([
@@ -57,7 +57,7 @@ class DocumentSubmissionController extends BaseApiController
 
     public function show(Request $request, CdeProject $project, DocumentSubmission $submission): JsonResponse
     {
-        $this->authorizeProject($request, $project);
+        $this->requireOpenProject($request, $project);
         $this->authorizeSubmission($project, $submission);
 
         return $this->success($submission->load(['submitter:id,name', 'reviewer:id,name', 'document:id,document_number,title']));
@@ -65,7 +65,7 @@ class DocumentSubmissionController extends BaseApiController
 
     public function update(Request $request, CdeProject $project, DocumentSubmission $submission): JsonResponse
     {
-        $this->authorizeProject($request, $project);
+        $this->requireOpenProject($request, $project);
         $this->requireOnProject($request, $project, 'upload_document');
         $this->authorizeSubmission($project, $submission);
 
@@ -75,11 +75,11 @@ class DocumentSubmissionController extends BaseApiController
             'discipline' => 'nullable|string|max:255',
             'stage' => 'sometimes|string|in:'.implode(',', array_keys(DocumentSubmission::$stages)),
             'due_date' => 'nullable|date',
-            'cde_document_id' => ['nullable', 'integer', $this->documentOf($project)],
+            'cde_document_id' => ['nullable', 'integer', $this->documentOf($project, $submission->cde_document_id)],
         ]);
 
-        if ($submission->status === 'approved') {
-            return $this->error('An approved submission cannot be changed.', 422);
+        if ($submission->isUnderReview() || $submission->status === 'approved') {
+            return $this->error('A submission cannot be changed while it is under review or once approved.', 422);
         }
 
         $submission->update($data);
@@ -89,12 +89,12 @@ class DocumentSubmissionController extends BaseApiController
 
     public function destroy(Request $request, CdeProject $project, DocumentSubmission $submission): JsonResponse
     {
-        $this->authorizeProject($request, $project);
+        $this->requireOpenProject($request, $project);
         $this->requireOnProject($request, $project, 'upload_document');
         $this->authorizeSubmission($project, $submission);
 
-        if ($submission->status === 'approved') {
-            return $this->error('An approved submission cannot be deleted.', 422);
+        if ($submission->isUnderReview() || $submission->status === 'approved') {
+            return $this->error('A submission cannot be deleted while it is under review or once approved.', 422);
         }
 
         $submission->delete();
@@ -104,11 +104,11 @@ class DocumentSubmissionController extends BaseApiController
 
     public function submit(Request $request, CdeProject $project, DocumentSubmission $submission): JsonResponse
     {
-        $this->authorizeProject($request, $project);
+        $this->requireOpenProject($request, $project);
         $this->requireOnProject($request, $project, 'upload_document');
         $this->authorizeSubmission($project, $submission);
 
-        if (! in_array($submission->status, ['pending', 'rejected'])) {
+        if ($submission->isUnderReview() || ! in_array($submission->status, ['pending', 'rejected', 'overdue'], true)) {
             return $this->error("Cannot submit a document with status '{$submission->status}'", 422);
         }
 
@@ -128,11 +128,11 @@ class DocumentSubmissionController extends BaseApiController
 
     public function approve(Request $request, CdeProject $project, DocumentSubmission $submission): JsonResponse
     {
-        $this->authorizeProject($request, $project);
+        $this->requireOpenProject($request, $project);
         $this->authorizeSubmission($project, $submission);
         $this->requireOnProject($request, $project, 'approve_document');
 
-        if ($submission->status !== 'submitted') {
+        if (! $submission->isUnderReview()) {
             return $this->error('Only submitted documents can be approved', 422);
         }
 
@@ -152,11 +152,11 @@ class DocumentSubmissionController extends BaseApiController
 
     public function reject(Request $request, CdeProject $project, DocumentSubmission $submission): JsonResponse
     {
-        $this->authorizeProject($request, $project);
+        $this->requireOpenProject($request, $project);
         $this->authorizeSubmission($project, $submission);
         $this->requireOnProject($request, $project, 'approve_document');
 
-        if ($submission->status !== 'submitted') {
+        if (! $submission->isUnderReview()) {
             return $this->error('Only submitted documents can be rejected', 422);
         }
 
@@ -177,13 +177,6 @@ class DocumentSubmissionController extends BaseApiController
         }
 
         return $this->success($submission->fresh(), 'Document submission rejected');
-    }
-
-    private function authorizeProject(Request $request, CdeProject $project): void
-    {
-        if ($project->company_id !== $request->user()->company_id) {
-            abort(403, 'Access denied');
-        }
     }
 
     private function authorizeSubmission(CdeProject $project, DocumentSubmission $submission): void

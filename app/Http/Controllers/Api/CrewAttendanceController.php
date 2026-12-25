@@ -27,8 +27,8 @@ class CrewAttendanceController extends BaseApiController
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'user_id' => 'required|exists:users,id',
-            'cde_project_id' => 'required|exists:cde_projects,id',
+            'user_id' => ['required', 'integer', $this->teamMemberOf($request->user()->company_id)],
+            'cde_project_id' => ['required', 'integer', $this->ownedIn('cde_projects', $request)],
             'attendance_date' => 'required|date',
             'status' => 'required|string|in:present,absent,late,half_day,leave',
             'check_in' => 'nullable|date_format:H:i',

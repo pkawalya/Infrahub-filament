@@ -42,7 +42,7 @@ class WorkOrderController extends BaseApiController
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
             'priority' => 'nullable|string|in:low,medium,high,urgent',
-            'assigned_to' => 'nullable|exists:users,id',
+            'assigned_to' => ['nullable', 'integer', $this->teamMemberOf($project->company_id)],
             'due_date' => 'nullable|date',
             'estimated_hours' => 'nullable|numeric|min:0',
         ]);
@@ -80,7 +80,7 @@ class WorkOrderController extends BaseApiController
             'description' => 'nullable|string',
             'status' => 'nullable|string',
             'priority' => 'nullable|string|in:low,medium,high,urgent',
-            'assigned_to' => 'nullable|exists:users,id',
+            'assigned_to' => ['nullable', 'integer', $this->teamMemberOf($project->company_id, $workOrder->assigned_to)],
             'due_date' => 'nullable|date',
             'estimated_hours' => 'nullable|numeric|min:0',
             'actual_hours' => 'nullable|numeric|min:0',

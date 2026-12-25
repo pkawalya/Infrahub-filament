@@ -90,6 +90,12 @@ class DocumentSubmission extends Model
         return $this->belongsTo(CdeDocument::class, 'cde_document_id');
     }
 
+    /** Waiting for a reviewer. One sent before it was marked overdue still is. */
+    public function isUnderReview(): bool
+    {
+        return $this->status === 'submitted' || ($this->status === 'overdue' && $this->submitted_at !== null);
+    }
+
     public function isOverdue(): bool
     {
         return $this->due_date

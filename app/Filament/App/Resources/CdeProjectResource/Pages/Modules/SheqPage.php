@@ -1192,13 +1192,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                         ->action(function (array $data, Ncr $record): void {
                             \Illuminate\Support\Facades\DB::transaction(function () use ($data, $record): void {
                                 $record->update(array_merge($data, ['status' => 'closed', 'closed_at' => now()]));
-                                if ($record->document) {
-                                    try {
-                                        $record->document->transitionTo('approved');
-                                    } catch (\InvalidArgumentException $e) {
-                                        // Document status transition not allowed; skip silently
-                                    }
-                                }
+                                $record->approveLinkedDocument(auth()->user());
                             });
                             Notification::make()->title('NCR closed')->success()->send();
                         }),
@@ -1273,12 +1267,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                             foreach ($records as $r) {
                                 if ($r->status === 'verified') {
                                     $r->update(['status' => 'closed', 'closed_at' => now()]);
-                                    if ($r->document) {
-                                        try {
-                                            $r->document->transitionTo('approved');
-                                        } catch (\InvalidArgumentException $e) {
-                                        }
-                                    }
+                                    $r->approveLinkedDocument(auth()->user());
                                 }
                             }
                             Notification::make()->title('Selected NCRs closed')->success()->send();

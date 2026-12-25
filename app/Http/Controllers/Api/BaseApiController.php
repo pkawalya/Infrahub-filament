@@ -6,10 +6,13 @@ use App\Models\CdeDocument;
 use App\Models\CdeProject;
 use App\Models\User;
 use App\Services\ProjectResponsibilityMatrix;
+use App\Services\ProjectVisibility;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 
 abstract class BaseApiController extends Controller
 {
@@ -65,6 +68,14 @@ abstract class BaseApiController extends Controller
         ]);
     }
 
+    /** Same rule as the web: company admins, and people on the project. */
+    protected function requireOpenProject(Request $request, CdeProject $project): void
+    {
+        $user = $request->user();
+        abort_unless($user->isSuperAdmin() || ($project->company_id === $user->company_id
+            && ($user->canManageCompany() || app(ProjectVisibility::class)->isOpen($user, $project))), 403, 'Access denied');
+    }
+
     /** The same right the web page asks for (see ProjectResponsibilityMatrix). */
     protected function requireOnProject(Request $request, ?CdeProject $project, string $capability): void
     {
@@ -72,24 +83,30 @@ abstract class BaseApiController extends Controller
             'Your role on this project does not allow this: '.lcfirst(ProjectResponsibilityMatrix::CAPABILITIES[$capability]).'.');
     }
 
-    /** Validation rule: a document of this project that the person may see. */
-    protected function documentOf(CdeProject $project): Closure
+    /** Validation rule: a document of this project that the person may see. $current is the value already saved. */
+    protected function documentOf(CdeProject $project, ?int $current = null): Closure
     {
-        return function (string $attribute, mixed $value, Closure $fail) use ($project): void {
-            if (! CdeDocument::where('cde_project_id', $project->id)->whereKey($value)->exists()) {
+        return function (string $attribute, mixed $value, Closure $fail) use ($project, $current): void {
+            if ((int) $value !== $current && ! CdeDocument::where('cde_project_id', $project->id)->whereKey($value)->exists()) {
                 $fail('The selected document is not in this project.');
             }
         };
     }
 
-    /** Validation rule: an active person in the project's company. */
-    protected function teamMemberOf(CdeProject $project): Closure
+    /** Validation rule: an active person in this company. $current is the value already saved. */
+    protected function teamMemberOf(int $companyId, ?int $current = null): Closure
     {
-        return function (string $attribute, mixed $value, Closure $fail) use ($project): void {
-            if (! User::memberOf($project->company_id)->where('is_active', true)->whereKey($value)->exists()) {
+        return function (string $attribute, mixed $value, Closure $fail) use ($companyId, $current): void {
+            if ((int) $value !== $current && ! User::memberOf($companyId)->where('is_active', true)->whereKey($value)->exists()) {
                 $fail('The selected person is not in this company.');
             }
         };
+    }
+
+    /** Validation rule: a record of the person's company. */
+    protected function ownedIn(string $table, Request $request): Exists
+    {
+        return Rule::exists($table, 'id')->where('company_id', $request->user()->company_id);
     }
 
     protected function perPage(Request $request): int

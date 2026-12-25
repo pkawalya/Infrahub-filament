@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\CdeProject;
 use App\Models\Ncr;
-use App\Services\ProjectResponsibilityMatrix;
 use App\Support\RecordNumber;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,7 +14,7 @@ class NcrController extends BaseApiController
 {
     public function index(Request $request, CdeProject $project): JsonResponse
     {
-        $this->authorizeProject($request, $project);
+        $this->requireOpenProject($request, $project);
 
         $query = $project->ncrs()->with(['reporter:id,name', 'assignee:id,name', 'document:id,document_number,title']);
 
@@ -42,7 +41,7 @@ class NcrController extends BaseApiController
 
     public function store(Request $request, CdeProject $project): JsonResponse
     {
-        $this->authorizeProject($request, $project);
+        $this->requireOpenProject($request, $project);
         $this->requireOnProject($request, $project, 'report_ncr');
 
         $data = $request->validate([
@@ -51,7 +50,7 @@ class NcrController extends BaseApiController
             'description' => 'nullable|string',
             'type' => 'nullable|string|in:'.implode(',', array_keys(Ncr::$types)),
             'severity' => 'nullable|string|in:'.implode(',', array_keys(Ncr::$severities)),
-            'assigned_to' => ['nullable', 'integer', $this->teamMemberOf($project)],
+            'assigned_to' => ['nullable', 'integer', $this->teamMemberOf($project->company_id)],
             'due_date' => 'nullable|date',
             'cde_document_id' => ['nullable', 'integer', $this->documentOf($project)],
         ]);
@@ -72,7 +71,7 @@ class NcrController extends BaseApiController
 
     public function show(Request $request, CdeProject $project, Ncr $ncr): JsonResponse
     {
-        $this->authorizeProject($request, $project);
+        $this->requireOpenProject($request, $project);
         $this->authorizeNcr($project, $ncr);
 
         return $this->success($ncr->load(['reporter:id,name', 'assignee:id,name', 'verifier:id,name', 'document:id,document_number,title']));
@@ -80,7 +79,7 @@ class NcrController extends BaseApiController
 
     public function update(Request $request, CdeProject $project, Ncr $ncr): JsonResponse
     {
-        $this->authorizeProject($request, $project);
+        $this->requireOpenProject($request, $project);
         $this->requireOnProject($request, $project, 'action_ncr');
         $this->authorizeNcr($project, $ncr);
 
@@ -89,16 +88,16 @@ class NcrController extends BaseApiController
             'description' => 'nullable|string',
             'type' => 'sometimes|string|in:'.implode(',', array_keys(Ncr::$types)),
             'severity' => 'sometimes|string|in:'.implode(',', array_keys(Ncr::$severities)),
-            'assigned_to' => ['nullable', 'integer', $this->teamMemberOf($project)],
+            'assigned_to' => ['nullable', 'integer', $this->teamMemberOf($project->company_id, $ncr->assigned_to)],
             'due_date' => 'nullable|date',
-            'cde_document_id' => ['nullable', 'integer', $this->documentOf($project)],
+            'cde_document_id' => ['nullable', 'integer', $this->documentOf($project, $ncr->cde_document_id)],
             'root_cause' => 'nullable|string',
             'corrective_action' => 'nullable|string',
             'preventive_action' => 'nullable|string',
         ]);
 
-        if ($ncr->isLocked()) {
-            return $this->error('A closed NCR cannot be changed.', 422);
+        if (in_array($ncr->status, ['verified', 'closed'], true) || $ncr->isLocked()) {
+            return $this->error('A verified or closed NCR cannot be changed.', 422);
         }
 
         $ncr->update($data);
@@ -108,7 +107,7 @@ class NcrController extends BaseApiController
 
     public function destroy(Request $request, CdeProject $project, Ncr $ncr): JsonResponse
     {
-        $this->authorizeProject($request, $project);
+        $this->requireOpenProject($request, $project);
         $this->requireOnProject($request, $project, 'verify_ncr');
         $this->authorizeNcr($project, $ncr);
 
@@ -123,7 +122,7 @@ class NcrController extends BaseApiController
 
     public function investigate(Request $request, CdeProject $project, Ncr $ncr): JsonResponse
     {
-        $this->authorizeProject($request, $project);
+        $this->requireOpenProject($request, $project);
         $this->requireOnProject($request, $project, 'action_ncr');
         $this->authorizeNcr($project, $ncr);
 
@@ -136,7 +135,7 @@ class NcrController extends BaseApiController
 
     public function proposeCorrectiveAction(Request $request, CdeProject $project, Ncr $ncr): JsonResponse
     {
-        $this->authorizeProject($request, $project);
+        $this->requireOpenProject($request, $project);
         $this->requireOnProject($request, $project, 'action_ncr');
         $this->authorizeNcr($project, $ncr);
 
@@ -150,7 +149,7 @@ class NcrController extends BaseApiController
 
     public function verify(Request $request, CdeProject $project, Ncr $ncr): JsonResponse
     {
-        $this->authorizeProject($request, $project);
+        $this->requireOpenProject($request, $project);
         $this->requireOnProject($request, $project, 'verify_ncr');
         $this->authorizeNcr($project, $ncr);
 
@@ -167,7 +166,7 @@ class NcrController extends BaseApiController
 
     public function closeNcr(Request $request, CdeProject $project, Ncr $ncr): JsonResponse
     {
-        $this->authorizeProject($request, $project);
+        $this->requireOpenProject($request, $project);
         $this->requireOnProject($request, $project, 'verify_ncr');
         $this->authorizeNcr($project, $ncr);
 
@@ -175,15 +174,10 @@ class NcrController extends BaseApiController
             'closure_notes' => 'required|string',
         ]);
 
-        // Closing also approves a linked document under review, if the person may approve documents.
-        $document = $ncr->document;
-        $approve = $document?->status === 'under_review'
-            && app(ProjectResponsibilityMatrix::class)->can($request->user(), $project, 'approve_document');
-
-        return DB::transaction(function () use ($ncr, $data, $document, $approve) {
+        return DB::transaction(function () use ($ncr, $data, $request) {
             $response = $this->moveOn($ncr, 'verified', 'closed', [...$data, 'closed_at' => now()], 'NCR closed');
-            if ($approve && $response->isSuccessful()) {
-                $document->transitionTo('approved');
+            if ($response->isSuccessful()) {
+                $ncr->approveLinkedDocument($request->user());
             }
 
             return $response;
@@ -200,13 +194,6 @@ class NcrController extends BaseApiController
         $ncr->fill($data)->transitionTo($to);
 
         return $this->success($ncr->fresh(), $message);
-    }
-
-    private function authorizeProject(Request $request, CdeProject $project): void
-    {
-        if ($project->company_id !== $request->user()->company_id) {
-            abort(403, 'Access denied');
-        }
     }
 
     private function authorizeNcr(CdeProject $project, Ncr $ncr): void

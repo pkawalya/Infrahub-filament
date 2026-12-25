@@ -77,11 +77,11 @@ class RfiController extends BaseApiController
             'subject' => 'required|string|max:255',
             'question' => 'required|string',
             'priority' => 'nullable|string|in:low,medium,high,urgent',
-            'assigned_to' => 'nullable|exists:users,id',
+            'assigned_to' => ['nullable', 'integer', $this->teamMemberOf($project->company_id)],
             'due_date' => 'nullable|date',
             'cost_impact' => 'nullable|string|in:yes,no,unknown',
             'schedule_impact' => 'nullable|string|in:yes,no,unknown',
-            'cde_document_id' => 'nullable|exists:cde_documents,id',
+            'cde_document_id' => ['nullable', 'integer', $this->documentOf($project)],
         ]);
 
         $count = $project->rfis()->count();
@@ -116,11 +116,11 @@ class RfiController extends BaseApiController
             'subject' => 'sometimes|string|max:255',
             'question' => 'sometimes|string',
             'priority' => 'nullable|string|in:low,medium,high,urgent',
-            'assigned_to' => 'nullable|exists:users,id',
+            'assigned_to' => ['nullable', 'integer', $this->teamMemberOf($project->company_id, $rfi->assigned_to)],
             'due_date' => 'nullable|date',
             'cost_impact' => 'nullable|string|in:yes,no,unknown',
             'schedule_impact' => 'nullable|string|in:yes,no,unknown',
-            'cde_document_id' => 'nullable|exists:cde_documents,id',
+            'cde_document_id' => ['nullable', 'integer', $this->documentOf($project, $rfi->cde_document_id)],
         ]);
 
         $rfi->update($data);
