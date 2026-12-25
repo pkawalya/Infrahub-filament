@@ -181,6 +181,11 @@ class EquipmentPage extends BaseModulePage implements HasTable
 
     public function table(Table $table): Table
     {
+        return $this->guardTable($this->moduleTable($table));
+    }
+
+    private function moduleTable(Table $table): Table
+    {
         $pid = $this->pid();
 
         return $table

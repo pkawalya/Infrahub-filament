@@ -139,7 +139,7 @@ class MsProjectService
                     'progress_percent' => $raw['percent_complete'] ?? 0,
                     'priority' => $this->mapPriority($raw['priority'] ?? 500),
                     'status' => $this->mapStatus($raw),
-                    'fixed_cost' => $raw['fixed_cost'] ?? null,
+                    'fixed_cost' => $raw['fixed_cost'] ?? 0,
                     'resource_names' => $raw['resource_names'] ?? null,
                     'baseline_start' => $raw['baseline_start'] ?? null,
                     'baseline_finish' => $raw['baseline_finish'] ?? null,

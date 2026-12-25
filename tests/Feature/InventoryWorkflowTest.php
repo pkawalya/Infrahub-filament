@@ -325,4 +325,36 @@ class InventoryWorkflowTest extends TestCase
         $this->page()->set('activeInventoryTab', 'requisitions')
             ->assertSeeHtml('wire:partial="action-modals"')->assertSee('Waiting for approval')->assertSee('Reject');
     }
+
+    public function test_whoever_edited_or_submitted_an_order_cannot_approve_it(): void
+    {
+        $this->project->update(['standards' => ['matrix' => ['main_contractor' => ['approve_procurement' => true]]]]);
+        $po = $this->po('draft');
+        $editor = $this->person('main_contractor');
+        $this->actingAs($editor);
+        $this->page()->call('editPO', $po->id)->set('poItems.0.unit_price', 20)->call('submitPO')->assertHasNoErrors();
+        // A second person edits afterwards; the first editor is still remembered.
+        $this->actingAs($this->person('main_contractor'));
+        $this->page()->call('editPO', $po->id)->call('submitPO')->assertHasNoErrors();
+        $po->refresh()->update(['status' => 'submitted']);
+        $this->assertCount(3, $po->preparedBy());
+        try {
+            app(InventoryOperations::class)->decidePurchaseOrder($this->project, $po->id, $editor, true);
+            $this->fail('the editor approved their own changes');
+        } catch (InventoryProblem) {
+        }
+        $approved = app(InventoryOperations::class)->decidePurchaseOrder($this->project, $po->id, $this->person('main_contractor'), true);
+        $this->assertSame('approved', $approved->status);
+    }
+
+    public function test_goods_are_not_issued_to_another_companys_user(): void
+    {
+        [, , $stranger] = $this->tenant();
+        $this->stock(8);
+        $req = $this->requisition(5, 'approved');
+        $this->page()->call('promptIssueRequisition', $req->id)->set('issuanceForm.warehouse_id', $this->main->id)
+            ->set('issuanceForm.issued_to', $stranger->id)->set('issuanceForm.quantity', 1)
+            ->call('submitIssuance')->assertHasErrors('issuanceForm.issued_to');
+        $this->assertSame(8, $this->onHand($this->main));
+    }
 }

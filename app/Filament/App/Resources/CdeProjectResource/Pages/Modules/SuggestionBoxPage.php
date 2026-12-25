@@ -110,6 +110,13 @@ class SuggestionBoxPage extends BaseModulePage implements HasTable
         ];
     }
 
+    protected function capabilityFor(string $action, ?\Illuminate\Database\Eloquent\Model $record): ?string
+    {
+        // Everyone on the project may suggest and vote, except read-only auditors. Replies are for
+        // managers and admins, who are the only ones shown the table.
+        return $this->isReadOnly() ? 'create_record' : null;
+    }
+
     public function getHeaderActions(): array
     {
         $pid = $this->pid();
@@ -171,6 +178,11 @@ class SuggestionBoxPage extends BaseModulePage implements HasTable
     }
 
     public function table(Table $table): Table
+    {
+        return $this->guardTable($this->moduleTable($table));
+    }
+
+    private function moduleTable(Table $table): Table
     {
         $pid = $this->pid();
         $cid = $this->cid();

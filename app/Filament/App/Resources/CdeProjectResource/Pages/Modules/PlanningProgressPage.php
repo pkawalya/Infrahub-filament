@@ -131,6 +131,11 @@ class PlanningProgressPage extends BaseModulePage implements HasForms, HasTable
 
     public function table(Table $table): Table
     {
+        return $this->guardTable($this->moduleTable($table));
+    }
+
+    private function moduleTable(Table $table): Table
+    {
         return $table
             ->query(Milestone::query()->where('cde_project_id', $this->pid()))
             ->columns([

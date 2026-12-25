@@ -48,6 +48,7 @@ class OfflineSyncGuardTest extends TestCase
             Permission::findOrCreate("{$group}.create", 'web');
         }
         $pid = $this->project->id;
+        $this->join('member');
         $payloads = [
             'tasks' => ['tasks', ['cde_project_id' => $pid, 'title' => 'Pour slab']],
             'work-orders' => ['work_orders', ['cde_project_id' => $pid, 'title' => 'Fix pump']],
@@ -103,5 +104,33 @@ class OfflineSyncGuardTest extends TestCase
         $this->sync('tasks', ['title' => 'T', 'assigned_to' => $theirUser->id])->assertUnprocessable();
         $this->postJson('/api/v1/offline-sync/site-diaries', ['cde_project_id' => $theirProject->id, 'diary_date' => '2026-12-01'])->assertUnprocessable();
         $this->postJson('/api/v1/offline-sync/attendance', ['user_id' => $theirUser->id, 'attendance_date' => '2026-12-01', 'status' => 'present'])->assertUnprocessable();
+    }
+
+    private function join(string $role): void
+    {
+        \Illuminate\Support\Facades\DB::table('cde_project_members')->updateOrInsert(['cde_project_id' => $this->project->id, 'user_id' => $this->worker->id], ['role' => $role]);
+    }
+
+    public function test_the_dedicated_routes_need_the_same_permissions(): void
+    {
+        $routes = [
+            'site-diaries' => ['field_logs', ['cde_project_id' => $this->project->id, 'diary_date' => '2026-12-01']],
+            'attendance' => ['crew', ['cde_project_id' => $this->project->id, 'user_id' => $this->worker->id, 'attendance_date' => '2026-12-01', 'status' => 'present']],
+            'safety-incidents' => ['safety', ['cde_project_id' => $this->project->id, 'title' => 'Slip']],
+        ];
+        foreach ($routes as $route => [$group, $data]) {
+            Permission::findOrCreate("{$group}.create", 'web');
+            $this->join('member');
+            Sanctum::actingAs($this->worker->fresh());
+            $this->postJson("/api/v1/offline-sync/{$route}", $data)->assertForbidden();
+
+            $this->worker->givePermissionTo("{$group}.create");
+            $this->join('viewer'); // read-only on this project
+            Sanctum::actingAs($this->worker->fresh());
+            $this->postJson("/api/v1/offline-sync/{$route}", $data)->assertForbidden();
+
+            $this->join('member');
+            $this->postJson("/api/v1/offline-sync/{$route}", $data)->assertCreated();
+        }
     }
 }

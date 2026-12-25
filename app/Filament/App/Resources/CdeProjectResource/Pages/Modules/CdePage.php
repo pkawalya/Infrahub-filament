@@ -235,6 +235,11 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
     }
 
     // ── Header Actions ────────────────────────────────────────────────
+    protected function capabilityFor(string $action, ?\Illuminate\Database\Eloquent\Model $record): ?string
+    {
+        return 'upload_document';
+    }
+
     protected function getHeaderActions(): array
     {
         return [
@@ -602,6 +607,10 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
     public function toggleFlag(int $docId): void
     {
+        if ($this->denied('upload_document')) {
+            return;
+        }
+
         $doc = CdeDocument::where('cde_project_id', $this->record->id)->find($docId);
         if ($doc) {
             $doc->update(['is_flagged' => ! $doc->is_flagged]);
@@ -723,6 +732,11 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
     public function updateDocumentStatus(int $docId, string $newStatus): void
     {
+        // Reviewers without upload rights (a client, say) still set the review outcome.
+        if (! $this->canOnProject('review_submittal') && $this->denied('upload_document')) {
+            return;
+        }
+
         $doc = CdeDocument::where('cde_project_id', $this->record->id)->findOrFail($docId);
         $oldStatus = $doc->status;
 
@@ -804,6 +818,10 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
     public function addDocumentRevision(int $docId, string $newRevision, ?string $changeDescription = null): void
     {
+        if ($this->denied('upload_document')) {
+            return;
+        }
+
         $doc = CdeDocument::where('cde_project_id', $this->record->id)->findOrFail($docId);
         $oldRevision = $doc->revision;
 
@@ -885,6 +903,10 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
     public function postComment(): void
     {
+        if ($this->isReadOnly() && $this->denied()) {
+            return;
+        }
+
         if (! $this->selectedDocId || empty(trim($this->newCommentText))) {
             return;
         }
@@ -909,6 +931,10 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
     public function toggleCommentResolved(int $commentId): void
     {
+        if ($this->isReadOnly() && $this->denied()) {
+            return;
+        }
+
         $comment = $this->projectCommentQuery()->find($commentId);
 
         if ($comment) {
@@ -927,6 +953,10 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
     public function submitNewFolder(): void
     {
+        if ($this->denied('upload_document')) {
+            return;
+        }
+
         if (empty(trim($this->newFolderName))) {
             Notification::make()->title('Folder name is required')->danger()->send();
 
@@ -974,6 +1004,10 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
     public function submitRenameFolder(): void
     {
+        if ($this->denied('upload_document')) {
+            return;
+        }
+
         if (! $this->renameFolderId || empty(trim($this->renameFolderName))) {
             return;
         }
@@ -990,6 +1024,10 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
     public function postFolderComment(): void
     {
+        if ($this->isReadOnly() && $this->denied()) {
+            return;
+        }
+
         if (! $this->currentFolderId || empty(trim($this->newFolderCommentText))) {
             return;
         }
@@ -1020,6 +1058,10 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
     public function postProjectComment(): void
     {
+        if ($this->isReadOnly() && $this->denied()) {
+            return;
+        }
+
         if (empty(trim($this->newCommentText))) {
             Notification::make()->title('Please enter a comment')->warning()->send();
 
@@ -1055,6 +1097,10 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
     public function replyToComment(int $parentId): void
     {
+        if ($this->isReadOnly() && $this->denied()) {
+            return;
+        }
+
         if (empty(trim($this->replyCommentText))) {
             Notification::make()->title('Please enter a reply')->warning()->send();
 
@@ -1079,13 +1125,27 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
     public function deleteComment(int $commentId): void
     {
+        if ($this->isReadOnly() && $this->denied()) {
+            return;
+        }
+
         $comment = $this->projectCommentQuery()->findOrFail($commentId);
+        $user = auth()->user();
+        if ((int) $comment->user_id !== (int) $user->id && ! $user->isSuperAdmin() && ! $user->canManageCompany() && (int) $this->record->manager_id !== (int) $user->id) {
+            Notification::make()->title('You can only delete your own comments')->danger()->send();
+
+            return;
+        }
         $comment->delete();
         Notification::make()->title('Comment deleted')->success()->send();
     }
 
     public function deleteFolder(int $folderId): void
     {
+        if ($this->denied('upload_document')) {
+            return;
+        }
+
         $folder = $this->projectFolderQuery()->findOrFail($folderId);
 
         if (! $folder->canBeModifiedBy()) {
@@ -1116,6 +1176,10 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
     public function initializeFolderTemplate(string $template = 'infrastructure', bool $seedDocs = true): void
     {
+        if ($this->denied('upload_document')) {
+            return;
+        }
+
         $folder = CdeFolderTemplateService::initialize($this->record, $template, $seedDocs);
 
         if ($folder) {
@@ -1537,6 +1601,10 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
      */
     protected function canShare(?int $docId, string $permission, ?int $userId = null): bool
     {
+        if ($this->denied('upload_document')) {
+            return false;
+        }
+
         $ok = $docId
             && $this->documentBelongsToProject($docId)
             && array_key_exists($permission, DocumentShare::$permissions)
@@ -1777,6 +1845,10 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
     public function addSubmission(array $data): void
     {
+        if ($this->denied('upload_document')) {
+            return;
+        }
+
         DocumentSubmission::create([
             'cde_project_id' => $this->record->id,
             'company_id' => $this->record->company_id,
@@ -1794,6 +1866,11 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
     // ── Table implementation for Filament HasTable compatibility ──────
     public function table(Table $table): Table
+    {
+        return $this->guardTable($this->moduleTable($table));
+    }
+
+    private function moduleTable(Table $table): Table
     {
         return $table
             ->query(

@@ -34,6 +34,9 @@ class ProjectResponsibilityMatrix
         'determine_claim' => 'Determine claims',
         'manage_stock' => 'Manage stock, purchasing & assets',
         'approve_procurement' => 'Approve requisitions & purchase orders',
+        'manage_commercial' => 'Manage BOQ, contracts, tenders & finances',
+        'approve_commercial' => 'Approve BOQs & expenses',
+        'approve_site_logs' => 'Approve daily site logs',
         'revise_locked' => 'Create formal revisions (with reason)',
         'manage_standards' => 'Manage standards & responsibility matrix',
     ];
@@ -47,6 +50,7 @@ class ProjectResponsibilityMatrix
             'request_variation' => false, 'approve_variation' => true,
             'submit_claim' => false, 'determine_claim' => true,
             'manage_stock' => false, 'approve_procurement' => false,
+            'manage_commercial' => false, 'approve_commercial' => false, 'approve_site_logs' => false,
             'revise_locked' => true, 'manage_standards' => true,
         ],
         'consultant' => [
@@ -57,6 +61,7 @@ class ProjectResponsibilityMatrix
             'request_variation' => true, 'approve_variation' => true,
             'submit_claim' => false, 'determine_claim' => true,
             'manage_stock' => false, 'approve_procurement' => false,
+            'manage_commercial' => true, 'approve_commercial' => false, 'approve_site_logs' => true,
             'revise_locked' => true, 'manage_standards' => true,
         ],
         'supervisor' => [
@@ -67,6 +72,7 @@ class ProjectResponsibilityMatrix
             'request_variation' => false, 'approve_variation' => false,
             'submit_claim' => false, 'determine_claim' => false,
             'manage_stock' => false, 'approve_procurement' => false,
+            'manage_commercial' => false, 'approve_commercial' => false, 'approve_site_logs' => true,
             'revise_locked' => false, 'manage_standards' => false,
         ],
         'main_contractor' => [
@@ -77,6 +83,7 @@ class ProjectResponsibilityMatrix
             'request_variation' => true, 'approve_variation' => false,
             'submit_claim' => true, 'determine_claim' => false,
             'manage_stock' => true, 'approve_procurement' => false,
+            'manage_commercial' => true, 'approve_commercial' => false, 'approve_site_logs' => false,
             'revise_locked' => true, 'manage_standards' => false,
         ],
         'subcontractor' => [
@@ -87,6 +94,7 @@ class ProjectResponsibilityMatrix
             'request_variation' => false, 'approve_variation' => false,
             'submit_claim' => false, 'determine_claim' => false,
             'manage_stock' => false, 'approve_procurement' => false,
+            'manage_commercial' => false, 'approve_commercial' => false, 'approve_site_logs' => false,
             'revise_locked' => false, 'manage_standards' => false,
         ],
         'auditor' => [
@@ -97,6 +105,7 @@ class ProjectResponsibilityMatrix
             'request_variation' => false, 'approve_variation' => false,
             'submit_claim' => false, 'determine_claim' => false,
             'manage_stock' => false, 'approve_procurement' => false,
+            'manage_commercial' => false, 'approve_commercial' => false, 'approve_site_logs' => false,
             'revise_locked' => false, 'manage_standards' => false,
         ],
         'other' => [
@@ -107,6 +116,7 @@ class ProjectResponsibilityMatrix
             'request_variation' => false, 'approve_variation' => false,
             'submit_claim' => false, 'determine_claim' => false,
             'manage_stock' => false, 'approve_procurement' => false,
+            'manage_commercial' => false, 'approve_commercial' => false, 'approve_site_logs' => false,
             'revise_locked' => false, 'manage_standards' => false,
         ],
     ];

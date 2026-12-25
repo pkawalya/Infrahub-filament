@@ -65,18 +65,9 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
     public bool $showImportExcelModal = false;
 
-    // Top-level file properties required by Livewire WithFileUploads
-    public $mspFile = null;
+    public array $importMsp = ['msp_file' => null, 'clear_existing' => false, 'import_milestones' => true];
 
-    public $xlsxFile = null;
-
-    public bool $mspClearExisting = false;
-
-    public bool $mspImportMilestones = true;
-
-    public string $excelProjectStart = '';
-
-    public bool $excelClearExisting = false;
+    public array $importExcel = ['xlsx_file' => null, 'project_start' => '', 'clear_existing' => false];
 
     public ?int $editingTaskId = null;
 
@@ -438,8 +429,54 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
     // ─── Import Modal Methods ─────────────────────────────────────
 
+    /** Replacing the plan deletes every task, so it is left to whoever runs the project. */
+    public function canReplaceSchedule(): bool
+    {
+        $user = auth()->user();
+
+        return $this->canOnProject() && ($user->isSuperAdmin() || $user->canManageCompany() || (int) $this->record->manager_id === (int) $user->id);
+    }
+
+    /** Path of a file uploaded in this session. A plain string is refused: it would let the browser name any file on the server. */
+    private function uploadedPath(mixed $file, string $extension): ?string
+    {
+        if (! $file instanceof \Livewire\Features\SupportFileUploads\TemporaryUploadedFile
+            || strtolower($file->getClientOriginalExtension()) !== $extension
+            || ! is_file($file->getRealPath())) {
+            Notification::make()->title("Please upload an .{$extension} file.")->danger()->send();
+
+            return null;
+        }
+
+        return $file->getRealPath();
+    }
+
+    /** Only the form's own fields, checked against this company and project. */
+    private function taskData(string $form, array $fields): array
+    {
+        $this->validate(array_intersect_key([
+            "{$form}.title" => 'required|string|max:255',
+            "{$form}.type" => 'nullable|string|max:50',
+            "{$form}.status" => ['nullable', \Illuminate\Validation\Rule::in(array_keys(Task::$statuses))],
+            "{$form}.priority" => ['nullable', \Illuminate\Validation\Rule::in(array_keys(Task::$priorities))],
+            "{$form}.start_date" => 'nullable|date',
+            "{$form}.due_date" => 'nullable|date',
+            "{$form}.duration_days" => 'nullable|integer|min:0',
+            "{$form}.progress_percent" => 'nullable|numeric|between:0,100',
+            "{$form}.actual_hours" => 'nullable|numeric|min:0',
+            "{$form}.assigned_to" => ['nullable', \Illuminate\Validation\Rule::in(array_keys($this->teamOptions()))],
+            "{$form}.parent_id" => ['nullable', \Illuminate\Validation\Rule::in(array_keys($this->taskOptions()))],
+        ], array_flip(array_map(fn ($f) => "{$form}.{$f}", $fields))));
+
+        return collect($this->{$form})->only($fields)->map(fn ($v) => $v === '' ? null : $v)->all();
+    }
+
     public function openImportMspModal(): void
     {
+        if ($this->denied()) {
+            return;
+        }
+
         $this->importMsp = [
             'msp_file' => null,
             'clear_existing' => false,
@@ -450,20 +487,12 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
     public function submitImportMsp(): void
     {
-        if (empty($this->importMsp['msp_file'])) {
-            Notification::make()->title('Please upload an MS Project XML file.')->danger()->send();
-
+        if ($this->denied()) {
             return;
         }
 
-        $path = storage_path('app/livewire-tmp/'.$this->importMsp['msp_file']);
-        if (! file_exists($path)) {
-            // Try local disk root (Livewire stores in livewire-tmp by default)
-            $path = storage_path('app/'.$this->importMsp['msp_file']);
-        }
-        if (! file_exists($path)) {
-            Notification::make()->title('Uploaded file not found. Please try again.')->danger()->send();
-
+        $path = $this->uploadedPath($this->importMsp['msp_file'] ?? null, 'xml');
+        if (! $path) {
             return;
         }
 
@@ -475,7 +504,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
                 xmlContent: $xml,
                 projectId: $this->pid(),
                 companyId: $this->cid(),
-                clearExisting: (bool) ($this->importMsp['clear_existing'] ?? false),
+                clearExisting: $this->canReplaceSchedule() && ($this->importMsp['clear_existing'] ?? false),
             );
 
             Task::regenerateWbs($this->pid());
@@ -500,12 +529,17 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
                 $this->dispatch('gantt-refresh');
             }
         } catch (\Throwable $e) {
-            Notification::make()->title('Import Error')->body($e->getMessage())->danger()->send();
+            report($e);
+            Notification::make()->title('Import Error')->body($e instanceof \Illuminate\Database\QueryException ? 'The file could not be saved. Nothing was imported.' : $e->getMessage())->danger()->send();
         }
     }
 
     public function openImportExcelModal(): void
     {
+        if ($this->denied()) {
+            return;
+        }
+
         $this->importExcel = [
             'xlsx_file' => null,
             'project_start' => '',
@@ -516,19 +550,12 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
     public function submitImportExcel(): void
     {
-        if (empty($this->importExcel['xlsx_file'])) {
-            Notification::make()->title('Please upload an Excel file.')->danger()->send();
-
+        if ($this->denied()) {
             return;
         }
 
-        $path = storage_path('app/livewire-tmp/'.$this->importExcel['xlsx_file']);
-        if (! file_exists($path)) {
-            $path = storage_path('app/'.$this->importExcel['xlsx_file']);
-        }
-        if (! file_exists($path)) {
-            Notification::make()->title('Uploaded file not found. Please try again.')->danger()->send();
-
+        $path = $this->uploadedPath($this->importExcel['xlsx_file'] ?? null, 'xlsx');
+        if (! $path) {
             return;
         }
 
@@ -542,7 +569,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
                 projectId: $this->pid(),
                 companyId: $this->cid(),
                 projectStart: $startDate,
-                clearExisting: (bool) ($this->importExcel['clear_existing'] ?? false),
+                clearExisting: $this->canReplaceSchedule() && ($this->importExcel['clear_existing'] ?? false),
             );
 
             @unlink($path);
@@ -560,8 +587,9 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
             $this->dispatch('gantt-refresh');
 
         } catch (\Throwable $e) {
+            report($e);
             @unlink($path);
-            Notification::make()->title('Import Failed')->body($e->getMessage())->danger()->persistent()->send();
+            Notification::make()->title('Import Failed')->body($e instanceof \Illuminate\Database\QueryException ? 'The file could not be saved. Nothing was imported.' : $e->getMessage())->danger()->persistent()->send();
         }
     }
 
@@ -569,6 +597,10 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
     public function openTaskModal(): void
     {
+        if ($this->denied()) {
+            return;
+        }
+
         $this->newTask = [
             'title' => '',
             'type' => 'task',
@@ -587,12 +619,16 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
     public function submitNewTask(): void
     {
+        if ($this->denied()) {
+            return;
+        }
+
         $this->validate([
             'newTask.title' => 'required|string|max:255',
             'newTask.start_date' => 'required|date',
         ]);
 
-        $data = $this->newTask;
+        $data = $this->taskData('newTask', ['title', 'type', 'priority', 'status', 'parent_id', 'start_date', 'duration_days', 'due_date', 'assigned_to', 'resource_names', 'description']);
         $data['company_id'] = $this->cid();
         $data['cde_project_id'] = $this->pid();
         $data['created_by'] = auth()->id();
@@ -613,6 +649,10 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
     public function openMilestoneModal(): void
     {
+        if ($this->denied()) {
+            return;
+        }
+
         $this->newMilestone = [
             'title' => '',
             'start_date' => now()->format('Y-m-d'),
@@ -624,12 +664,16 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
     public function submitMilestone(): void
     {
+        if ($this->denied()) {
+            return;
+        }
+
         $this->validate([
             'newMilestone.title' => 'required|string|max:255',
             'newMilestone.start_date' => 'required|date',
         ]);
 
-        $data = $this->newMilestone;
+        $data = $this->taskData('newMilestone', ['title', 'start_date', 'parent_id', 'priority']);
         $data['company_id'] = $this->cid();
         $data['cde_project_id'] = $this->pid();
         $data['created_by'] = auth()->id();
@@ -648,8 +692,12 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
     public function openEditTaskModal(int $taskId): void
     {
+        if ($this->denied()) {
+            return;
+        }
+
         /** @var Task|null $task */
-        $task = Task::find($taskId);
+        $task = Task::where('cde_project_id', $this->pid())->find($taskId);
         if (! $task) {
             return;
         }
@@ -669,6 +717,10 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
     public function submitEditTask(): void
     {
+        if ($this->denied()) {
+            return;
+        }
+
         $this->validate([
             'editTask.title' => 'required|string|max:255',
             'editTask.start_date' => 'nullable|date',
@@ -680,7 +732,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
             return;
         }
 
-        $task->update($this->editTask);
+        $task->update($this->taskData('editTask', ['title', 'status', 'priority', 'start_date', 'due_date', 'assigned_to', 'description']));
         $this->showEditModal = false;
         Notification::make()->title('Task updated')->success()->send();
         $this->dispatch('gantt-refresh');
@@ -688,6 +740,10 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
     public function openProgressModal(int $taskId): void
     {
+        if ($this->denied()) {
+            return;
+        }
+
         $task = Task::where('cde_project_id', $this->pid())->find($taskId);
         if (! $task) {
             return;
@@ -704,12 +760,16 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
     public function submitProgress(): void
     {
+        if ($this->denied()) {
+            return;
+        }
+
         $task = Task::where('cde_project_id', $this->pid())->find($this->editingTaskId);
         if (! $task) {
             return;
         }
 
-        $data = $this->progressTask;
+        $data = $this->taskData('progressTask', ['status', 'progress_percent', 'actual_hours']);
         if ($data['status'] === 'done') {
             $data['progress_percent'] = 100;
             $data['completed_at'] = now();
@@ -733,6 +793,10 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
     public function doSaveBaseline(): void
     {
+        if ($this->denied()) {
+            return;
+        }
+
         /** @var \Illuminate\Database\Eloquent\Collection<int, Task> $tasks */
         $tasks = Task::where('cde_project_id', $this->pid())->get();
         $tasks->each(function (Task $task): void {
@@ -748,6 +812,10 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
     public function doRebuildWbs(): void
     {
+        if ($this->denied()) {
+            return;
+        }
+
         Task::regenerateWbs($this->pid());
         Notification::make()->title('WBS codes regenerated')->success()->send();
         $this->dispatch('gantt-refresh');
@@ -755,6 +823,12 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
     public function updateTaskField(int $taskId, string $field, $value): void
     {
+        if ($this->denied()) {
+            $this->dispatch('gantt-refresh');
+
+            return;
+        }
+
         $task = Task::where('cde_project_id', $this->pid())->find($taskId);
         if (! $task) {
             return;
@@ -803,6 +877,10 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
     public function indentTask(int $taskId): void
     {
+        if ($this->denied()) {
+            return;
+        }
+
         $task = Task::where('cde_project_id', $this->pid())->find($taskId);
         if (! $task) {
             return;
@@ -827,6 +905,10 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
     public function outdentTask(int $taskId): void
     {
+        if ($this->denied()) {
+            return;
+        }
+
         $task = Task::where('cde_project_id', $this->pid())->find($taskId);
         // Cannot outdent if it's already at top level
         if (! $task || ! $task->parent_id) {
@@ -845,6 +927,11 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
     // ─── Table View (Filament Table) ──────────────────────────────
 
     public function table(Table $table): Table
+    {
+        return $this->guardTable($this->moduleTable($table));
+    }
+
+    private function moduleTable(Table $table): Table
     {
         return $table
             ->query(

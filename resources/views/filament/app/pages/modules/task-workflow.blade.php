@@ -32,6 +32,7 @@
     <div
         style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:12px; width:100%;">
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            @if($this->canOnProject())
             <button class="ih-btn" wire:click="openTaskModal" type="button">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="12" cy="12" r="10" />
@@ -65,6 +66,7 @@
                 </svg>
                 Rebuild WBS
             </button>
+            @endif
             <div wire:loading.inline-flex wire:target="submitNewTask,submitMilestone,doSaveBaseline,doRebuildWbs"
                 style="align-items:center;gap:6px;color:#6366f1;font-size:12px;">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -95,6 +97,7 @@
                 x-cloak
                 style="position:absolute;right:0;top:calc(100% + 6px);z-index:50;min-width:210px;background:var(--ih-surface);border:1px solid var(--ih-line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);overflow:hidden;">
 
+                @if($this->canOnProject())
                 {{-- Import MS Project --}}
                 <button type="button"
                     wire:click="openImportMspModal" @click="open = false"
@@ -135,6 +138,8 @@
                 </button>
 
                 <div style="height:1px;background:var(--ih-subtle);margin:0 10px"></div>
+
+                @endif
 
                 {{-- Export to MS Project --}}
                 <a href="{{ route('filament.app.schedule.export-msp', ['record' => $this->record->id]) }}"
@@ -191,6 +196,7 @@
 
             <div style="width:1px;height:20px;background:#d1d5db"></div>
 
+            @if($this->canOnProject())
             <div class="gantt-indent-controls" style="display:flex;gap:2px;">
                 <button class="ih-btn ih-btn--ghost ih-btn--sm gantt-indent-btn" onclick="if(window.selectedTaskId) @this.outdentTask(window.selectedTaskId)" title="Outdent" onmouseover="this.style.background='var(--ih-subtle)'" onmouseout="this.style.background='none'">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -203,6 +209,7 @@
                     </svg>
                 </button>
             </div>
+            @endif
 
             <div style="width:1px;height:20px;background:#d1d5db"></div>
 
@@ -2769,6 +2776,7 @@
                                 <div style="font-size:11px;color:var(--ih-text-faint)">Convert MS Project milestones to Infrahub milestones</div>
                             </div>
                         </label>
+                        @if($this->canReplaceSchedule())
                         <label class="ih-check">
                             <input type="checkbox" wire:model="importMsp.clear_existing"
                                 style="margin-top:2px;width:15px;height:15px;accent-color:#ef4444;cursor:pointer">
@@ -2777,6 +2785,7 @@
                                 <div style="font-size:11px;color:var(--ih-text-faint)">⚠️ Permanently deletes all current tasks before importing</div>
                             </div>
                         </label>
+                        @endif
                     </div>
                 </div>
 
@@ -2840,6 +2849,7 @@
                             <input class="ih-input" type="date" wire:model="importExcel.project_start">
                             <div style="font-size:11px;color:var(--ih-text-faint);margin-top:2px">Leave blank to use today as Day 1</div>
                         </div>
+                        @if($this->canReplaceSchedule())
                         <label class="ih-check">
                             <input type="checkbox" wire:model="importExcel.clear_existing"
                                 style="margin-top:2px;width:15px;height:15px;accent-color:#ef4444;cursor:pointer">
@@ -2848,6 +2858,7 @@
                                 <div style="font-size:11px;color:var(--ih-text-faint)">⚠️ Deletes all current tasks before importing</div>
                             </div>
                         </label>
+                        @endif
                     </div>
                 </div>
 

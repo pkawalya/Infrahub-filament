@@ -29,6 +29,7 @@ class PurchaseOrder extends Model
         'created_by',
         'approved_by',
         'submitted_at',
+        'preparer_ids',
         'approved_at',
         'rejection_reason',
         'approval_level',
@@ -41,6 +42,7 @@ class PurchaseOrder extends Model
     ];
 
     protected $casts = [
+        'preparer_ids' => 'array',
         'order_date' => 'date',
         'expected_date' => 'date',
         'received_date' => 'date',
@@ -52,6 +54,18 @@ class PurchaseOrder extends Model
         'total_amount' => 'decimal:2',
         'approval_threshold' => 'decimal:2',
     ];
+
+    /** Everyone who had a hand in this order; none of them may approve it. */
+    public function preparedBy(): array
+    {
+        return array_values(array_unique(array_map('intval', array_filter([$this->created_by, ...($this->preparer_ids ?? [])]))));
+    }
+
+    /** The preparers including this person; names are only ever added. */
+    public function preparersWith(?int $userId): array
+    {
+        return array_values(array_unique(array_filter([...($this->preparer_ids ?? []), $userId])));
+    }
 
     public static array $statuses = [
         'draft' => 'Draft',

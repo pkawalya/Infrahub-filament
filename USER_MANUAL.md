@@ -148,7 +148,7 @@ Tabs are grouped into four sections — **Stock** (Products, Stores, Stock monit
 #### Who Can Do What
 - **Request materials**: anyone who may create records on the project.
 - **Manage stock, purchasing and assets**: company admins, the project manager, the main contractor's people and company staff who are not linked to a party on the project.
-- **Approve requisitions and purchase orders**: company admins and the project manager. To let others approve, tick **Approve requisitions & purchase orders** for their party (see [Workflows & Responsibilities](#workflows--responsibilities)). Only a company admin can approve their own request.
+- **Approve requisitions and purchase orders**: company admins and the project manager. To let others approve, tick **Approve requisitions & purchase orders** for their party (see [Workflows & Responsibilities](#workflows--responsibilities)). Nobody else may approve a request they made, or an order they created, edited or submitted; only a company admin can.
 
 ---
 
@@ -428,7 +428,11 @@ Company admins decide who acts next and what each party may do, under **Setup �
 
 #### Settings
 1. **Who Acts Next**: For each stage of RFIs, submittals, NCRs, variations and claims, choose the responsible party — e.g. submittals in review go to the Consultant, or to the Client. **Originator's own party** sends the record back to whoever raised it. This drives ball in court, reminders and escalations.
-2. **Responsibility Matrix**: Tick what each party role may do — raise or answer RFIs, submit or review submittals, report, action or verify NCRs, request or approve variations, manage stock, approve requisitions and purchase orders, submit or determine claims, revise locked records, manage standards. Company admins and the project manager can always do everything; auditors are always read-only.
+2. **Responsibility Matrix**: Tick what each party role may do — raise or answer RFIs, submit or review submittals, report, action or verify NCRs, request or approve variations, manage stock, approve requisitions and purchase orders, manage BOQ, contracts, tenders and finances, approve BOQs and expenses, approve daily site logs, submit or determine claims, revise locked records, manage standards. Company admins and the project manager can always do everything; auditors are always read-only.
+   - **Prices and money**: by default the main contractor and the consultant manage BOQs, contracts, tenders and finances. Subcontractors, supervisors and others record site work and progress only.
+   - **Approving BOQs and expenses**: only company admins and the project manager, unless you tick it for a party. After approval, only an approver can edit or delete the record.
+   - **Approving daily site logs**: the supervisor and the consultant, plus company admins and the project manager. An approved log can only be changed by an approver.
+   - Buttons a person may not use are hidden.
 3. **Approval Chains**: Multi-step sign-off sequences are set up under **Workflow templates** (linked from the page).
 4. **Document Distribution**: For each purpose (For review, For approval, For information, For construction), tick the party roles that receive the documents and the days allowed to reply (empty = the contract's review period for review and approval). Optionally send documents out automatically when they become *Under review*, *Approved* or *Published*.
 5. **Restore Defaults**: Puts routing, the matrix and distribution rules back to the built-in defaults.

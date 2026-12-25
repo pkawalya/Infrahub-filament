@@ -299,6 +299,11 @@ class CoreFsmPage extends BaseModulePage implements HasForms, HasTable
 
     public function table(Table $table): Table
     {
+        return $this->guardTable($this->moduleTable($table));
+    }
+
+    private function moduleTable(Table $table): Table
+    {
         return $table
             ->query(
                 WorkOrder::query()

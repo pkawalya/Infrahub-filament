@@ -88,6 +88,11 @@ class SubcontractorPage extends BaseModulePage implements HasTable
         ];
     }
 
+    protected function capabilityFor(string $action, ?\Illuminate\Database\Eloquent\Model $record): ?string
+    {
+        return 'manage_commercial';
+    }
+
     public function getHeaderActions(): array
     {
         $pid = $this->pid();
@@ -140,6 +145,11 @@ class SubcontractorPage extends BaseModulePage implements HasTable
     }
 
     public function table(Table $table): Table
+    {
+        return $this->guardTable($this->moduleTable($table));
+    }
+
+    private function moduleTable(Table $table): Table
     {
         $pid = $this->pid();
 

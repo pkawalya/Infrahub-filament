@@ -106,6 +106,11 @@ class BiddingPage extends BaseModulePage implements HasTable
 
     // ─── Header Actions ─────────────────────────────────────────
 
+    protected function capabilityFor(string $action, ?\Illuminate\Database\Eloquent\Model $record): ?string
+    {
+        return 'manage_commercial';
+    }
+
     public function getHeaderActions(): array
     {
         $cid = $this->cid();
@@ -141,6 +146,11 @@ class BiddingPage extends BaseModulePage implements HasTable
     // ─── Tables ─────────────────────────────────────────────────
 
     public function table(Table $table): Table
+    {
+        return $this->guardTable($this->moduleTable($table));
+    }
+
+    private function moduleTable(Table $table): Table
     {
         return match ($this->activeTab) {
             'bids' => $this->bidsTable($table),

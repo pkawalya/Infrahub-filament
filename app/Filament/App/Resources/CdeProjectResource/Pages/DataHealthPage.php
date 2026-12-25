@@ -51,6 +51,12 @@ class DataHealthPage extends BaseModulePage
             || (int) $this->record->manager_id === (int) $user->id;
     }
 
+    /** Every action here states its own permission. */
+    protected function capabilityFor(string $action, ?\Illuminate\Database\Eloquent\Model $record): ?string
+    {
+        return null;
+    }
+
     protected function getHeaderActions(): array
     {
         return [

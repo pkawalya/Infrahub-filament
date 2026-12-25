@@ -30,9 +30,9 @@ class InventoryOperations
     // ─── Approvals ───────────────────────────────────────────
 
     /** Company admins may approve their own request, so a small company is never stuck. */
-    public static function mayDecide(User $user, ?int $requestedBy): bool
+    public static function mayDecide(User $user, ?int ...$involved): bool
     {
-        return (int) $user->id !== (int) $requestedBy || $user->isSuperAdmin() || $user->canManageCompany();
+        return ! in_array((int) $user->id, array_map('intval', $involved), true) || $user->isSuperAdmin() || $user->canManageCompany();
     }
 
     public function decideRequisition(CdeProject $project, int $id, User $by, bool $approve, ?string $reason = null): MaterialRequisition
@@ -66,8 +66,8 @@ class InventoryOperations
             if (! $po || ! $po->canBeApproved()) {
                 throw new InventoryProblem('This purchase order is no longer waiting for approval.');
             }
-            if (! self::mayDecide($by, $po->created_by)) {
-                throw new InventoryProblem('Someone else needs to approve your own purchase order.');
+            if (! self::mayDecide($by, ...$po->preparedBy())) {
+                throw new InventoryProblem('You prepared this purchase order, so someone else needs to approve it.');
             }
 
             $po->update($approve
@@ -192,6 +192,10 @@ class InventoryOperations
 
             $productId = (int) $data['product_id'];
             $this->stock->remove($project->company_id, $productId, (int) $data['warehouse_id'], $quantity);
+
+            if ($data['issued_to'] && ! User::memberOf($project->company_id)->whereKey($data['issued_to'])->exists()) {
+                throw new InventoryProblem('Choose someone from your own company to receive the goods.');
+            }
 
             $issuance = MaterialIssuance::create([
                 'company_id' => $project->company_id,

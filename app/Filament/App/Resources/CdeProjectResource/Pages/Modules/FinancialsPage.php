@@ -345,6 +345,20 @@ class FinancialsPage extends BaseModulePage implements HasForms, HasTable
         };
     }
 
+    protected function capabilityFor(string $action, ?\Illuminate\Database\Eloquent\Model $record): ?string
+    {
+        $settled = $record instanceof Expense && $record->status !== 'pending';
+        $expenseBulk = $this->activeTab === 'expenses' && ! $record instanceof Expense;
+
+        return match (true) {
+            $action === 'recordExpense' => 'create_record',
+            in_array($action, ['approve', 'reject', 'markPaid', 'bulkApprove'], true) => 'approve_commercial',
+            // Once approved, paid or rejected, an expense is changed only by an approver.
+            in_array($action, ['edit', 'delete'], true) && ($settled || $expenseBulk) => 'approve_commercial',
+            default => 'manage_commercial',
+        };
+    }
+
     protected function getHeaderActions(): array
     {
         return [
@@ -455,7 +469,7 @@ class FinancialsPage extends BaseModulePage implements HasForms, HasTable
                             'permits' => 'Permits & Fees',
                             'other' => 'Other',
                         ])->required()->default('materials'),
-                        Forms\Components\Select::make('status')->options(Expense::$statuses)->required()->default('pending'),
+                        Forms\Components\Select::make('status')->options(fn ($record) => $this->statusChoices(Expense::$statuses, ['approved', 'paid', 'rejected'], 'approve_commercial', $record instanceof Expense ? $record->status : null))->required()->default('pending'),
                         Forms\Components\Textarea::make('description')->rows(3)->columnSpanFull(),
                     ])->columns(2),
                 ])
@@ -568,6 +582,11 @@ class FinancialsPage extends BaseModulePage implements HasForms, HasTable
     // Table routing by tab
     // ─────────────────────────────────────────────
     public function table(Table $table): Table
+    {
+        return $this->guardTable($this->moduleTable($table));
+    }
+
+    private function moduleTable(Table $table): Table
     {
         return match ($this->activeTab) {
             'receipts' => $this->receiptsTable($table->query(
@@ -957,7 +976,7 @@ class FinancialsPage extends BaseModulePage implements HasForms, HasTable
                                     'permits' => 'Permits & Fees',
                                     'other' => 'Other',
                                 ])->required(),
-                                Forms\Components\Select::make('status')->options(Expense::$statuses)->required(),
+                                Forms\Components\Select::make('status')->options(fn ($record) => $this->statusChoices(Expense::$statuses, ['approved', 'paid', 'rejected'], 'approve_commercial', $record instanceof Expense ? $record->status : null))->required(),
                                 Forms\Components\Textarea::make('description')->rows(3)->columnSpanFull(),
                             ])->columns(2),
                         ])

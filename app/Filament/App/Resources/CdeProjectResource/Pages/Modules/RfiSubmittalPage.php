@@ -318,6 +318,18 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
         };
     }
 
+    protected function capabilityFor(string $action, ?\Illuminate\Database\Eloquent\Model $record): ?string
+    {
+        return match ($action) {
+            'createRfi', 'edit_rfi' => 'raise_rfi',
+            'answer_rfi', 'close_rfi', 'bulk_close' => 'answer_rfi',
+            'createSubmittal', 'edit_submittal', 'resubmit' => 'submit_submittal',
+            'review_submittal' => 'review_submittal',
+            'workflow_approve' => null, // the approval chain names the approver
+            default => 'create_record',
+        };
+    }
+
     protected function getHeaderActions(): array
     {
         return [
@@ -364,6 +376,11 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
     /* ────────────── table ────────────── */
 
     public function table(Table $table): Table
+    {
+        return $this->guardTable($this->moduleTable($table));
+    }
+
+    private function moduleTable(Table $table): Table
     {
         // Dynamic query based on active tab
         // Load everything the rows show in a few queries, not several per row.

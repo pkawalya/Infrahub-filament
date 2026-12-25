@@ -328,6 +328,16 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
         };
     }
 
+    protected function capabilityFor(string $action, ?\Illuminate\Database\Eloquent\Model $record): ?string
+    {
+        return match ($action) {
+            'reportNcr' => 'report_ncr',
+            'investigateNcr', 'proposeCorrectiveAction', 'editNcr' => 'action_ncr',
+            'verifyNcr', 'closeNcr', 'reopenNcr', 'bulkCloseNcr', 'deleteNcr' => 'verify_ncr',
+            default => $this->activeTab === 'ncrs' && $action === 'delete' ? 'verify_ncr' : 'create_record',
+        };
+    }
+
     protected function getHeaderActions(): array
     {
         return [
@@ -467,6 +477,11 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
     }
 
     public function table(Table $table): Table
+    {
+        return $this->guardTable($this->moduleTable($table));
+    }
+
+    private function moduleTable(Table $table): Table
     {
         if ($this->activeTab === 'inspections') {
             return $this->inspectionTable($table->query(
@@ -1211,7 +1226,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                                 Forms\Components\TextInput::make('title')->required()->columnSpanFull(),
                                 Forms\Components\Select::make('type')->options(Ncr::$types)->required()->searchable(),
                                 Forms\Components\Select::make('severity')->options(Ncr::$severities)->required(),
-                                Forms\Components\Select::make('status')->options(Ncr::$statuses)->required(),
+                                Forms\Components\Select::make('status')->options(fn ($record) => $this->statusChoices(Ncr::$statuses, ['verified', 'closed'], 'verify_ncr', $record instanceof Ncr ? $record->status : null))->required(),
                                 Forms\Components\Select::make('assigned_to')->label('Assign To')
                                     ->options(fn () => $this->teamOptions())->searchable()->nullable(),
                                 Forms\Components\DatePicker::make('due_date'),

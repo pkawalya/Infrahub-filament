@@ -114,6 +114,63 @@ abstract class BaseModulePage extends Page
         return \App\Filament\App\Support\GovernanceUiHelper::canOnProject($this->record, $capability);
     }
 
+    /**
+     * What someone needs on this project to use a button. Every header, row and
+     * bulk action goes through here, so a new button is protected without extra
+     * code; pages override this where another permission applies. null = anyone
+     * who can open the page.
+     */
+    protected function capabilityFor(string $action, ?\Illuminate\Database\Eloquent\Model $record): ?string
+    {
+        return 'create_record';
+    }
+
+    protected function guardAction(Action $action): void
+    {
+        $action->authorize(function (Action $action): bool {
+            if (preg_match('/^(view|print|export|open|back)/i', (string) $action->getName())) {
+                return true;
+            }
+            $record = $action->getRecord();
+            $needs = $this->capabilityFor((string) $action->getName(), $record instanceof \Illuminate\Database\Eloquent\Model ? $record : null);
+
+            return $needs === null || $this->canOnProject($needs);
+        });
+    }
+
+    /** Wrap the table every module page returns: its row, bulk and toolbar actions get the same check. */
+    protected function guardTable(\Filament\Tables\Table $table): \Filament\Tables\Table
+    {
+        foreach ([...array_values($table->getFlatActions()), ...array_values($table->getFlatBulkActions())] as $action) {
+            $this->guardAction($action);
+        }
+
+        return $table;
+    }
+
+    public function cacheInteractsWithHeaderActions(): void
+    {
+        parent::cacheInteractsWithHeaderActions();
+
+        foreach ($this->cachedHeaderActions as $action) {
+            foreach ($action instanceof ActionGroup ? $action->getFlatActions() : [$action] as $one) {
+                $this->guardAction($one);
+            }
+        }
+    }
+
+    /** Auditors may look at everything and change nothing. */
+    protected function isReadOnly(): bool
+    {
+        return once(fn () => ! auth()->user() || app(\App\Services\ProjectResponsibilityMatrix::class)->isAuditor(auth()->user(), $this->record));
+    }
+
+    /** Status choices without the ones that need $capability; the record's present status stays selectable. */
+    protected function statusChoices(array $statuses, array $restricted, string $capability, ?string $current = null): array
+    {
+        return $this->canOnProject($capability) ? $statuses : \Illuminate\Support\Arr::except($statuses, array_diff($restricted, [$current]));
+    }
+
     /** For page methods that save: true, with a message to the user, when they may not do this. */
     protected function denied(string $capability = 'create_record'): bool
     {

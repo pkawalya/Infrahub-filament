@@ -176,8 +176,9 @@ class FieldManagementPage extends BaseModulePage implements HasForms, HasTable
                 Forms\Components\TextInput::make('visitors_on_site')->label('Visitors')->numeric()->default(0),
                 Forms\Components\TextInput::make('temperature_high')->label('High °C')->numeric()->suffix('°C'),
                 Forms\Components\TextInput::make('temperature_low')->label('Low °C')->numeric()->suffix('°C'),
-                Forms\Components\Select::make('status')->options(DailySiteLog::$statuses)->required()->default('draft'),
+                Forms\Components\Select::make('status')->options(fn ($record) => $this->statusChoices(DailySiteLog::$statuses, ['approved', 'rejected'], 'approve_site_logs', $record instanceof DailySiteLog ? $record->status : null))->required()->default('draft'),
                 Forms\Components\Select::make('approved_by')->label('Approved By')
+                    ->visible(fn () => $this->canOnProject('approve_site_logs'))
                     ->options(fn () => $this->teamOptions())->searchable()->nullable(),
             ])->columns(4),
             Section::make('Task Progress')->description('Link scheduled tasks and report daily progress')->schema([
@@ -220,6 +221,19 @@ class FieldManagementPage extends BaseModulePage implements HasForms, HasTable
                 Forms\Components\Textarea::make('notes')->label('Additional Notes')->rows(2),
             ])->columns(2)->collapsed(! $isCreate),
         ];
+    }
+
+    protected function capabilityFor(string $action, ?\Illuminate\Database\Eloquent\Model $record): ?string
+    {
+        $settled = $record instanceof DailySiteLog && $record->status === 'approved';
+        $bulkDelete = $action === 'delete' && ! $record instanceof DailySiteLog;
+
+        return match (true) {
+            in_array($action, ['approve', 'reject', 'bulkApprove'], true) => 'approve_site_logs',
+            // An approved diary is evidence: only an approver may still change it.
+            $bulkDelete, $settled && in_array($action, ['edit', 'delete', 'logTaskProgress'], true) => 'approve_site_logs',
+            default => 'create_record',
+        };
     }
 
     protected function getHeaderActions(): array
@@ -319,6 +333,11 @@ class FieldManagementPage extends BaseModulePage implements HasForms, HasTable
     }
 
     public function table(Table $table): Table
+    {
+        return $this->guardTable($this->moduleTable($table));
+    }
+
+    private function moduleTable(Table $table): Table
     {
         return $table
             ->query(DailySiteLog::query()->where('cde_project_id', $this->pid())->with(['creator', 'approver', 'taskEntries']))

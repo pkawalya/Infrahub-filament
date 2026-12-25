@@ -343,13 +343,34 @@ class BoqPage extends BaseModulePage implements HasForms, HasTable
 
                     return $contract->id;
                 }),
-            Forms\Components\Select::make('status')->options(Boq::$statuses)->required()->default($isCreate ? 'draft' : null),
+            Forms\Components\Select::make('status')->options(fn ($record) => $this->boqStatuses($record))->required()->default($isCreate ? 'draft' : null),
             Forms\Components\TextInput::make('currency')->maxLength(3)->default('USD'),
             Forms\Components\Textarea::make('description')->rows(2)->columnSpanFull(),
         ];
     }
 
     /* ══════════════════ HEADER ACTIONS ══════════════════ */
+
+    private const APPROVED = ['approved', 'final'];
+
+    private function boqStatuses(mixed $record): array
+    {
+        return $this->statusChoices(Boq::$statuses, self::APPROVED, 'approve_commercial', $record instanceof Boq ? $record->status : null);
+    }
+
+    protected function capabilityFor(string $action, ?\Illuminate\Database\Eloquent\Model $record): ?string
+    {
+        $approved = $record instanceof Boq && in_array($record->status, self::APPROVED, true);
+        $bulkDelete = $action === 'delete' && ! $record instanceof Boq;
+
+        return match (true) {
+            $action === 'trackProgress' => 'create_record',
+            $action === 'approve' => 'approve_commercial',
+            // An approved BOQ is the agreed price: only an approver may still change it.
+            $bulkDelete, $approved && in_array($action, ['edit', 'updateStatus', 'delete', 'deleteItems', 'addItems', 'quickAdd', 'bulkPaste', 'bulkUpload'], true) => 'approve_commercial',
+            default => 'manage_commercial',
+        };
+    }
 
     protected function getHeaderActions(): array
     {
@@ -696,6 +717,11 @@ class BoqPage extends BaseModulePage implements HasForms, HasTable
     /* ══════════════════ TABLE ══════════════════ */
 
     public function table(Table $table): Table
+    {
+        return $this->guardTable($this->moduleTable($table));
+    }
+
+    private function moduleTable(Table $table): Table
     {
         return $table
             ->query(Boq::query()->where('cde_project_id', $this->pid())->with(['contract', 'items', 'creator', 'revisions']))
@@ -1065,7 +1091,7 @@ class BoqPage extends BaseModulePage implements HasForms, HasTable
                     /* ── Status Update ── */
                     \Filament\Actions\Action::make('updateStatus')
                         ->label('Status')->icon('heroicon-o-arrow-path')->color('warning')
-                        ->schema([Forms\Components\Select::make('status')->options(Boq::$statuses)->required()])
+                        ->schema([Forms\Components\Select::make('status')->options(fn ($record) => $this->boqStatuses($record))->required()])
                         ->fillForm(fn (Boq $record) => ['status' => $record->status])
                         ->action(function (array $data, Boq $record): void {
                             $record->update($data);
@@ -1139,12 +1165,16 @@ class BoqPage extends BaseModulePage implements HasForms, HasTable
                 ]),
                 \Filament\Actions\BulkActionGroup::make([
                     \Filament\Actions\BulkAction::make('bulkStatus')->label('Update Status')->icon('heroicon-o-arrow-path')
-                        ->schema([Forms\Components\Select::make('status')->options(Boq::$statuses)->required()])
+                        ->schema([Forms\Components\Select::make('status')->options(fn ($record) => $this->boqStatuses($record))->required()])
                         ->action(function (array $data, $records): void {
-                            foreach ($records as $r) {
+                            // Approved BOQs are reopened only by an approver, in bulk too.
+                            $open = $this->canOnProject('approve_commercial') ? $records : $records->whereNotIn('status', self::APPROVED);
+                            foreach ($open as $r) {
                                 $r->update($data);
                             }
-                            Notification::make()->title($records->count().' BOQs updated')->success()->send();
+                            $skipped = $records->count() - $open->count();
+                            Notification::make()->title($open->count().' BOQs updated')
+                                ->body($skipped ? "{$skipped} approved BOQs were left unchanged." : null)->success()->send();
                         })->deselectRecordsAfterCompletion(),
                     \Filament\Actions\DeleteBulkAction::make(),
                 ]),

@@ -405,7 +405,7 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
                 if (! $po?->canBeSubmitted()) {
                     throw new InventoryProblem('Only draft or rejected purchase orders can be edited.');
                 }
-                $po->update($data + ['po_number' => $number]);
+                $po->update($data + ['po_number' => $number, 'preparer_ids' => $po->preparersWith(auth()->id())]);
                 $po->items()->delete();
             }
 
@@ -1016,6 +1016,16 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
     }
 
     /** The chosen record must belong to this project's company. */
+    /** Someone from this company: goods and assets are never handed to another company's user. */
+    private function memberRule(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail): void {
+            if (! User::memberOf($this->cid())->whereKey($value)->exists()) {
+                $fail('Choose someone from your own company.');
+            }
+        };
+    }
+
     private function ownedRule(string $table): Exists
     {
         return Rule::exists($table, 'id')->where('company_id', $this->cid());
@@ -1298,6 +1308,7 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
             'issuanceForm.warehouse_id' => ['required', $this->ownedRule('warehouses')],
             'issuanceForm.product_id' => 'required',
             'issuanceForm.quantity' => 'required|integer|min:1',
+            'issuanceForm.issued_to' => ['nullable', $this->memberRule()],
         ], ['issuanceForm.requisition_id.required' => 'Choose the approved requisition you are issuing against.'], [
             'issuanceForm.warehouse_id' => 'store',
             'issuanceForm.product_id' => 'product',
@@ -1388,6 +1399,7 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
             return;
         }
 
+        $this->validate(['checkoutForm.assigned_to' => ['nullable', $this->memberRule()], 'checkoutForm.expected_return_date' => 'nullable|date']);
         $data = $this->checkoutForm;
 
         DB::transaction(function () use ($asset, $data) {
@@ -1415,7 +1427,7 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
         $this->showCheckoutModal = false;
         Notification::make()->title('Asset checked out')->success()->send();
 
-        if ($holder = User::find($data['assigned_to'] ?: 0)) {
+        if ($holder = User::memberOf($this->cid())->find($data['assigned_to'] ?: 0)) {
             $this->tell(fn ($notify) => $notify->assetCheckedOut($asset->load(['product', 'currentHolder', 'warehouse']), $holder, auth()->user()));
         }
     }
@@ -2043,9 +2055,9 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
     }
 
     /** May the signed-in user approve or reject something this person asked for? */
-    public function canDecide(?int $requestedBy): bool
+    public function canDecide(?int ...$involved): bool
     {
-        return $this->canOnProject('approve_procurement') && InventoryOperations::mayDecide(auth()->user(), $requestedBy);
+        return $this->canOnProject('approve_procurement') && InventoryOperations::mayDecide(auth()->user(), ...$involved);
     }
 
     public function promptIssueRequisition(int $id): void
@@ -2076,6 +2088,12 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
         $this->showIssuanceModal = true;
     }
 
+    /** Every action here states its own permission (manage_stock, approve_procurement). */
+    protected function capabilityFor(string $action, ?\Illuminate\Database\Eloquent\Model $record): ?string
+    {
+        return null;
+    }
+
     protected function getHeaderActions(): array
     {
         return [];
@@ -2083,6 +2101,11 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
 
     // ─── Table: switches between Products and POs based on active tab ───
     public function table(Table $table): Table
+    {
+        return $this->guardTable($this->moduleTable($table));
+    }
+
+    private function moduleTable(Table $table): Table
     {
         if ($this->activeInventoryTab === 'products') {
             return $this->productsTable($table);
@@ -2187,7 +2210,7 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
                         ->modalHeading('Submit PO for Approval')
                         ->modalDescription(fn (PurchaseOrder $record) => "Submit {$record->po_number} for approval? It will be locked for editing until approved or rejected.")
                         ->action(function (PurchaseOrder $record): void {
-                            $record->update(['status' => 'submitted', 'submitted_at' => now(), 'rejection_reason' => null]);
+                            $record->update(['status' => 'submitted', 'submitted_at' => now(), 'preparer_ids' => $record->preparersWith(auth()->id()), 'rejection_reason' => null]);
                             Notification::make()->title("PO {$record->po_number} submitted for approval")->success()->send();
                             $this->tell(fn ($notify) => $notify->poSubmitted($record->load(['supplier', 'creator']), auth()->user()));
                         }),
@@ -2195,7 +2218,7 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
                     // ── Approve ──
                     \Filament\Actions\Action::make('approvePO')
                         ->label('Approve')->icon('heroicon-o-check-circle')->color('success')
-                        ->visible(fn (PurchaseOrder $record) => $record->canBeApproved() && $this->canDecide($record->created_by))
+                        ->visible(fn (PurchaseOrder $record) => $record->canBeApproved() && $this->canDecide(...$record->preparedBy()))
                         ->requiresConfirmation()
                         ->modalHeading('Approve Purchase Order')
                         ->modalDescription(fn (PurchaseOrder $record) => "Approve {$record->po_number} ({$record->supplier?->name}) for ".number_format((float) $record->total_amount, 2).'?')
@@ -2209,7 +2232,7 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
                     // ── Reject ──
                     \Filament\Actions\Action::make('rejectPO')
                         ->label('Reject')->icon('heroicon-o-x-circle')->color('danger')
-                        ->visible(fn (PurchaseOrder $record) => $record->canBeRejected() && $this->canDecide($record->created_by))
+                        ->visible(fn (PurchaseOrder $record) => $record->canBeRejected() && $this->canDecide(...$record->preparedBy()))
                         ->schema([
                             Forms\Components\Textarea::make('rejection_reason')
                                 ->label('Reason for Rejection')

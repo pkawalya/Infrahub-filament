@@ -363,6 +363,15 @@ class CostContractsPage extends BaseModulePage implements HasForms, HasTable
     // ─────────────────────────────────────────────
     // Header Actions
     // ─────────────────────────────────────────────
+    protected function capabilityFor(string $action, ?\Illuminate\Database\Eloquent\Model $record): ?string
+    {
+        return match ($action) {
+            'raiseClaimNotice' => 'submit_claim',
+            'addVariation' => 'request_variation',
+            default => 'manage_commercial',
+        };
+    }
+
     protected function getHeaderActions(): array
     {
         return [
@@ -541,6 +550,11 @@ class CostContractsPage extends BaseModulePage implements HasForms, HasTable
     // Table — with Balance column, duration bar, row-click
     // ─────────────────────────────────────────────
     public function table(Table $table): Table
+    {
+        return $this->guardTable($this->moduleTable($table));
+    }
+
+    private function moduleTable(Table $table): Table
     {
         return $table
             ->query(

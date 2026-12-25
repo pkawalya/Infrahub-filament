@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\CdeProject;
 use App\Models\CrewAttendance;
 use App\Models\DailySiteDiary;
 use App\Models\SafetyIncident;
 use App\Models\User;
+use App\Services\ProjectResponsibilityMatrix;
 use App\Support\RecordNumber;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -151,6 +153,18 @@ class OfflineSyncController extends Controller
     }
 
     /** The chosen person must belong to the same company. */
+    /** Company permission for the module, plus the project's own rules when the record belongs to a project. */
+    private function refuse(User $user, string $module, string $action, mixed $projectId): ?JsonResponse
+    {
+        $project = $projectId ? CdeProject::withoutGlobalScopes()->where('company_id', $user->company_id)->find($projectId) : null;
+        if ($user->canModule($module, $action)
+            && (! $project || app(ProjectResponsibilityMatrix::class)->can($user, $project, 'create_record'))) {
+            return null;
+        }
+
+        return response()->json(['success' => false, 'message' => 'You do not have permission to sync this resource.'], 403);
+    }
+
     private function companyMember(int $companyId): \Closure
     {
         return function (string $attribute, mixed $value, \Closure $fail) use ($companyId): void {
@@ -214,6 +228,10 @@ class OfflineSyncController extends Controller
             return response()->json(['success' => false, 'message' => 'Which record should be updated?'], 422);
         }
 
+        if ($refused = $this->refuse($user, $module, $permissionAction, $cleanData['cde_project_id'] ?? null)) {
+            return $refused;
+        }
+
         $modelClass = self::RESOURCE_MAP[$resource];
 
         try {
@@ -255,6 +273,10 @@ class OfflineSyncController extends Controller
                         'success' => false,
                         'message' => 'Record not found or access denied',
                     ], 404);
+                }
+
+                if ($refused = $this->refuse($user, $module, 'update', $record->cde_project_id)) {
+                    return $refused;
                 }
 
                 $record->update($cleanData);
@@ -345,6 +367,9 @@ class OfflineSyncController extends Controller
 
         try {
             $data = $validator->validated();
+            if ($refused = $this->refuse($user, 'field_logs', 'create', $data['cde_project_id'] ?? null)) {
+                return $refused;
+            }
             $data['company_id'] = $user->company_id;
             $data['prepared_by'] = $user->id;
 
@@ -425,6 +450,9 @@ class OfflineSyncController extends Controller
 
         try {
             $data = $validator->validated();
+            if ($refused = $this->refuse($user, 'crew', 'create', $data['cde_project_id'] ?? null)) {
+                return $refused;
+            }
             $data['company_id'] = $user->company_id;
 
             // Prevent duplicate: same worker + date
@@ -434,6 +462,9 @@ class OfflineSyncController extends Controller
                 ->first();
 
             if ($existing) {
+                if ($refused = $this->refuse($user, 'crew', 'update', $existing->cde_project_id)) {
+                    return $refused;
+                }
                 $existing->update($data);
 
                 return response()->json([
@@ -485,7 +516,7 @@ class OfflineSyncController extends Controller
             'description' => 'nullable|string',
             'type' => 'nullable|string|max:50',
             'severity' => 'nullable|string|max:20',
-            'status' => 'nullable|string|max:20',
+            'status' => 'nullable|in:reported,investigating',
             'location' => 'nullable|string|max:255',
             'incident_date' => 'nullable|date',
         ]);
@@ -500,6 +531,9 @@ class OfflineSyncController extends Controller
 
         try {
             $data = $validator->validated();
+            if ($refused = $this->refuse($user, 'safety', 'create', $data['cde_project_id'] ?? null)) {
+                return $refused;
+            }
             $data['company_id'] = $user->company_id;
             $data['reported_by'] = $user->id;
             $data['status'] = $data['status'] ?? 'reported';

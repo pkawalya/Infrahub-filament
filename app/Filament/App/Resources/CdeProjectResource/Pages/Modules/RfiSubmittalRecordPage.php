@@ -211,6 +211,12 @@ class RfiSubmittalRecordPage extends BaseModulePage implements HasForms
 
     /* ───────────── actions ───────────── */
 
+    /** Every action here checks the record, the turn and the permission itself. */
+    protected function capabilityFor(string $action, ?\Illuminate\Database\Eloquent\Model $record): ?string
+    {
+        return null;
+    }
+
     protected function getHeaderActions(): array
     {
         return $this->type === 'rfi' ? $this->rfiActions() : $this->submittalActions();
