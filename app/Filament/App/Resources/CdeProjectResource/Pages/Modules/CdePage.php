@@ -532,7 +532,7 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
                         Forms\Components\TextInput::make('subject')->required()->maxLength(255)->columnSpanFull(),
                         Forms\Components\Textarea::make('question')->required()->rows(4)->columnSpanFull(),
                         Forms\Components\Select::make('assigned_to')->label('Assign To')
-                            ->options(fn () => User::memberOf($this->record->company_id)->pluck('name', 'id'))
+                            ->options(fn () => $this->peopleOptions())
                             ->searchable()->nullable(),
                         Forms\Components\DatePicker::make('due_date')->label('Due Date')->nullable(),
                         Forms\Components\Select::make('cde_document_id')->label('Related Document')

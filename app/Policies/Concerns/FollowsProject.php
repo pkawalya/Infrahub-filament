@@ -18,8 +18,8 @@ trait FollowsProject
             || in_array((int) $record->cde_project_id, app(ProjectVisibility::class)->openProjectIds($user), true);
     }
 
-    /** People whose role on the project lets them create and change records. */
-    protected function projectAllowsChanges(User $user, Model $record): bool
+    /** People whose role on the project lets them do this. */
+    protected function projectAllowsChanges(User $user, Model $record, string $capability = 'create_record'): bool
     {
         if (! $record->cde_project_id) {
             return true;
@@ -27,7 +27,7 @@ trait FollowsProject
         $project = $this->projectOf($record);
 
         return $project !== null && $this->projectIsOpen($user, $record)
-            && app(ProjectResponsibilityMatrix::class)->allows($user, $project, 'create_record');
+            && app(ProjectResponsibilityMatrix::class)->allows($user, $project, $capability);
     }
 
     private function projectOf(Model $record): ?CdeProject

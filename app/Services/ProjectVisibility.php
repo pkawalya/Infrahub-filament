@@ -70,6 +70,26 @@ class ProjectVisibility
         return $query->where(fn ($q) => $q->whereNull($column)->orWhereIn($column, $this->openProjectIds($user)));
     }
 
+    /**
+     * Projects on which this person's role allows something, for a dropdown, plus the one the record is on now.
+     *
+     * @return array<int, string>
+     */
+    public function projectOptions(User $user, string $capability, ?int $current = null): array
+    {
+        return $this->openProjects(CdeProject::query(), $user)->orderBy('name')->get()
+            ->filter(fn (CdeProject $project) => $project->id === $current || app(ProjectResponsibilityMatrix::class)->allows($user, $project, $capability))
+            ->pluck('name', 'id')->all();
+    }
+
+    /** Projects of the company this person may open: all of them for company admins. */
+    public function openProjects($projects, User $user)
+    {
+        $projects->where('cde_projects.company_id', $user->company_id);
+
+        return $user->canManageCompany() ? $projects : self::openTo($projects, $user);
+    }
+
     // ─── People ─────────────────────────────────────────────────────
 
     /** Who can be given work on the project: everyone who can open it. Without a project: everyone in the company. */
@@ -107,6 +127,20 @@ class ProjectVisibility
         }
 
         return $options;
+    }
+
+    /**
+     * The dropdown on a company page, where the project is chosen in the same form. Whoever is on
+     * the record stays a choice, unless the record moves to another project.
+     *
+     * @return array<int, string>
+     */
+    public function peopleFor(mixed $projectId, ?Model $record, string $column): array
+    {
+        $projectId = (int) $projectId ?: null;
+        $stays = $record && (int) $record->getAttribute('cde_project_id') === (int) $projectId;
+
+        return $this->assigneeOptions((int) auth()->user()?->company_id, $projectId, $stays ? ((int) $record->getAttribute($column) ?: null) : null);
     }
 
     // ─── Records ────────────────────────────────────────────────────

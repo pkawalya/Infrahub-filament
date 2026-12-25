@@ -6,11 +6,13 @@ use App\Filament\App\Resources\SafetyIncidentResource\Pages;
 use App\Filament\Concerns\UIStandards;
 use App\Models\CdeActivityLog;
 use App\Models\SafetyIncident;
+use App\Services\ProjectVisibility;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Infolists;
 use Filament\Resources\Resource;
 use Filament\Schemas;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -40,7 +42,9 @@ class SafetyIncidentResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->where('company_id', auth()->user()?->company_id);
+        $query = parent::getEloquentQuery()->where('company_id', auth()->user()?->company_id);
+
+        return auth()->user() ? app(ProjectVisibility::class)->onOpenProjects($query, auth()->user()) : $query;
     }
 
     public static function infolist(Schema $schema): Schema
@@ -105,8 +109,8 @@ class SafetyIncidentResource extends Resource
                     ->disabled()->dehydrated(),
                 Forms\Components\TextInput::make('title')->required(),
                 Forms\Components\Select::make('cde_project_id')
-                    ->relationship('project', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id))
-                    ->searchable()->preload()->label('Project'),
+                    ->options(fn (?SafetyIncident $record) => app(ProjectVisibility::class)->projectOptions(auth()->user(), 'create_record', $record?->cde_project_id))
+                    ->searchable()->live()->label('Project'),
                 Forms\Components\Select::make('type')
                     ->options(['near_miss' => 'Near Miss', 'first_aid' => 'First Aid', 'medical' => 'Medical Treatment', 'lost_time' => 'Lost Time', 'fatality' => 'Fatality']),
                 Forms\Components\Select::make('severity')
@@ -149,14 +153,12 @@ class SafetyIncidentResource extends Resource
                                 ->placeholder('List all isolation points'),
                             Forms\Components\Select::make('ptw_issuer_id')
                                 ->label('Permit Issuer')
-                                ->relationship('ptwIssuer', 'name', fn ($query) => $query->memberOf(auth()->user()?->company_id)->where('is_active', true))
-                                ->searchable()
-                                ->preload(),
+                                ->options(fn (Get $get, ?SafetyIncident $record) => app(ProjectVisibility::class)->peopleFor($get('cde_project_id'), $record, 'ptw_issuer_id'))
+                                ->searchable(),
                             Forms\Components\Select::make('ptw_receiver_id')
                                 ->label('Permit Receiver')
-                                ->relationship('ptwReceiver', 'name', fn ($query) => $query->memberOf(auth()->user()?->company_id)->where('is_active', true))
-                                ->searchable()
-                                ->preload(),
+                                ->options(fn (Get $get, ?SafetyIncident $record) => app(ProjectVisibility::class)->peopleFor($get('cde_project_id'), $record, 'ptw_receiver_id'))
+                                ->searchable(),
                             Forms\Components\DateTimePicker::make('ptw_valid_from')
                                 ->label('Valid From'),
                             Forms\Components\DateTimePicker::make('ptw_valid_until')
@@ -302,7 +304,7 @@ class SafetyIncidentResource extends Resource
                 Actions\ViewAction::make(),
                 Actions\EditAction::make(),
             ])
-            ->bulkActions([Actions\DeleteBulkAction::make()])
+            ->bulkActions([Actions\DeleteBulkAction::make()->authorizeIndividualRecords('delete')])
             ->persistFiltersInSession()
             ->persistSearchInSession();
     }

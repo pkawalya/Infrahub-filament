@@ -6,6 +6,7 @@ use App\Filament\App\Resources\CrewAttendanceResource\Pages;
 use App\Filament\Concerns\UIStandards;
 use App\Models\Company;
 use App\Models\CrewAttendance;
+use App\Services\ProjectVisibility;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Resources\Resource;
@@ -29,7 +30,9 @@ class CrewAttendanceResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->where('company_id', auth()->user()?->company_id);
+        $query = parent::getEloquentQuery()->where('company_id', auth()->user()?->company_id);
+
+        return auth()->user() ? app(ProjectVisibility::class)->onOpenProjects($query, auth()->user()) : $query;
     }
 
     public static function form(Schema $schema): Schema
@@ -46,9 +49,8 @@ class CrewAttendanceResource extends Resource
                         ->required(),
                     Forms\Components\Select::make('cde_project_id')
                         ->label('Project / Site')
-                        ->relationship('project', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id))
+                        ->options(fn (?CrewAttendance $record) => app(ProjectVisibility::class)->projectOptions(auth()->user(), 'create_record', $record?->cde_project_id))
                         ->searchable()
-                        ->preload()
                         ->nullable(),
                     Forms\Components\DatePicker::make('attendance_date')
                         ->required()
@@ -137,14 +139,14 @@ class CrewAttendanceResource extends Resource
                     ->relationship('worker', 'name', fn ($query) => $query->memberOf(auth()->user()?->company_id)),
                 Tables\Filters\SelectFilter::make('cde_project_id')
                     ->label('Project')
-                    ->relationship('project', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id)),
+                    ->relationship('project', 'name', fn ($query) => app(ProjectVisibility::class)->openProjects($query, auth()->user())),
             ])
             ->actions([
                 Actions\EditAction::make(),
                 Actions\DeleteAction::make(),
             ])
             ->bulkActions([
-                Actions\DeleteBulkAction::make(),
+                Actions\DeleteBulkAction::make()->authorizeIndividualRecords('delete'),
             ])
             ->persistFiltersInSession()
             ->persistSearchInSession();

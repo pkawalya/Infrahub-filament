@@ -33,7 +33,9 @@
                 'primary'  => false,
                 'href'     => route('filament.app.resources.work-orders.index'),
             ],
-            [
+        ];
+        if ($stats['revenue']) {
+            $tenantStats[] = [
                 'label'    => 'Revenue (MTD)',
                 'value'    => $stats['revenue']['current'],
                 'sub'      => ($stats['revenue']['change'] >= 0 ? '+' : '') . $stats['revenue']['change'] . '% vs last month',
@@ -42,8 +44,8 @@
                 'icon_bg'  => '#fef3c7',
                 'primary'  => false,
                 'href'     => route('filament.app.resources.invoices.index'),
-            ]
-        ];
+            ];
+        }
     @endphp
 
     {{-- Section Header --}}

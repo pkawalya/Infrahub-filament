@@ -167,10 +167,10 @@ class OfflineSyncController extends Controller
         return response()->json(['success' => false, 'message' => 'You do not have permission to sync this resource.'], 403);
     }
 
-    /** Tasks and work orders go to people on their project; whoever has the record already may stay on it. */
+    /** Tasks, work orders and snags go to people on their project; whoever has the record already may stay on it. */
     private function wrongAssignee(string $resource, array $data, int $companyId, ?Model $record = null): ?JsonResponse
     {
-        if (! in_array($resource, ['tasks', 'work-orders'], true)) {
+        if (! in_array($resource, ['tasks', 'work-orders', 'snag-items'], true)) {
             return null;
         }
         $projectId = (int) ($data['cde_project_id'] ?? $record?->cde_project_id) ?: null;

@@ -7,7 +7,6 @@ use App\Filament\App\Resources\CdeProjectResource\Pages\BaseModulePage;
 use App\Models\DailySiteLog;
 use App\Models\DailySiteLogTask;
 use App\Models\Task;
-use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Forms;
 use Filament\Forms\Concerns\InteractsWithForms;
@@ -41,11 +40,6 @@ class FieldManagementPage extends BaseModulePage implements HasForms, HasTable
     private function cid(): int
     {
         return $this->record->company_id;
-    }
-
-    private function teamOptions(): array
-    {
-        return User::memberOf($this->cid())->where('is_active', true)->pluck('name', 'id')->toArray();
     }
 
     /**
@@ -179,7 +173,7 @@ class FieldManagementPage extends BaseModulePage implements HasForms, HasTable
                 Forms\Components\Select::make('status')->options(fn ($record) => $this->statusChoices(DailySiteLog::$statuses, ['approved', 'rejected'], 'approve_site_logs', $record instanceof DailySiteLog ? $record->status : null))->required()->default('draft'),
                 Forms\Components\Select::make('approved_by')->label('Approved By')
                     ->visible(fn () => $this->canOnProject('approve_site_logs'))
-                    ->options(fn () => $this->teamOptions())->searchable()->nullable(),
+                    ->options(fn ($record) => $this->peopleOptions($record, 'approved_by'))->searchable()->nullable(),
             ])->columns(4),
             Section::make('Task Progress')->description('Link scheduled tasks and report daily progress')->schema([
                 Forms\Components\Repeater::make('task_entries')

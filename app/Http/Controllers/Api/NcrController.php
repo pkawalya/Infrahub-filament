@@ -50,7 +50,7 @@ class NcrController extends BaseApiController
             'description' => 'nullable|string',
             'type' => 'nullable|string|in:'.implode(',', array_keys(Ncr::$types)),
             'severity' => 'nullable|string|in:'.implode(',', array_keys(Ncr::$severities)),
-            'assigned_to' => ['nullable', 'integer', $this->teamMemberOf($project->company_id)],
+            'assigned_to' => ['nullable', 'integer', $this->onProject($project)],
             'due_date' => 'nullable|date',
             'cde_document_id' => ['nullable', 'integer', $this->documentOf($project)],
         ]);
@@ -88,7 +88,7 @@ class NcrController extends BaseApiController
             'description' => 'nullable|string',
             'type' => 'sometimes|string|in:'.implode(',', array_keys(Ncr::$types)),
             'severity' => 'sometimes|string|in:'.implode(',', array_keys(Ncr::$severities)),
-            'assigned_to' => ['nullable', 'integer', $this->teamMemberOf($project->company_id, $ncr->assigned_to)],
+            'assigned_to' => ['nullable', 'integer', $this->onProject($project, $ncr->assigned_to)],
             'due_date' => 'nullable|date',
             'cde_document_id' => ['nullable', 'integer', $this->documentOf($project, $ncr->cde_document_id)],
             'root_cause' => 'nullable|string',

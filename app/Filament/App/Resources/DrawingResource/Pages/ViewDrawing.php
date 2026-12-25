@@ -19,7 +19,7 @@ class ViewDrawing extends ViewRecord
                 ->label('Submit for Review')
                 ->icon('heroicon-o-paper-airplane')
                 ->color('warning')
-                ->visible(fn () => $this->record->canTransitionTo('for_review'))
+                ->visible(fn () => DrawingResource::mayMoveTo($this->record, 'for_review'))
                 ->action(function () {
                     $this->record->transitionTo('for_review');
                     Notification::make()->title('Drawing submitted for review')->success()->send();
@@ -30,7 +30,7 @@ class ViewDrawing extends ViewRecord
                 ->icon('heroicon-o-check-circle')
                 ->color('success')
                 ->requiresConfirmation()
-                ->visible(fn () => $this->record->canTransitionTo('approved'))
+                ->visible(fn () => DrawingResource::mayMoveTo($this->record, 'approved'))
                 ->action(function () {
                     $this->record->transitionTo('approved');
                     Notification::make()->title('Drawing approved')->success()->send();
@@ -41,7 +41,7 @@ class ViewDrawing extends ViewRecord
                 ->icon('heroicon-o-document-arrow-down')
                 ->color('primary')
                 ->requiresConfirmation()
-                ->visible(fn () => $this->record->canTransitionTo('ifc'))
+                ->visible(fn () => DrawingResource::mayMoveTo($this->record, 'ifc'))
                 ->action(function () {
                     $this->record->transitionTo('ifc');
                     Notification::make()->title('Drawing issued for construction')->success()->send();
@@ -52,7 +52,7 @@ class ViewDrawing extends ViewRecord
                 ->icon('heroicon-o-wrench')
                 ->color('info')
                 ->requiresConfirmation()
-                ->visible(fn () => $this->record->canTransitionTo('as_built'))
+                ->visible(fn () => DrawingResource::mayMoveTo($this->record, 'as_built'))
                 ->action(function () {
                     $this->record->transitionTo('as_built');
                     Notification::make()->title('Drawing marked as as-built')->success()->send();
@@ -63,7 +63,7 @@ class ViewDrawing extends ViewRecord
                 ->icon('heroicon-o-arrow-path')
                 ->color('danger')
                 ->requiresConfirmation()
-                ->visible(fn () => $this->record->canTransitionTo('superseded'))
+                ->visible(fn () => DrawingResource::mayMoveTo($this->record, 'superseded'))
                 ->form([
                     Forms\Components\Textarea::make('reason')->label('Reason for Superseding')->required(),
                 ])
@@ -77,7 +77,7 @@ class ViewDrawing extends ViewRecord
                 ->icon('heroicon-o-arrow-uturn-left')
                 ->color('gray')
                 ->requiresConfirmation()
-                ->visible(fn () => $this->record->canTransitionTo('wip'))
+                ->visible(fn () => DrawingResource::mayMoveTo($this->record, 'wip'))
                 ->form([
                     Forms\Components\Textarea::make('reason')->label('Reason for Returning')->required(),
                 ])
@@ -88,6 +88,7 @@ class ViewDrawing extends ViewRecord
 
             Actions\Action::make('newRevision')
                 ->icon('heroicon-o-arrow-path')->color('warning')->label('New Revision')
+                ->visible(fn () => auth()->user()->can('update', $this->record))
                 ->form([
                     Forms\Components\TextInput::make('revision_code')->required()->maxLength(10),
                     Forms\Components\Textarea::make('revision_description')->rows(2),

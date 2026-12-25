@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\CdeProject;
 use App\Models\EquipmentAllocation;
 use App\Models\EquipmentFuelLog;
 use Illuminate\Http\JsonResponse;
@@ -13,7 +14,7 @@ class EquipmentController extends BaseApiController
     {
         $cid = $request->user()->company_id;
 
-        $items = EquipmentAllocation::query()
+        $items = $this->onOpenProjects($request, EquipmentAllocation::query())
             ->where('company_id', $cid)
             ->when($request->project_id, fn ($q, $id) => $q->where('cde_project_id', $id))
             ->when($request->status, fn ($q, $s) => $q->where('status', $s))
@@ -36,6 +37,7 @@ class EquipmentController extends BaseApiController
             'notes' => 'nullable|string',
         ]);
 
+        $this->requireOnProject($request, CdeProject::find($data['cde_project_id']), 'create_record');
         $data['company_id'] = $request->user()->company_id;
         $data['status'] = 'active';
         $data['created_by'] = $request->user()->id;
@@ -48,7 +50,7 @@ class EquipmentController extends BaseApiController
     {
         $cid = $request->user()->company_id;
 
-        $logs = EquipmentFuelLog::query()
+        $logs = $this->onOpenProjects($request, EquipmentFuelLog::query())
             ->where('company_id', $cid)
             ->when($request->project_id, fn ($q, $id) => $q->where('cde_project_id', $id))
             ->when($request->asset_id, fn ($q, $id) => $q->where('asset_id', $id))
@@ -72,6 +74,7 @@ class EquipmentController extends BaseApiController
             'filled_by' => 'nullable|string|max:255',
         ]);
 
+        $this->requireOnProject($request, CdeProject::find($data['cde_project_id']), 'create_record');
         $data['company_id'] = $request->user()->company_id;
         $data['created_by'] = $request->user()->id;
         if (! isset($data['total_cost']) && isset($data['cost_per_liter'])) {

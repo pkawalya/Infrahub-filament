@@ -2,6 +2,7 @@
 
 namespace App\Filament\App\Widgets;
 
+use App\Filament\App\Resources\WorkOrderResource;
 use App\Models\WorkOrder;
 use Filament\Widgets\ChartWidget;
 
@@ -13,14 +14,13 @@ class WorkOrdersByStatusChart extends ChartWidget
 
     protected function getData(): array
     {
-        $companyId = auth()->user()?->company_id;
         $statuses = WorkOrder::$statuses;
         $counts = [];
         $labels = [];
 
         foreach ($statuses as $key => $label) {
             $labels[] = $label;
-            $counts[] = WorkOrder::where('company_id', $companyId)
+            $counts[] = WorkOrderResource::getEloquentQuery()
                 ->where('status', $key)
                 ->count();
         }

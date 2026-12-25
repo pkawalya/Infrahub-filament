@@ -4,12 +4,14 @@ namespace App\Filament\App\Resources;
 
 use App\Filament\App\Resources\DrawingResource\Pages;
 use App\Models\Drawing;
+use App\Services\ProjectVisibility;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Infolists;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -38,9 +40,19 @@ class DrawingResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()
+        $query = parent::getEloquentQuery()
             ->withoutGlobalScope(SoftDeletingScope::class)
             ->where('company_id', auth()->user()?->company_id);
+
+        return auth()->user() ? app(ProjectVisibility::class)->onOpenProjects($query, auth()->user()) : $query;
+    }
+
+    /** Those who upload documents send for review; every other step, and reopening an approved drawing, is the reviewer's. */
+    public static function mayMoveTo(Drawing $record, string $status): bool
+    {
+        $ability = $status === 'for_review' && $record->status !== 'approved' ? 'update' : 'review';
+
+        return $record->canTransitionTo($status) && auth()->user()->can($ability, $record);
     }
 
     public static function form(Schema $schema): Schema
@@ -51,13 +63,13 @@ class DrawingResource extends Resource
                     ->unique(ignoreRecord: true, modifyRuleUsing: fn ($rule) => $rule->where('company_id', auth()->user()?->company_id)),
                 Forms\Components\TextInput::make('title')->required()->maxLength(255)->columnSpan(2),
                 Forms\Components\Select::make('cde_project_id')->label('Project')
-                    ->relationship('project', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id))
-                    ->searchable()->preload()->required(),
+                    ->options(fn (?Drawing $record) => app(ProjectVisibility::class)->projectOptions(auth()->user(), 'upload_document', $record?->cde_project_id))
+                    ->live()->searchable()->required(),
                 Forms\Components\Select::make('discipline')->options(Drawing::$disciplines)->default('architectural')->required(),
                 Forms\Components\Select::make('drawing_type')->options(Drawing::$drawingTypes)->default('plan')->required(),
                 Forms\Components\TextInput::make('current_revision')->default('A')->maxLength(10),
                 Forms\Components\Select::make('status')->options(Drawing::$statuses)->default('wip')
-                    ->disabled()->dehydrated(true)
+                    ->disabled()->dehydrated(false)
                     ->helperText('Status changes only through workflow actions.'),
                 Forms\Components\TextInput::make('scale')->placeholder('1:100')->maxLength(20),
                 Forms\Components\Select::make('sheet_size')->options([
@@ -78,13 +90,13 @@ class DrawingResource extends Resource
 
             Section::make('Responsibility')->schema([
                 Forms\Components\Select::make('drawn_by')->label('Drawn By')
-                    ->relationship('drawnByUser', 'name', fn ($query) => $query->memberOf(auth()->user()?->company_id))->searchable()->preload(),
+                    ->options(fn (Get $get, ?Drawing $record) => app(ProjectVisibility::class)->peopleFor($get('cde_project_id'), $record, 'drawn_by'))->searchable(),
                 Forms\Components\DatePicker::make('drawn_date'),
                 Forms\Components\Select::make('checked_by')->label('Checked By')
-                    ->relationship('checkedByUser', 'name', fn ($query) => $query->memberOf(auth()->user()?->company_id))->searchable()->preload(),
+                    ->options(fn (Get $get, ?Drawing $record) => app(ProjectVisibility::class)->peopleFor($get('cde_project_id'), $record, 'checked_by'))->searchable(),
                 Forms\Components\DatePicker::make('checked_date'),
                 Forms\Components\Select::make('approved_by')->label('Approved By')
-                    ->relationship('approvedByUser', 'name', fn ($query) => $query->memberOf(auth()->user()?->company_id))->searchable()->preload(),
+                    ->options(fn (Get $get, ?Drawing $record) => app(ProjectVisibility::class)->peopleFor($get('cde_project_id'), $record, 'approved_by'))->searchable(),
                 Forms\Components\DatePicker::make('approved_date'),
             ])->columns(3)->collapsed(),
 
@@ -197,7 +209,7 @@ class DrawingResource extends Resource
                 Tables\Filters\SelectFilter::make('discipline')->options(Drawing::$disciplines),
                 Tables\Filters\SelectFilter::make('status')->options(Drawing::$statuses),
                 Tables\Filters\SelectFilter::make('cde_project_id')->label('Project')
-                    ->relationship('project', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id)),
+                    ->relationship('project', 'name', fn ($query) => app(ProjectVisibility::class)->openProjects($query, auth()->user())),
             ])
             ->actions([
                 Actions\ViewAction::make(),
@@ -213,7 +225,7 @@ class DrawingResource extends Resource
                         $record->transitionTo('for_review');
                         Notification::make()->title('Drawing submitted for review')->success()->send();
                     })
-                    ->hidden(fn (Drawing $record) => ! $record->canTransitionTo('for_review')),
+                    ->visible(fn (Drawing $record) => static::mayMoveTo($record, 'for_review')),
 
                 Actions\Action::make('approve')
                     ->label('Approve')
@@ -224,7 +236,7 @@ class DrawingResource extends Resource
                         $record->transitionTo('approved');
                         Notification::make()->title('Drawing approved')->success()->send();
                     })
-                    ->hidden(fn (Drawing $record) => ! $record->canTransitionTo('approved')),
+                    ->visible(fn (Drawing $record) => static::mayMoveTo($record, 'approved')),
 
                 Actions\Action::make('issueForConstruction')
                     ->label('Issue for Construction')
@@ -235,7 +247,7 @@ class DrawingResource extends Resource
                         $record->transitionTo('ifc');
                         Notification::make()->title('Drawing issued for construction')->success()->send();
                     })
-                    ->hidden(fn (Drawing $record) => ! $record->canTransitionTo('ifc')),
+                    ->visible(fn (Drawing $record) => static::mayMoveTo($record, 'ifc')),
 
                 Actions\Action::make('markAsBuilt')
                     ->label('Mark As-Built')
@@ -246,7 +258,7 @@ class DrawingResource extends Resource
                         $record->transitionTo('as_built');
                         Notification::make()->title('Drawing marked as as-built')->success()->send();
                     })
-                    ->hidden(fn (Drawing $record) => ! $record->canTransitionTo('as_built')),
+                    ->visible(fn (Drawing $record) => static::mayMoveTo($record, 'as_built')),
 
                 Actions\Action::make('supersede')
                     ->label('Supersede')
@@ -260,7 +272,7 @@ class DrawingResource extends Resource
                         $record->transitionTo('superseded');
                         Notification::make()->title('Drawing superseded')->warning()->send();
                     })
-                    ->hidden(fn (Drawing $record) => ! $record->canTransitionTo('superseded')),
+                    ->visible(fn (Drawing $record) => static::mayMoveTo($record, 'superseded')),
 
                 Actions\Action::make('sendBackToWip')
                     ->label('Send Back to WIP')
@@ -274,10 +286,11 @@ class DrawingResource extends Resource
                         $record->transitionTo('wip');
                         Notification::make()->title('Drawing returned to WIP')->warning()->send();
                     })
-                    ->hidden(fn (Drawing $record) => ! $record->canTransitionTo('wip')),
+                    ->visible(fn (Drawing $record) => static::mayMoveTo($record, 'wip')),
 
                 Actions\Action::make('newRevision')
                     ->icon('heroicon-o-arrow-path')->color('warning')->label('New Revision')
+                    ->visible(fn (Drawing $record) => auth()->user()->can('update', $record))
                     ->form([
                         Forms\Components\TextInput::make('revision_code')->required()->maxLength(10),
                         Forms\Components\Textarea::make('revision_description')->rows(2),
@@ -299,9 +312,9 @@ class DrawingResource extends Resource
                 Actions\ForceDeleteAction::make(),
             ])
             ->bulkActions([
-                Actions\DeleteBulkAction::make(),
-                Actions\RestoreBulkAction::make(),
-                Actions\ForceDeleteBulkAction::make(),
+                Actions\DeleteBulkAction::make()->authorizeIndividualRecords('delete'),
+                Actions\RestoreBulkAction::make()->authorizeIndividualRecords('restore'),
+                Actions\ForceDeleteBulkAction::make()->authorizeIndividualRecords('forceDelete'),
             ])
             ->persistFiltersInSession()
             ->persistSearchInSession();

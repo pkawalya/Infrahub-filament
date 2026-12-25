@@ -184,6 +184,23 @@ abstract class BaseModulePage extends Page
         return once(fn () => ! auth()->user() || app(\App\Services\ProjectResponsibilityMatrix::class)->isAuditor(auth()->user(), $this->record));
     }
 
+    /** @var array<int, array<int, string>> */
+    private array $peopleCache = [];
+
+    /**
+     * Who can be given a record of this project: people who can open it, plus whoever already has the record.
+     * In a form, $record is the row being edited, or the project itself when creating.
+     *
+     * @return array<int, string>
+     */
+    protected function peopleOptions(mixed $record = null, string $column = 'assigned_to'): array
+    {
+        $current = $record instanceof \Illuminate\Database\Eloquent\Model && ! $record instanceof \App\Models\CdeProject ? $record->getAttribute($column) : null;
+
+        return $this->peopleCache[(int) $current] ??= app(\App\Services\ProjectVisibility::class)
+            ->assigneeOptions((int) $this->record->company_id, (int) $this->record->id, $current ? (int) $current : null);
+    }
+
     /** Status choices without the ones that need $capability; the record's present status stays selectable. */
     protected function statusChoices(array $statuses, array $restricted, string $capability, ?string $current = null): array
     {

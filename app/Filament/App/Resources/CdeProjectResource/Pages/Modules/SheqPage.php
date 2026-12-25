@@ -3,6 +3,7 @@
 namespace App\Filament\App\Resources\CdeProjectResource\Pages\Modules;
 
 use App\Filament\App\Concerns\ExportsTableCsv;
+use App\Filament\App\Concerns\TableForEachTab;
 use App\Filament\App\Resources\CdeProjectResource\Pages\BaseModulePage;
 use App\Filament\App\Support\GovernanceUiHelper;
 use App\Models\CdeDocument;
@@ -12,7 +13,6 @@ use App\Models\SafetyIncident;
 use App\Models\SafetyInspection;
 use App\Models\SnagItem;
 use App\Models\SocialRecord;
-use App\Models\User;
 use App\Services\AiAssistantService;
 use Filament\Actions\Action;
 use Filament\Forms;
@@ -21,13 +21,12 @@ use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Section;
 use Filament\Tables;
-use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 
 class SheqPage extends BaseModulePage implements HasForms, HasTable
 {
-    use ExportsTableCsv, InteractsWithForms, InteractsWithTable;
+    use ExportsTableCsv, InteractsWithForms, TableForEachTab;
 
     protected static string $moduleCode = 'sheq';
 
@@ -50,11 +49,6 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
     private function cid(): int
     {
         return $this->record->company_id;
-    }
-
-    private function teamOptions(): array
-    {
-        return User::memberOf($this->cid())->where('is_active', true)->pluck('name', 'id')->toArray();
     }
 
     private function documentOptions(): array
@@ -298,9 +292,9 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                 Forms\Components\DateTimePicker::make('incident_date')->required()->default(now()),
                 Forms\Components\TextInput::make('location')->maxLength(255)->columnSpanFull(),
                 Forms\Components\Select::make('reported_by')->label('Reported By')
-                    ->options(fn () => $this->teamOptions())->searchable()->default(auth()->id()),
+                    ->options(fn ($record) => $this->peopleOptions($record, 'reported_by'))->searchable()->default(auth()->id()),
                 Forms\Components\Select::make('investigated_by')->label('Investigator')
-                    ->options(fn () => $this->teamOptions())->searchable()->nullable(),
+                    ->options(fn ($record) => $this->peopleOptions($record, 'investigated_by'))->searchable()->nullable(),
                 Forms\Components\Select::make('cde_document_id')->label('Related Document')
                     ->options(fn () => $this->documentOptions())->searchable()->nullable()->placeholder('Select a document (optional)'),
             ])->columns(2),
@@ -366,8 +360,8 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                             ->searchable()->nullable(),
                         Forms\Components\DateTimePicker::make('scheduled_date')->required()->default(now()),
                         Forms\Components\Select::make('inspector_id')->label('Inspector')
-                            ->options(fn () => $this->teamOptions())->searchable()->default(auth()->id())
-                            ->helperText('Must be an existing system user. Contact admin to add new users.'),
+                            ->options(fn ($record) => $this->peopleOptions($record, 'inspector_id'))->searchable()->default(auth()->id())
+                            ->helperText('Only people on this project.'),
                         Forms\Components\TextInput::make('location')->maxLength(255),
                         Forms\Components\Textarea::make('notes')->rows(2)->columnSpanFull(),
                         Forms\Components\Select::make('cde_document_id')->label('Related Document')
@@ -396,7 +390,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                         Forms\Components\TextInput::make('location')->maxLength(255),
                         Forms\Components\TextInput::make('trade')->label('Trade / Subcontractor')->maxLength(100),
                         Forms\Components\Select::make('assigned_to')->label('Assign To')
-                            ->options(fn () => $this->teamOptions())->searchable()->nullable(),
+                            ->options(fn ($record) => $this->peopleOptions($record, 'assigned_to'))->searchable()->nullable(),
                         Forms\Components\DatePicker::make('due_date')->label('Due Date'),
                         Forms\Components\RichEditor::make('description')->label('Description')
                             ->toolbarButtons(['bold', 'italic', 'bulletList'])->columnSpanFull(),
@@ -429,7 +423,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                         Forms\Components\TextInput::make('location')->maxLength(255),
                         Forms\Components\DatePicker::make('record_date')->required()->default(now()),
                         Forms\Components\Select::make('assigned_to')->label('Assign To')
-                            ->options(fn () => $this->teamOptions())->searchable()->nullable(),
+                            ->options(fn ($record) => $this->peopleOptions($record, 'assigned_to'))->searchable()->nullable(),
                         Forms\Components\RichEditor::make('description')->label('Description')
                             ->toolbarButtons(['bold', 'italic', 'bulletList', 'orderedList'])->columnSpanFull(),
                     ])->columns(2),
@@ -456,7 +450,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                         Forms\Components\Select::make('type')->options(Ncr::$types)->required()->searchable(),
                         Forms\Components\Select::make('severity')->options(Ncr::$severities)->required()->default('minor'),
                         Forms\Components\Select::make('assigned_to')->label('Assign To')
-                            ->options(fn () => $this->teamOptions())->searchable()->nullable(),
+                            ->options(fn ($record) => $this->peopleOptions($record, 'assigned_to'))->searchable()->nullable(),
                         Forms\Components\DatePicker::make('due_date')->label('Due Date'),
                         Forms\Components\RichEditor::make('description')->label('Description')
                             ->toolbarButtons(['bold', 'italic', 'bulletList'])->columnSpanFull(),
@@ -577,7 +571,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                         ->visible(fn (SafetyIncident $record) => $record->status === 'reported')
                         ->schema([
                             Forms\Components\Select::make('investigated_by')->label('Investigator')
-                                ->options(fn () => $this->teamOptions())->searchable()->required()->default(auth()->id()),
+                                ->options(fn ($record) => $this->peopleOptions($record, 'investigated_by'))->searchable()->required()->default(auth()->id()),
                             Forms\Components\Textarea::make('root_cause')->label('Root Cause (Initial)')->rows(3),
                         ])
                         ->action(function (array $data, SafetyIncident $record): void {
@@ -777,8 +771,8 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                                 Forms\Components\Select::make('status')->options(SafetyInspection::$statuses)->required(),
                                 Forms\Components\DateTimePicker::make('scheduled_date')->required(),
                                 Forms\Components\Select::make('inspector_id')->label('Inspector')
-                                    ->options(fn () => $this->teamOptions())->searchable()
-                                    ->helperText('Must be an existing system user.'),
+                                    ->options(fn ($record) => $this->peopleOptions($record, 'inspector_id'))->searchable()
+                                    ->helperText('Only people on this project.'),
                                 Forms\Components\TextInput::make('location'),
                                 Forms\Components\TextInput::make('score')->numeric()->minValue(0)->maxValue(100),
                                 Forms\Components\Textarea::make('notes')->rows(2)->columnSpanFull(),
@@ -883,7 +877,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                                 Forms\Components\TextInput::make('location'),
                                 Forms\Components\TextInput::make('trade')->label('Trade / Subcontractor'),
                                 Forms\Components\Select::make('assigned_to')->label('Assign To')
-                                    ->options(fn () => $this->teamOptions())->searchable()->nullable(),
+                                    ->options(fn ($record) => $this->peopleOptions($record, 'assigned_to'))->searchable()->nullable(),
                                 Forms\Components\DatePicker::make('due_date'),
                                 Forms\Components\RichEditor::make('description')
                                     ->toolbarButtons(['bold', 'italic', 'bulletList'])->columnSpanFull(),
@@ -1020,7 +1014,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                                 Forms\Components\TextInput::make('location'),
                                 Forms\Components\DatePicker::make('record_date'),
                                 Forms\Components\Select::make('assigned_to')->label('Assign To')
-                                    ->options(fn () => $this->teamOptions())->searchable()->nullable(),
+                                    ->options(fn ($record) => $this->peopleOptions($record, 'assigned_to'))->searchable()->nullable(),
                                 Forms\Components\RichEditor::make('description')
                                     ->toolbarButtons(['bold', 'italic', 'bulletList'])->columnSpanFull(),
                                 Forms\Components\Textarea::make('resolution_notes')->label('Resolution Notes')->rows(2)->columnSpanFull(),
@@ -1152,7 +1146,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                         ->schema([
                             Forms\Components\Textarea::make('root_cause')->label('Root Cause')->rows(3)->required(),
                             Forms\Components\Select::make('assigned_to')->label('Assign Investigator')
-                                ->options(fn () => $this->teamOptions())->searchable()->nullable(),
+                                ->options(fn ($record) => $this->peopleOptions($record, 'assigned_to'))->searchable()->nullable(),
                         ])
                         ->action(function (array $data, Ncr $record): void {
                             $record->update(array_merge($data, ['status' => 'investigating']));
@@ -1222,7 +1216,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                                 Forms\Components\Select::make('severity')->options(Ncr::$severities)->required(),
                                 Forms\Components\Select::make('status')->options(fn ($record) => $this->statusChoices(Ncr::$statuses, ['verified', 'closed'], 'verify_ncr', $record instanceof Ncr ? $record->status : null))->required(),
                                 Forms\Components\Select::make('assigned_to')->label('Assign To')
-                                    ->options(fn () => $this->teamOptions())->searchable()->nullable(),
+                                    ->options(fn ($record) => $this->peopleOptions($record, 'assigned_to'))->searchable()->nullable(),
                                 Forms\Components\DatePicker::make('due_date'),
                                 Forms\Components\Select::make('cde_document_id')->label('Related Document')
                                     ->options(fn () => $this->documentOptions())->searchable()->nullable(),

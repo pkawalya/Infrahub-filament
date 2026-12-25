@@ -4,9 +4,7 @@ namespace App\Filament\App\Resources;
 
 use App\Filament\App\Resources\TaskResource\Pages;
 use App\Filament\Concerns\UIStandards;
-use App\Models\CdeProject;
 use App\Models\Task;
-use App\Services\ProjectResponsibilityMatrix;
 use App\Services\ProjectVisibility;
 use Filament\Actions;
 use Filament\Forms;
@@ -55,15 +53,7 @@ class TaskResource extends Resource
      */
     public static function projectOptions(?int $current = null): array
     {
-        $user = auth()->user();
-        $query = CdeProject::where('company_id', $user?->company_id);
-        if (! $user->canManageCompany()) {
-            ProjectVisibility::openTo($query, $user);
-        }
-
-        return $query->orderBy('name')->get()
-            ->filter(fn (CdeProject $project) => $project->id === $current || app(ProjectResponsibilityMatrix::class)->allows($user, $project, 'create_record'))
-            ->pluck('name', 'id')->all();
+        return app(ProjectVisibility::class)->projectOptions(auth()->user(), 'create_record', $current);
     }
 
     public static function infolist(Schema $schema): Schema
@@ -137,13 +127,8 @@ class TaskResource extends Resource
                     ->relationship('parent', 'title', fn ($query) => app(ProjectVisibility::class)->onOpenProjects($query->where('company_id', auth()->user()?->company_id), auth()->user()))
                     ->searchable()->preload()->label('Parent Task'),
                 Forms\Components\Select::make('assigned_to')
-                    ->options(function (Get $get, ?Task $record) {
-                        $projectId = (int) $get('cde_project_id') ?: null;
-
-                        // Whoever has the task keeps it, unless it moves to another project.
-                        return app(ProjectVisibility::class)->assigneeOptions((int) auth()->user()?->company_id, $projectId,
-                            $record && (int) $record->cde_project_id === (int) $projectId ? $record->assigned_to : null);
-                    })
+                    // Whoever has the task keeps it, unless it moves to another project.
+                    ->options(fn (Get $get, ?Task $record) => app(ProjectVisibility::class)->peopleFor($get('cde_project_id'), $record, 'assigned_to'))
                     ->searchable()->helperText('Only people on the chosen project.'),
                 Forms\Components\Select::make('priority')
                     ->options(['low' => 'Low', 'medium' => 'Medium', 'high' => 'High', 'urgent' => 'Urgent'])

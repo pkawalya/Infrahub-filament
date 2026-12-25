@@ -5,6 +5,7 @@ namespace App\Filament\App\Widgets;
 use App\Models\CdeDocument;
 use App\Models\DocumentSubmission;
 use App\Models\SafetyInspection;
+use App\Services\ProjectVisibility;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
@@ -24,9 +25,10 @@ class WorkflowBottlenecksWidget extends StatsOverviewWidget
         }
 
         $stats = [];
+        $visibility = app(ProjectVisibility::class);
 
         // ── Documents stuck in under_review > 7 days ──
-        $stuckDocs = CdeDocument::where('company_id', $companyId)
+        $stuckDocs = $visibility->onOpenProjects(CdeDocument::where('company_id', $companyId), auth()->user())
             ->where('status', 'under_review')
             ->where('updated_at', '<', now()->subDays(7))
             ->count();
@@ -39,7 +41,7 @@ class WorkflowBottlenecksWidget extends StatsOverviewWidget
         }
 
         // ── Overdue document submissions ──
-        $overdueSubmissions = DocumentSubmission::where('company_id', $companyId)
+        $overdueSubmissions = $visibility->onOpenProjects(DocumentSubmission::where('company_id', $companyId), auth()->user())
             ->where('due_date', '<', now())
             ->whereIn('status', ['pending', 'submitted'])
             ->count();
@@ -52,7 +54,7 @@ class WorkflowBottlenecksWidget extends StatsOverviewWidget
         }
 
         // ── Overdue inspections ──
-        $overdueInspections = SafetyInspection::where('company_id', $companyId)
+        $overdueInspections = $visibility->onOpenProjects(SafetyInspection::where('company_id', $companyId), auth()->user())
             ->where('scheduled_date', '<', now())
             ->whereIn('status', ['scheduled', 'in_progress'])
             ->count();

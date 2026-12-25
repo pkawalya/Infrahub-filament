@@ -6,12 +6,13 @@ namespace App\Policies;
 
 use App\Models\Drawing;
 use App\Policies\Concerns\EnforcesCompanyOwnership;
+use App\Policies\Concerns\FollowsProject;
 use Illuminate\Auth\Access\HandlesAuthorization;
 use Illuminate\Foundation\Auth\User as AuthUser;
 
 class DrawingPolicy
 {
-    use EnforcesCompanyOwnership, HandlesAuthorization;
+    use EnforcesCompanyOwnership, FollowsProject, HandlesAuthorization;
 
     public function viewAny(AuthUser $authUser): bool
     {
@@ -20,7 +21,8 @@ class DrawingPolicy
 
     public function view(AuthUser $authUser, Drawing $drawing): bool
     {
-        return $this->ownedByCompany($authUser, $drawing) && $authUser->can('view_drawing');
+        return $this->ownedByCompany($authUser, $drawing) && $authUser->can('view_drawing')
+            && $this->projectIsOpen($authUser, $drawing);
     }
 
     public function create(AuthUser $authUser): bool
@@ -30,22 +32,35 @@ class DrawingPolicy
 
     public function update(AuthUser $authUser, Drawing $drawing): bool
     {
-        return $this->ownedByCompany($authUser, $drawing) && $authUser->can('update_drawing');
+        return $this->ownedByCompany($authUser, $drawing) && $authUser->can('update_drawing')
+            && $this->projectAllowsChanges($authUser, $drawing, 'upload_document');
+    }
+
+    /** Approving, issuing, returning and superseding are for the project's document reviewers. */
+    public function review(AuthUser $authUser, Drawing $drawing): bool
+    {
+        return $this->view($authUser, $drawing)
+            && ($drawing->cde_project_id
+                ? $this->projectAllowsChanges($authUser, $drawing, 'approve_document')
+                : $authUser->can('update_drawing'));
     }
 
     public function delete(AuthUser $authUser, Drawing $drawing): bool
     {
-        return $this->ownedByCompany($authUser, $drawing) && $authUser->can('delete_drawing');
+        return $this->ownedByCompany($authUser, $drawing) && $authUser->can('delete_drawing')
+            && $this->projectAllowsChanges($authUser, $drawing, 'upload_document');
     }
 
     public function restore(AuthUser $authUser, Drawing $drawing): bool
     {
-        return $this->ownedByCompany($authUser, $drawing) && $authUser->can('restore_drawing');
+        return $this->ownedByCompany($authUser, $drawing) && $authUser->can('restore_drawing')
+            && $this->projectAllowsChanges($authUser, $drawing, 'upload_document');
     }
 
     public function forceDelete(AuthUser $authUser, Drawing $drawing): bool
     {
-        return $this->ownedByCompany($authUser, $drawing) && $authUser->can('force_delete_drawing');
+        return $this->ownedByCompany($authUser, $drawing) && $authUser->can('force_delete_drawing')
+            && $this->projectAllowsChanges($authUser, $drawing, 'upload_document');
     }
 
     public function forceDeleteAny(AuthUser $authUser): bool
@@ -60,7 +75,8 @@ class DrawingPolicy
 
     public function replicate(AuthUser $authUser, Drawing $drawing): bool
     {
-        return $this->ownedByCompany($authUser, $drawing) && $authUser->can('replicate_drawing');
+        return $this->ownedByCompany($authUser, $drawing) && $authUser->can('replicate_drawing')
+            && $this->projectAllowsChanges($authUser, $drawing, 'upload_document');
     }
 
     public function reorder(AuthUser $authUser): bool

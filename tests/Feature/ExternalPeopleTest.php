@@ -6,6 +6,7 @@ use App\Filament\App\Resources\CdeProjectResource;
 use App\Filament\App\Resources\CdeProjectResource\Pages\DataHealthPage;
 use App\Filament\App\Resources\CdeProjectResource\Pages\Modules;
 use App\Filament\App\Resources\CdeProjectResource\Pages\ViewCdeProject;
+use App\Filament\App\Resources\DrawingResource\Pages as DrawingPages;
 use App\Filament\App\Resources\TaskResource;
 use App\Filament\App\Resources\TaskResource\Pages as TaskPages;
 use App\Filament\App\Resources\WorkOrderResource;
@@ -33,6 +34,7 @@ use App\Models\User;
 use App\Services\CompanyMembership;
 use App\Services\ProjectResponsibilityMatrix;
 use App\Services\TeamInvitations;
+use App\Support\CurrencyHelper;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
@@ -815,6 +817,283 @@ class ExternalPeopleTest extends TestCase
             $sync(['title' => 'y', 'assigned_to' => $outside->id], $id)->assertOk();
             $sync(['cde_project_id' => $this->project->id], $id)->assertUnprocessable();
             $sync(['cde_project_id' => $this->project->id, 'assigned_to' => $manager->id], $id)->assertOk();
+        }
+    }
+
+    public function test_other_project_records_are_given_only_to_people_who_can_open_the_project(): void
+    {
+        $outside = $this->user('member');
+        $inside = $this->external(null, 'member');
+        $this->actingAs($this->admin);
+        $common = ['title' => 'x', 'status' => 'open'];
+        $ncr = $this->make(Ncr::class, $common + ['ncr_number' => 'NCR-1', 'reported_by' => $this->admin->id, 'type' => 'product', 'severity' => 'minor', 'assigned_to' => $outside->id]);
+        $snag = $this->make(\App\Models\SnagItem::class, $common + ['snag_number' => 'S-1', 'reported_by' => $this->admin->id, 'severity' => 'minor', 'category' => array_key_first(\App\Models\SnagItem::$categories)]);
+        $rfi = $this->make(Rfi::class, ['rfi_number' => 'RFI-1', 'subject' => 'x', 'question' => 'x', 'raised_by' => $this->admin->id, 'status' => 'open', 'priority' => 'medium', 'assigned_to' => $outside->id]);
+        $submittal = $this->make(Submittal::class, ['submittal_number' => 'SUB-1', 'title' => 'x', 'type' => array_key_first(Submittal::$types), 'submitted_by' => $this->admin->id, 'status' => 'pending']);
+
+        // [page, tab property, tab, action, record, field, already with someone outside]
+        foreach ([
+            [Modules\SheqPage::class, 'ncrs', 'editNcr', $ncr, 'assigned_to', true],
+            [Modules\SheqPage::class, 'snags', 'editSnag', $snag, 'assigned_to', false],
+            [Modules\RfiSubmittalPage::class, 'rfis', 'edit_rfi', $rfi, 'assigned_to', true],
+            [Modules\RfiSubmittalPage::class, 'submittals', 'edit_submittal', $submittal, 'reviewer_id', false],
+        ] as [$class, $tab, $action, $record, $field, $hasIt]) {
+            $save = fn (array $data) => $this->page($class)->set('activeTab', $tab)->call('$refresh')->callTableAction($action, $record->fresh(), $data);
+            $hasIt
+                ? $save(['title' => 'Renamed', 'subject' => 'Renamed'])->assertHasNoTableActionErrors()
+                : $save([$field => $outside->id])->assertHasTableActionErrors([$field]);
+            $save([$field => $inside->id])->assertHasNoTableActionErrors();
+            $this->assertSame($inside->id, (int) $record->fresh()->{$field}, $action);
+            $save([$field => $outside->id])->assertHasTableActionErrors([$field]);
+        }
+        $this->page(Modules\CdePage::class)->callAction('createRfi', ['rfi_number' => 'RFI-9', 'subject' => 'x', 'question' => 'x', 'priority' => 'medium', 'assigned_to' => $outside->id])->assertHasActionErrors(['assigned_to']);
+
+        \Laravel\Sanctum\Sanctum::actingAs($this->admin);
+        $url = "/api/v1/projects/{$this->project->getRouteKey()}";
+        foreach ([
+            ['ncrs', 'assigned_to', ['title' => 'x']],
+            ['rfis', 'assigned_to', ['subject' => 'x', 'question' => 'x']],
+            ['submittals', 'reviewer_id', ['title' => 'x', 'type' => array_key_first(Submittal::$types)]],
+        ] as [$path, $field, $data]) {
+            $this->postJson("{$url}/{$path}", $data + [$field => $outside->id])->assertJsonValidationErrors($field);
+            $this->postJson("{$url}/{$path}", $data + [$field => $inside->id])->assertCreated();
+        }
+        $sync = fn (int $id) => $this->postJson('/api/v1/offline-sync/generic', ['resource' => 'snag-items', 'action' => 'create', 'data' => ['title' => 'x', 'cde_project_id' => $this->project->id, 'assigned_to' => $id]]);
+        $sync($outside->id)->assertUnprocessable();
+        $sync($inside->id)->assertCreated();
+    }
+
+    public function test_the_drawings_page_follows_the_project_rule(): void
+    {
+        $drawing = fn (CdeProject $project, string $status = 'wip') => \App\Models\Drawing::withoutGlobalScopes()->create(['company_id' => $this->company->id, 'cde_project_id' => $project->id, 'drawing_number' => 'D-'.uniqid(), 'title' => 'Plan', 'discipline' => 'civil', 'drawing_type' => 'plan', 'status' => $status]);
+        $draft = $drawing($this->project);
+        $review = $drawing($this->project, 'for_review');
+        $approved = $drawing($this->project, 'approved');
+        $other = $drawing($this->otherProject);
+        $signIn = function (?string $role): void {
+            $user = $this->external($role, 'member');
+            foreach (['view_any', 'view', 'create', 'update', 'delete'] as $action) {
+                $user->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate("{$action}_drawing", 'web'));
+            }
+            $this->actingAs($user->fresh());
+            \App\Services\ProjectVisibility::forget();
+        };
+        $list = fn () => Livewire::test(DrawingPages\ListDrawings::class);
+        $import = function (array $rows): array {
+            $file = 'import-'.uniqid().'.csv';
+            @mkdir(storage_path('app/public'), 0775, true);
+            file_put_contents(storage_path('app/public/'.$file), "drawing_number,title,discipline,drawing_type,status,cde_project_id\n".implode("\n", array_map(fn ($row) => "{$row[0]},Imported,civil,plan,{$row[1]},{$row[2]}", $rows))."\n");
+            $page = Livewire::test(DrawingPages\ListDrawings::class)->instance();
+            (fn () => $this->processImport($file))->call($page);
+
+            return \App\Models\Drawing::withoutGlobalScopes()->where('company_id', $this->company->id)->where('title', 'Imported')->pluck('drawing_number')->all();
+        };
+
+        // Contractor: uploads and sends for review, does not approve.
+        $signIn('main_contractor');
+        $list()->assertCanSeeTableRecords([$draft, $review])->assertCanNotSeeTableRecords([$other])
+            ->assertTableActionVisible('edit', $draft)->assertTableActionVisible('newRevision', $draft)
+            ->assertTableActionHidden('approve', $review)->assertTableActionHidden('sendBackToWip', $review)
+            ->assertTableActionHidden('submitForReview', $approved)
+            ->callTableAction('submitForReview', $draft);
+        $this->assertSame('for_review', $draft->fresh()->status);
+        $this->assertFalse(auth()->user()->can('view', $other));
+        Livewire::test(DrawingPages\ViewDrawing::class, ['record' => $review->getRouteKey()])->assertActionHidden('approve')->assertActionVisible('newRevision');
+        Livewire::test(DrawingPages\EditDrawing::class, ['record' => $review->getRouteKey()])->set('data.status', 'ifc')->fillForm(['title' => 'Plan 2'])->call('save')->assertHasNoFormErrors();
+        $this->assertSame(['Plan 2', 'for_review'], [$review->fresh()->title, $review->fresh()->status]);
+        $form = ['drawing_number' => 'NEW-1', 'title' => 'New'];
+        Livewire::test(DrawingPages\CreateDrawing::class)->fillForm($form + ['cde_project_id' => $this->otherProject->id])->call('create')->assertHasFormErrors(['cde_project_id']);
+        Livewire::test(DrawingPages\CreateDrawing::class)->fillForm($form + ['cde_project_id' => $this->project->id])->call('create')->assertHasNoFormErrors();
+        $this->assertSame('wip', \App\Models\Drawing::where('drawing_number', 'NEW-1')->value('status'));
+        $this->assertSame(['I-1'], $import([['I-1', 'wip', $this->project->id], ['I-2', 'approved', $this->project->id], ['I-3', 'wip', $this->otherProject->id]]));
+
+        // Consultant: reviews.
+        $signIn('consultant');
+        $list()->callTableAction('approve', $review);
+        $this->assertSame('approved', $review->fresh()->status);
+
+        // Auditor: reads.
+        $signIn('auditor');
+        $list()->assertCanSeeTableRecords([$draft])->assertTableActionHidden('edit', $draft)->assertTableActionHidden('newRevision', $draft)
+            ->assertTableActionHidden('approve', $draft)->callTableBulkAction('delete', [$draft]);
+        $this->assertNotSoftDeleted($draft);
+
+        $this->actingAs($this->admin);
+        $list()->assertCanSeeTableRecords([$draft, $other]);
+    }
+
+    public function test_site_pages_app_lists_and_the_dashboard_follow_the_project_rule(): void
+    {
+        $R = 'App\\Filament\\App\\Resources\\';
+        $asset = \App\Models\Asset::withoutGlobalScopes()->create(['company_id' => $this->company->id, 'name' => 'Crane', 'asset_tag' => uniqid(), 'status' => 'active'])->id;
+        $by = $this->admin->id;
+        $worker = $this->user('member')->id;
+        // permission => [list page, model, data, API list, API needs]
+        $kinds = [
+            'daily::site::diary' => [$R.'DailySiteDiaryResource\\Pages\\ListDailySiteDiaries', \App\Models\DailySiteDiary::class, ['diary_date' => '2026-12-01', 'prepared_by' => $by], 'site-diaries', 'field_logs'],
+            'safety::incident' => [$R.'SafetyIncidentResource\\Pages\\ListSafetyIncidents', \App\Models\SafetyIncident::class, ['title' => 'Slip', 'status' => 'reported', 'severity' => 'low', 'reported_by' => $by, 'incident_date' => now()], 'safety-incidents', 'safety'],
+            'crew::attendance' => [$R.'CrewAttendanceResource\\Pages\\ListCrewAttendances', \App\Models\CrewAttendance::class, ['user_id' => $by, 'attendance_date' => now()->toDateString(), 'status' => 'present'], 'attendance', 'crew'],
+            'equipment::allocation' => [$R.'EquipmentAllocations\\Pages\\ManageEquipmentAllocations', \App\Models\EquipmentAllocation::class, ['asset_id' => $asset, 'start_date' => '2026-12-01', 'status' => 'active'], 'equipment/allocations', 'equipment'],
+            'equipment::fuel::log' => [$R.'EquipmentFuelLogs\\Pages\\ManageEquipmentFuelLogs', \App\Models\EquipmentFuelLog::class, ['asset_id' => $asset, 'log_date' => now()->toDateString(), 'liters' => 5, 'total_cost' => 70], 'equipment/fuel-logs', 'equipment'],
+        ];
+        $rows = [];
+        foreach ($kinds as $name => [, $model, $data]) {
+            $number = fn () => $name === 'safety::incident' ? ['incident_number' => 'I-'.uniqid()] : [];
+            $rows[$name] = [$this->make($model, $data + $number()), $this->make($model, ['cde_project_id' => $this->otherProject->id] + ($name === 'crew::attendance' ? ['user_id' => $worker] : []) + $data + $number())];
+        }
+        $signIn = function (?string $role) use ($kinds): void {
+            $user = $this->external($role, 'member');
+            foreach ($kinds as $name => [,,,, $module]) {
+                foreach (["view_any_{$name}", "view_{$name}", "update_{$name}", "delete_{$name}", "{$module}.view", "{$module}.create"] as $permission) {
+                    $user->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate($permission, 'web'));
+                }
+            }
+            $this->actingAs($user->fresh());
+            \App\Services\ProjectVisibility::forget();
+        };
+
+        foreach ([null, 'auditor'] as $role) {
+            $signIn($role);
+            foreach ($kinds as $name => [$list]) {
+                [$ours, $theirs] = $rows[$name];
+                $page = Livewire::test($list)->assertCanSeeTableRecords([$ours])->assertCanNotSeeTableRecords([$theirs]);
+                $role ? $page->assertTableActionHidden('edit', $ours) : $page->assertTableActionVisible('edit', $ours);
+                if ($role) {
+                    $page->callTableBulkAction('delete', [$ours]);
+                    $this->assertNotSoftDeleted($ours);
+                }
+                $this->assertFalse(auth()->user()->can('view', $theirs), $name);
+                $this->assertFalse(auth()->user()->can('delete', $theirs), $name);
+            }
+        }
+
+        // Diaries are approved by approvers, and then only they may change them.
+        $diary = $rows['daily::site::diary'][0];
+        $diaries = $kinds['daily::site::diary'][0];
+        $signIn('main_contractor');
+        Livewire::test($diaries)->assertTableActionHidden('approve', $diary)->assertTableActionVisible('edit', $diary);
+        $signIn('consultant');
+        Livewire::test($diaries)->callTableAction('approve', $diary);
+        $this->assertTrue($diary->fresh()->isApproved());
+        $signIn('main_contractor');
+        Livewire::test($diaries)->assertTableActionHidden('edit', $diary);
+
+        // Dashboard: the same records, and no company revenue without the invoices permission.
+        $signIn(null);
+        $plant = (new \App\Filament\App\Widgets\ContractorOverviewWidget)->getViewData();
+        $this->assertSame([1, 1], [$plant['equipment']['active'], $plant['crew']['present']]);
+        $this->assertSame(CurrencyHelper::format(70, 0), $plant['equipment']['fuel_cost']);
+        $overview = (new \App\Filament\App\Widgets\TenantDashboardOverview)->getViewData()['stats'];
+        $this->assertSame(['active' => 1, 'total' => 1], $overview['projects']);
+        $this->assertNull($overview['revenue']);
+        Livewire::test(\App\Filament\App\Widgets\TenantDashboardOverview::class)->assertOk()->assertDontSee('Revenue (MTD)');
+        CdeProject::withoutGlobalScopes()->whereIn('id', [$this->project->id, $this->otherProject->id])->update(['start_date' => '2026-01-01', 'end_date' => '2027-01-01']);
+        $this->assertSame(['Bridge'], (new \App\Filament\App\Widgets\ProjectTimelineWidget)->getViewData()['projects']->pluck('name')->all());
+
+        // The app.
+        \Laravel\Sanctum\Sanctum::actingAs(auth()->user());
+        foreach ($kinds as $name => [,,, $path]) {
+            $this->getJson("/api/v1/{$path}")->assertOk()->assertJsonPath('meta.total', 1);
+            if (! str_starts_with($path, 'equipment')) {
+                $this->getJson("/api/v1/{$path}/{$rows[$name][0]->getRouteKey()}")->assertOk();
+                $this->getJson("/api/v1/{$path}/{$rows[$name][1]->getRouteKey()}")->assertForbidden();
+            }
+        }
+        $this->getJson('/api/v1/attendance/today')->assertOk()->assertJsonPath('data.total', 1);
+        foreach ([[$this->project->id, 201], [$this->otherProject->id, 403]] as [$project, $status]) {
+            $this->postJson('/api/v1/attendance', ['user_id' => $by, 'cde_project_id' => $project, 'attendance_date' => '2026-12-03', 'status' => 'present'])->assertStatus($status);
+            $this->postJson('/api/v1/equipment/allocations', ['asset_id' => $asset, 'cde_project_id' => $project, 'start_date' => '2026-12-03'])->assertStatus($status);
+            $this->postJson('/api/v1/equipment/fuel-logs', ['asset_id' => $asset, 'cde_project_id' => $project, 'log_date' => '2026-12-03', 'liters' => 5])->assertStatus($status);
+        }
+
+        // Signing in to the app changed the default guard; the pages use this one.
+        $this->actingAs($this->admin, 'web');
+        foreach ($kinds as $name => [$list]) {
+            Livewire::test($list)->assertCanSeeTableRecords($rows[$name]);
+        }
+        Livewire::test(\App\Filament\App\Widgets\TenantDashboardOverview::class)->assertOk()->assertSee('Revenue (MTD)');
+    }
+
+    public function test_the_ai_assistant_only_draws_on_what_the_person_can_open(): void
+    {
+        foreach ([[$this->project, 'Ours'], [$this->otherProject, 'Theirs']] as [$project, $tag]) {
+            $on = ['cde_project_id' => $project->id];
+            $this->make(\App\Models\Task::class, $on + ['title' => "Task {$tag}", 'status' => 'to_do', 'priority' => 'low']);
+            $this->make(\App\Models\SafetyIncident::class, $on + ['title' => "Slip {$tag}", 'status' => 'reported', 'severity' => 'low', 'incident_number' => uniqid(), 'reported_by' => $this->admin->id, 'incident_date' => now()]);
+            $folder = $this->make(\App\Models\CdeFolder::class, $on + ['name' => 'Files'])->id;
+            $this->make(\App\Models\CdeDocument::class, $on + ['cde_folder_id' => $folder, 'title' => "File {$tag}", 'document_number' => uniqid(), 'status' => 'published', 'uploaded_by' => $this->admin->id]);
+            $boq = $this->make(\App\Models\Boq::class, $on + ['name' => 'Bill', 'boq_number' => uniqid(), 'status' => 'draft']);
+            \App\Models\BoqItem::withoutGlobalScopes()->create(['boq_id' => $boq->id, 'description' => "Item {$tag}", 'quantity' => 1, 'unit' => 'm', 'unit_rate' => 5, 'amount' => 5]);
+            $contract = \App\Models\Contract::withoutGlobalScopes()->create(['company_id' => $this->company->id, 'title' => "Deal {$tag}", 'contract_number' => uniqid(), 'type' => 'service', 'status' => 'active', 'original_value' => 9]);
+            $contract->projects()->attach($project->id);
+        }
+        \App\Models\Tender::withoutGlobalScopes()->create(['company_id' => $this->company->id, 'title' => 'Tender secret', 'reference' => uniqid(), 'status' => 'identified']);
+        $told = function ($user, string $question = 'document task tender boq safety contract'): string {
+            $this->actingAs($user->fresh());
+            \App\Services\ProjectVisibility::forget();
+
+            return (new \ReflectionMethod(\App\Filament\App\Pages\AiAssistant::class, 'gatherCompanyContext'))
+                ->invoke(new \App\Filament\App\Pages\AiAssistant, $this->company->id, $question);
+        };
+        $everything = ['Task', 'Slip', 'File', 'Item', 'Deal'];
+
+        $admin = $told($this->admin);
+        $staff = $told($this->external(null, 'member'));
+        foreach ($everything as $kind) {
+            $this->assertStringContainsString("{$kind} Theirs", $admin);
+            $this->assertStringContainsString("{$kind} Ours", $staff);
+            $this->assertStringNotContainsString("{$kind} Theirs", $staff);
+        }
+        $this->assertStringContainsString('Tender secret', $admin);
+        $this->assertStringNotContainsString('Tender secret', $staff);
+        $this->assertStringNotContainsString($this->otherProject->name, $staff);
+
+        $subcontractor = $told($this->external('subcontractor'));
+        foreach (['Theirs', 'Item', 'Deal', 'Budget', 'Tender secret'] as $hidden) {
+            $this->assertStringNotContainsString($hidden, $subcontractor);
+        }
+        $this->assertStringContainsString('Total Projects: 1', $told($this->external(null, 'member'), 'hello'));
+    }
+
+    public function test_forms_that_fill_in_other_fields_open_and_react(): void
+    {
+        $this->actingAs($this->admin);
+        foreach (['TenderStage', 'BidStage'] as $name) {
+            Livewire::test("App\\Filament\\App\\Resources\\{$name}Resource\\Pages\\Create{$name}")->set('data.name', 'Short list')->assertSet('data.slug', 'short-list');
+        }
+        $diary = Livewire::test(\App\Filament\App\Resources\DailySiteDiaryResource\Pages\CreateDailySiteDiary::class);
+        $diary->fillForm(['cde_project_id' => $this->project->id, 'diary_date' => '2026-12-04', 'workers_on_site' => 3])->call('create')->assertHasNoFormErrors();
+        $inside = $this->external(null, 'member');
+        $outside = $this->user('member');
+        $this->actingAs($this->admin);
+        $form = ['drawing_number' => 'P-1', 'title' => 'Plan', 'cde_project_id' => $this->project->id];
+        Livewire::test(DrawingPages\CreateDrawing::class)->fillForm($form + ['drawn_by' => $outside->id])->call('create')->assertHasFormErrors(['drawn_by']);
+        Livewire::test(DrawingPages\CreateDrawing::class)->fillForm($form + ['drawn_by' => $inside->id])->call('create')->assertHasNoFormErrors();
+    }
+
+    public function test_a_click_on_a_tab_shows_that_tabs_table_with_its_own_filters(): void
+    {
+        $this->actingAs($this->admin);
+        $by = ['reported_by' => $this->admin->id];
+        $incident = $this->make(\App\Models\SafetyIncident::class, $by + ['title' => 'Slip', 'incident_number' => 'I-1', 'status' => 'reported', 'severity' => 'low', 'incident_date' => now()]);
+        $snag = $this->make(\App\Models\SnagItem::class, $by + ['title' => 'Crack', 'snag_number' => 'S-1', 'status' => 'open', 'severity' => 'minor', 'category' => array_key_first(\App\Models\SnagItem::$categories)]);
+        $closed = $this->make(\App\Models\SnagItem::class, $by + ['title' => 'Old crack', 'snag_number' => 'S-2', 'status' => 'closed', 'severity' => 'minor', 'category' => array_key_first(\App\Models\SnagItem::$categories)]);
+
+        $page = $this->page(Modules\SheqPage::class)->assertCanSeeTableRecords([$incident])->searchTable('Slip')
+            ->set('activeTab', 'snags')->assertSee('Old crack')->assertDontSee('Slip')->assertCanSeeTableRecords([$snag, $closed])
+            ->filterTable('status', ['closed'])->sortTable('snag_number')->assertCanNotSeeTableRecords([$snag])
+            ->set('activeTab', 'incidents')->assertSee('Slip')->assertSet('tableSearch', 'Slip')->assertCanSeeTableRecords([$incident])
+            ->set('activeTab', 'snags')->assertCanSeeTableRecords([$closed])->assertCanNotSeeTableRecords([$snag]);
+        $page->resetTableFilters()->assertCanSeeTableRecords([$snag, $closed]);
+
+        // Every tab of every page like this opens after a click, straight away.
+        foreach ([Modules\SheqPage::class => ['inspections', 'social', 'ncrs', 'incidents'], Modules\RfiSubmittalPage::class => ['submittals', 'rfis'],
+            Modules\BiddingPage::class => ['bids', 'tenders'], Modules\FinancialsPage::class => ['receipts', 'expenses', 'quotations', 'invoices']] as $class => $tabs) {
+            $page = $this->page($class);
+            foreach ($tabs as $tab) {
+                $columns = array_keys($page->set('activeTab', $tab)->assertOk()->instance()->getTable()->getColumns());
+                $this->assertSame(array_keys(Livewire::withQueryParams(['tab' => $tab])->test($class, ['record' => $this->project->getRouteKey()])->set('activeTab', $tab)->call('$refresh')->instance()->getTable()->getColumns()), $columns, "{$class} {$tab}");
+            }
         }
     }
 

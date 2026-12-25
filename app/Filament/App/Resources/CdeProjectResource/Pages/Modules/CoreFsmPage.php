@@ -567,7 +567,7 @@ class CoreFsmPage extends BaseModulePage implements HasForms, HasTable
                             Forms\Components\Select::make('item_id')->label('Select Item')
                                 ->options(fn (WorkOrder $record) => $record->items->mapWithKeys(fn ($i) => [$i->id => ucfirst($i->type).': '.$i->description.' ($'.number_format((float) $i->amount, 2).')']))
                                 ->required()->searchable()->live()
-                                ->afterStateUpdated(function ($state, Forms\Set $set) {
+                                ->afterStateUpdated(function ($state, \Filament\Schemas\Components\Utilities\Set $set) {
                                     if ($item = \App\Models\WorkOrderItem::find($state)) {
                                         $set('type', $item->type);
                                         $set('description', $item->description);

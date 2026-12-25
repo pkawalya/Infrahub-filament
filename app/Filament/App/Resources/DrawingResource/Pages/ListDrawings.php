@@ -4,8 +4,11 @@ namespace App\Filament\App\Resources\DrawingResource\Pages;
 
 use App\Filament\App\Concerns\BulkImportsFromCsv;
 use App\Filament\App\Resources\DrawingResource;
+use App\Models\Drawing;
+use App\Services\ProjectVisibility;
 use Filament\Actions;
 use Filament\Resources\Pages\ListRecords;
+use Illuminate\Validation\Rule;
 
 class ListDrawings extends ListRecords
 {
@@ -13,9 +16,19 @@ class ListDrawings extends ListRecords
 
     protected static string $resource = DrawingResource::class;
 
+    /** Looked up once per file. */
+    private ?array $projects = null;
+
+    private ?array $reviewed = null;
+
+    private function projectsFor(string $capability): array
+    {
+        return app(ProjectVisibility::class)->projectOptions(auth()->user(), $capability);
+    }
+
     protected function importModel(): string
     {
-        return \App\Models\Drawing::class;
+        return Drawing::class;
     }
 
     protected function importColumns(): array
@@ -38,11 +51,15 @@ class ListDrawings extends ListRecords
         ];
     }
 
-    protected function importRules(): array
+    protected function importRules(array $row = []): array
     {
         return [
             'drawing_number' => 'required|string|max:50',
             'title' => 'required|string|max:255',
+            'cde_project_id' => ['required', 'integer', Rule::in(array_keys($this->projects ??= $this->projectsFor('upload_document')))],
+            // Only a reviewer brings in drawings that are already approved or issued.
+            'status' => ['nullable', Rule::in(isset(($this->reviewed ??= $this->projectsFor('approve_document'))[(int) ($row['cde_project_id'] ?? 0)])
+                ? array_keys(Drawing::$statuses) : ['wip', 'for_review'])],
         ];
     }
 
@@ -50,7 +67,7 @@ class ListDrawings extends ListRecords
     {
         return [
             Actions\CreateAction::make(),
-            $this->getBulkImportAction(),
+            $this->getBulkImportAction()->visible(fn () => DrawingResource::canCreate()),
         ];
     }
 }

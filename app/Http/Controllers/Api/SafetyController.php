@@ -14,7 +14,7 @@ class SafetyController extends BaseApiController
         $cid = $request->user()->company_id;
         $perPage = min(max((int) $request->input('per_page', 20), 1), 100);
 
-        $incidents = SafetyIncident::query()
+        $incidents = $this->onOpenProjects($request, SafetyIncident::query())
             ->where('company_id', $cid)
             ->when($request->project_id, fn ($q, $id) => $q->where('cde_project_id', $id))
             ->when($request->severity, fn ($q, $s) => $q->where('severity', $s))
@@ -54,14 +54,14 @@ class SafetyController extends BaseApiController
 
     public function show(Request $request, SafetyIncident $incident): JsonResponse
     {
-        abort_if($incident->company_id !== $request->user()->company_id, 403);
+        $this->requireOpenRecord($request, $incident);
 
         return $this->success($incident->load(['project:id,name', 'reporter:id,name']));
     }
 
     public function update(Request $request, SafetyIncident $incident): JsonResponse
     {
-        abort_if($incident->company_id !== $request->user()->company_id, 403);
+        $this->requireOpenRecord($request, $incident);
         $this->requireOnProject($request, $incident->project, 'create_record');
 
         $data = $request->validate([

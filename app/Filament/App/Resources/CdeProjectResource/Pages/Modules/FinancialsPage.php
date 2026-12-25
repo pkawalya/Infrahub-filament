@@ -3,6 +3,7 @@
 namespace App\Filament\App\Resources\CdeProjectResource\Pages\Modules;
 
 use App\Filament\App\Concerns\ExportsTableCsv;
+use App\Filament\App\Concerns\TableForEachTab;
 use App\Filament\App\Resources\CdeProjectResource\Pages\BaseModulePage;
 use App\Models\Client;
 use App\Models\Expense;
@@ -20,14 +21,13 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Tables;
-use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\HtmlString;
 
 class FinancialsPage extends BaseModulePage implements HasForms, HasTable
 {
-    use ExportsTableCsv, InteractsWithForms, InteractsWithTable;
+    use ExportsTableCsv, InteractsWithForms, TableForEachTab;
 
     protected static string $moduleCode = 'financials';
 

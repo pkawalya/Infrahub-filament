@@ -2,7 +2,10 @@
 
 namespace App\Filament\App\Pages;
 
+use App\Filament\App\Resources\CdeProjectResource;
+use App\Filament\App\Support\ProjectNavigation;
 use App\Services\AiAssistantService;
+use App\Services\ProjectResponsibilityMatrix;
 use Filament\Pages\Page;
 
 class AiAssistant extends Page
@@ -159,7 +162,8 @@ class AiAssistant extends Page
 
     /**
      * Gather relevant company data to inject as AI context.
-     * Queries projects, documents, tasks, tenders, BOQ, safety, and more.
+     * Queries projects, documents, tasks, tenders, BOQ, safety, and more — only what the person
+     * could open themselves: their projects, and on each the pages their role shows.
      */
     protected function gatherCompanyContext(int $companyId, string $question): string
     {
@@ -167,21 +171,25 @@ class AiAssistant extends Page
         $q = strtolower($question);
 
         // ── Always include: Projects overview ──
-        $projects = \App\Models\CdeProject::where('company_id', $companyId)
-            ->select('id', 'name', 'status', 'start_date', 'end_date', 'budget', 'created_at')
-            ->latest()
-            ->limit(20)
-            ->get();
+        $user = auth()->user();
+        $open = CdeProjectResource::getEloquentQuery()->latest()->get();
+        $projects = $open->take(20);
+        $seesCosts = fn ($project) => app(ProjectResponsibilityMatrix::class)->allows($user, $project, 'see_costs');
+        $idsFor = fn (string $page) => $open->filter(fn ($project) => ProjectNavigation::canOpen($project, $user, $page))->modelKeys();
+        // Records without a project are the company's own; outside people never get those.
+        $on = fn ($query, string $page) => $user->canManageCompany() ? $query
+            : $query->where(fn ($q) => $q->whereIn('cde_project_id', $idsFor($page))->when(! $user->isExternal(), fn ($q) => $q->orWhereNull('cde_project_id')));
+        $seesTenders = ! $user->isExternal() && $user->can('viewAny', \App\Models\Tender::class);
 
         if ($projects->isNotEmpty()) {
-            $sections[] = "PROJECTS ({$projects->count()}):\n".$projects->map(fn ($p) => "• [{$p->id}] {$p->name} | Status: {$p->status} | Budget: ".number_format($p->budget ?? 0).
+            $sections[] = "PROJECTS ({$projects->count()}):\n".$projects->map(fn ($p) => "• [{$p->id}] {$p->name} | Status: {$p->status} ".($seesCosts($p) ? '| Budget: '.number_format($p->budget ?? 0) : '').
                 ' | Start: '.($p->start_date ?? 'N/A').' | End: '.($p->end_date ?? 'N/A')
             )->implode("\n");
         }
 
         // ── Documents (if question relates to docs/files/documents) ──
         if ($this->questionRelatesTo($q, ['document', 'file', 'drawing', 'report', 'upload', 'cde', 'revision', 'transmittal', 'rfi'])) {
-            $docs = \App\Models\CdeDocument::where('company_id', $companyId)
+            $docs = $on(\App\Models\CdeDocument::where('company_id', $companyId), 'cde')
                 ->select('id', 'title', 'document_number', 'discipline', 'status', 'revision', 'file_type', 'created_at')
                 ->latest()
                 ->limit(30)
@@ -195,8 +203,8 @@ class AiAssistant extends Page
 
         // ── Tasks ──
         if ($this->questionRelatesTo($q, ['task', 'todo', 'progress', 'assign', 'deadline', 'workflow', 'milestone', 'schedule'])) {
-            $tasks = \App\Models\Task::whereHas('project', fn ($pq) => $pq->where('company_id', $companyId))
-                ->select('id', 'title', 'status', 'priority', 'assignee_id', 'due_date', 'cde_project_id')
+            $tasks = $on(\App\Models\Task::where('company_id', $companyId), 'schedule')
+                ->select('id', 'title', 'status', 'priority', 'due_date', 'cde_project_id')
                 ->latest()
                 ->limit(30)
                 ->get();
@@ -208,7 +216,7 @@ class AiAssistant extends Page
         }
 
         // ── Tenders ──
-        if ($this->questionRelatesTo($q, ['tender', 'bid', 'procurement', 'rfp', 'rfq', 'quotation', 'award'])) {
+        if ($seesTenders && $this->questionRelatesTo($q, ['tender', 'bid', 'procurement', 'rfp', 'rfq', 'quotation', 'award'])) {
             $tenders = \App\Models\Tender::where('company_id', $companyId)
                 ->select('id', 'title', 'status', 'submission_deadline', 'estimated_value', 'created_at')
                 ->latest()
@@ -224,7 +232,7 @@ class AiAssistant extends Page
 
         // ── BOQ ──
         if ($this->questionRelatesTo($q, ['boq', 'bill of quantities', 'cost', 'budget', 'expense', 'amount', 'payment', 'price'])) {
-            $boqs = \App\Models\Boq::whereHas('project', fn ($pq) => $pq->where('company_id', $companyId))
+            $boqs = \App\Models\Boq::whereIn('cde_project_id', $idsFor('boq'))
                 ->with('items:id,boq_id,description,quantity,unit,unit_rate')
                 ->latest()
                 ->limit(5)
@@ -249,7 +257,7 @@ class AiAssistant extends Page
 
         // ── Safety / SHEQ ──
         if ($this->questionRelatesTo($q, ['safety', 'incident', 'hazard', 'risk', 'sheq', 'inspection', 'accident', 'injury'])) {
-            $incidents = \App\Models\SafetyIncident::where('company_id', $companyId)
+            $incidents = $on(\App\Models\SafetyIncident::where('company_id', $companyId), 'sheq')
                 ->select('id', 'title', 'type', 'severity', 'status', 'location', 'created_at')
                 ->latest()
                 ->limit(20)
@@ -264,6 +272,7 @@ class AiAssistant extends Page
         // ── Contracts ──
         if ($this->questionRelatesTo($q, ['contract', 'subcontract', 'agreement', 'vendor', 'supplier'])) {
             $contracts = \App\Models\Contract::where('company_id', $companyId)
+                ->when(! $user->canManageCompany(), fn ($c) => $c->whereHas('projects', fn ($pq) => $pq->whereIn('cde_projects.id', $idsFor('contracts'))))
                 ->select('id', 'title', 'contract_number', 'type', 'original_value', 'status', 'start_date', 'end_date')
                 ->latest()
                 ->limit(15)
@@ -278,20 +287,20 @@ class AiAssistant extends Page
 
         // ── Fallback: if no specific topic matched, include a broad summary ──
         if (count($sections) <= 1) {
-            $docCount = \App\Models\CdeDocument::where('company_id', $companyId)->count();
-            $taskCount = \App\Models\Task::whereHas('project', fn ($pq) => $pq->where('company_id', $companyId))->count();
-            $tenderCount = \App\Models\Tender::where('company_id', $companyId)->count();
-            $incidentCount = \App\Models\SafetyIncident::where('company_id', $companyId)->count();
+            $docCount = $on(\App\Models\CdeDocument::where('company_id', $companyId), 'cde')->count();
+            $taskCount = $on(\App\Models\Task::where('company_id', $companyId), 'schedule')->count();
+            $tenderCount = $seesTenders ? \App\Models\Tender::where('company_id', $companyId)->count() : null;
+            $incidentCount = $on(\App\Models\SafetyIncident::where('company_id', $companyId), 'sheq')->count();
 
             $sections[] = "SUMMARY STATS:\n"
-                ."• Total Projects: {$projects->count()}\n"
+                ."• Total Projects: {$open->count()}\n"
                 ."• Total Documents: {$docCount}\n"
                 ."• Total Tasks: {$taskCount}\n"
-                ."• Total Tenders: {$tenderCount}\n"
+                .($seesTenders ? "• Total Tenders: {$tenderCount}\n" : '')
                 ."• Total Safety Incidents: {$incidentCount}";
 
             // Include recent activity across all types
-            $recentDocs = \App\Models\CdeDocument::where('company_id', $companyId)
+            $recentDocs = $on(\App\Models\CdeDocument::where('company_id', $companyId), 'cde')
                 ->select('title', 'document_number', 'status', 'created_at')
                 ->latest()->limit(10)->get();
 

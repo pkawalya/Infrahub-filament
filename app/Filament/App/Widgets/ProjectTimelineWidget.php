@@ -2,6 +2,7 @@
 
 namespace App\Filament\App\Widgets;
 
+use App\Filament\App\Resources\CdeProjectResource;
 use App\Models\CdeProject;
 use App\Models\Milestone;
 use Filament\Widgets\Widget;
@@ -17,10 +18,8 @@ class ProjectTimelineWidget extends Widget
     public function getViewData(): array
     {
         try {
-            $companyId = auth()->user()?->company_id;
 
-            $projects = CdeProject::query()
-                ->when($companyId, fn ($q) => $q->where('company_id', $companyId))
+            $projects = CdeProjectResource::getEloquentQuery()
                 ->whereNotNull('start_date')
                 ->whereNotNull('end_date')
                 ->with(['milestones' => fn ($q) => $q->whereNotNull('target_date')->orderBy('target_date')])

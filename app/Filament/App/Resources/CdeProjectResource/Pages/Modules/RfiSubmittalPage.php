@@ -3,12 +3,12 @@
 namespace App\Filament\App\Resources\CdeProjectResource\Pages\Modules;
 
 use App\Filament\App\Concerns\ExportsTableCsv;
+use App\Filament\App\Concerns\TableForEachTab;
 use App\Filament\App\Resources\CdeProjectResource\Pages\BaseModulePage;
 use App\Filament\App\Support\GovernanceUiHelper;
 use App\Models\CdeActivityLog;
 use App\Models\Rfi;
 use App\Models\Submittal;
-use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Forms;
 use Filament\Forms\Concerns\InteractsWithForms;
@@ -16,13 +16,12 @@ use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Section;
 use Filament\Tables;
-use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 
 class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
 {
-    use ExportsTableCsv, InteractsWithForms, InteractsWithTable;
+    use ExportsTableCsv, InteractsWithForms, TableForEachTab;
 
     protected static string $moduleCode = 'cde';
 
@@ -47,14 +46,6 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
     private function cid(): int
     {
         return $this->record->company_id;
-    }
-
-    private ?array $teamOptionsCache = null;
-
-    private function teamOptions(): array
-    {
-        return $this->teamOptionsCache ??= User::memberOf($this->cid())
-            ->pluck('name', 'id')->toArray();
     }
 
     private function nextRfiNumber(): string
@@ -256,7 +247,7 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
                     ->required(),
                 Forms\Components\Select::make('assigned_to')
                     ->label('Assign To')
-                    ->options($this->teamOptions())
+                    ->options(fn ($record) => $this->peopleOptions($record, 'assigned_to'))
                     ->searchable(),
                 Forms\Components\DatePicker::make('due_date')
                     ->label('Required Response Date'),
@@ -293,7 +284,7 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
                     ->required(),
                 Forms\Components\Select::make('reviewer_id')
                     ->label('Reviewer')
-                    ->options($this->teamOptions())
+                    ->options(fn ($record) => $this->peopleOptions($record, 'reviewer_id'))
                     ->searchable(),
                 Forms\Components\DatePicker::make('due_date')
                     ->label('Required Response Date'),

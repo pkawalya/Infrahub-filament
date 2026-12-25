@@ -5,6 +5,7 @@ namespace App\Filament\App\Resources\EquipmentAllocations;
 use App\Filament\App\Resources\EquipmentAllocations\Pages\ManageEquipmentAllocations;
 use App\Models\Asset;
 use App\Models\EquipmentAllocation;
+use App\Services\ProjectVisibility;
 use App\Support\CurrencyHelper;
 use Filament\Actions;
 use Filament\Forms;
@@ -33,7 +34,9 @@ class EquipmentAllocationResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->where('company_id', auth()->user()?->company_id);
+        $query = parent::getEloquentQuery()->where('company_id', auth()->user()?->company_id);
+
+        return auth()->user() ? app(ProjectVisibility::class)->onOpenProjects($query, auth()->user()) : $query;
     }
 
     public static function form(Schema $schema): Schema
@@ -64,9 +67,8 @@ class EquipmentAllocationResource extends Resource
                             ]))->id),
                         Forms\Components\Select::make('cde_project_id')
                             ->label('Assigned to Project')
-                            ->relationship('project', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id))
+                            ->options(fn (?EquipmentAllocation $record) => app(ProjectVisibility::class)->projectOptions(auth()->user(), 'create_record', $record?->cde_project_id))
                             ->searchable()
-                            ->preload()
                             ->nullable(),
                         Forms\Components\Select::make('operator_id')
                             ->label('Operator')
@@ -182,7 +184,7 @@ class EquipmentAllocationResource extends Resource
                     ]),
                 Tables\Filters\SelectFilter::make('cde_project_id')
                     ->label('Project')
-                    ->relationship('project', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id)),
+                    ->relationship('project', 'name', fn ($query) => app(ProjectVisibility::class)->openProjects($query, auth()->user())),
             ])
             ->recordActions([
                 Actions\EditAction::make(),
@@ -190,7 +192,7 @@ class EquipmentAllocationResource extends Resource
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->visible(fn (EquipmentAllocation $record) => $record->status === 'active')
+                    ->visible(fn (EquipmentAllocation $record) => $record->status === 'active' && auth()->user()->can('update', $record))
                     ->action(function (EquipmentAllocation $record) {
                         $record->update([
                             'status' => 'completed',
@@ -201,7 +203,7 @@ class EquipmentAllocationResource extends Resource
             ])
             ->toolbarActions([
                 Actions\BulkActionGroup::make([
-                    Actions\DeleteBulkAction::make(),
+                    Actions\DeleteBulkAction::make()->authorizeIndividualRecords('delete'),
                 ]),
             ]);
     }

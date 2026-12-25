@@ -5,6 +5,7 @@ namespace App\Filament\App\Resources\EquipmentFuelLogs;
 use App\Filament\App\Resources\EquipmentFuelLogs\Pages\ManageEquipmentFuelLogs;
 use App\Models\Asset;
 use App\Models\EquipmentFuelLog;
+use App\Services\ProjectVisibility;
 use App\Support\CurrencyHelper;
 use Filament\Actions;
 use Filament\Forms;
@@ -35,7 +36,9 @@ class EquipmentFuelLogResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->where('company_id', auth()->user()?->company_id);
+        $query = parent::getEloquentQuery()->where('company_id', auth()->user()?->company_id);
+
+        return auth()->user() ? app(ProjectVisibility::class)->onOpenProjects($query, auth()->user()) : $query;
     }
 
     public static function form(Schema $schema): Schema
@@ -67,9 +70,8 @@ class EquipmentFuelLogResource extends Resource
                             ]))->id),
                         Forms\Components\Select::make('cde_project_id')
                             ->label('Project (if on-site)')
-                            ->relationship('project', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id))
+                            ->options(fn (?EquipmentFuelLog $record) => app(ProjectVisibility::class)->projectOptions(auth()->user(), 'create_record', $record?->cde_project_id))
                             ->searchable()
-                            ->preload()
                             ->nullable(),
                         Forms\Components\DatePicker::make('log_date')
                             ->label('Date')
@@ -190,7 +192,7 @@ class EquipmentFuelLogResource extends Resource
                     ->relationship('asset', 'name'),
                 Tables\Filters\SelectFilter::make('cde_project_id')
                     ->label('Project')
-                    ->relationship('project', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id)),
+                    ->relationship('project', 'name', fn ($query) => app(ProjectVisibility::class)->openProjects($query, auth()->user())),
             ])
             ->recordActions([
                 Actions\EditAction::make(),
@@ -198,7 +200,7 @@ class EquipmentFuelLogResource extends Resource
             ])
             ->toolbarActions([
                 Actions\BulkActionGroup::make([
-                    Actions\DeleteBulkAction::make(),
+                    Actions\DeleteBulkAction::make()->authorizeIndividualRecords('delete'),
                 ]),
             ]);
     }

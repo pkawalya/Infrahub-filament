@@ -6,12 +6,13 @@ namespace App\Policies;
 
 use App\Models\EquipmentAllocation;
 use App\Policies\Concerns\EnforcesCompanyOwnership;
+use App\Policies\Concerns\FollowsProject;
 use Illuminate\Auth\Access\HandlesAuthorization;
 use Illuminate\Foundation\Auth\User as AuthUser;
 
 class EquipmentAllocationPolicy
 {
-    use EnforcesCompanyOwnership, HandlesAuthorization;
+    use EnforcesCompanyOwnership, FollowsProject, HandlesAuthorization;
 
     public function viewAny(AuthUser $authUser): bool
     {
@@ -20,7 +21,8 @@ class EquipmentAllocationPolicy
 
     public function view(AuthUser $authUser, EquipmentAllocation $equipmentAllocation): bool
     {
-        return $this->ownedByCompany($authUser, $equipmentAllocation) && $authUser->can('view_equipment::allocation');
+        return $this->ownedByCompany($authUser, $equipmentAllocation) && $authUser->can('view_equipment::allocation')
+            && $this->projectIsOpen($authUser, $equipmentAllocation);
     }
 
     public function create(AuthUser $authUser): bool
@@ -30,22 +32,26 @@ class EquipmentAllocationPolicy
 
     public function update(AuthUser $authUser, EquipmentAllocation $equipmentAllocation): bool
     {
-        return $this->ownedByCompany($authUser, $equipmentAllocation) && $authUser->can('update_equipment::allocation');
+        return $this->ownedByCompany($authUser, $equipmentAllocation) && $authUser->can('update_equipment::allocation')
+            && $this->projectAllowsChanges($authUser, $equipmentAllocation);
     }
 
     public function delete(AuthUser $authUser, EquipmentAllocation $equipmentAllocation): bool
     {
-        return $this->ownedByCompany($authUser, $equipmentAllocation) && $authUser->can('delete_equipment::allocation');
+        return $this->ownedByCompany($authUser, $equipmentAllocation) && $authUser->can('delete_equipment::allocation')
+            && $this->projectAllowsChanges($authUser, $equipmentAllocation);
     }
 
     public function restore(AuthUser $authUser, EquipmentAllocation $equipmentAllocation): bool
     {
-        return $this->ownedByCompany($authUser, $equipmentAllocation) && $authUser->can('restore_equipment::allocation');
+        return $this->ownedByCompany($authUser, $equipmentAllocation) && $authUser->can('restore_equipment::allocation')
+            && $this->projectAllowsChanges($authUser, $equipmentAllocation);
     }
 
     public function forceDelete(AuthUser $authUser, EquipmentAllocation $equipmentAllocation): bool
     {
-        return $this->ownedByCompany($authUser, $equipmentAllocation) && $authUser->can('force_delete_equipment::allocation');
+        return $this->ownedByCompany($authUser, $equipmentAllocation) && $authUser->can('force_delete_equipment::allocation')
+            && $this->projectAllowsChanges($authUser, $equipmentAllocation);
     }
 
     public function forceDeleteAny(AuthUser $authUser): bool
@@ -60,7 +66,8 @@ class EquipmentAllocationPolicy
 
     public function replicate(AuthUser $authUser, EquipmentAllocation $equipmentAllocation): bool
     {
-        return $this->ownedByCompany($authUser, $equipmentAllocation) && $authUser->can('replicate_equipment::allocation');
+        return $this->ownedByCompany($authUser, $equipmentAllocation) && $authUser->can('replicate_equipment::allocation')
+            && $this->projectAllowsChanges($authUser, $equipmentAllocation);
     }
 
     public function reorder(AuthUser $authUser): bool

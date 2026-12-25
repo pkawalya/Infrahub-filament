@@ -5,6 +5,7 @@ namespace App\Filament\App\Resources;
 use App\Filament\App\Resources\DailySiteDiaryResource\Pages;
 use App\Models\Company;
 use App\Models\DailySiteDiary;
+use App\Services\ProjectVisibility;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Resources\Resource;
@@ -30,7 +31,9 @@ class DailySiteDiaryResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->where('company_id', auth()->user()?->company_id);
+        $query = parent::getEloquentQuery()->where('company_id', auth()->user()?->company_id);
+
+        return auth()->user() ? app(ProjectVisibility::class)->onOpenProjects($query, auth()->user()) : $query;
     }
 
     public static function getNavigationBadge(): ?string
@@ -53,9 +56,8 @@ class DailySiteDiaryResource extends Resource
                 ->schema([
                     Forms\Components\Select::make('cde_project_id')
                         ->label('Project')
-                        ->relationship('project', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id))
+                        ->options(fn (?DailySiteDiary $record) => app(ProjectVisibility::class)->projectOptions(auth()->user(), 'create_record', $record?->cde_project_id))
                         ->searchable()
-                        ->preload()
                         ->required()
                         ->reactive(),
                     Forms\Components\DatePicker::make('diary_date')
@@ -107,7 +109,7 @@ class DailySiteDiaryResource extends Resource
                             ->icon('heroicon-o-sparkles')
                             ->color('info')
                             ->size('sm')
-                            ->action(function (Forms\Get $get, Forms\Set $set) {
+                            ->action(function (\Filament\Schemas\Components\Utilities\Get $get, \Filament\Schemas\Components\Utilities\Set $set) {
                                 $ai = app(\App\Services\AiAssistantService::class);
                                 if (! $ai->isAvailable()) {
                                     \Filament\Notifications\Notification::make()->warning()->title('AI not configured')->body('Add GEMINI_API_KEY to .env')->send();
@@ -142,7 +144,8 @@ class DailySiteDiaryResource extends Resource
                         ->schema([
                             Forms\Components\Select::make('task_id')
                                 ->label('Task')
-                                ->options(fn () => \App\Models\Task::where('company_id', auth()->user()?->company_id)->pluck('title', 'id'))
+                                ->options(fn (\Filament\Schemas\Components\Utilities\Get $get) => \App\Models\Task::where('company_id', auth()->user()?->company_id)
+                                    ->where('cde_project_id', $get('../../cde_project_id'))->pluck('title', 'id'))
                                 ->searchable()
                                 ->preload()
                                 ->required(),
@@ -371,7 +374,7 @@ class DailySiteDiaryResource extends Resource
             ->filters([
                 Tables\Filters\SelectFilter::make('cde_project_id')
                     ->label('Project')
-                    ->relationship('project', 'name', fn ($query) => $query->where('company_id', auth()->user()?->company_id)),
+                    ->relationship('project', 'name', fn ($query) => app(ProjectVisibility::class)->openProjects($query, auth()->user())),
                 Tables\Filters\Filter::make('unapproved')
                     ->label('Pending Approval')
                     ->query(fn ($q) => $q->whereNull('approved_by'))
@@ -384,14 +387,14 @@ class DailySiteDiaryResource extends Resource
                     ->icon('heroicon-o-check-badge')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->visible(fn (DailySiteDiary $r) => ! $r->isApproved())
+                    ->visible(fn (DailySiteDiary $r) => ! $r->isApproved() && auth()->user()->can('approve', $r))
                     ->action(fn (DailySiteDiary $r) => $r->update([
                         'approved_by' => auth()->id(),
                         'approved_at' => now(),
                     ])),
             ])
             ->bulkActions([
-                Actions\DeleteBulkAction::make(),
+                Actions\DeleteBulkAction::make()->authorizeIndividualRecords('delete'),
             ])
             ->persistFiltersInSession()
             ->persistSearchInSession();

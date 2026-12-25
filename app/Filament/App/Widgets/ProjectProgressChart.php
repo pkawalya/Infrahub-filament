@@ -2,6 +2,7 @@
 
 namespace App\Filament\App\Widgets;
 
+use App\Filament\App\Resources\CdeProjectResource;
 use App\Models\CdeProject;
 use Filament\Widgets\ChartWidget;
 
@@ -13,16 +14,14 @@ class ProjectProgressChart extends ChartWidget
 
     protected function getData(): array
     {
-        $user = auth()->user();
-        $companyId = $user?->company_id;
 
         $statuses = CdeProject::$statuses;
         $counts = [];
         $labels = [];
 
         foreach ($statuses as $key => $label) {
-            $count = CdeProject::where('company_id', $companyId)
-                ->where('status', $key)
+            $count = CdeProjectResource::getEloquentQuery()
+                ->where('cde_projects.status', $key)
                 ->count();
             if ($count > 0 || in_array($key, ['active', 'planning', 'completed'])) {
                 $labels[] = $label;

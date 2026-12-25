@@ -2,7 +2,7 @@
 
 namespace App\Filament\App\Widgets;
 
-use App\Models\Task;
+use App\Filament\App\Resources\TaskResource;
 use Filament\Widgets\ChartWidget;
 
 class TasksTrendChart extends ChartWidget
@@ -15,8 +15,6 @@ class TasksTrendChart extends ChartWidget
 
     protected function getData(): array
     {
-        $user = auth()->user();
-        $companyId = $user?->company_id;
 
         $weeks = collect();
         $created = collect();
@@ -29,12 +27,12 @@ class TasksTrendChart extends ChartWidget
 
             $weeks->push($label);
             $created->push(
-                Task::where('company_id', $companyId)
+                TaskResource::getEloquentQuery()
                     ->whereBetween('created_at', [$start, $end])
                     ->count()
             );
             $completed->push(
-                Task::where('company_id', $companyId)
+                TaskResource::getEloquentQuery()
                     ->where('status', 'done')
                     ->whereBetween('updated_at', [$start, $end])
                     ->count()

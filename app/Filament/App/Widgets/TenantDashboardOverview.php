@@ -2,6 +2,8 @@
 
 namespace App\Filament\App\Widgets;
 
+use App\Filament\App\Resources\CdeProjectResource;
+use App\Filament\App\Resources\InvoiceResource;
 use App\Filament\App\Resources\TaskResource;
 use App\Filament\App\Resources\WorkOrderResource;
 use App\Support\CurrencyHelper;
@@ -20,14 +22,9 @@ class TenantDashboardOverview extends Widget
         $companyId = auth()->user()?->company_id;
         $now = now();
 
-        // Project stats
-        $stats = \DB::selectOne("
-            SELECT
-                (SELECT COUNT(*) FROM cde_projects WHERE company_id = ? AND deleted_at IS NULL AND status = 'active') as active_projects,
-                (SELECT COUNT(*) FROM cde_projects WHERE company_id = ? AND deleted_at IS NULL) as total_projects
-        ", [$companyId, $companyId]);
-
-        // These two tiles open the lists, so they count what the person sees there.
+        // Each tile opens a list, so it counts what the person sees there.
+        $projects = CdeProjectResource::getEloquentQuery()->toBase()
+            ->selectRaw("COUNT(*) as total_count, COALESCE(SUM(cde_projects.status = 'active'), 0) as active_count")->first();
         $orders = WorkOrderResource::getEloquentQuery()->toBase()->selectRaw("
             COALESCE(SUM(status NOT IN ('completed','cancelled')), 0) as open_count,
             COALESCE(SUM(status = 'completed' AND MONTH(completed_at) = ? AND YEAR(completed_at) = ?), 0) as completed_count
@@ -37,14 +34,15 @@ class TenantDashboardOverview extends Widget
             COALESCE(SUM(status NOT IN ('done','cancelled') AND due_date < ?), 0) as overdue_count
         ", [$now])->first();
 
-        // Revenue query
+        // Company revenue
+        $lastMonth = $now->copy()->startOfMonth()->subMonth();
         $revenue = \DB::selectOne("
             SELECT
                 COALESCE(SUM(CASE WHEN MONTH(issue_date) = ? AND YEAR(issue_date) = ? THEN total_amount ELSE 0 END), 0) as current_month,
                 COALESCE(SUM(CASE WHEN MONTH(issue_date) = ? AND YEAR(issue_date) = ? THEN total_amount ELSE 0 END), 0) as last_month
             FROM invoices WHERE company_id = ? AND status = 'paid'
               AND issue_date >= ?
-        ", [$now->month, $now->year, $now->subMonth()->month, $now->subMonth()->year, $companyId, $now->copy()->subMonths(2)->startOfMonth()]);
+        ", [$now->month, $now->year, $lastMonth->month, $lastMonth->year, $companyId, $lastMonth]);
 
         $monthlyRevenue = (float) $revenue->current_month;
         $lastMonthRevenue = (float) $revenue->last_month;
@@ -56,8 +54,8 @@ class TenantDashboardOverview extends Widget
         return [
             'stats' => [
                 'projects' => [
-                    'active' => (int) $stats->active_projects,
-                    'total' => (int) $stats->total_projects,
+                    'active' => (int) $projects->active_count,
+                    'total' => (int) $projects->total_count,
                 ],
                 'tasks' => [
                     'open' => (int) $tasks->open_count,
@@ -67,7 +65,8 @@ class TenantDashboardOverview extends Widget
                     'open' => (int) $orders->open_count,
                     'completed' => (int) $orders->completed_count,
                 ],
-                'revenue' => [
+                // Only for those who may open the company's invoices.
+                'revenue' => ! InvoiceResource::canViewAny() ? null : [
                     'current' => CurrencyHelper::format($monthlyRevenue, 2),
                     'change' => $revenueChange,
                 ],

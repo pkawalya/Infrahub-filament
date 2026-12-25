@@ -14,7 +14,7 @@ class DailySiteDiaryController extends BaseApiController
         $cid = $request->user()->company_id;
         $perPage = min(max((int) $request->input('per_page', 20), 1), 100);
 
-        $diaries = DailySiteDiary::query()
+        $diaries = $this->onOpenProjects($request, DailySiteDiary::query())
             ->where('company_id', $cid)
             ->when($request->project_id, fn ($q, $id) => $q->where('cde_project_id', $id))
             ->when($request->status, fn ($q, $s) => $s === 'pending' ? $q->whereNull('approved_by') : $q->whereNotNull('approved_by'))
@@ -51,14 +51,14 @@ class DailySiteDiaryController extends BaseApiController
 
     public function show(Request $request, DailySiteDiary $diary): JsonResponse
     {
-        abort_if($diary->company_id !== $request->user()->company_id, 403);
+        $this->requireOpenRecord($request, $diary);
 
         return $this->success($diary->load(['project:id,name', 'preparer:id,name', 'approver:id,name']));
     }
 
     public function update(Request $request, DailySiteDiary $diary): JsonResponse
     {
-        abort_if($diary->company_id !== $request->user()->company_id, 403);
+        $this->requireOpenRecord($request, $diary);
         $this->requireOnProject($request, $diary->project, 'create_record');
         if ($diary->approved_by) {
             return $this->error('Cannot edit an approved diary', 422);
@@ -82,7 +82,7 @@ class DailySiteDiaryController extends BaseApiController
 
     public function approve(Request $request, DailySiteDiary $diary): JsonResponse
     {
-        abort_if($diary->company_id !== $request->user()->company_id, 403);
+        $this->requireOpenRecord($request, $diary);
 
         $this->requireOnProject($request, $diary->project, 'approve_site_logs');
 

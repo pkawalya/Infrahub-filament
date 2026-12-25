@@ -44,7 +44,7 @@ class SubmittalController extends BaseApiController
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
             'type' => 'required|string|in:'.implode(',', array_keys(Submittal::$types)),
-            'reviewer_id' => ['nullable', 'integer', $this->teamMemberOf($project->company_id)],
+            'reviewer_id' => ['nullable', 'integer', $this->onProject($project)],
             'due_date' => 'nullable|date',
             'cde_document_id' => ['nullable', 'integer', $this->documentOf($project)],
         ]);
@@ -81,7 +81,7 @@ class SubmittalController extends BaseApiController
             'title' => 'sometimes|string|max:255',
             'description' => 'nullable|string',
             'type' => 'sometimes|string|in:'.implode(',', array_keys(Submittal::$types)),
-            'reviewer_id' => ['nullable', 'integer', $this->teamMemberOf($project->company_id, $submittal->reviewer_id)],
+            'reviewer_id' => ['nullable', 'integer', $this->onProject($project, $submittal->reviewer_id)],
             'due_date' => 'nullable|date',
             'cde_document_id' => ['nullable', 'integer', $this->documentOf($project, $submittal->cde_document_id)],
         ]);

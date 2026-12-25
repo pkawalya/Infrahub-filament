@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\CdeProject;
 use App\Models\CrewAttendance;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -12,7 +13,7 @@ class CrewAttendanceController extends BaseApiController
     {
         $cid = $request->user()->company_id;
 
-        $attendance = CrewAttendance::query()
+        $attendance = $this->onOpenProjects($request, CrewAttendance::query())
             ->where('company_id', $cid)
             ->when($request->project_id, fn ($q, $id) => $q->where('cde_project_id', $id))
             ->when($request->date, fn ($q, $d) => $q->whereDate('attendance_date', $d))
@@ -37,6 +38,7 @@ class CrewAttendanceController extends BaseApiController
             'notes' => 'nullable|string',
         ]);
 
+        $this->requireOnProject($request, CdeProject::find($data['cde_project_id']), 'create_record');
         $data['company_id'] = $request->user()->company_id;
         $data['recorded_by'] = $request->user()->id;
         $record = CrewAttendance::create($data);
@@ -46,7 +48,7 @@ class CrewAttendanceController extends BaseApiController
 
     public function show(Request $request, CrewAttendance $attendance): JsonResponse
     {
-        abort_if($attendance->company_id !== $request->user()->company_id, 403);
+        $this->requireOpenRecord($request, $attendance);
 
         return $this->success($attendance->load(['worker:id,name', 'project:id,name']));
     }
@@ -55,7 +57,7 @@ class CrewAttendanceController extends BaseApiController
     {
         $cid = $request->user()->company_id;
 
-        $attendance = CrewAttendance::query()
+        $attendance = $this->onOpenProjects($request, CrewAttendance::query())
             ->where('company_id', $cid)
             ->whereDate('attendance_date', now())
             ->when($request->project_id, fn ($q, $id) => $q->where('cde_project_id', $id))

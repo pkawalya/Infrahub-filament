@@ -3,6 +3,7 @@
 namespace App\Filament\App\Resources\CdeProjectResource\Pages\Modules;
 
 use App\Filament\App\Concerns\ExportsTableCsv;
+use App\Filament\App\Concerns\TableForEachTab;
 use App\Filament\App\Resources\CdeProjectResource\Pages\BaseModulePage;
 use App\Models\BidStage;
 use App\Models\Tender;
@@ -12,14 +13,13 @@ use App\Support\CurrencyHelper;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Tables;
-use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Livewire\Attributes\Url;
 
 class BiddingPage extends BaseModulePage implements HasTable
 {
-    use ExportsTableCsv, InteractsWithTable;
+    use ExportsTableCsv, TableForEachTab;
 
     protected static string $moduleCode = 'bidding';
 
