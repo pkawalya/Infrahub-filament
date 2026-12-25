@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class SnagItem extends Model
 {
-    use BelongsToCompany, LogsActivity;
+    use BelongsToCompany, Concerns\VisibleToParty, LogsActivity;
 
     protected $fillable = [
         'company_id',
@@ -198,5 +198,16 @@ class SnagItem extends Model
     public function document()
     {
         return $this->belongsTo(CdeDocument::class, 'cde_document_id');
+    }
+
+    public static function visibilityPermission(): string
+    {
+        return 'see_site';
+    }
+
+    public static function whereTheirs($query, array $who): void
+    {
+        $query->whereIn('reported_by', $who['users'])
+            ->orWhereIn('assigned_to', $who['users']);
     }
 }

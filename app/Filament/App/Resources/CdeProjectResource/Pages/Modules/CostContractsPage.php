@@ -6,6 +6,7 @@ use App\Filament\App\Concerns\ExportsTableCsv;
 use App\Filament\App\Resources\CdeProjectResource\Pages\BaseModulePage;
 use App\Filament\App\Support\GovernanceUiHelper;
 use App\Models\Certificate;
+use App\Models\ChangeOrder;
 use App\Models\Claim;
 use App\Models\Contract;
 use App\Models\ContractPayment;
@@ -367,9 +368,72 @@ class CostContractsPage extends BaseModulePage implements HasForms, HasTable
     {
         return match ($action) {
             'raiseClaimNotice' => 'submit_claim',
-            'addVariation' => 'request_variation',
+            'addVariation' => 'request_variation', // recorded as a request unless they may approve
+            'decideVariation' => 'approve_variation',
             default => 'manage_commercial',
         };
+    }
+
+    /** Add an approved amount to the contract sum. */
+    protected function applyVariation(Contract $contract, float $amount, string $reason): void
+    {
+        $contract->update([
+            'revised_value' => ($contract->revised_value ?? $contract->original_value ?? 0) + $amount,
+            'description' => ($contract->description ? $contract->description."\n" : '')
+                .'[Variation '.now()->format('M d').' — '.($amount >= 0 ? '+' : '').CurrencyHelper::format($amount).'] '.$reason,
+        ]);
+    }
+
+    /** Variations on this project waiting for a decision. */
+    public function pendingVariations(): \Illuminate\Support\Collection
+    {
+        return ChangeOrder::where('cde_project_id', $this->pid())->whereIn('status', ['submitted', 'under_review'])
+            ->with(['requester:id,name', 'contract:id,contract_number,title'])->oldest()->get();
+    }
+
+    public function decideVariationAction(): Action
+    {
+        return Action::make('decideVariation')
+            ->label('Decide')->icon('heroicon-o-scale')->size('sm')
+            ->authorize(fn () => $this->canOnProject('approve_variation'))
+            ->modalHeading(fn (array $arguments) => ($co = $this->pendingVariations()->find($arguments['variation'] ?? 0)) ? "{$co->co_number}: ".CurrencyHelper::format($co->amount ?? 0) : 'Variation')
+            ->modalDescription('Approving changes the contract sum by this amount.')
+            ->schema([
+                Forms\Components\Radio::make('decision')->options(['approved' => 'Approve', 'rejected' => 'Reject'])->required(),
+                Forms\Components\Textarea::make('notes')->label('Reason')->rows(2)->maxLength(1000)->requiredIf('decision', 'rejected'),
+            ])
+            ->action(function (array $data, array $arguments): void {
+                $done = \Illuminate\Support\Facades\DB::transaction(function () use ($data, $arguments) {
+                    $co = ChangeOrder::where('cde_project_id', $this->pid())->whereIn('status', ['submitted', 'under_review'])
+                        ->lockForUpdate()->find($arguments['variation'] ?? 0);
+                    if (! $co || (int) $co->requested_by === (int) auth()->id()) {
+                        return null;
+                    }
+                    if ($co->status === 'submitted') {
+                        $co->transitionTo('under_review');
+                    }
+                    if ($data['decision'] === 'approved') {
+                        $co->fill(['approved_by' => auth()->id(), 'approved_at' => now()]);
+                        $co->transitionTo('approved');
+                        // Same project only: a contract can be shared between projects.
+                        $contract = Contract::whereHas('projects', fn ($q) => $q->where('cde_projects.id', $this->pid()))->lockForUpdate()->find($co->contract_id);
+                        if ($contract) {
+                            $this->applyVariation($contract, (float) $co->amount, $co->co_number.' '.$co->title);
+                        }
+                    } else {
+                        $co->transitionTo('rejected');
+                    }
+                    if (filled($data['notes'] ?? null)) {
+                        \App\Models\CdeActivityLog::record($co, 'comment', 'Decision note: '.$data['notes']);
+                    }
+
+                    return $co;
+                });
+
+                $done
+                    ? Notification::make()->title("{$done->co_number} {$done->status}")->success()->send()
+                    : Notification::make()->title('This variation cannot be decided by you or was already decided.')->warning()->send();
+            });
     }
 
     protected function getHeaderActions(): array
@@ -483,7 +547,7 @@ class CostContractsPage extends BaseModulePage implements HasForms, HasTable
                         ->options(fn () => $this->record->contracts()->pluck('title', 'contracts.id'))
                         ->required()->searchable(),
                     Forms\Components\TextInput::make('claim_number')->label('Claim / Notice #')
-                        ->default(fn () => 'CLM-'.str_pad((string) (Claim::where('cde_project_id', $this->pid())->count() + 1), 4, '0', STR_PAD_LEFT))
+                        ->default(fn () => \App\Support\RecordNumber::next(Claim::class, 'claim_number', 'CLM-', (int) $this->record->company_id, $this->pid(), 4))
                         ->required()->maxLength(50),
                     Forms\Components\TextInput::make('title')->required()->maxLength(255),
                     Forms\Components\DatePicker::make('notice_date')->label('Event / Notice Date')
@@ -691,11 +755,24 @@ class CostContractsPage extends BaseModulePage implements HasForms, HasTable
                             Forms\Components\Textarea::make('reason')->label('Reason for Variation')->rows(2)->required(),
                         ])
                         ->action(function (array $data, Contract $record): void {
-                            $newRevised = ($record->revised_value ?? $record->original_value ?? 0) + $data['variation_amount'];
-                            $notes = $record->description ? $record->description."\n" : '';
-                            $notes .= '[Variation '.now()->format('M d').' — '.($data['variation_amount'] >= 0 ? '+' : '').CurrencyHelper::format($data['variation_amount']).'] '.$data['reason'];
-                            $record->update(['revised_value' => $newRevised, 'description' => $notes]);
-                            Notification::make()->title('Variation applied. New revised value: '.CurrencyHelper::format($newRevised))->success()->send();
+                            $amount = (float) $data['variation_amount'];
+
+                            // Only an approver changes the contract sum; anyone else asks for it.
+                            if (! $this->canOnProject('approve_variation')) {
+                                $request = ChangeOrder::create([
+                                    'company_id' => $this->cid(), 'cde_project_id' => $this->pid(), 'contract_id' => $record->id,
+                                    'co_number' => \App\Support\RecordNumber::next(ChangeOrder::class, 'co_number', 'CO-', $this->cid(), null, 3),
+                                    'title' => \Illuminate\Support\Str::limit($data['reason'], 200), 'description' => $data['reason'],
+                                    'status' => 'submitted', 'amount' => $amount, 'requested_by' => auth()->id(),
+                                ]);
+                                Notification::make()->title("Variation {$request->co_number} sent for approval")
+                                    ->body('The contract sum changes once it is approved.')->success()->send();
+
+                                return;
+                            }
+
+                            $this->applyVariation($record, $amount, $data['reason']);
+                            Notification::make()->title('Variation applied. New revised value: '.CurrencyHelper::format($record->revised_value))->success()->send();
                         }),
 
                     \Filament\Actions\Action::make('updateStatus')

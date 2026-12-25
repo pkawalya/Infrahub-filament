@@ -37,6 +37,7 @@ class SubmittalController extends BaseApiController
     public function store(Request $request, CdeProject $project): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'submit_submittal');
 
         $data = $request->validate([
             'submittal_number' => 'nullable|string|max:50',
@@ -73,6 +74,7 @@ class SubmittalController extends BaseApiController
     public function update(Request $request, CdeProject $project, Submittal $submittal): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'submit_submittal');
         $this->authorizeSubmittal($project, $submittal);
 
         $data = $request->validate([
@@ -92,6 +94,7 @@ class SubmittalController extends BaseApiController
     public function destroy(Request $request, CdeProject $project, Submittal $submittal): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'submit_submittal');
         $this->authorizeSubmittal($project, $submittal);
 
         $submittal->delete();
@@ -105,6 +108,7 @@ class SubmittalController extends BaseApiController
     public function review(Request $request, CdeProject $project, Submittal $submittal): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'review_submittal');
         $this->authorizeSubmittal($project, $submittal);
 
         if (! in_array($submittal->status, ['pending', 'under_review'])) {
@@ -135,6 +139,7 @@ class SubmittalController extends BaseApiController
     public function resubmit(Request $request, CdeProject $project, Submittal $submittal): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'submit_submittal');
         $this->authorizeSubmittal($project, $submittal);
 
         if ($submittal->status !== 'revise_resubmit') {

@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Milestone extends Model
 {
-    use BelongsToCompany;
+    use BelongsToCompany, Concerns\VisibleToParty;
 
     protected $fillable = [
         'company_id',
@@ -51,5 +51,10 @@ class Milestone extends Model
         return $this->status !== 'completed'
             && $this->target_date
             && $this->target_date->isPast();
+    }
+
+    public static function visibilityPermission(): string
+    {
+        return 'see_schedule';
     }
 }

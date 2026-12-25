@@ -45,6 +45,13 @@ class JumpToSearchProvider implements GlobalSearchProvider
         \App\Models\GoodsReceivedNote::class => 'grn', \App\Models\MaterialRequisition::class => 'requisitions',
     ];
 
+    /** The menu item each record type is listed under (who may open it decides who can find it). */
+    protected const RECORD_PAGES = [
+        \App\Models\Rfi::class => 'rfi', \App\Models\Submittal::class => 'rfi', \App\Models\Ncr::class => 'sheq',
+        \App\Models\ChangeOrder::class => 'contracts', \App\Models\Claim::class => 'contracts',
+        \App\Models\PurchaseOrder::class => 'inventory', \App\Models\GoodsReceivedNote::class => 'inventory', \App\Models\MaterialRequisition::class => 'inventory',
+    ];
+
     protected bool $projectResolved = false;
 
     protected ?CdeProject $project = null;
@@ -52,7 +59,8 @@ class JumpToSearchProvider implements GlobalSearchProvider
     public function getResults(string $query): ?GlobalSearchResults
     {
         $query = trim($query);
-        $builder = (new DefaultGlobalSearchProvider)->getResults($query) ?? GlobalSearchResults::make();
+        // Company records (clients, assets, users…) are not for external people.
+        $builder = (auth()->user()?->isExternal() ? null : (new DefaultGlobalSearchProvider)->getResults($query)) ?? GlobalSearchResults::make();
 
         if (mb_strlen($query) < 2) {
             return $builder;
@@ -89,7 +97,7 @@ class JumpToSearchProvider implements GlobalSearchProvider
 
         $projects = $this->currentProject() ? collect([$this->currentProject()]) : $this->recentProjects();
         foreach ($projects as $project) {
-            foreach (ProjectNavigation::destinations($project) as $d) {
+            foreach (ProjectNavigation::destinations($project, auth()->user()) as $d) {
                 $score = $this->score($terms, $d['label'], $d['words'].' '.$d['where']);
                 if ($score) {
                     $where = $d['where'].($projects->count() > 1 || ! $this->currentProject() ? ' · '.$project->name : '');
@@ -110,18 +118,24 @@ class JumpToSearchProvider implements GlobalSearchProvider
     /** Records by reference number or title, only in projects the user can open. */
     public function records(string $query): Collection
     {
-        $projectIds = CdeProjectResource::getEloquentQuery()->pluck('cde_projects.id');
-        if ($projectIds->isEmpty()) {
+        $current = $this->currentProject();
+        $projects = $current ? new \Illuminate\Database\Eloquent\Collection([$current]) : CdeProjectResource::getEloquentQuery()->get();
+        if ($projects->isEmpty()) {
             return collect();
         }
 
-        $current = $this->currentProject();
         $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $query).'%';
         $out = collect();
 
         foreach (self::RECORDS as $model => [$ref, $title, $label]) {
+            // Only on projects where they may open the page that lists this kind of record.
+            $openIds = $projects->filter(fn (CdeProject $p) => ProjectNavigation::canOpen($p, auth()->user(), self::RECORD_PAGES[$model] ?? null))->modelKeys();
+            if ($openIds === []) {
+                continue;
+            }
+
             $rows = $model::query()
-                ->whereIn('cde_project_id', $current ? [$current->id] : $projectIds)
+                ->whereIn('cde_project_id', $openIds)
                 ->where(fn ($q) => $q->where($ref, 'like', $like)->when($title, fn ($q) => $q->orWhere($title, 'like', $like)))
                 ->latest('id')->limit(4)->get();
 
@@ -177,6 +191,10 @@ class JumpToSearchProvider implements GlobalSearchProvider
     /** Company-level menu entries: [label, group, url]. */
     protected function companyPages(): array
     {
+        if (auth()->user()?->isExternal()) {
+            return [];
+        }
+
         $pages = [];
         foreach (Filament::getNavigation() as $group) {
             $items = $group instanceof NavigationGroup ? $group->getItems() : [$group];

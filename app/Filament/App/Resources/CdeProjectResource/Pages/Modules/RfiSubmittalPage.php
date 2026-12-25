@@ -59,16 +59,12 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
 
     private function nextRfiNumber(): string
     {
-        $count = Rfi::where('cde_project_id', $this->pid())->count();
-
-        return 'RFI-'.str_pad($count + 1, 4, '0', STR_PAD_LEFT);
+        return \App\Support\RecordNumber::next(Rfi::class, 'rfi_number', 'RFI-', $this->cid(), $this->pid(), 4);
     }
 
     private function nextSubmittalNumber(): string
     {
-        $count = Submittal::where('cde_project_id', $this->pid())->count();
-
-        return 'SUB-'.str_pad($count + 1, 4, '0', STR_PAD_LEFT);
+        return \App\Support\RecordNumber::next(Submittal::class, 'submittal_number', 'SUB-', $this->cid(), $this->pid(), 4);
     }
 
     /* ────────────── stat cards ────────────── */
@@ -254,7 +250,8 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
                     ->default('medium')
                     ->required(),
                 Forms\Components\Select::make('status')
-                    ->options(Rfi::$statuses)
+                    // Answering and closing are for those who may answer.
+                    ->options(fn (?\Illuminate\Database\Eloquent\Model $record) => $this->statusChoices(Rfi::$statuses, ['answered', 'closed'], 'answer_rfi', $record instanceof Rfi ? $record->status : null))
                     ->default('open')
                     ->required(),
                 Forms\Components\Select::make('assigned_to')
@@ -290,7 +287,8 @@ class RfiSubmittalPage extends BaseModulePage implements HasForms, HasTable
                     ->options(Submittal::$types)
                     ->required(),
                 Forms\Components\Select::make('status')
-                    ->options(Submittal::$statuses)
+                    // The outcome is the reviewer's.
+                    ->options(fn (?\Illuminate\Database\Eloquent\Model $record) => $this->statusChoices(Submittal::$statuses, ['approved', 'approved_as_noted', 'revise_resubmit', 'rejected'], 'review_submittal', $record instanceof Submittal ? $record->status : null))
                     ->default('pending')
                     ->required(),
                 Forms\Components\Select::make('reviewer_id')

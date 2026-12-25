@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class WorkOrder extends Model
 {
-    use BelongsToCompany, HasHashedRouteKey, LogsActivity, SoftDeletes;
+    use BelongsToCompany, Concerns\VisibleToParty, HasHashedRouteKey, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -256,5 +256,16 @@ class WorkOrder extends Model
     public function feedback()
     {
         return $this->hasMany(Feedback::class);
+    }
+
+    public static function visibilityPermission(): string
+    {
+        return 'see_schedule';
+    }
+
+    public static function whereTheirs($query, array $who): void
+    {
+        $query->whereIn('assigned_to', $who['users'])
+            ->orWhereIn('created_by', $who['users']);
     }
 }

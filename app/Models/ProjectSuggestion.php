@@ -125,7 +125,7 @@ class ProjectSuggestion extends Model
      */
     public static function availableTo(?User $user): bool
     {
-        if (! $user || ! $user->company_id || $user->isSuperAdmin()) {
+        if (! $user || ! $user->company_id || $user->isSuperAdmin() || $user->isExternal()) {
             return false;
         }
 

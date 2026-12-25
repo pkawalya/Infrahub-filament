@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class DailySiteLog extends Model
 {
-    use BelongsToCompany;
+    use BelongsToCompany, Concerns\VisibleToParty;
 
     public $timestamps = true;
 
@@ -83,5 +83,15 @@ class DailySiteLog extends Model
         return $this->belongsToMany(Task::class, 'daily_site_log_tasks')
             ->withPivot('progress_today', 'cumulative_progress', 'hours_worked', 'workers_assigned', 'status_update', 'remarks')
             ->withTimestamps();
+    }
+
+    public static function visibilityPermission(): string
+    {
+        return 'see_site';
+    }
+
+    public static function whereTheirs($query, array $who): void
+    {
+        $query->whereIn('created_by', $who['users']);
     }
 }

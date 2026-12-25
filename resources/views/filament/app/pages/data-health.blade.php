@@ -86,7 +86,7 @@
     </x-filament::section>
 
     {{-- Groups --}}
-    <x-filament::section heading="Groups" description="Teams inside the project, across parties. Groups can be given extra permissions, chosen as &quot;who acts next&quot; in review routing (Settings → Standards), and named in approval chains.">
+    <x-filament::section heading="Groups" description="Teams inside the project, across parties. Groups can be given extra permissions, chosen as who acts next in review routing (Settings → Standards), and named in approval chains.">
         @forelse ($groups as $group)
             <div class="flex items-start justify-between gap-3 py-2.5 border-b border-gray-100 last:border-0 dark:border-white/5">
                 <div class="min-w-0">

@@ -36,7 +36,7 @@ class ViewCdeProject extends ViewRecord
                 ->modalContent(function () {
                     $project = $this->record;
                     $members = $project->members()->with('company')->get();
-                    $pendingInvites = $project->invitations()
+                    $pendingInvites = auth()->user()->isExternal() ? collect() : $project->invitations()
                         ->where('status', 'pending')
                         ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
                         ->get();
@@ -60,43 +60,42 @@ class ViewCdeProject extends ViewRecord
         $now = now();
         $weekStart = $now->copy()->startOfWeek();
 
-        // Single query for all task stats
-        $taskStats = \DB::selectOne("
-            SELECT
-                COUNT(*) as total,
-                SUM(CASE WHEN status NOT IN ('done','cancelled') THEN 1 ELSE 0 END) as open,
-                SUM(CASE WHEN status NOT IN ('done','cancelled') AND due_date < ? THEN 1 ELSE 0 END) as overdue
-            FROM tasks WHERE cde_project_id = ?
-        ", [$now, $pid]);
+        // Through the models, so the figures count only what this person may see.
+        $tasks = \App\Models\Task::where('cde_project_id', $pid)->toBase()->selectRaw("
+            COUNT(*) as total,
+            SUM(CASE WHEN status NOT IN ('done','cancelled') THEN 1 ELSE 0 END) as open,
+            SUM(CASE WHEN status NOT IN ('done','cancelled') AND due_date < ? THEN 1 ELSE 0 END) as overdue
+        ", [$now])->first();
 
-        // Single query for document/folder/rfi stats
-        $docStats = \DB::selectOne('
-            SELECT
-                (SELECT COUNT(*) FROM cde_documents WHERE cde_project_id = ?) as documents,
-                (SELECT COUNT(*) FROM cde_documents WHERE cde_project_id = ? AND created_at >= ?) as docs_this_week,
-                (SELECT COUNT(*) FROM cde_folders WHERE cde_project_id = ?) as folders,
-                (SELECT COUNT(*) FROM rfis WHERE cde_project_id = ?) as rfis
-        ', [$pid, $pid, $weekStart, $pid, $pid]);
+        $documents = \App\Models\CdeDocument::where('cde_project_id', $pid)->toBase()
+            ->selectRaw('COUNT(*) as total, SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as this_week', [$weekStart])->first();
 
-        // Single query for incident stats
-        $incidentStats = \DB::selectOne("
-            SELECT
-                COUNT(*) as total,
-                SUM(CASE WHEN status NOT IN ('closed','resolved') THEN 1 ELSE 0 END) as open
-            FROM safety_incidents WHERE cde_project_id = ?
-        ", [$pid]);
+        $incidents = \App\Models\SafetyIncident::where('cde_project_id', $pid)->toBase()
+            ->selectRaw("COUNT(*) as total, SUM(CASE WHEN status NOT IN ('closed','resolved') THEN 1 ELSE 0 END) as open")->first();
 
         return [
-            'tasks_total' => (int) $taskStats->total,
-            'tasks_open' => (int) $taskStats->open,
-            'tasks_overdue' => (int) $taskStats->overdue,
-            'documents' => (int) $docStats->documents,
-            'docs_this_week' => (int) $docStats->docs_this_week,
-            'folders' => (int) $docStats->folders,
-            'rfis' => (int) $docStats->rfis,
-            'incidents' => (int) $incidentStats->total,
-            'incidents_open' => (int) $incidentStats->open,
+            'tasks_total' => (int) $tasks->total,
+            'tasks_open' => (int) $tasks->open,
+            'tasks_overdue' => (int) $tasks->overdue,
+            'documents' => (int) $documents->total,
+            'docs_this_week' => (int) $documents->this_week,
+            'folders' => \App\Models\CdeFolder::where('cde_project_id', $pid)->count(),
+            'rfis' => \App\Models\Rfi::where('cde_project_id', $pid)->count(),
+            'incidents' => (int) $incidents->total,
+            'incidents_open' => (int) $incidents->open,
         ];
+    }
+
+    /** May this person open a part of the project (a menu item)? */
+    public function opens(string $item): bool
+    {
+        return \App\Filament\App\Support\ProjectNavigation::canOpen($this->record, auth()->user(), $item);
+    }
+
+    /** What the budget is, for those who may see costs. */
+    public function seesCosts(): bool
+    {
+        return \App\Filament\App\Support\GovernanceUiHelper::canOnProject($this->record, 'see_costs');
     }
 
     public function getRecentTasks(): \Illuminate\Support\Collection
@@ -134,13 +133,15 @@ class ViewCdeProject extends ViewRecord
             'url' => $resource::getUrl('my-actions', ['record' => $project]),
         ]];
 
-        if ($project->hasModule('cde')) {
+        if ($project->hasModule('cde') && $this->opens('rfi')) {
             $rows[] = ['count' => $badges['rfi'][0] ?? 0, 'label' => 'overdue RFIs & submittals', 'tone' => 'danger',
                 'url' => $resource::getUrl('module-rfi-submittals', ['record' => $project])];
         }
 
-        $rows[] = ['count' => $badges['data-health'][0] ?? 0, 'label' => 'required records missing', 'tone' => 'warning',
-            'url' => $resource::getUrl('data-health', ['record' => $project])];
+        if ($this->opens('data-health')) {
+            $rows[] = ['count' => $badges['data-health'][0] ?? 0, 'label' => 'required records missing', 'tone' => 'warning',
+                'url' => $resource::getUrl('data-health', ['record' => $project])];
+        }
 
         return ['rows' => $rows, 'mine' => $mine];
     }

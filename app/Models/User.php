@@ -130,6 +130,12 @@ class User extends Authenticatable implements FilamentUser, HasEmailAuthenticati
         return $this->user_type === 'company_admin';
     }
 
+    /** Client, consultant, subcontractor…: sees only the projects they are invited to. */
+    public function isExternal(): bool
+    {
+        return $this->user_type === 'external';
+    }
+
     public function canManageCompany(): bool
     {
         return in_array($this->user_type, ['super_admin', 'company_admin']);
@@ -160,8 +166,8 @@ class User extends Authenticatable implements FilamentUser, HasEmailAuthenticati
             return true;
         }
 
-        // Check if permission exists and user has it via Spatie HasRoles
-        return $this->hasPermissionTo($permission);
+        // False, not an error, for a permission that was never set up.
+        return $this->checkPermissionTo($permission);
     }
 
     /**
@@ -203,6 +209,13 @@ class User extends Authenticatable implements FilamentUser, HasEmailAuthenticati
      */
     public function scopeMemberOf($query, ?int $companyId)
     {
+        // External people pick from the people on their projects, not the company's staff list.
+        $viewer = \App\Support\Tenancy::currentUser();
+        if ($viewer?->isExternal()) {
+            $query->whereIn('users.id', \Illuminate\Support\Facades\DB::table('cde_project_members')
+                ->whereIn('cde_project_id', app(\App\Services\ProjectVisibility::class)->openProjectIds($viewer))->select('user_id'));
+        }
+
         return $query->whereExists(fn ($q) => $q->from('company_user')
             ->whereColumn('company_user.user_id', 'users.id')
             ->where('company_user.company_id', $companyId)
@@ -252,6 +265,7 @@ class User extends Authenticatable implements FilamentUser, HasEmailAuthenticati
         'manager' => 'Manager',
         'member' => 'Team Member',
         'technician' => 'Technician',
+        'external' => 'External',
         'client' => 'Client',
     ];
 

@@ -8,6 +8,12 @@ use App\Models\Quotation;
 
 class FinancialPrintController extends Controller
 {
+    /** The same "who can see" rules as the project pages (see ProjectVisibility). */
+    private function authorizeProjectRecord(\Illuminate\Database\Eloquent\Model $record, string $what): void
+    {
+        abort_unless(app(\App\Services\ProjectVisibility::class)->sees(auth()->user(), $record), 403, "You do not have access to this {$what}.");
+    }
+
     public function printInvoice(Invoice $invoice)
     {
         // SECURITY: Verify the invoice belongs to the user's company
@@ -18,6 +24,7 @@ class FinancialPrintController extends Controller
         if (! $user->isSuperAdmin() && $invoice->company_id !== $user->company_id) {
             abort(403, 'You do not have access to this invoice.');
         }
+        $this->authorizeProjectRecord($invoice, 'invoice');
 
         $invoice->load(['client', 'cdeProject', 'workOrder', 'items', 'payments.recorder', 'creator']);
         $company = $invoice->company ?? $user->company;
@@ -38,6 +45,8 @@ class FinancialPrintController extends Controller
         if (! $user->isSuperAdmin() && ($payment->invoice?->company_id !== $user->company_id)) {
             abort(403, 'You do not have access to this receipt.');
         }
+        abort_unless($payment->invoice, 404);
+        $this->authorizeProjectRecord($payment->invoice, 'receipt');
 
         $company = $payment->invoice?->company ?? $user->company;
 
@@ -54,6 +63,7 @@ class FinancialPrintController extends Controller
         if (! $user->isSuperAdmin() && $quotation->company_id !== $user->company_id) {
             abort(403, 'You do not have access to this quotation.');
         }
+        $this->authorizeProjectRecord($quotation, 'quotation');
 
         $quotation->load(['client', 'project', 'items', 'creator']);
         $company = $quotation->company ?? $user->company;

@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Submittal extends Model
 {
-    use BelongsToCompany, LockableAndRevisable, LogsActivity, SoftDeletes;
+    use BelongsToCompany, Concerns\VisibleToParty, LockableAndRevisable, LogsActivity, SoftDeletes;
     use TracksHandOff {
         TracksHandOff::handOffBadgeLabel as traitHandOffBadgeLabel;
         TracksHandOff::handOffBadgeColor as traitHandOffBadgeColor;
@@ -188,5 +188,19 @@ class Submittal extends Model
     public function document()
     {
         return $this->belongsTo(CdeDocument::class, 'cde_document_id');
+    }
+
+    public static function visibilityPermission(): string
+    {
+        return 'see_rfis';
+    }
+
+    public static function whereTheirs($query, array $who): void
+    {
+        $query->whereIn('submitted_by', $who['users'])
+            ->orWhereIn('reviewer_id', $who['users'])
+            ->orWhereIn('ball_in_court_user_id', $who['users'])
+            ->orWhereIn('ball_in_court_party_id', $who['parties'])
+            ->orWhereIn($query->qualifyColumn('id'), \DB::table('submittal_reviews')->whereIn('project_party_id', $who['parties'])->select('submittal_id'));
     }
 }

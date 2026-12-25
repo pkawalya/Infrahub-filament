@@ -25,7 +25,7 @@ class ProjectParty extends Model
         'other' => 'Other',
     ];
 
-    protected $fillable = ['company_id', 'cde_project_id', 'name', 'role', 'linked_company_id', 'contact_email', 'lead_user_id'];
+    protected $fillable = ['company_id', 'cde_project_id', 'name', 'role', 'linked_company_id', 'contact_email', 'lead_user_id', 'subcontractor_id'];
 
     public function lead(): BelongsTo
     {
@@ -47,6 +47,12 @@ class ProjectParty extends Model
             ->where('cde_project_members.project_party_id', $this->id)
             ->where('users.is_active', true)
             ->value('users.email');
+    }
+
+    /** The subcontractor record whose packages this party may see. */
+    public function subcontractor(): BelongsTo
+    {
+        return $this->belongsTo(Subcontractor::class);
     }
 
     public function project(): BelongsTo

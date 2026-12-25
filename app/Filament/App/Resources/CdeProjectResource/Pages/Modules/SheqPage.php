@@ -92,15 +92,13 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
         $now = now();
 
         // Single aggregate query instead of 5 separate queries
-        $stats = \DB::selectOne("
-            SELECT
+        $stats = SafetyIncident::where('cde_project_id', $pid)->toBase()->selectRaw("
                 COUNT(*) as total,
                 SUM(CASE WHEN status IN ('reported','investigating') THEN 1 ELSE 0 END) as open_count,
                 SUM(CASE WHEN severity IN ('critical','fatal') AND status NOT IN ('closed','resolved') THEN 1 ELSE 0 END) as critical,
                 SUM(CASE WHEN MONTH(incident_date) = ? AND YEAR(incident_date) = ? THEN 1 ELSE 0 END) as this_month,
                 SUM(CASE WHEN status IN ('resolved','closed') THEN 1 ELSE 0 END) as resolved
-            FROM safety_incidents WHERE cde_project_id = ? AND deleted_at IS NULL
-        ", [$now->month, $now->year, $pid]);
+        ", [$now->month, $now->year])->first();
 
         $total = (int) $stats->total;
         $open = (int) $stats->open_count;
@@ -291,7 +289,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
         return [
             Section::make('Incident Details')->schema([
                 Forms\Components\TextInput::make('incident_number')->label('Incident #')
-                    ->default(fn () => $isCreate ? 'INC-'.str_pad((string) (SafetyIncident::where('cde_project_id', $this->pid())->count() + 1), 5, '0', STR_PAD_LEFT) : null)
+                    ->default(fn () => $isCreate ? \App\Support\RecordNumber::next(SafetyIncident::class, 'incident_number', 'INC-', (int) $this->record->company_id, $this->pid(), 5) : null)
                     ->required()->maxLength(50),
                 Forms\Components\TextInput::make('title')->required()->maxLength(255)->columnSpanFull(),
                 Forms\Components\Select::make('type')->options(self::$types)->required()->searchable(),
@@ -333,8 +331,9 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
         return match ($action) {
             'reportNcr' => 'report_ncr',
             'investigateNcr', 'proposeCorrectiveAction', 'editNcr' => 'action_ncr',
-            'verifyNcr', 'closeNcr', 'reopenNcr', 'bulkCloseNcr', 'deleteNcr' => 'verify_ncr',
-            default => $this->activeTab === 'ncrs' && $action === 'delete' ? 'verify_ncr' : 'create_record',
+            'verifyNcr', 'closeNcr', 'reopenNcr', 'bulkCloseNcr', 'bulkDeleteNcr', 'deleteNcr' => 'verify_ncr',
+            // By the record itself, not by the tab the browser says is open.
+            default => $record instanceof Ncr && $action === 'delete' ? 'verify_ncr' : 'create_record',
         };
     }
 
@@ -358,7 +357,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                 ->schema([
                     Section::make('Inspection Details')->schema([
                         Forms\Components\TextInput::make('inspection_number')->label('Inspection #')
-                            ->default(fn () => 'INSP-'.str_pad((string) (SafetyInspection::where('cde_project_id', $this->pid())->count() + 1), 4, '0', STR_PAD_LEFT))
+                            ->default(fn () => \App\Support\RecordNumber::next(SafetyInspection::class, 'inspection_number', 'INSP-', (int) $this->record->company_id, $this->pid(), 4))
                             ->required()->maxLength(50),
                         Forms\Components\TextInput::make('title')->required()->maxLength(255)->columnSpanFull(),
                         Forms\Components\Select::make('type')->options(InspectionTemplate::$types)->searchable(),
@@ -389,7 +388,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                 ->schema([
                     Section::make('Snag / Defect Details')->schema([
                         Forms\Components\TextInput::make('snag_number')->label('Snag #')
-                            ->default(fn () => 'SNG-'.str_pad((string) (SnagItem::where('cde_project_id', $this->pid())->count() + 1), 4, '0', STR_PAD_LEFT))
+                            ->default(fn () => \App\Support\RecordNumber::next(SnagItem::class, 'snag_number', 'SNG-', (int) $this->record->company_id, $this->pid(), 4))
                             ->required()->maxLength(50),
                         Forms\Components\TextInput::make('title')->required()->maxLength(255)->columnSpanFull(),
                         Forms\Components\Select::make('category')->options(SnagItem::$categories)->searchable(),
@@ -420,7 +419,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                 ->schema([
                     Section::make('Social Record Details')->schema([
                         Forms\Components\TextInput::make('record_number')->label('Record #')
-                            ->default(fn () => 'SOC-'.str_pad((string) (SocialRecord::where('cde_project_id', $this->pid())->count() + 1), 4, '0', STR_PAD_LEFT))
+                            ->default(fn () => \App\Support\RecordNumber::next(SocialRecord::class, 'record_number', 'SOC-', (int) $this->record->company_id, $this->pid(), 4))
                             ->required()->maxLength(50),
                         Forms\Components\TextInput::make('title')->required()->maxLength(255)->columnSpanFull(),
                         Forms\Components\Select::make('category')->options(SocialRecord::$categories)->required()->searchable(),
@@ -451,7 +450,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                 ->schema([
                     Section::make('Non-Conformance Report')->schema([
                         Forms\Components\TextInput::make('ncr_number')->label('NCR #')
-                            ->default(fn () => 'NCR-'.str_pad((string) (Ncr::where('cde_project_id', $this->pid())->count() + 1), 4, '0', STR_PAD_LEFT))
+                            ->default(fn () => \App\Support\RecordNumber::next(Ncr::class, 'ncr_number', 'NCR-', (int) $this->record->company_id, $this->pid(), 4))
                             ->required()->maxLength(50),
                         Forms\Components\TextInput::make('title')->required()->maxLength(255)->columnSpanFull(),
                         Forms\Components\Select::make('type')->options(Ncr::$types)->required()->searchable(),
@@ -1284,7 +1283,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                             }
                             Notification::make()->title('Selected NCRs closed')->success()->send();
                         })->deselectRecordsAfterCompletion(),
-                    \Filament\Actions\DeleteBulkAction::make(),
+                    \Filament\Actions\DeleteBulkAction::make('bulkDeleteNcr'),
                 ]),
             ])
             ->emptyStateHeading('No NCRs')

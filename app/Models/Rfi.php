@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Rfi extends Model
 {
-    use BelongsToCompany, HasWorkflow, LockableAndRevisable, LogsActivity, SoftDeletes, TracksHandOff;
+    use BelongsToCompany, Concerns\VisibleToParty, HasWorkflow, LockableAndRevisable, LogsActivity, SoftDeletes, TracksHandOff;
 
     protected $fillable = [
         'company_id',
@@ -102,5 +102,18 @@ class Rfi extends Model
     public function document()
     {
         return $this->belongsTo(CdeDocument::class, 'cde_document_id');
+    }
+
+    public static function visibilityPermission(): string
+    {
+        return 'see_rfis';
+    }
+
+    public static function whereTheirs($query, array $who): void
+    {
+        $query->whereIn('raised_by', $who['users'])
+            ->orWhereIn('assigned_to', $who['users'])
+            ->orWhereIn('ball_in_court_user_id', $who['users'])
+            ->orWhereIn('ball_in_court_party_id', $who['parties']);
     }
 }

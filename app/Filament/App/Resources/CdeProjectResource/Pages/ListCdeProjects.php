@@ -14,6 +14,10 @@ class ListCdeProjects extends ListRecords
 
     protected function getHeaderActions(): array
     {
+        if (auth()->user()?->isExternal()) {
+            return [];
+        }
+
         $company = auth()->user()?->company;
         $atLimit = $company && ! $company->canAddProject();
 

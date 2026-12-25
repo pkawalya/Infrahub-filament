@@ -2,6 +2,7 @@
 
 namespace App\Filament\App\Resources\CdeProjectResource\Pages;
 
+use App\Filament\App\Support\ProjectNavigation;
 use App\Services\HandOff\HandOffTracker;
 
 /**
@@ -27,7 +28,8 @@ class MyActionsPage extends BaseModulePage
         return [
             'items' => $tracker->openHandOffsForProject($this->record, $user),
             'hasParty' => (bool) $tracker->userPartyIds($this->record, $user),
-            'dataHealthUrl' => static::getResource()::getUrl('data-health', ['record' => $this->record]),
+            'dataHealthUrl' => ProjectNavigation::canOpen($this->record, $user, 'data-health')
+                ? static::getResource()::getUrl('data-health', ['record' => $this->record]) : null,
         ];
     }
 }

@@ -204,6 +204,25 @@
         </div>
     @endif
 
+    @php($waiting = $this->pendingVariations())
+    @if ($waiting->isNotEmpty())
+        <x-filament::section heading="Variations waiting for a decision" compact style="margin-bottom:16px;">
+            <div class="divide-y divide-gray-100 dark:divide-white/5">
+                @foreach ($waiting as $co)
+                    <div class="flex flex-wrap items-center justify-between gap-3 py-2">
+                        <div class="min-w-0">
+                            <div class="text-sm font-semibold text-gray-900 dark:text-white">{{ $co->co_number }} · {{ \App\Support\CurrencyHelper::format($co->amount ?? 0) }}</div>
+                            <div class="text-xs text-gray-500 dark:text-gray-400">{{ \Illuminate\Support\Str::limit($co->title, 90) }} · {{ $co->contract?->contract_number }} · {{ $co->requester?->name }}</div>
+                        </div>
+                        @if ($this->canOnProject('approve_variation') && (int) $co->requested_by !== (int) auth()->id())
+                            {{ ($this->decideVariationAction)(['variation' => $co->id]) }}
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+        </x-filament::section>
+    @endif
+
     {{ $this->table }}
 
     {{-- Dialogs must also open on tabs that show no table --}}

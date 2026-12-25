@@ -265,9 +265,8 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
                         ->label('Document Reference / Code')
                         ->default(function () {
                             $projCode = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $this->record->code ?: 'PRJ'));
-                            $count = str_pad((string) ($this->record->documents()->count() + 1), 3, '0', STR_PAD_LEFT);
 
-                            return "{$projCode}-GEN-DOC-{$count}";
+                            return \App\Support\RecordNumber::next(CdeDocument::class, 'document_number', "{$projCode}-GEN-DOC-", (int) $this->record->company_id, $this->record->id, 3);
                         })
                         ->placeholder('e.g. PRJ-ENG-DWG-001')
                         ->required(),
@@ -307,7 +306,7 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
                         'C' => 'Rev C',
                     ])->default('P01')->label('Revision'),
                     Forms\Components\Select::make('status')
-                        ->options(CdeDocument::$statuses)
+                        ->options(fn () => $this->documentStatusChoices())
                         ->default('wip')
                         ->label('Status'),
                     Forms\Components\DatePicker::make('due_date')
@@ -468,7 +467,7 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
                 ->schema([
                     Section::make('Transmittal Details')->schema([
                         Forms\Components\TextInput::make('transmittal_number')->label('Transmittal #')
-                            ->default(fn () => 'TR-'.str_pad((string) (Transmittal::where('cde_project_id', $this->record->id)->count() + 1), 4, '0', STR_PAD_LEFT))
+                            ->default(fn () => \App\Support\RecordNumber::next(Transmittal::class, 'transmittal_number', 'TR-', (int) $this->record->company_id, $this->record->id, 4))
                             ->required()->maxLength(50),
                         Forms\Components\TextInput::make('subject')->required()->maxLength(255)->columnSpanFull(),
                         Forms\Components\TextInput::make('to_organization')->label('To Organization')->required()->maxLength(255),
@@ -527,7 +526,7 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
                 ->schema([
                     Section::make('Request For Information')->schema([
                         Forms\Components\TextInput::make('rfi_number')->label('RFI #')
-                            ->default(fn () => 'RFI-'.str_pad((string) (Rfi::where('cde_project_id', $this->record->id)->count() + 1), 4, '0', STR_PAD_LEFT))
+                            ->default(fn () => \App\Support\RecordNumber::next(Rfi::class, 'rfi_number', 'RFI-', (int) $this->record->company_id, $this->record->id, 4))
                             ->required()->maxLength(50),
                         Forms\Components\Select::make('priority')->options(Rfi::$priorities)->default('medium')->required(),
                         Forms\Components\TextInput::make('subject')->required()->maxLength(255)->columnSpanFull(),
@@ -730,15 +729,28 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
         return false;
     }
 
+    /** Statuses this person may give a document (its present one included). */
+    public function documentStatusChoices(?string $current = null): array
+    {
+        $current = $current === null ? null : CdeDocument::normalizeStatus($current);
+
+        return array_filter(CdeDocument::$statuses, fn ($status) => $status === $current
+            || $this->canOnProject(CdeDocument::needsReviewer($current ?? 'wip', $status) ? 'approve_document' : 'upload_document'), ARRAY_FILTER_USE_KEY);
+    }
+
     public function updateDocumentStatus(int $docId, string $newStatus): void
     {
-        // Reviewers without upload rights (a client, say) still set the review outcome.
-        if (! $this->canOnProject('review_submittal') && $this->denied('upload_document')) {
+        $doc = CdeDocument::where('cde_project_id', $this->record->id)->findOrFail($docId);
+        $oldStatus = $doc->status;
+
+        if (! array_key_exists($newStatus, CdeDocument::$statuses)) {
             return;
         }
 
-        $doc = CdeDocument::where('cde_project_id', $this->record->id)->findOrFail($docId);
-        $oldStatus = $doc->status;
+        // Approving, publishing and returning are for reviewers; uploading is not enough.
+        if ($this->denied(CdeDocument::needsReviewer($oldStatus, $newStatus) ? 'approve_document' : 'upload_document')) {
+            return;
+        }
 
         if ($oldStatus === $newStatus) {
             return;
@@ -1154,7 +1166,7 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
             return;
         }
 
-        if ($folder->documents()->exists() || $folder->children()->exists()) {
+        if ($folder->documents()->withoutGlobalScope('visibility')->exists() || $folder->children()->exists()) {
             Notification::make()->title('Cannot delete folder')
                 ->body('This folder contains documents or subfolders. Please move or delete them first.')
                 ->danger()

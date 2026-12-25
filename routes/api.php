@@ -41,7 +41,7 @@ Route::prefix('v1')->group(function () {
 
 // ── Authenticated Routes ───────────────────────────────────
 Route::prefix('v1')
-    ->middleware(['auth:sanctum', 'throttle:60,1', \App\Http\Middleware\BlockDuringCompanyRestore::class])
+    ->middleware(['auth:sanctum', 'throttle:60,1', \App\Http\Middleware\BlockDuringCompanyRestore::class, \App\Http\Middleware\KeepExternalPeopleInProjects::class])
     ->group(function () {
 
         // ─ Auth & Profile ─────────────────────────────────

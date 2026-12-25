@@ -73,6 +73,11 @@ class ModulePagePermissionsTest extends TestCase
     /** @return array<string> names of the buttons this person is allowed to use */
     private function allowed(string $class, ?string $tab = null): array
     {
+        if (! $class::canAccess(['record' => $this->project])) {
+            $this->page($class)->assertForbidden();
+
+            return [];
+        }
         $page = $this->page($class, $tab)->instance();
         $page->bootedInteractsWithTable();
         $header = (fn () => $this->cachedHeaderActions)->call($page);
@@ -86,6 +91,8 @@ class ModulePagePermissionsTest extends TestCase
 
     public function test_an_auditor_is_offered_no_button_that_changes_anything(): void
     {
+        // With the finances open, as for a funder, so every page but the company's own is checked.
+        $this->project->update(['standards' => ['matrix' => ['auditor' => array_fill_keys(\App\Services\ProjectResponsibilityMatrix::AUDITOR_SEES, true)]]]);
         $this->person('auditor');
         foreach (self::TABS as $class => $tabs) {
             foreach ($tabs as $tab) {
@@ -121,8 +128,8 @@ class ModulePagePermissionsTest extends TestCase
     {
         $this->person('subcontractor');
         $this->assertContains('createLog', $this->allowed(Modules\FieldManagementPage::class));
-        $this->assertSame([], array_values(array_diff($this->allowed(Modules\BoqPage::class), ['trackProgress', 'viewAlerts', 'viewDetail', 'viewRevisions', 'export_boq'])));
-        $this->assertNotContains('createInvoice', $this->allowed(Modules\FinancialsPage::class, 'invoices'));
+        $this->assertSame([], $this->allowed(Modules\BoqPage::class));
+        $this->assertSame([], $this->allowed(Modules\FinancialsPage::class, 'invoices'));
     }
 
     public function test_site_logs_are_approved_by_the_supervisor_and_then_fixed(): void

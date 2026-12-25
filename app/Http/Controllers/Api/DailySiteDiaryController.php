@@ -18,7 +18,7 @@ class DailySiteDiaryController extends BaseApiController
             ->where('company_id', $cid)
             ->when($request->project_id, fn ($q, $id) => $q->where('cde_project_id', $id))
             ->when($request->status, fn ($q, $s) => $s === 'pending' ? $q->whereNull('approved_by') : $q->whereNotNull('approved_by'))
-            ->with(['project:id,name', 'preparedBy:id,name', 'approvedBy:id,name'])
+            ->with(['project:id,name', 'preparer:id,name', 'approver:id,name'])
             ->orderBy('diary_date', 'desc')
             ->paginate($perPage);
 
@@ -43,6 +43,7 @@ class DailySiteDiaryController extends BaseApiController
 
         $data['company_id'] = $request->user()->company_id;
         $data['prepared_by'] = $request->user()->id;
+        $this->requireOnProject($request, \App\Models\CdeProject::find($data['cde_project_id']), 'create_record');
         $diary = DailySiteDiary::create($data);
 
         return $this->success($diary->load('project:id,name'), 'Site diary created', 201);
@@ -52,12 +53,13 @@ class DailySiteDiaryController extends BaseApiController
     {
         abort_if($diary->company_id !== $request->user()->company_id, 403);
 
-        return $this->success($diary->load(['project:id,name', 'preparedBy:id,name', 'approvedBy:id,name']));
+        return $this->success($diary->load(['project:id,name', 'preparer:id,name', 'approver:id,name']));
     }
 
     public function update(Request $request, DailySiteDiary $diary): JsonResponse
     {
         abort_if($diary->company_id !== $request->user()->company_id, 403);
+        $this->requireOnProject($request, $diary->project, 'create_record');
         if ($diary->approved_by) {
             return $this->error('Cannot edit an approved diary', 422);
         }
@@ -82,6 +84,8 @@ class DailySiteDiaryController extends BaseApiController
     {
         abort_if($diary->company_id !== $request->user()->company_id, 403);
 
+        $this->requireOnProject($request, $diary->project, 'approve_site_logs');
+
         if ($diary->approved_by) {
             return $this->error('Already approved', 422);
         }
@@ -91,6 +95,6 @@ class DailySiteDiaryController extends BaseApiController
             'approved_at' => now(),
         ]);
 
-        return $this->success($diary->fresh()->load('approvedBy:id,name'), 'Diary approved');
+        return $this->success($diary->fresh()->load('approver:id,name'), 'Diary approved');
     }
 }

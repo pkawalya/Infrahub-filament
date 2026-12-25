@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class SafetyInspection extends Model
 {
-    use BelongsToCompany, LogsActivity, SoftDeletes;
+    use BelongsToCompany, Concerns\VisibleToParty, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -59,5 +59,15 @@ class SafetyInspection extends Model
     public function document()
     {
         return $this->belongsTo(CdeDocument::class, 'cde_document_id');
+    }
+
+    public static function visibilityPermission(): string
+    {
+        return 'see_site';
+    }
+
+    public static function whereTheirs($query, array $who): void
+    {
+        $query->whereIn('inspector_id', $who['users']);
     }
 }

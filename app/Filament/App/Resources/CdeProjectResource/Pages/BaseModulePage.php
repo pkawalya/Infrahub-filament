@@ -3,6 +3,7 @@
 namespace App\Filament\App\Resources\CdeProjectResource\Pages;
 
 use App\Filament\App\Resources\CdeProjectResource;
+use App\Filament\App\Support\ProjectNavigation;
 use App\Models\CdeProject;
 use App\Models\Module;
 use Filament\Actions\Action;
@@ -34,6 +35,27 @@ abstract class BaseModulePage extends Page
         if (static::$moduleCode && ! $this->record->hasModule(static::$moduleCode)) {
             abort(403, 'This module is not enabled for this project.');
         }
+
+        $this->authorizeSight();
+    }
+
+    /** Who can see this page is set per party in the responsibility matrix. */
+    protected function authorizeSight(): void
+    {
+        abort_unless(ProjectNavigation::canOpen($this->record, auth()->user(), ProjectNavigation::keyOf(static::class)), 403,
+            'Your organisation does not have access to this part of the project.');
+    }
+
+    /** Checked again on every request from an open page. */
+    public function hydrate(): void
+    {
+        $this->authorizeSight();
+    }
+
+    /** May the signed-in person see this kind of record in full? */
+    public function sees(string $permission): bool
+    {
+        return app(\App\Services\ProjectResponsibilityMatrix::class)->allows(auth()->user(), $this->record, $permission);
     }
 
     /**
@@ -41,23 +63,20 @@ abstract class BaseModulePage extends Page
      */
     public static function canAccess(array $parameters = []): bool
     {
-        if (! static::$moduleCode) {
+        $record = $parameters['record'] ?? null;
+
+        if (! $record instanceof CdeProject) {
             return true;
         }
 
-        $record = $parameters['record'] ?? null;
-
-        if ($record instanceof CdeProject) {
-            return $record->hasModule(static::$moduleCode);
-        }
-
-        return true;
+        return (! static::$moduleCode || $record->hasModule(static::$moduleCode))
+            && ProjectNavigation::canOpen($record, auth()->user(), ProjectNavigation::keyOf(static::class));
     }
 
     /** A page is called what the project menu calls it. */
     public function getTitle(): string|Htmlable
     {
-        return \App\Filament\App\Support\ProjectNavigation::labelOf($this) ?? static::$title ?? static::getNavigationLabel();
+        return ProjectNavigation::labelOf($this) ?? static::$title ?? static::getNavigationLabel();
     }
 
     /** @return array<string> */

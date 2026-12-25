@@ -39,6 +39,7 @@ class NcrController extends BaseApiController
     public function store(Request $request, CdeProject $project): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'report_ncr');
 
         $data = $request->validate([
             'ncr_number' => 'nullable|string|max:50',
@@ -77,6 +78,7 @@ class NcrController extends BaseApiController
     public function update(Request $request, CdeProject $project, Ncr $ncr): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'action_ncr');
         $this->authorizeNcr($project, $ncr);
 
         $data = $request->validate([
@@ -100,6 +102,7 @@ class NcrController extends BaseApiController
     public function destroy(Request $request, CdeProject $project, Ncr $ncr): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'verify_ncr');
         $this->authorizeNcr($project, $ncr);
 
         $ncr->delete();
@@ -110,6 +113,7 @@ class NcrController extends BaseApiController
     public function investigate(Request $request, CdeProject $project, Ncr $ncr): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'action_ncr');
         $this->authorizeNcr($project, $ncr);
 
         $data = $request->validate([
@@ -125,6 +129,7 @@ class NcrController extends BaseApiController
     public function proposeCorrectiveAction(Request $request, CdeProject $project, Ncr $ncr): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'action_ncr');
         $this->authorizeNcr($project, $ncr);
 
         $data = $request->validate([
@@ -144,6 +149,7 @@ class NcrController extends BaseApiController
     public function verify(Request $request, CdeProject $project, Ncr $ncr): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'verify_ncr');
         $this->authorizeNcr($project, $ncr);
 
         $data = $request->validate([
@@ -163,6 +169,7 @@ class NcrController extends BaseApiController
     public function closeNcr(Request $request, CdeProject $project, Ncr $ncr): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'verify_ncr');
         $this->authorizeNcr($project, $ncr);
 
         $data = $request->validate([

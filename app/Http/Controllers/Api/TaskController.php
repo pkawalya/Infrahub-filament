@@ -65,6 +65,7 @@ class TaskController extends BaseApiController
     public function store(Request $request, CdeProject $project): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'create_record');
 
         $data = $request->validate([
             'title' => 'required|string|max:255',
@@ -102,6 +103,7 @@ class TaskController extends BaseApiController
     public function update(Request $request, CdeProject $project, Task $task): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'create_record');
         $this->authorizeTask($project, $task);
 
         $data = $request->validate([
@@ -125,6 +127,7 @@ class TaskController extends BaseApiController
     public function destroy(Request $request, CdeProject $project, Task $task): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'create_record');
         $this->authorizeTask($project, $task);
 
         $task->delete();
@@ -139,6 +142,7 @@ class TaskController extends BaseApiController
     public function updateProgress(Request $request, CdeProject $project, Task $task): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'create_record');
         $this->authorizeTask($project, $task);
 
         $data = $request->validate([

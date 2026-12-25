@@ -105,6 +105,9 @@ class DocumentController extends Controller
             abort(403, 'You do not have access to this document.');
         }
 
+        // This older document store has no per-party rules.
+        abort_if($user->isExternal(), 403, 'You do not have access to this document.');
+
         if (Gate::getPolicyFor($project) && ! Gate::allows('view', $project)) {
             abort(403, 'You do not have access to this document.');
         }

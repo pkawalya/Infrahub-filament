@@ -43,24 +43,19 @@ class CoreFsmPage extends BaseModulePage implements HasForms, HasTable
         $now = now();
 
         // Single aggregate query instead of 7 separate queries
-        $stats = \DB::selectOne("
-            SELECT
+        $stats = \App\Models\WorkOrder::where('cde_project_id', $pid)->toBase()->selectRaw("
                 COUNT(*) as total,
                 SUM(CASE WHEN status NOT IN ('completed','cancelled') THEN 1 ELSE 0 END) as open_count,
                 SUM(CASE WHEN priority = 'urgent' AND status NOT IN ('completed','cancelled') THEN 1 ELSE 0 END) as urgent,
                 SUM(CASE WHEN status NOT IN ('completed','cancelled') AND due_date IS NOT NULL AND due_date < ? THEN 1 ELSE 0 END) as overdue,
                 SUM(CASE WHEN status = 'in_progress' THEN 1 ELSE 0 END) as in_progress,
                 SUM(CASE WHEN status = 'completed' AND MONTH(completed_at) = ? AND YEAR(completed_at) = ? THEN 1 ELSE 0 END) as comp_month
-            FROM work_orders WHERE cde_project_id = ? AND deleted_at IS NULL
-        ", [$now, $now->month, $now->year, $pid]);
+        ", [$now, $now->month, $now->year])->first();
 
         // Separate efficient query for total cost via JOIN (avoids loading all records)
-        $costResult = \DB::selectOne('
-            SELECT COALESCE(SUM(woi.amount), 0) as total_cost
-            FROM work_order_items woi
-            INNER JOIN work_orders wo ON wo.id = woi.work_order_id
-            WHERE wo.cde_project_id = ? AND wo.deleted_at IS NULL
-        ', [$pid]);
+        $costResult = \App\Models\WorkOrder::where('work_orders.cde_project_id', $pid)->toBase()
+            ->join('work_order_items as woi', 'woi.work_order_id', '=', 'work_orders.id')
+            ->selectRaw('COALESCE(SUM(woi.amount), 0) as total_cost')->first();
 
         $total = (int) $stats->total;
         $open = (int) $stats->open_count;
@@ -128,9 +123,7 @@ class CoreFsmPage extends BaseModulePage implements HasForms, HasTable
 
     private function nextWoNumber(): string
     {
-        $count = WorkOrder::where('cde_project_id', $this->projectId())->count() + 1;
-
-        return 'WO-'.str_pad((string) $count, 5, '0', STR_PAD_LEFT);
+        return \App\Support\RecordNumber::next(WorkOrder::class, 'wo_number', 'WO-', (int) $this->record->company_id, $this->projectId(), 5);
     }
 
     private function teamOptions(): array

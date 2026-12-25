@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Invoice extends Model
 {
-    use BelongsToCompany, HasHashedRouteKey, LogsActivity, SoftDeletes;
+    use BelongsToCompany, Concerns\HidesDrafts, Concerns\VisibleToParty, HasHashedRouteKey, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -147,5 +147,15 @@ class Invoice extends Model
     public function getBalanceDueAttribute(): float
     {
         return $this->total_amount - $this->amount_paid;
+    }
+
+    public static function visibilityPermission(): string
+    {
+        return 'see_contracts';
+    }
+
+    public static function draftedBy(): string
+    {
+        return 'created_by';
     }
 }

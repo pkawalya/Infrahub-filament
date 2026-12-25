@@ -119,6 +119,7 @@ class DocumentSubmissionController extends BaseApiController
     {
         $this->authorizeProject($request, $project);
         $this->authorizeSubmission($project, $submission);
+        $this->requireOnProject($request, $project, 'approve_document');
 
         if ($submission->status !== 'submitted') {
             return $this->error('Only submitted documents can be approved', 422);
@@ -142,6 +143,7 @@ class DocumentSubmissionController extends BaseApiController
     {
         $this->authorizeProject($request, $project);
         $this->authorizeSubmission($project, $submission);
+        $this->requireOnProject($request, $project, 'approve_document');
 
         if ($submission->status !== 'submitted') {
             return $this->error('Only submitted documents can be rejected', 422);

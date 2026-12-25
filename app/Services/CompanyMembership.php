@@ -30,6 +30,7 @@ class CompanyMembership
         'manager' => ['Manager', 'Runs projects: creates and approves work, manages project teams.'],
         'technician' => ['Field / technician', 'Site work on their projects: tasks, diaries, attendance, safety.'],
         'member' => ['Member', 'Works on the projects they are added to.'],
+        'external' => ['External', 'Clients, consultants, subcontractors and authorities: only the projects you invite them to, nothing about the company.'],
     ];
 
     /** Roles that are never stored per company. */
@@ -204,7 +205,8 @@ class CompanyMembership
         $roleIds = $this->allowedRoleIds(json_decode($membership->role_ids ?? 'null', true)
             ?? $this->rolesForLevel($membership->user_type ?? 'member', $user->company_id, []), $user->company_id);
 
-        if ($panelUser = Role::where('name', 'panel_user')->whereNull('company_id')->value('id')) {
+        // The shared panel role can view company-wide lists: never for outside people.
+        if ($membership->user_type !== 'external' && $panelUser = Role::where('name', 'panel_user')->whereNull('company_id')->value('id')) {
             $roleIds[] = $panelUser;
         }
 
@@ -257,6 +259,7 @@ class CompanyMembership
     {
         $user->unsetRelation('roles')->unsetRelation('permissions')->unsetRelation('company');
         app(PermissionRegistrar::class)->forgetCachedPermissions();
+        ProjectResponsibilityMatrix::forget();
         \Illuminate\Support\Once::flush();
     }
 }

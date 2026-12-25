@@ -14,6 +14,10 @@ use Illuminate\Support\Facades\DB;
  * Maps each project party role (Client, Consultant, Supervisor, Main Contractor,
  * Subcontractor, Auditor, Other) to concrete project capabilities.
  * Auditors are strictly read-only everywhere on the project.
+ *
+ * CAPABILITIES is what a party may DO; SEES is which records it may open. A
+ * party without a SEES permission still sees its own records of that kind (see
+ * App\Services\ProjectVisibility).
  */
 class ProjectResponsibilityMatrix
 {
@@ -25,6 +29,7 @@ class ProjectResponsibilityMatrix
         'answer_rfi' => 'Answer / close RFIs',
         'submit_submittal' => 'Submit submittals',
         'review_submittal' => 'Review / approve submittals',
+        'approve_document' => 'Approve & publish documents',
         'report_ncr' => 'Report NCRs',
         'action_ncr' => 'Action / resolve NCRs',
         'verify_ncr' => 'Verify & close NCRs',
@@ -41,11 +46,41 @@ class ProjectResponsibilityMatrix
         'manage_standards' => 'Manage standards & responsibility matrix',
     ];
 
+    /** Who can see what. */
+    public const SEES = [
+        'see_schedule' => 'Full schedule & milestones',
+        'see_site' => 'All site, safety & quality records',
+        'see_rfis' => 'All RFIs & submittals',
+        'see_issued_documents' => 'Approved & published documents',
+        'see_documents' => 'All documents, drafts included',
+        'see_packages' => 'All subcontract packages',
+        'see_contracts' => 'Contract sums, variations, claims & invoices',
+        'see_boq' => 'BOQ & rates',
+        'see_costs' => 'Costs: budget, expenses & quotations',
+        'external_costs' => 'Costs, also for external people',
+        'see_stock' => 'Stock & purchasing (your own staff only)',
+    ];
+
+    public const ALL = self::CAPABILITIES + self::SEES;
+
+    /** What an auditor (governing body, funder) may be given on a project; everything else about them is fixed. */
+    public const AUDITOR_SEES = ['see_schedule', 'see_site', 'see_rfis', 'see_issued_documents', 'see_documents', 'see_packages', 'see_contracts', 'see_boq', 'see_costs'];
+
+    public const SEE_DEFAULTS = [
+        'client' => ['see_schedule', 'see_issued_documents', 'see_contracts'],
+        'consultant' => ['see_schedule', 'see_site', 'see_rfis', 'see_issued_documents', 'see_documents', 'see_packages', 'see_contracts', 'see_boq'],
+        'supervisor' => ['see_schedule', 'see_site', 'see_rfis', 'see_issued_documents', 'see_documents'],
+        'main_contractor' => ['see_schedule', 'see_site', 'see_rfis', 'see_issued_documents', 'see_documents', 'see_packages', 'see_contracts', 'see_boq', 'see_costs', 'see_stock'],
+        'subcontractor' => [],
+        'auditor' => ['see_schedule', 'see_site', 'see_rfis', 'see_issued_documents', 'see_documents'],
+        'other' => [],
+    ];
+
     public const DEFAULTS = [
         'client' => [
             'view' => true, 'create_record' => false, 'upload_document' => false,
             'raise_rfi' => true, 'answer_rfi' => false,
-            'submit_submittal' => false, 'review_submittal' => true,
+            'submit_submittal' => false, 'review_submittal' => true, 'approve_document' => true,
             'report_ncr' => false, 'action_ncr' => false, 'verify_ncr' => false,
             'request_variation' => false, 'approve_variation' => true,
             'submit_claim' => false, 'determine_claim' => true,
@@ -56,7 +91,7 @@ class ProjectResponsibilityMatrix
         'consultant' => [
             'view' => true, 'create_record' => true, 'upload_document' => true,
             'raise_rfi' => true, 'answer_rfi' => true,
-            'submit_submittal' => false, 'review_submittal' => true,
+            'submit_submittal' => false, 'review_submittal' => true, 'approve_document' => true,
             'report_ncr' => true, 'action_ncr' => false, 'verify_ncr' => true,
             'request_variation' => true, 'approve_variation' => true,
             'submit_claim' => false, 'determine_claim' => true,
@@ -67,7 +102,7 @@ class ProjectResponsibilityMatrix
         'supervisor' => [
             'view' => true, 'create_record' => true, 'upload_document' => true,
             'raise_rfi' => true, 'answer_rfi' => false,
-            'submit_submittal' => false, 'review_submittal' => true,
+            'submit_submittal' => false, 'review_submittal' => true, 'approve_document' => true,
             'report_ncr' => true, 'action_ncr' => false, 'verify_ncr' => true,
             'request_variation' => false, 'approve_variation' => false,
             'submit_claim' => false, 'determine_claim' => false,
@@ -78,7 +113,7 @@ class ProjectResponsibilityMatrix
         'main_contractor' => [
             'view' => true, 'create_record' => true, 'upload_document' => true,
             'raise_rfi' => true, 'answer_rfi' => false,
-            'submit_submittal' => true, 'review_submittal' => false,
+            'submit_submittal' => true, 'review_submittal' => false, 'approve_document' => false,
             'report_ncr' => true, 'action_ncr' => true, 'verify_ncr' => false,
             'request_variation' => true, 'approve_variation' => false,
             'submit_claim' => true, 'determine_claim' => false,
@@ -89,7 +124,7 @@ class ProjectResponsibilityMatrix
         'subcontractor' => [
             'view' => true, 'create_record' => true, 'upload_document' => true,
             'raise_rfi' => true, 'answer_rfi' => false,
-            'submit_submittal' => true, 'review_submittal' => false,
+            'submit_submittal' => true, 'review_submittal' => false, 'approve_document' => false,
             'report_ncr' => false, 'action_ncr' => true, 'verify_ncr' => false,
             'request_variation' => false, 'approve_variation' => false,
             'submit_claim' => false, 'determine_claim' => false,
@@ -100,7 +135,7 @@ class ProjectResponsibilityMatrix
         'auditor' => [
             'view' => true, 'create_record' => false, 'upload_document' => false,
             'raise_rfi' => false, 'answer_rfi' => false,
-            'submit_submittal' => false, 'review_submittal' => false,
+            'submit_submittal' => false, 'review_submittal' => false, 'approve_document' => false,
             'report_ncr' => false, 'action_ncr' => false, 'verify_ncr' => false,
             'request_variation' => false, 'approve_variation' => false,
             'submit_claim' => false, 'determine_claim' => false,
@@ -109,9 +144,9 @@ class ProjectResponsibilityMatrix
             'revise_locked' => false, 'manage_standards' => false,
         ],
         'other' => [
-            'view' => true, 'create_record' => true, 'upload_document' => false,
+            'view' => true, 'create_record' => false, 'upload_document' => false,
             'raise_rfi' => false, 'answer_rfi' => false,
-            'submit_submittal' => false, 'review_submittal' => false,
+            'submit_submittal' => false, 'review_submittal' => false, 'approve_document' => false,
             'report_ncr' => false, 'action_ncr' => false, 'verify_ncr' => false,
             'request_variation' => false, 'approve_variation' => false,
             'submit_claim' => false, 'determine_claim' => false,
@@ -120,6 +155,14 @@ class ProjectResponsibilityMatrix
             'revise_locked' => false, 'manage_standards' => false,
         ],
     ];
+
+    /** Built-in answers for one party role. */
+    public static function defaultsFor(string $role): array
+    {
+        $role = isset(self::DEFAULTS[$role]) ? $role : 'other';
+
+        return self::DEFAULTS[$role] + array_map(fn ($cap) => in_array($cap, self::SEE_DEFAULTS[$role], true), array_combine(array_keys(self::SEES), array_keys(self::SEES)));
+    }
 
     public function matrixForProject(CdeProject $project): array
     {
@@ -130,8 +173,12 @@ class ProjectResponsibilityMatrix
 
         foreach (array_keys(ProjectParty::ROLES) as $role) {
             if ($role === 'auditor') {
-                // Auditors are strictly read-only regardless of overrides
-                $matrix['auditor'] = self::DEFAULTS['auditor'];
+                // Strictly read-only regardless of overrides; a project may only
+                // change what they see (a funder's right to the finances, say).
+                $matrix['auditor'] = array_merge(
+                    self::defaultsFor('auditor'),
+                    array_map('boolval', array_intersect_key(is_array($custom['auditor'] ?? null) ? $custom['auditor'] : [], array_flip(self::AUDITOR_SEES)))
+                );
 
                 continue;
             }
@@ -151,10 +198,10 @@ class ProjectResponsibilityMatrix
         $matrix = [];
 
         foreach (array_keys(ProjectParty::ROLES) as $role) {
-            $base = self::DEFAULTS[$role] ?? self::DEFAULTS['other'];
+            $base = self::defaultsFor($role);
             $matrix[$role] = $role === 'auditor'
-                ? self::DEFAULTS['auditor']
-                : array_merge($base, array_map('boolval', is_array($custom[$role] ?? null) ? array_intersect_key($custom[$role], self::CAPABILITIES) : []));
+                ? $base
+                : array_merge($base, array_map('boolval', is_array($custom[$role] ?? null) ? array_intersect_key($custom[$role], self::ALL) : []));
         }
 
         return $matrix;
@@ -177,6 +224,16 @@ class ProjectResponsibilityMatrix
             return $member->party_role;
         }
 
+        // Nobody from outside has rights before their organisation is set.
+        if ($member->role === ProjectVisibility::PENDING || $this->isExternal($user, $project)) {
+            return null;
+        }
+
+        // A client-portal login is the client's, whatever role it was added with.
+        if ($user->user_type === 'client') {
+            return 'client';
+        }
+
         return match ($member->role) {
             'viewer' => 'auditor',
             'client' => 'client',
@@ -184,6 +241,24 @@ class ProjectResponsibilityMatrix
             'supervisor' => 'supervisor',
             default => 'main_contractor',
         };
+    }
+
+    /** The person's access level in the project's company is "External". */
+    public function isExternal(User $user, CdeProject $project): bool
+    {
+        if ((int) $user->company_id === (int) $project->company_id) {
+            return $user->isExternal();
+        }
+
+        return DB::table('company_user')->where('company_id', $project->company_id)->where('user_id', $user->id)->value('user_type') === 'external';
+    }
+
+    /** One of our own people who represents no organisation on the project. */
+    private function isUnlinkedStaff(User $user, CdeProject $project): bool
+    {
+        return $user->user_type !== 'client' && ! $this->isExternal($user, $project) && ! DB::table('cde_project_members as m')
+            ->join('project_parties as p', 'p.id', '=', 'm.project_party_id')
+            ->where('m.cde_project_id', $project->id)->where('m.user_id', $user->id)->exists();
     }
 
     public function isAuditor(User $user, CdeProject $project): bool
@@ -221,6 +296,13 @@ class ProjectResponsibilityMatrix
         return $seen[$key];
     }
 
+    /** Forget remembered answers, after someone's party or the matrix changed. */
+    public static function forget(): void
+    {
+        self::$memo = null;
+        ProjectVisibility::forget();
+    }
+
     public function can(User $user, CdeProject $project, string $capability): bool
     {
         return $this->decide($user, $project, $capability,
@@ -233,18 +315,34 @@ class ProjectResponsibilityMatrix
     private function decide(User $user, CdeProject $project, string $capability, callable $role, callable $matrix, callable $groupCaps): bool
     {
         $partyRole = $role();
+        $external = $this->isExternal($user, $project);
+        $runsProject = $user->isSuperAdmin() || $user->canManageCompany()
+            || (! $external && (int) $project->manager_id === (int) $user->id);
 
         // Even an admin explicitly assigned as an Auditor on a project is read-only there.
         if ($partyRole === 'auditor') {
-            return $capability === 'view';
+            return $capability === 'view'
+                || (isset(self::SEES[$capability]) && ($runsProject || ($matrix()['auditor'][$capability] ?? false)));
         }
 
-        if ($user->isSuperAdmin() || $user->canManageCompany() || (int) $project->manager_id === (int) $user->id) {
+        if ($runsProject) {
             return true;
         }
 
         if ($partyRole === null) {
             return false; // not on the project: nothing, groups included
+        }
+
+        if ($external) {
+            // Stock is company-wide; the company's costs need their own switch.
+            if ($capability === 'see_stock' || $capability === 'manage_stock') {
+                return false;
+            }
+            if ($capability === 'see_costs' && ! ($matrix()[$partyRole]['external_costs'] ?? false)) {
+                return false;
+            }
+        } elseif (isset(self::SEES[$capability]) && $partyRole !== 'client' && $this->isUnlinkedStaff($user, $project)) {
+            return true; // our own staff see the whole project until they are placed in a party
         }
 
         if ($matrix()[$partyRole][$capability] ?? false) {

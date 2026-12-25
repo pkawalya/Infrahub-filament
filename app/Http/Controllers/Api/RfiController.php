@@ -70,6 +70,7 @@ class RfiController extends BaseApiController
     public function store(Request $request, CdeProject $project): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'raise_rfi');
 
         $data = $request->validate([
             'rfi_number' => 'nullable|string|max:50',
@@ -108,6 +109,7 @@ class RfiController extends BaseApiController
     public function update(Request $request, CdeProject $project, Rfi $rfi): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'raise_rfi');
         $this->authorizeRfi($project, $rfi);
 
         $data = $request->validate([
@@ -129,6 +131,7 @@ class RfiController extends BaseApiController
     public function destroy(Request $request, CdeProject $project, Rfi $rfi): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'raise_rfi');
         $this->authorizeRfi($project, $rfi);
 
         $rfi->delete();
@@ -142,6 +145,7 @@ class RfiController extends BaseApiController
     public function answer(Request $request, CdeProject $project, Rfi $rfi): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'answer_rfi');
         $this->authorizeRfi($project, $rfi);
 
         if (! in_array($rfi->status, ['open', 'under_review'])) {
@@ -169,6 +173,7 @@ class RfiController extends BaseApiController
     public function close(Request $request, CdeProject $project, Rfi $rfi): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'answer_rfi');
         $this->authorizeRfi($project, $rfi);
 
         if ($rfi->status !== 'answered') {

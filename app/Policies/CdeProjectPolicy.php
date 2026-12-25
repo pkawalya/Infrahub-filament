@@ -7,6 +7,7 @@ namespace App\Policies;
 use App\Models\CdeProject;
 use App\Policies\Concerns\EnforcesCompanyOwnership;
 use App\Services\ProjectResponsibilityMatrix;
+use App\Services\ProjectVisibility;
 use Illuminate\Auth\Access\HandlesAuthorization;
 use Illuminate\Foundation\Auth\User as AuthUser;
 
@@ -31,8 +32,7 @@ class CdeProjectPolicy
         }
 
         // User must be an assigned member or designated project manager
-        return $cdeProject->members()->where('users.id', $authUser->id)->exists()
-            || (int) $cdeProject->manager_id === (int) $authUser->id;
+        return app(ProjectVisibility::class)->isOpen($authUser, $cdeProject);
     }
 
     public function create(AuthUser $authUser): bool
@@ -56,8 +56,7 @@ class CdeProjectPolicy
         }
 
         // User must be an assigned member or designated project manager
-        return $cdeProject->members()->where('users.id', $authUser->id)->exists()
-            || (int) $cdeProject->manager_id === (int) $authUser->id;
+        return app(ProjectVisibility::class)->isOpen($authUser, $cdeProject);
     }
 
     public function delete(AuthUser $authUser, CdeProject $cdeProject): bool

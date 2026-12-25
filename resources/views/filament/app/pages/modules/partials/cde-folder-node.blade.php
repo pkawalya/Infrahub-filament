@@ -50,6 +50,7 @@
             </span>
         @endif
 
+        @if($this->canOnProject('upload_document'))
         {{-- Inline Hover Actions --}}
         <div class="cde-folder-actions" x-show="hovered" x-cloak>
             <button type="button"
@@ -78,6 +79,7 @@
                 </svg>
             </button>
         </div>
+        @endif
     </div>
 
     {{-- Recursive Children --}}

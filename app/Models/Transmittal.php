@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Transmittal extends Model
 {
-    use BelongsToCompany, SoftDeletes;
+    use BelongsToCompany, Concerns\VisibleToParty, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -71,5 +71,16 @@ class Transmittal extends Model
     public function items()
     {
         return $this->hasMany(TransmittalItem::class);
+    }
+
+    public static function visibilityPermission(): string
+    {
+        return 'see_documents';
+    }
+
+    public static function whereTheirs($query, array $who): void
+    {
+        $query->whereIn('from_user_id', $who['users'])
+            ->orWhere(fn ($q) => $q->whereIn('project_party_id', $who['parties'])->where('status', '!=', 'draft'));
     }
 }

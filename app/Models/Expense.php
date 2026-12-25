@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Expense extends Model
 {
-    use BelongsToCompany, SoftDeletes;
+    use BelongsToCompany, Concerns\VisibleToParty, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -43,5 +43,15 @@ class Expense extends Model
     public function recorder()
     {
         return $this->belongsTo(User::class, 'recorded_by');
+    }
+
+    public static function visibilityPermission(): string
+    {
+        return 'see_costs';
+    }
+
+    public static function whereTheirs($query, array $who): void
+    {
+        $query->whereIn('recorded_by', $who['users']);
     }
 }

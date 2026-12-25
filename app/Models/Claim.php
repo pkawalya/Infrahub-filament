@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Claim extends Model
 {
-    use BelongsToCompany, HasFactory, LockableAndRevisable, SoftDeletes, TracksHandOff;
+    use BelongsToCompany, Concerns\HidesDrafts, HasFactory, LockableAndRevisable, SoftDeletes, TracksHandOff;
 
     protected $fillable = [
         'company_id',
@@ -101,5 +101,10 @@ class Claim extends Model
     public function determiner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'determined_by');
+    }
+
+    public static function draftedBy(): string
+    {
+        return 'submitted_by';
     }
 }

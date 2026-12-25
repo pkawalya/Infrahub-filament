@@ -56,11 +56,13 @@ class MultiCompanyMembershipTest extends TestCase
         return User::create(['name' => ucfirst($level).' '.uniqid(), 'email' => 'p_'.uniqid().'@test.com', 'password' => bcrypt('x'), 'company_id' => $company->id, 'user_type' => $level, 'is_active' => true]);
     }
 
+    protected string $partyRole = 'consultant';
+
     protected function invite(array $emails, string $level = 'member', array $projects = []): array
     {
         $this->actingAs($this->adminA);
 
-        return app(TeamInvitations::class)->invite($this->a, array_map(fn ($e) => ['email' => $e], $emails), $level, $projects, $this->adminA);
+        return app(TeamInvitations::class)->invite($this->a, array_map(fn ($e) => ['email' => $e], $emails), $level, $projects, $this->adminA, $projects ? ['name' => 'Partner', 'role' => $this->partyRole] : null);
     }
 
     /** Invite an existing account and accept as that person (consent step). */
@@ -134,7 +136,7 @@ class MultiCompanyMembershipTest extends TestCase
             'role' => 'member', 'token' => \Illuminate\Support\Str::random(40), 'status' => 'pending', 'expires_at' => now()->addWeek(),
         ]);
         $this->assertTrue($fresh->accept($consultant->fresh()));
-        $this->assertSame('member', DB::table('company_user')->where(['company_id' => $this->a->id, 'user_id' => $consultant->id])->value('user_type'));
+        $this->assertSame('external', DB::table('company_user')->where(['company_id' => $this->a->id, 'user_id' => $consultant->id])->value('user_type'));
     }
 
     public function test_switching_company_applies_that_companys_level_roles_and_projects(): void
@@ -164,6 +166,7 @@ class MultiCompanyMembershipTest extends TestCase
 
     public function test_a_new_email_gets_an_account_and_a_set_your_password_invitation(): void
     {
+        $this->partyRole = 'supervisor';
         $result = $this->invite(['Newbie@Example.com'], 'technician', [$this->projectA->id => 'supervisor']);
 
         $this->assertSame(['newbie@example.com'], $result['sent']);

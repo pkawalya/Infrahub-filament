@@ -3,7 +3,7 @@
 namespace App\Filament\App\Pages;
 
 use App\Filament\App\Resources\WorkflowTemplateResource;
-use App\Models\ProjectParty;
+use App\Filament\App\Support\ResponsibilityMatrixForm;
 use App\Services\ProjectResponsibilityMatrix;
 use App\Services\ProjectStandards;
 use Filament\Actions\Action;
@@ -51,7 +51,7 @@ class WorkflowSettingsPage extends Page
         $this->form->fill([
             ...\App\Filament\App\Support\DistributionRulesForm::fill($standards),
             'routes' => $standards['routes'],
-            'matrix' => collect($matrix)->map(fn ($caps) => array_keys(array_filter($caps)))->all(),
+            'matrix' => ResponsibilityMatrixForm::state($matrix),
         ]);
     }
 
@@ -90,13 +90,6 @@ class WorkflowSettingsPage extends Page
                     : 'This party\'s lead (or first member) holds the ball.'))->values()->all())
             ->columns(2)->compact())->values()->all();
 
-        $matrixFields = collect(array_keys(ProjectParty::ROLES))->map(fn ($role) => Forms\Components\CheckboxList::make("matrix.{$role}")
-            ->label($roleLabels[$role] ?? ProjectParty::ROLES[$role])
-            ->options(ProjectResponsibilityMatrix::CAPABILITIES)
-            ->columns(3)->bulkToggleable()
-            ->disabled($role === 'auditor')
-            ->helperText($role === 'auditor' ? 'Auditors are always read-only.' : null))->all();
-
         return $schema->statePath('data')->components([
             Section::make('Who acts next')
                 ->description('Sets whose turn it is at each stage, which drives ball-in-court, the hand-off list, reminders and escalations. "Originator\'s own party" sends the record back to whoever raised it. Projects can change this under Settings → Standards → Review routing.')
@@ -107,8 +100,9 @@ class WorkflowSettingsPage extends Page
                 ->schema(\App\Filament\App\Support\DistributionRulesForm::fields($company))->collapsible(),
 
             Section::make('Responsibility matrix (company default)')
-                ->description('What each party role may do on a project. Company admins and the project manager can always do everything. Each project can still adjust this on its Data health page.')
-                ->schema($matrixFields)->collapsible(),
+                ->description('What each party role may do on a project and which records it may see. A party always sees its own records. Company admins and the project manager can always do everything. Each project can still adjust this on its Data health page.')
+                ->statePath('matrix')
+                ->schema(ResponsibilityMatrixForm::fields($roleLabels))->collapsible(),
         ]);
     }
 
@@ -125,22 +119,14 @@ class WorkflowSettingsPage extends Page
             }
         }
 
-        $matrix = [];
-        foreach (array_keys(ProjectParty::ROLES) as $role) {
-            if ($role === 'auditor') {
-                continue;
-            }
-            $on = $data['matrix'][$role] ?? [];
-            $matrix[$role] = collect(ProjectResponsibilityMatrix::CAPABILITIES)->map(fn ($l, $cap) => in_array($cap, $on, true))->all();
-        }
-
         app(ProjectStandards::class)->saveCompany(auth()->user()->company, [
             'routes' => $routes,
-            'matrix' => $matrix,
+            'matrix' => ResponsibilityMatrixForm::matrix($data['matrix'] ?? []),
             'distribution' => ProjectStandards::distributionRules($data['distribution'] ?? []),
             'distribution_triggers' => ProjectStandards::distributionTriggers(array_filter($data['distribution_triggers'] ?? [])),
         ]);
 
+        ProjectResponsibilityMatrix::forget();
         Notification::make()->success()->title('Workflows & responsibilities saved')->send();
     }
 }

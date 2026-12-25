@@ -618,10 +618,12 @@ class MsProjectService
         $this->addTextNode($dom, $taskEl, 'PercentWorkComplete', (string) ($task->progress_percent ?? 0));
 
         // Cost
-        if ($task->fixed_cost) {
+        $costs = ! ($user = \App\Support\Tenancy::currentUser()) || ! $task->project
+            || app(ProjectResponsibilityMatrix::class)->allows($user, $task->project, 'see_costs');
+        if ($costs && $task->fixed_cost) {
             $this->addTextNode($dom, $taskEl, 'FixedCost', number_format((float) $task->fixed_cost, 2, '.', ''));
         }
-        if ($task->actual_cost) {
+        if ($costs && $task->actual_cost) {
             $this->addTextNode($dom, $taskEl, 'ActualCost', number_format((float) $task->actual_cost, 2, '.', ''));
         }
 

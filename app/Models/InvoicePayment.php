@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class InvoicePayment extends Model
 {
     use \App\Models\Concerns\BelongsToCompany;
+    use Concerns\VisibleToParty;
     use LogsActivity;
 
     protected $fillable = [
@@ -42,5 +43,10 @@ class InvoicePayment extends Model
     public function company()
     {
         return $this->belongsTo(Company::class);
+    }
+
+    public static function visibilityPermission(): string
+    {
+        return 'see_contracts';
     }
 }

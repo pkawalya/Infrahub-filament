@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class SocialRecord extends Model
 {
-    use BelongsToCompany, LogsActivity, SoftDeletes;
+    use BelongsToCompany, Concerns\VisibleToParty, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -73,5 +73,16 @@ class SocialRecord extends Model
     public function assignee()
     {
         return $this->belongsTo(User::class, 'assigned_to');
+    }
+
+    public static function visibilityPermission(): string
+    {
+        return 'see_site';
+    }
+
+    public static function whereTheirs($query, array $who): void
+    {
+        $query->whereIn('reported_by', $who['users'])
+            ->orWhereIn('assigned_to', $who['users']);
     }
 }

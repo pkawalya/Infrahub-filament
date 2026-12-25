@@ -278,14 +278,15 @@
         </div>
     </div>
 
+    @if ($this->opens('sheq'))
     {{-- Open Issues --}}
     <div class="ov-card">
         <div style="display: flex; align-items: flex-start; justify-content: space-between;">
             <div>
                 <div class="ov-stat-label">Open Issues</div>
-                <div class="ov-stat-value">{{ $stats['incidents'] }}</div>
+                <div class="ov-stat-value">{{ $stats['incidents_open'] }}</div>
                 @if($stats['incidents_open'] > 0)
-                    <div class="ov-stat-sub danger">↑ {{ $stats['incidents_open'] }} open</div>
+                    <div class="ov-stat-sub danger">of {{ $stats['incidents'] }} recorded</div>
                 @else
                     <div class="ov-stat-sub success">All resolved</div>
                 @endif
@@ -295,6 +296,7 @@
             </div>
         </div>
     </div>
+    @endif
 </div>
 
 {{-- ═══ MIDDLE ROW: Tasks + Project Details ═══ --}}
@@ -377,10 +379,12 @@
                 <span class="ov-detail-label">Manager</span>
                 <span class="ov-detail-value">{{ $record->manager?->name ?? '—' }}</span>
             </div>
-            <div class="ov-detail-row">
-                <span class="ov-detail-label">Budget</span>
-                <span class="ov-detail-value-bold">{{ \App\Support\CurrencyHelper::format($record->budget ?? 0) }}</span>
-            </div>
+            @if ($this->seesCosts())
+                <div class="ov-detail-row">
+                    <span class="ov-detail-label">Budget</span>
+                    <span class="ov-detail-value-bold">{{ \App\Support\CurrencyHelper::format($record->budget ?? 0) }}</span>
+                </div>
+            @endif
             <div class="ov-detail-row">
                 <span class="ov-detail-label">Start</span>
                 <span class="ov-detail-value">{{ $record->start_date ? $record->start_date->format('M d, Y') : '—' }}</span>

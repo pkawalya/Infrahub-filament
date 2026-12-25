@@ -117,6 +117,10 @@ class RolesAndPermissionsSeeder extends Seeder
         $member->syncPermissions($memberPerms);
         $this->command->info("member: {$member->permissions->count()} permissions");
 
+        // ── external role — opening the projects they are invited to ───
+        $external = Role::firstOrCreate(['name' => 'external', 'guard_name' => 'web']);
+        $external->syncPermissions(Permission::whereIn('name', ['view_any_cde::project', 'view_cde::project'])->pluck('name'));
+
         // ── panel_user role ───────────────────────────────────────────
         $panelUser = Role::firstOrCreate(['name' => 'panel_user', 'guard_name' => 'web']);
         $panelUser->syncPermissions($memberPerms); // same as member by default
@@ -129,6 +133,7 @@ class RolesAndPermissionsSeeder extends Seeder
                 'manager' => 'manager',
                 'technician' => 'technician',
                 'member' => 'member',
+                'external' => 'external',
             ];
 
             $roleName = $roleMap[$user->user_type] ?? 'member';

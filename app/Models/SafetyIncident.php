@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class SafetyIncident extends Model
 {
-    use BelongsToCompany, HasHashedRouteKey, HasWorkflow, LogsActivity, SoftDeletes;
+    use BelongsToCompany, Concerns\VisibleToParty, HasHashedRouteKey, HasWorkflow, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -126,5 +126,15 @@ class SafetyIncident extends Model
     public function document()
     {
         return $this->belongsTo(CdeDocument::class, 'cde_document_id');
+    }
+
+    public static function visibilityPermission(): string
+    {
+        return 'see_site';
+    }
+
+    public static function whereTheirs($query, array $who): void
+    {
+        $query->whereIn('reported_by', $who['users']);
     }
 }

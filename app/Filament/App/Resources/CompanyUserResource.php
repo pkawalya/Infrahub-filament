@@ -5,7 +5,6 @@ namespace App\Filament\App\Resources;
 use App\Filament\App\Resources\CompanyUserResource\Pages;
 use App\Filament\Concerns\UIStandards;
 use App\Models\CdeProject;
-use App\Models\ProjectInvitation;
 use App\Models\User;
 use App\Services\CompanyMembership;
 use App\Services\InvitationService;
@@ -208,13 +207,12 @@ class CompanyUserResource extends Resource
                     Actions\BulkAction::make('addToProjects')
                         ->label('Add to projects')->icon('heroicon-o-folder-plus')
                         ->schema([
-                            Forms\Components\Select::make('project_ids')->label('Projects')->multiple()->required()
+                            Forms\Components\Select::make('project_ids')->label('Projects')->multiple()->required()->live()
                                 ->options(fn () => CdeProject::where('company_id', static::companyId())->orderBy('name')->pluck('name', 'id')),
-                            Forms\Components\Select::make('role')->label('Project role')
-                                ->options(ProjectInvitation::$roles)->default('member')->required(),
+                            ...\App\Filament\App\Support\InvitePeopleAction::organisationFields(),
                         ])
                         ->action(function (Collection $records, array $data) {
-                            static::addToProjects($records, $data['project_ids'], $data['role']);
+                            static::addToProjects($records, $data['project_ids'], \App\Filament\App\Support\InvitePeopleAction::organisation($data));
                             Notification::make()->success()
                                 ->title($records->count().' '.str('person')->plural($records->count()).' added to '.count($data['project_ids']).' '.str('project')->plural(count($data['project_ids'])))->send();
                         })
@@ -241,22 +239,29 @@ class CompanyUserResource extends Resource
             ->modalWidth('lg')
             ->fillForm(fn (User $record) => [
                 'projects' => CdeProject::where('company_id', static::companyId())->orderBy('name')->get()
-                    ->map(fn ($p) => [
-                        'project_id' => $p->id,
-                        'name' => $p->name,
-                        'role' => DB::table('cde_project_members')->where('cde_project_id', $p->id)->where('user_id', $record->id)->value('role'),
-                    ])->all(),
+                    ->map(function ($p) use ($record) {
+                        $member = DB::table('cde_project_members')->where('cde_project_id', $p->id)->where('user_id', $record->id)->first();
+
+                        return [
+                            'project_id' => $p->id,
+                            'name' => $p->name,
+                            'on' => (bool) $member,
+                            'party_id' => $member?->project_party_id,
+                        ];
+                    })->all(),
             ])
             ->schema([
                 Forms\Components\Repeater::make('projects')->hiddenLabel()
                     ->schema([
                         Forms\Components\Hidden::make('project_id'),
                         Forms\Components\Hidden::make('name'),
-                        Forms\Components\Select::make('role')
-                            ->label(fn ($get) => $get('name'))
-                            ->options(ProjectInvitation::$roles)->placeholder('No access'),
+                        Forms\Components\Toggle::make('on')->label(fn ($get) => $get('name'))->live()->inline(false),
+                        Forms\Components\Select::make('party_id')->label('Organisation')
+                            ->options(fn ($get) => \App\Models\ProjectParty::where('cde_project_id', $get('project_id'))->orderBy('name')->get()->mapWithKeys(fn ($p) => [$p->id => $p->label()]))
+                            ->placeholder(fn (User $record) => static::levelOf($record) === 'external' ? 'Not set: no access yet' : 'Own staff')
+                            ->visible(fn ($get) => (bool) $get('on')),
                     ])
-                    ->addable(false)->deletable(false)->reorderable(false),
+                    ->columns(2)->addable(false)->deletable(false)->reorderable(false),
             ])
             ->action(function (User $record, array $data) {
                 $ownProjects = CdeProject::where('company_id', static::companyId())->pluck('id')->map(fn ($id) => (int) $id)->all();
@@ -264,16 +269,26 @@ class CompanyUserResource extends Resource
                     if (! in_array((int) $row['project_id'], $ownProjects, true)) {
                         continue;
                     }
-                    if (filled($row['role']) && array_key_exists($row['role'], ProjectInvitation::$roles)) {
+                    if ($row['on'] ?? false) {
+                        $party = \App\Models\ProjectParty::where('cde_project_id', $row['project_id'])->find($row['party_id'] ?? 0);
+                        $current = DB::table('cde_project_members')->where('cde_project_id', $row['project_id'])->where('user_id', $record->id)->first();
+                        if ($current && (int) $current->project_party_id === (int) $party?->id) {
+                            continue;
+                        }
                         DB::table('cde_project_members')->updateOrInsert(
                             ['cde_project_id' => $row['project_id'], 'user_id' => $record->id],
-                            ['role' => $row['role'], 'invited_by' => auth()->id(), 'updated_at' => now(), 'created_at' => now()]
+                            [
+                                'role' => $party ? (\App\Services\TeamInvitations::MEMBER_ROLES[$party->role] ?? 'member') : 'member',
+                                'project_party_id' => $party?->id,
+                                'invited_by' => auth()->id(), 'updated_at' => now(),
+                            ] + ($current ? [] : ['created_at' => now()])
                         );
                     } else {
                         DB::table('cde_project_members')->where('cde_project_id', $row['project_id'])->where('user_id', $record->id)->delete();
                         \App\Models\ProjectGroup::forgetUser($record->id, [(int) $row['project_id']]);
                     }
                 }
+                \App\Services\ProjectResponsibilityMatrix::forget();
                 Notification::make()->success()->title('Project access saved')->send();
             });
     }
@@ -307,19 +322,22 @@ class CompanyUserResource extends Resource
         }
     }
 
-    public static function addToProjects(\Illuminate\Support\Collection $users, array $projectIds, string $role): void
+    /** @param  ?array{name: string, role: string, subcontractor_id?: ?int}  $organisation */
+    public static function addToProjects(\Illuminate\Support\Collection $users, array $projectIds, ?array $organisation): void
     {
-        $role = array_key_exists($role, ProjectInvitation::$roles) ? $role : 'member';
-        $ids = CdeProject::where('company_id', static::companyId())->whereIn('id', $projectIds)->pluck('id');
+        if (! $organisation) {
+            return;
+        }
 
         foreach ($users as $user) {
-            foreach ($ids as $projectId) {
-                DB::table('cde_project_members')->updateOrInsert(
-                    ['cde_project_id' => $projectId, 'user_id' => $user->id],
-                    ['role' => $role, 'invited_by' => auth()->id(), 'updated_at' => now(), 'created_at' => now()]
-                );
-            }
+            app(\App\Services\TeamInvitations::class)->addMember($user, auth()->user()->company, $projectIds, $organisation, auth()->user());
         }
+    }
+
+    /** The person's access level in this company. */
+    protected static function levelOf(User $user): ?string
+    {
+        return app(CompanyMembership::class)->membership($user, static::companyId())?->user_type;
     }
 
     public static function getPages(): array

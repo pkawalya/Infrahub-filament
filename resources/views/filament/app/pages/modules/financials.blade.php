@@ -77,6 +77,7 @@
             'receipts' => ['icon' => 'heroicon-o-banknotes', 'label' => 'Receipts'],
             'expenses' => ['icon' => 'heroicon-o-credit-card', 'label' => 'Expenses'],
         ] as $tab => $meta)
+            @continue(! in_array($tab, $this->visibleTabs(), true))
             <button type="button"
                 role="tab"
                 aria-selected="{{ $this->activeTab === $tab ? 'true' : 'false' }}"
@@ -271,6 +272,7 @@
         {{ $this->table }}
     @endif
 
+    @if ($this->sees('see_costs'))
     <x-filament::section collapsible compact>
         <x-slot name="heading">Financial analysis</x-slot>
         <x-slot name="description">Budget against actuals, cash flow and money owed</x-slot>
@@ -398,6 +400,7 @@
             </div>
         </div>
     </x-filament::section>
+    @endif
 
     {{-- Dialogs must also open on tabs that show no table --}}
     <x-filament-actions::modals />

@@ -59,20 +59,18 @@ class FinancialsPage extends BaseModulePage implements HasForms, HasTable
     {
         $pid = $this->pid();
 
-        $stats = \DB::selectOne("
-            SELECT
-                COALESCE((SELECT SUM(total_amount) FROM invoices WHERE cde_project_id = ?), 0) as invoiced,
-                COALESCE((SELECT SUM(amount) FROM invoice_payments WHERE cde_project_id = ?), 0) as received,
-                COALESCE((SELECT SUM(total_amount - amount_paid) FROM invoices WHERE cde_project_id = ? AND status NOT IN ('paid','cancelled')), 0) as outstanding,
-                COALESCE((SELECT SUM(amount) FROM expenses WHERE cde_project_id = ? AND status != 'rejected'), 0) as expenses,
-                (SELECT COUNT(*) FROM invoices WHERE cde_project_id = ? AND status NOT IN ('paid','cancelled') AND due_date IS NOT NULL AND due_date < NOW()) as overdue
-        ", [$pid, $pid, $pid, $pid, $pid]);
+        // Through the models, so people see totals of the records they may see.
+        $invoices = Invoice::where('cde_project_id', $pid)->toBase()->selectRaw("
+            COALESCE(SUM(total_amount), 0) as invoiced,
+            COALESCE(SUM(CASE WHEN status NOT IN ('paid','cancelled') THEN total_amount - amount_paid ELSE 0 END), 0) as outstanding,
+            SUM(CASE WHEN status NOT IN ('paid','cancelled') AND due_date IS NOT NULL AND due_date < NOW() THEN 1 ELSE 0 END) as overdue
+        ")->first();
 
-        $invoiced = (float) $stats->invoiced;
-        $received = (float) $stats->received;
-        $outstanding = (float) $stats->outstanding;
-        $expenses = (float) $stats->expenses;
-        $overdue = (int) $stats->overdue;
+        $invoiced = (float) $invoices->invoiced;
+        $received = (float) InvoicePayment::where('cde_project_id', $pid)->sum('amount');
+        $outstanding = (float) $invoices->outstanding;
+        $expenses = (float) Expense::where('cde_project_id', $pid)->where('status', '!=', 'rejected')->sum('amount');
+        $overdue = (int) $invoices->overdue;
 
         $balance = $received - $expenses;
         $collectionRate = $invoiced > 0 ? round(($received / $invoiced) * 100, 1) : 0;
@@ -99,7 +97,7 @@ class FinancialsPage extends BaseModulePage implements HasForms, HasTable
                 'icon_color' => '#10b981',
                 'icon_bg' => '#ecfdf5',
             ],
-            [
+            ...($this->sees('see_costs') ? [[
                 'label' => 'Total Expenses',
                 'value' => CurrencyHelper::formatCompact($expenses),
                 'full_value' => CurrencyHelper::format($expenses, 0),
@@ -109,15 +107,15 @@ class FinancialsPage extends BaseModulePage implements HasForms, HasTable
                 'icon_color' => '#ef4444',
                 'icon_bg' => '#fef2f2',
             ],
-            [
-                'label' => 'Net Balance',
-                'value' => CurrencyHelper::formatCompact($balance),
-                'full_value' => CurrencyHelper::format($balance, 0),
-                'sub' => 'Revenue - Expenses',
-                'sub_type' => $balance >= 0 ? 'success' : 'danger',
-                'primary' => true,
-                'icon' => 'heroicon-o-chart-bar',
-            ],
+                [
+                    'label' => 'Net Balance',
+                    'value' => CurrencyHelper::formatCompact($balance),
+                    'full_value' => CurrencyHelper::format($balance, 0),
+                    'sub' => 'Revenue - Expenses',
+                    'sub_type' => $balance >= 0 ? 'success' : 'danger',
+                    'primary' => true,
+                    'icon' => 'heroicon-o-chart-bar',
+                ]] : []),
         ];
     }
 
@@ -348,13 +346,12 @@ class FinancialsPage extends BaseModulePage implements HasForms, HasTable
     protected function capabilityFor(string $action, ?\Illuminate\Database\Eloquent\Model $record): ?string
     {
         $settled = $record instanceof Expense && $record->status !== 'pending';
-        $expenseBulk = $this->activeTab === 'expenses' && ! $record instanceof Expense;
 
         return match (true) {
             $action === 'recordExpense' => 'create_record',
-            in_array($action, ['approve', 'reject', 'markPaid', 'bulkApprove'], true) => 'approve_commercial',
+            in_array($action, ['approve', 'reject', 'markPaid', 'bulkApprove', 'bulkDeleteExpenses'], true) => 'approve_commercial',
             // Once approved, paid or rejected, an expense is changed only by an approver.
-            in_array($action, ['edit', 'delete'], true) && ($settled || $expenseBulk) => 'approve_commercial',
+            in_array($action, ['edit', 'delete'], true) && $settled => 'approve_commercial',
             default => 'manage_commercial',
         };
     }
@@ -368,7 +365,7 @@ class FinancialsPage extends BaseModulePage implements HasForms, HasTable
                 ->schema([
                     Section::make('Invoice Information')->schema([
                         Forms\Components\TextInput::make('invoice_number')->label('Invoice #')
-                            ->default(fn () => 'INV-'.str_pad((string) (Invoice::where('cde_project_id', $this->pid())->count() + 1), 5, '0', STR_PAD_LEFT))
+                            ->default(fn () => \App\Support\RecordNumber::next(Invoice::class, 'invoice_number', 'INV-', (int) $this->record->company_id, $this->pid(), 5))
                             ->required()->maxLength(50),
                         Forms\Components\Select::make('client_id')->label('Client')
                             ->options(Client::where('company_id', $this->cid())->pluck('name', 'id'))
@@ -581,8 +578,20 @@ class FinancialsPage extends BaseModulePage implements HasForms, HasTable
     // ─────────────────────────────────────────────
     // Table routing by tab
     // ─────────────────────────────────────────────
+    /** Tabs this person may see; the money going out is not for every party. */
+    public function visibleTabs(): array
+    {
+        return array_values(array_filter(['invoices', 'quotations', 'receipts', 'expenses'],
+            fn ($tab) => \App\Filament\App\Support\ProjectNavigation::canOpenTab($this->record, auth()->user(), $tab)));
+    }
+
     public function table(Table $table): Table
     {
+        // The address can name any tab; show the first one they may see instead.
+        if (! in_array($this->activeTab, $this->visibleTabs(), true)) {
+            $this->activeTab = $this->visibleTabs()[0] ?? 'invoices';
+        }
+
         return $this->guardTable($this->moduleTable($table));
     }
 
@@ -1013,7 +1022,7 @@ class FinancialsPage extends BaseModulePage implements HasForms, HasTable
                             }
                             Notification::make()->title($records->count().' expense(s) approved')->success()->send();
                         })->deselectRecordsAfterCompletion(),
-                    \Filament\Actions\DeleteBulkAction::make(),
+                    \Filament\Actions\DeleteBulkAction::make('bulkDeleteExpenses'),
                 ]),
             ])
             ->emptyStateHeading('No Expenses')

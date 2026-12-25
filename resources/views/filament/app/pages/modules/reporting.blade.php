@@ -275,6 +275,7 @@
     <div class="rpt-toolbar">
         <div class="mod-tabs" style="flex:1">
             @foreach(['summary' => 'Summary', 'financial' => 'Financial', 'tasks' => 'Tasks', 'documents' => 'Documents', 'contracts' => 'Contracts', 'safety' => 'Safety', 'rfis' => 'RFIs'] as $key => $label)
+                @continue(! $this->mayRead($key))
                 <button wire:click="$set('activeReport', '{{ $key }}')"
                     class="mod-tab {{ $this->activeReport === $key ? 'active' : '' }}">{{ $label }}</button>
             @endforeach
@@ -449,7 +450,7 @@
     {{-- ════════════════════════════════════════════ --}}
     {{-- FINANCIAL REPORT --}}
     {{-- ════════════════════════════════════════════ --}}
-    @if($this->activeReport === 'financial')
+    @if($this->activeReport === 'financial' && $this->mayRead('financial'))
         @php $fin = $this->getFinancialReport(); @endphp
         <div class="rpt-grid-4">
             <div class="rpt-kpi">
@@ -703,7 +704,7 @@
     {{-- ════════════════════════════════════════════ --}}
     {{-- CONTRACT REPORT --}}
     {{-- ════════════════════════════════════════════ --}}
-    @if($this->activeReport === 'contracts')
+    @if($this->activeReport === 'contracts' && $this->mayRead('contracts'))
         @php $cr = $this->getContractReport(); @endphp
         <div class="rpt-grid-4">
             <div class="rpt-kpi">
@@ -876,6 +877,7 @@
     @endif
 
 
+    @if ($this->mayRead('ai'))
     {{-- ── AI Project Pulse ─────────────────────────────────────────────── --}}
     <div style="background:linear-gradient(135deg,#0f172a 0%,#1e1b4b 50%,#0f172a 100%);border-radius:12px;padding:1.25rem;margin-bottom:1rem;border:1px solid rgba(99,102,241,0.3);position:relative;overflow:hidden;">
         {{-- Background glow --}}
@@ -948,6 +950,5 @@
             </div>
         @endif
     </div>
-
-
+    @endif
 </x-filament-panels::page>

@@ -92,6 +92,7 @@ class DocumentController extends BaseApiController
     public function store(Request $request, CdeProject $project): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'upload_document');
 
         $data = $request->validate([
             'document_number' => 'required|string|max:100',
@@ -103,6 +104,11 @@ class DocumentController extends BaseApiController
             'revision' => 'nullable|string|max:10',
             'cde_folder_id' => ['nullable', \Illuminate\Validation\Rule::exists('cde_folders', 'id')->where('cde_project_id', $project->id)],
         ]);
+
+        // A document cannot arrive already approved, except from a reviewer.
+        if (in_array($data['status'] ?? null, CdeDocument::REVIEWED, true)) {
+            $this->requireOnProject($request, $project, 'approve_document');
+        }
 
         $doc = CdeDocument::create([
             ...$data,
@@ -134,6 +140,7 @@ class DocumentController extends BaseApiController
     public function update(Request $request, CdeProject $project, CdeDocument $document): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'upload_document');
         $this->authorizeDocument($project, $document);
         $this->authorizeCreatorOrAdmin($request, $document);
 
@@ -157,6 +164,7 @@ class DocumentController extends BaseApiController
     public function destroy(Request $request, CdeProject $project, CdeDocument $document): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'upload_document');
         $this->authorizeDocument($project, $document);
         $this->authorizeCreatorOrAdmin($request, $document);
 
@@ -177,6 +185,7 @@ class DocumentController extends BaseApiController
     public function submitForReview(Request $request, CdeProject $project, CdeDocument $document): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'upload_document');
         $this->authorizeDocument($project, $document);
 
         $allowedFrom = ['wip', 'draft', 'revision'];
@@ -213,6 +222,7 @@ class DocumentController extends BaseApiController
     {
         $this->authorizeProject($request, $project);
         $this->authorizeDocument($project, $document);
+        $this->requireOnProject($request, $project, 'approve_document');
 
         if ($document->status !== 'under_review') {
             return $this->error(
@@ -246,6 +256,7 @@ class DocumentController extends BaseApiController
     {
         $this->authorizeProject($request, $project);
         $this->authorizeDocument($project, $document);
+        $this->requireOnProject($request, $project, 'approve_document');
 
         if ($document->status !== 'under_review') {
             return $this->error(

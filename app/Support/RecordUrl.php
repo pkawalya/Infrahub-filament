@@ -42,6 +42,18 @@ class RecordUrl
         \App\Models\Expense::class => 'module-financials',
     ];
 
+    /** Records whose own page is a company page: external people get the project page instead. */
+    protected const PROJECT_PAGES = [
+        \App\Models\Invoice::class => 'module-financials',
+        \App\Models\Quotation::class => 'module-financials',
+        \App\Models\ChangeOrder::class => 'module-cost-contracts',
+        \App\Models\Claim::class => 'module-cost-contracts',
+        \App\Models\Task::class => 'module-task-workflow',
+        \App\Models\WorkOrder::class => 'module-task-workflow',
+        \App\Models\SafetyIncident::class => 'module-sheq',
+        \App\Models\DailySiteDiary::class => 'module-field-management',
+    ];
+
     public static function for(?Model $record, ?string $tab = null): string
     {
         if (! $record) {
@@ -57,12 +69,12 @@ class RecordUrl
                 return static::rfiSubmittal($record);
             }
 
-            if ($url = static::resourceUrl($record)) {
+            if (! Tenancy::currentUser()?->isExternal() && $url = static::resourceUrl($record)) {
                 return $url;
             }
 
             if ($project = static::projectOf($record)) {
-                $page = static::MODULE_PAGES[$record::class] ?? null;
+                $page = static::MODULE_PAGES[$record::class] ?? static::PROJECT_PAGES[$record::class] ?? null;
 
                 return static::module($project, $page, $tab);
             }

@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Quotation extends Model
 {
-    use BelongsToCompany, LogsActivity, SoftDeletes;
+    use BelongsToCompany, Concerns\VisibleToParty, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -153,5 +153,10 @@ class Quotation extends Model
         ]);
 
         return $invoice;
+    }
+
+    public static function visibilityPermission(): string
+    {
+        return 'see_costs';
     }
 }

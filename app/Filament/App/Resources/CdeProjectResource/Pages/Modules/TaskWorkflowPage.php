@@ -137,6 +137,8 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
         if (! array_intersect($accepted, $enabled)) {
             abort(403, 'Schedule module is not enabled for this project.');
         }
+
+        $this->authorizeSight();
     }
 
     public static function canAccess(array $parameters = []): bool
@@ -145,7 +147,8 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
         if ($record instanceof CdeProject) {
             $enabled = $record->getEnabledModules();
 
-            return (bool) array_intersect(['task_workflow', 'core', 'planning_progress'], $enabled);
+            return array_intersect(['task_workflow', 'core', 'planning_progress'], $enabled)
+                && \App\Filament\App\Support\ProjectNavigation::canOpen($record, auth()->user(), 'schedule');
         }
 
         return true;
@@ -178,8 +181,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
     {
         $pid = $this->pid();
 
-        $stats = \DB::selectOne("
-            SELECT
+        $stats = Task::where('cde_project_id', $pid)->toBase()->selectRaw("
                 COUNT(*) as total,
                 SUM(CASE WHEN status = 'to_do' THEN 1 ELSE 0 END) as todo,
                 SUM(CASE WHEN status = 'in_progress' THEN 1 ELSE 0 END) as in_progress,
@@ -190,8 +192,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
                 SUM(CASE WHEN is_milestone = 1 THEN 1 ELSE 0 END) as milestones,
                 COALESCE(SUM(estimated_hours), 0) as total_est_hours,
                 COALESCE(SUM(actual_hours), 0) as total_act_hours
-            FROM tasks WHERE cde_project_id = ? AND deleted_at IS NULL
-        ", [$pid]);
+        ")->first();
 
         $total = (int) $stats->total;
         $todo = (int) $stats->todo;
@@ -329,9 +330,9 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
             ])->columns(3),
 
             Section::make('Cost')->schema([
-                Forms\Components\TextInput::make('fixed_cost')->label('Fixed Cost')
+                Forms\Components\TextInput::make('fixed_cost')->label('Fixed Cost')->visible(fn () => $this->sees('see_costs'))
                     ->numeric()->prefix('$')->default(0),
-                Forms\Components\TextInput::make('cost_rate')->label('Cost Rate ($/hr)')
+                Forms\Components\TextInput::make('cost_rate')->label('Cost Rate ($/hr)')->visible(fn () => $this->sees('see_costs'))
                     ->numeric()->prefix('$'),
             ])->columns(2)->collapsed(),
 
@@ -473,7 +474,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
     public function openImportMspModal(): void
     {
-        if ($this->denied()) {
+        if ($this->denied() || $this->denied('see_schedule')) {
             return;
         }
 
@@ -487,7 +488,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
     public function submitImportMsp(): void
     {
-        if ($this->denied()) {
+        if ($this->denied() || $this->denied('see_schedule')) {
             return;
         }
 
@@ -536,7 +537,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
     public function openImportExcelModal(): void
     {
-        if ($this->denied()) {
+        if ($this->denied() || $this->denied('see_schedule')) {
             return;
         }
 
@@ -550,7 +551,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
     public function submitImportExcel(): void
     {
-        if ($this->denied()) {
+        if ($this->denied() || $this->denied('see_schedule')) {
             return;
         }
 
@@ -649,7 +650,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
     public function openMilestoneModal(): void
     {
-        if ($this->denied()) {
+        if ($this->denied() || $this->denied('see_schedule')) {
             return;
         }
 
@@ -664,7 +665,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
     public function submitMilestone(): void
     {
-        if ($this->denied()) {
+        if ($this->denied() || $this->denied('see_schedule')) {
             return;
         }
 
@@ -782,7 +783,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
         $task->update($data);
 
         if ($task->parent_id) {
-            $parent = Task::find($task->parent_id);
+            $parent = Task::withoutGlobalScope('visibility')->find($task->parent_id);
             $parent?->rollUpFromChildren();
         }
 
@@ -791,9 +792,15 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
         $this->dispatch('gantt-refresh');
     }
 
+    /** Changes to the schedule as a whole are for people who see all of it. */
+    public function canChangeSchedule(): bool
+    {
+        return $this->canOnProject() && $this->canOnProject('see_schedule');
+    }
+
     public function doSaveBaseline(): void
     {
-        if ($this->denied()) {
+        if ($this->denied() || $this->denied('see_schedule')) {
             return;
         }
 
@@ -812,7 +819,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
     public function doRebuildWbs(): void
     {
-        if ($this->denied()) {
+        if ($this->denied() || $this->denied('see_schedule')) {
             return;
         }
 
@@ -915,7 +922,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
             return;
         }
 
-        $parent = Task::find($task->parent_id);
+        $parent = Task::withoutGlobalScope('visibility')->find($task->parent_id);
         if ($parent) {
             $task->parent_id = $parent->parent_id;
             $task->save();
@@ -1037,7 +1044,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
                 Tables\Columns\TextColumn::make('assignee.name')->label('Resource')->placeholder('—')->toggleable(),
                 Tables\Columns\TextColumn::make('estimated_hours')->label('Work')->suffix('h')->placeholder('—')->toggleable(),
                 Tables\Columns\TextColumn::make('actual_hours')->label('Actual')->suffix('h')->placeholder('—')->toggleable(),
-                Tables\Columns\TextColumn::make('fixed_cost')->label('Cost')->formatStateUsing(CurrencyHelper::formatter(0))->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('fixed_cost')->label('Cost')->visible(fn () => $this->sees('see_costs'))->formatStateUsing(CurrencyHelper::formatter(0))->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
             ])
             ->defaultSort('sort_order')
             ->filters([
@@ -1086,7 +1093,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
                             // Roll up to parent if exists
                             if ($record->parent_id) {
-                                $parent = Task::find($record->parent_id);
+                                $parent = Task::withoutGlobalScope('visibility')->find($record->parent_id);
                                 $parent?->rollUpFromChildren();
                             }
 
@@ -1209,7 +1216,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
                                 'actual_finish' => now()->format('Y-m-d'),
                             ]);
                             if ($record->parent_id) {
-                                Task::find($record->parent_id)?->rollUpFromChildren();
+                                Task::withoutGlobalScope('visibility')->find($record->parent_id)?->rollUpFromChildren();
                             }
                             Notification::make()->title('Task completed ✓')->success()->send();
                             $this->dispatch('gantt-refresh');
@@ -1255,7 +1262,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
                             Task::regenerateWbs($this->pid());
                             if ($record->parent_id) {
-                                Task::find($record->parent_id)?->rollUpFromChildren();
+                                Task::withoutGlobalScope('visibility')->find($record->parent_id)?->rollUpFromChildren();
                             }
                             Notification::make()->title('Task updated')->success()->send();
                             $this->dispatch('gantt-refresh');
@@ -1282,11 +1289,11 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
                             $parentId = $record->parent_id;
                             $record->delete();
                             if ($parentId) {
-                                $remaining = Task::where('parent_id', $parentId)->count();
+                                $remaining = Task::withoutGlobalScope('visibility')->where('parent_id', $parentId)->count();
                                 if ($remaining === 0) {
-                                    Task::where('id', $parentId)->update(['is_summary' => false]);
+                                    Task::withoutGlobalScope('visibility')->where('id', $parentId)->update(['is_summary' => false]);
                                 }
-                                Task::find($parentId)?->rollUpFromChildren();
+                                Task::withoutGlobalScope('visibility')->find($parentId)?->rollUpFromChildren();
                             }
                             Task::regenerateWbs($this->pid());
                             $this->dispatch('gantt-refresh');
@@ -1306,7 +1313,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
                     'due_date' => 'Finish',
                     'estimated_hours' => 'Work (hrs)',
                     'actual_hours' => 'Actual (hrs)',
-                    'fixed_cost' => 'Fixed Cost',
+                    ...($this->sees('see_costs') ? ['fixed_cost' => 'Fixed Cost'] : []),
                     'assignee.name' => 'Resource',
                     'baseline_start' => 'Baseline Start',
                     'baseline_finish' => 'Baseline Finish',
@@ -1394,7 +1401,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
                     'started_at' => $startedAt?->format('M d, Y'),
                     'completed_at' => $completedAt?->format('M d, Y'),
                     'items_count' => $wo->items->count(),
-                    'items_cost' => $wo->items->sum('amount'),
+                    'items_cost' => $this->sees('see_costs') ? $wo->items->sum('amount') : 0,
                     'tasks_count' => $wo->tasks_count,
                     'notes' => $wo->notes,
                     'is_overdue' => $dueDate && $dueDate->isPast() && ! in_array($wo->status, ['completed', 'cancelled']),
@@ -1488,27 +1495,25 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
     {
         $pid = $this->pid();
 
-        $stats = \DB::selectOne("
-            SELECT
-                (SELECT COUNT(*) FROM tasks WHERE cde_project_id = ? AND deleted_at IS NULL) as tasks_total,
-                (SELECT COUNT(*) FROM tasks WHERE cde_project_id = ? AND deleted_at IS NULL AND status NOT IN ('done','cancelled')) as tasks_open,
-                (SELECT ROUND(COALESCE(AVG(progress_percent), 0)) FROM tasks WHERE cde_project_id = ? AND deleted_at IS NULL) as tasks_progress,
-                (SELECT COUNT(*) FROM work_orders WHERE cde_project_id = ? AND deleted_at IS NULL) as wo_total,
-                (SELECT COUNT(*) FROM work_orders WHERE cde_project_id = ? AND deleted_at IS NULL AND status NOT IN ('completed','cancelled')) as wo_open,
-                (SELECT COUNT(*) FROM milestones WHERE cde_project_id = ?) as ms_total,
-                (SELECT COUNT(*) FROM milestones WHERE cde_project_id = ? AND status = 'completed') as ms_completed,
-                (SELECT COUNT(*) FROM milestones WHERE cde_project_id = ? AND status NOT IN ('completed','cancelled') AND target_date < NOW()) as ms_overdue
-        ", [$pid, $pid, $pid, $pid, $pid, $pid, $pid, $pid]);
+        // Through the models, so people see totals of their own records only.
+        $tasks = Task::where('cde_project_id', $pid)->toBase()->selectRaw("COUNT(*) as total,
+            SUM(CASE WHEN status NOT IN ('done','cancelled') THEN 1 ELSE 0 END) as open,
+            ROUND(COALESCE(AVG(progress_percent), 0)) as progress")->first();
+        $orders = \App\Models\WorkOrder::where('cde_project_id', $pid)->toBase()->selectRaw("COUNT(*) as total,
+            SUM(CASE WHEN status NOT IN ('completed','cancelled') THEN 1 ELSE 0 END) as open")->first();
+        $milestones = \App\Models\Milestone::where('cde_project_id', $pid)->toBase()->selectRaw("COUNT(*) as total,
+            SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed,
+            SUM(CASE WHEN status NOT IN ('completed','cancelled') AND target_date < NOW() THEN 1 ELSE 0 END) as overdue")->first();
 
         return [
-            'tasks_total' => (int) $stats->tasks_total,
-            'tasks_open' => (int) $stats->tasks_open,
-            'tasks_progress' => (int) $stats->tasks_progress,
-            'wo_total' => (int) $stats->wo_total,
-            'wo_open' => (int) $stats->wo_open,
-            'ms_total' => (int) $stats->ms_total,
-            'ms_completed' => (int) $stats->ms_completed,
-            'ms_overdue' => (int) $stats->ms_overdue,
+            'tasks_total' => (int) $tasks->total,
+            'tasks_open' => (int) $tasks->open,
+            'tasks_progress' => (int) $tasks->progress,
+            'wo_total' => (int) $orders->total,
+            'wo_open' => (int) $orders->open,
+            'ms_total' => (int) $milestones->total,
+            'ms_completed' => (int) $milestones->completed,
+            'ms_overdue' => (int) $milestones->overdue,
         ];
     }
 

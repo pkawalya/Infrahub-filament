@@ -114,7 +114,7 @@ class ProjectInvitationController extends Controller
         ]);
 
         // Determine user type based on invitation role
-        $userType = $invitation->role === 'client' ? 'client' : 'member';
+        $userType = $invitation->role === 'client' ? 'client' : 'external';
 
         if ($userType !== 'client' && $invitation->company && ! $invitation->company->canAddUser()) {
             return redirect()->route('project-invitation.accept', $token)

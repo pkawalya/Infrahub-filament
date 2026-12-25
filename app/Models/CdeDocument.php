@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class CdeDocument extends Model
 {
-    use BelongsToCompany, LockableAndRevisable, LogsActivity, SoftDeletes;
+    use BelongsToCompany, Concerns\VisibleToParty, LockableAndRevisable, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -173,6 +173,16 @@ class CdeDocument extends Model
         return $this->morphMany(CdeActivityLog::class, 'loggable')->orderBy('created_at', 'desc');
     }
 
+    /** Moving a document into or out of one of these is a reviewer's decision, not the uploader's. */
+    public const REVIEWED = ['approved', 'published', 'revision', 'archived'];
+
+    public static function needsReviewer(?string $from, string $to): bool
+    {
+        // Sending a returned document back for review is the uploader's job.
+        return in_array(static::normalizeStatus($to), self::REVIEWED, true)
+            || in_array(static::normalizeStatus($from), ['approved', 'published', 'archived'], true);
+    }
+
     public static array $validTransitions = [
         'wip' => ['draft', 'under_review'],
         'draft' => ['under_review'],
@@ -234,5 +244,27 @@ class CdeDocument extends Model
         }
 
         return round($this->file_size / 1048576, 1).' MB';
+    }
+
+    /** Statuses in which a document counts as issued (older records use the S-codes). */
+    public const ISSUED = ['approved', 'published', 'S4', 'S6', 'S7'];
+
+    public static function visibilityPermission(): string
+    {
+        return 'see_documents';
+    }
+
+    public static function whereTheirs($query, array $who): void
+    {
+        $query->whereIn('uploaded_by', $who['users'])
+            // Issued documents, for parties that receive them without asking.
+            ->when(app(\App\Services\ProjectResponsibilityMatrix::class)->allows($who['user'], $who['project'], 'see_issued_documents'),
+                fn ($q) => $q->orWhereIn('status', self::ISSUED))
+            // Sent to their organisation, or shared with one of them.
+            ->orWhereIn($query->qualifyColumn('id'), \DB::table('transmittal_items')->join('transmittals', 'transmittals.id', '=', 'transmittal_items.transmittal_id')
+                ->whereIn('transmittals.project_party_id', $who['parties'])->where('transmittals.status', '!=', 'draft')
+                ->whereNull('transmittals.deleted_at')->whereNotNull('transmittal_items.cde_document_id')->select('transmittal_items.cde_document_id'))
+            ->orWhereIn($query->qualifyColumn('id'), \DB::table('document_shares')->whereIn('shared_with', $who['users'])->where('is_active', true)
+                ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))->select('cde_document_id'));
     }
 }

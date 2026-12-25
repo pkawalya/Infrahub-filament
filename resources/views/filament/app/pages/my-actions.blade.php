@@ -9,7 +9,9 @@
                 @unless ($hasParty)
                     <p class="mt-1 text-xs text-gray-500">You are not linked to a party on this project yet, so only records assigned to you personally appear here.</p>
                 @endunless
-                <p class="mt-1 text-xs text-gray-500"><a href="{{ $dataHealthUrl }}" class="text-primary-600 hover:underline">See every open hand-off on Data health</a></p>
+                @if ($dataHealthUrl)
+                    <p class="mt-1 text-xs text-gray-500"><a href="{{ $dataHealthUrl }}" class="text-primary-600 hover:underline">See every open hand-off on Data health</a></p>
+                @endif
             </div>
         @else
             <div class="divide-y divide-gray-100 dark:divide-white/5">

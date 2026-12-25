@@ -41,6 +41,19 @@ class ReportingPage extends BaseModulePage
 
     public bool $aiAnswerLoading = false;
 
+    /** What a report shows beyond the basics everyone with this page may see. */
+    public const REPORT_NEEDS = [
+        'financial' => ['see_contracts', 'see_costs'], 'contracts' => ['see_contracts'],
+        'stock_valuation' => ['see_stock'], 'slow_moving' => ['see_stock'], 'expiry' => ['see_stock'],
+        'inventory_audit' => ['see_stock'], 'procurement' => ['see_stock'],
+        'ai' => ['see_contracts', 'see_costs'],
+    ];
+
+    public function mayRead(string $report): bool
+    {
+        return collect(self::REPORT_NEEDS[$report] ?? [])->every(fn ($permission) => $this->sees($permission));
+    }
+
     public function mount(int|string $record): void
     {
         parent::mount($record);
@@ -57,7 +70,10 @@ class ReportingPage extends BaseModulePage
     }
 
     public function updatedActiveReport(): void
-    { /* triggers Livewire re-render */
+    {
+        if (! $this->mayRead($this->activeReport)) {
+            $this->activeReport = 'summary';
+        }
     }
 
     // ─────────────────────────────────────────────────────────
@@ -70,6 +86,8 @@ class ReportingPage extends BaseModulePage
      */
     public function generateAiPulse(): void
     {
+        abort_unless($this->mayRead('ai'), 403);
+
         $this->aiPulseLoading = true;
         $this->aiPulse = '';
 
@@ -135,6 +153,8 @@ class ReportingPage extends BaseModulePage
      */
     public function askAi(): void
     {
+        abort_unless($this->mayRead('ai'), 403);
+
         if (empty(trim($this->aiQuestion))) {
             return;
         }
@@ -208,12 +228,14 @@ CONTEXT;
         $boqValue = $r->boqs()->sum('total_value');
         $contractValue = $r->contracts()->sum('original_value');
 
-        return [
+        $money = $this->sees('see_contracts');
+
+        return array_values(array_filter([
             ['label' => 'Progress', 'value' => $progress.'%', 'sub' => $doneTasks.'/'.$totalTasks.' tasks', 'sub_type' => $progress >= 75 ? 'success' : ($progress >= 40 ? 'warning' : 'neutral'), 'primary' => true, 'icon' => 'heroicon-o-chart-bar'],
-            ['label' => 'BOQ Value', 'value' => CurrencyHelper::formatCompact($boqValue), 'full_value' => CurrencyHelper::format($boqValue, 0), 'sub' => $r->boqs()->count().' BOQs', 'icon' => 'heroicon-o-currency-dollar', 'icon_color' => '#059669', 'icon_bg' => '#ecfdf5'],
-            ['label' => 'Contract Value', 'value' => CurrencyHelper::formatCompact($contractValue), 'full_value' => CurrencyHelper::format($contractValue, 0), 'sub' => $r->contracts()->where('status', 'active')->count().' active', 'icon' => 'heroicon-o-document-text', 'icon_color' => '#2563eb', 'icon_bg' => '#eff6ff'],
+            ! $this->sees('see_boq') ? null : ['label' => 'BOQ Value', 'value' => CurrencyHelper::formatCompact($boqValue), 'full_value' => CurrencyHelper::format($boqValue, 0), 'sub' => $r->boqs()->count().' BOQs', 'icon' => 'heroicon-o-currency-dollar', 'icon_color' => '#059669', 'icon_bg' => '#ecfdf5'],
+            ! $money ? null : ['label' => 'Contract Value', 'value' => CurrencyHelper::formatCompact($contractValue), 'full_value' => CurrencyHelper::format($contractValue, 0), 'sub' => $r->contracts()->where('status', 'active')->count().' active', 'icon' => 'heroicon-o-document-text', 'icon_color' => '#2563eb', 'icon_bg' => '#eff6ff'],
             ['label' => 'Safety Incidents', 'value' => $r->safetyIncidents()->count(), 'sub' => $r->safetyIncidents()->whereNotIn('status', ['closed', 'resolved'])->count().' open', 'sub_type' => $r->safetyIncidents()->whereNotIn('status', ['closed', 'resolved'])->count() > 0 ? 'danger' : 'success', 'icon' => 'heroicon-o-shield-exclamation', 'icon_color' => '#d97706', 'icon_bg' => '#fffbeb'],
-        ];
+        ]));
     }
 
     // ═══════════════════════════════════════════
@@ -473,6 +495,8 @@ CONTEXT;
     // ═══════════════════════════════════════════
     public function exportReport(string $reportType): \Symfony\Component\HttpFoundation\StreamedResponse
     {
+        abort_unless($this->mayRead($reportType), 403);
+
         $filename = $this->record->name.'_'.$reportType.'_'.now()->format('Y-m-d').'.csv';
 
         return response()->streamDownload(function () use ($reportType) {
@@ -746,27 +770,27 @@ CONTEXT;
         $criticalIncidents = $r->safetyIncidents()->whereIn('severity', ['critical', 'fatal'])->whereNotIn('status', ['closed', 'resolved'])->count();
         $safetyStatus = $criticalIncidents > 0 ? 'red' : ($openIncidents > 3 ? 'amber' : 'green');
 
-        return [
+        return array_values(array_filter([
             ['dimension' => 'Schedule', 'status' => $scheduleStatus, 'detail' => "$overdueTasks overdue / $totalTasks tasks ({$taskPct}% done)"],
-            ['dimension' => 'Cost', 'status' => $costStatus, 'detail' => 'Variance: '.($costVariance >= 0 ? '+' : '').round($costVariance, 1).'%'],
+            ! $this->sees('see_contracts') ? null : ['dimension' => 'Cost', 'status' => $costStatus, 'detail' => 'Variance: '.($costVariance >= 0 ? '+' : '').round($costVariance, 1).'%'],
             ['dimension' => 'Quality', 'status' => $qualityStatus, 'detail' => "$openSnags open snags/defects"],
             ['dimension' => 'Safety', 'status' => $safetyStatus, 'detail' => "$openIncidents open incidents".($criticalIncidents > 0 ? " ($criticalIncidents critical)" : '')],
-        ];
+        ]));
     }
 
     public function getModuleSummary(): array
     {
         $r = $this->record;
 
-        return [
+        return array_values(array_filter([
             ['module' => 'Tasks', 'icon' => '📋', 'total' => $r->tasks()->count(), 'open' => $r->tasks()->whereNotIn('status', ['done'])->count()],
             ['module' => 'Documents', 'icon' => '📁', 'total' => $r->documents()->count(), 'open' => $r->documents()->where('status', 'draft')->count()],
             ['module' => 'RFIs', 'icon' => '❓', 'total' => $r->rfis()->count(), 'open' => $r->rfis()->whereIn('status', ['open', 'submitted'])->count()],
-            ['module' => 'Contracts', 'icon' => '📝', 'total' => $r->contracts()->count(), 'open' => $r->contracts()->where('status', 'active')->count()],
+            ! $this->sees('see_contracts') ? null : ['module' => 'Contracts', 'icon' => '📝', 'total' => $r->contracts()->count(), 'open' => $r->contracts()->where('status', 'active')->count()],
             ['module' => 'Work Orders', 'icon' => '🔧', 'total' => $r->workOrders()->count(), 'open' => $r->workOrders()->whereNotIn('status', ['completed', 'closed', 'cancelled'])->count()],
             ['module' => 'Safety', 'icon' => '🛡️', 'total' => $r->safetyIncidents()->count(), 'open' => $r->safetyIncidents()->whereNotIn('status', ['closed', 'resolved'])->count()],
             ['module' => 'Daily Logs', 'icon' => '📊', 'total' => $r->dailySiteLogs()->count(), 'open' => null],
             ['module' => 'Milestones', 'icon' => '🎯', 'total' => $r->milestones()->count(), 'open' => $r->milestones()->whereIn('status', ['pending', 'in_progress'])->count()],
-        ];
+        ]));
     }
 }

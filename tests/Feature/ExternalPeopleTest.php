@@ -1,0 +1,520 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Filament\App\Resources\CdeProjectResource;
+use App\Filament\App\Resources\CdeProjectResource\Pages\DataHealthPage;
+use App\Filament\App\Resources\CdeProjectResource\Pages\Modules;
+use App\Filament\App\Resources\CdeProjectResource\Pages\ViewCdeProject;
+use App\Filament\App\Support\JumpToSearchProvider;
+use App\Filament\App\Support\ProjectNavigation;
+use App\Models\CdeDocument;
+use App\Models\CdeProject;
+use App\Models\ChangeOrder;
+use App\Models\Client;
+use App\Models\Company;
+use App\Models\Contract;
+use App\Models\Expense;
+use App\Models\Invoice;
+use App\Models\Ncr;
+use App\Models\ProjectParty;
+use App\Models\Rfi;
+use App\Models\Subcontractor;
+use App\Models\SubcontractorPackage;
+use App\Models\Submittal;
+use App\Models\Task;
+use App\Models\Transmittal;
+use App\Models\TransmittalItem;
+use App\Models\User;
+use App\Services\CompanyMembership;
+use App\Services\ProjectResponsibilityMatrix;
+use App\Services\TeamInvitations;
+use Filament\Facades\Filament;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\DB;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/**
+ * Clients, consultants, subcontractors and authorities on a project: what each
+ * may open, which records they see, and who approves documents.
+ */
+class ExternalPeopleTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    private Company $company;
+
+    private User $admin;
+
+    private CdeProject $project;
+
+    private CdeProject $otherProject;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Filament::setCurrentPanel('app');
+        $s = uniqid();
+        $this->company = Company::create(['name' => "Ext {$s}", 'slug' => "ext-{$s}", 'is_active' => true]);
+        foreach (['project' => 'Bridge', 'otherProject' => 'Secret tower'] as $property => $name) {
+            $this->{$property} = CdeProject::withoutGlobalScopes()->create(['company_id' => $this->company->id, 'name' => $name, 'code' => $s.$property, 'status' => 'active', 'budget' => 987654]);
+        }
+        foreach (array_keys(\App\Models\Module::$availableModules) as $module) {
+            $this->company->enableModule($module);
+            $this->project->enableModule($module);
+        }
+        $this->admin = $this->user('company_admin');
+        $this->project->update(['manager_id' => $this->admin->id]);
+    }
+
+    private function user(string $level): User
+    {
+        $user = User::create(['name' => ucfirst($level).' '.uniqid(), 'email' => uniqid().'@test.com', 'password' => bcrypt('x'), 'company_id' => $this->company->id,
+            'user_type' => $level, 'is_active' => true, 'email_verified_at' => now(), 'bypass_2fa' => true]);
+
+        return $user->fresh();
+    }
+
+    private function party(string $role, array $extra = []): ProjectParty
+    {
+        return ProjectParty::withoutGlobalScopes()->firstOrCreate(['cde_project_id' => $this->project->id, 'role' => $role, 'name' => ucfirst($role)], ['company_id' => $this->company->id] + $extra);
+    }
+
+    /** An external person of a party on the project (null = no organisation yet), signed in. */
+    private function external(?string $role, string $level = 'external'): User
+    {
+        $user = $this->user($level);
+        DB::table('cde_project_members')->insert(['cde_project_id' => $this->project->id, 'user_id' => $user->id, 'role' => 'member',
+            'project_party_id' => $role ? $this->party($role)->id : null]);
+        $this->actingAs($user);
+
+        return $user;
+    }
+
+    private function page(string $class)
+    {
+        return Livewire::test($class, ['record' => $this->project->getRouteKey()]);
+    }
+
+    private function make(string $class, array $data, ?User $by = null)
+    {
+        return $class::withoutGlobalScopes()->create($data + ['company_id' => $this->company->id, 'cde_project_id' => $this->project->id]);
+    }
+
+    private function document(string $status, array $data = []): CdeDocument
+    {
+        return $this->make(CdeDocument::class, $data + ['title' => 'Doc '.$status, 'document_number' => 'D-'.uniqid(), 'status' => $status, 'uploaded_by' => $this->admin->id,
+            'cde_folder_id' => \App\Models\CdeFolder::withoutGlobalScopes()->firstOrCreate(['cde_project_id' => $this->project->id, 'name' => 'Drawings'], ['company_id' => $this->company->id, 'created_by' => $this->admin->id])->id]);
+    }
+
+    // ─── 1. External level: their projects and nothing about the company ─────
+
+    public function test_external_people_reach_only_their_projects(): void
+    {
+        $this->external('consultant');
+
+        $this->get('/app')->assertRedirect(CdeProjectResource::getUrl('view', ['record' => $this->project]));
+        $this->get(CdeProjectResource::getUrl('view', ['record' => $this->project]))->assertOk()
+            ->assertDontSee('Secret tower')->assertDontSee('/app/invoices')->assertDontSee('/app/settings/users');
+        $this->assertContains($this->get(CdeProjectResource::getUrl('view', ['record' => $this->otherProject]))->status(), [403, 404]);
+
+        $this->assertSame([$this->project->id], CdeProject::pluck('id')->all(), 'also outside the project list');
+    }
+
+    public function test_every_company_page_refuses_external_people(): void
+    {
+        $this->external('main_contractor');
+        $open = [];
+        foreach (app('router')->getRoutes() as $route) {
+            $name = (string) $route->getName();
+            if (! str_starts_with($name, 'filament.app.') || ! in_array('GET', $route->methods(), true) || $route->parameterNames() !== []) {
+                continue;
+            }
+            if ($this->get($route->uri())->isOk()) {
+                $open[] = str($name)->after('filament.app.')->toString();
+            }
+        }
+        sort($open);
+        $this->assertSame(['auth.profile', 'pages.active-sessions', 'pages.system-settings', 'resources.cde-projects.index'],
+            array_values(array_diff($open, ['auth.login', 'auth.password-reset.request', 'auth.password-reset.reset', 'auth.email-verification.prompt'])));
+    }
+
+    public function test_the_api_and_company_records_are_closed_to_external_people(): void
+    {
+        Client::withoutGlobalScopes()->create(['company_id' => $this->company->id, 'name' => 'Another client']);
+        $invoice = $this->make(Invoice::class, ['cde_project_id' => $this->otherProject->id, 'invoice_number' => 'INV-X', 'issue_date' => now(), 'total_amount' => 5, 'status' => 'sent']);
+        $user = $this->external('client');
+
+        $this->assertSame(0, Client::count());
+        $this->get(route('print.invoice', $invoice->id))->assertNotFound();
+        $this->assertSame([], array_values(User::memberOf($this->company->id)->pluck('id')->diff([$user->id])->all()), 'the staff list is not for them');
+
+        \Laravel\Sanctum\Sanctum::actingAs($user);
+        $this->getJson('/api/v1/tasks')->assertForbidden();
+        $this->getJson('/api/v1/offline-sync/workers')->assertForbidden();
+        $this->getJson('/api/v1/auth/me')->assertOk();
+    }
+
+    public function test_the_external_role_can_only_view_projects(): void
+    {
+        $user = $this->external('client');
+        app(CompanyMembership::class)->grant($user, $this->company, 'external');
+        $this->assertEqualsCanonicalizing(['view_any_cde::project', 'view_cde::project'], $user->fresh()->getAllPermissions()->pluck('name')->all());
+    }
+
+    // ─── 2. Organisation on invitations ──────────────────────────────────────
+
+    public function test_without_an_organisation_there_is_no_access_until_it_is_set(): void
+    {
+        $user = $this->external(null);
+        $this->assertSame(0, CdeProjectResource::getEloquentQuery()->count());
+        $this->assertFalse($user->can('view', $this->project));
+        $this->get(CdeProjectResource::getUrl())->assertOk()->assertSee('Your access is not ready yet');
+
+        $this->actingAs($this->admin);
+        $party = $this->party('client');
+        $this->page(DataHealthPage::class)->callAction('editParty', ['name' => 'Client', 'role' => 'client', 'member_ids' => [$user->id]], ['party' => $party->id])->assertHasNoActionErrors();
+        $this->actingAs($user->fresh());
+        $this->assertTrue($user->fresh()->can('view', $this->project->fresh()));
+    }
+
+    public function test_the_invitation_form_asks_for_the_organisation_and_creates_it(): void
+    {
+        $this->actingAs($this->admin);
+        $invite = fn (array $data) => Livewire::test(ViewCdeProject::class, ['record' => $this->project->getRouteKey()])->callAction('invitePeople', $data + ['level' => 'external']);
+
+        $invite(['emails' => 'one@ministry.example'])->assertHasActionErrors(['organisation']);
+        $this->assertFalse(User::where('email', 'one@ministry.example')->exists());
+
+        $invite(['emails' => 'one@ministry.example', 'organisation' => 'new', 'organisation_name' => 'Ministry of Works', 'organisation_role' => 'auditor'])->assertHasNoActionErrors();
+        $invite(['emails' => 'two@ministry.example', 'organisation' => 'auditor|Ministry of Works'])->assertHasNoActionErrors();
+
+        $party = ProjectParty::withoutGlobalScopes()->where('cde_project_id', $this->project->id)->sole();
+        $this->assertSame(2, DB::table('cde_project_members')->where('project_party_id', $party->id)->where('role', 'viewer')->count());
+        $this->assertSame('external', User::where('email', 'one@ministry.example')->value('user_type'));
+    }
+
+    public function test_an_invitation_sent_before_organisations_were_asked_gives_no_access(): void
+    {
+        $other = Company::create(['name' => 'Elsewhere', 'slug' => uniqid(), 'is_active' => true]);
+        $person = User::create(['name' => 'Old', 'email' => uniqid().'@test.com', 'password' => bcrypt('x'), 'company_id' => $other->id, 'user_type' => 'manager', 'is_active' => true]);
+        $invitation = \App\Models\CompanyInvitation::withoutGlobalScopes()->create(['company_id' => $this->company->id, 'user_id' => $person->id, 'level' => 'member',
+            'projects' => [$this->project->id => 'member'], 'token' => uniqid(), 'invited_by' => $this->admin->id, 'expires_at' => now()->addDay()]);
+        $this->assertTrue(app(TeamInvitations::class)->accept($invitation->refresh(), $person));
+        app(CompanyMembership::class)->switchTo($person->fresh(), $this->company->id);
+
+        $this->assertNull(app(ProjectResponsibilityMatrix::class)->userPartyRole($person->fresh(), $this->project));
+        $this->actingAs($person->fresh());
+        $this->assertSame(0, CdeProjectResource::getEloquentQuery()->count());
+    }
+
+    // ─── 3. Who can see what ─────────────────────────────────────────────────
+
+    public function test_each_party_opens_only_its_part_of_the_project(): void
+    {
+        $closed = [
+            'client' => ['rfi' => false, 'field', 'sheq', 'inventory', 'equipment', 'subcontractors', 'boq', 'bidding', 'reports', 'data-health'],
+            'consultant' => ['inventory', 'bidding'],
+            'supervisor' => ['inventory', 'subcontractors', 'contracts', 'boq', 'financials', 'bidding'],
+            'main_contractor' => ['inventory', 'bidding'],
+            'subcontractor' => ['inventory', 'equipment', 'contracts', 'boq', 'financials', 'bidding', 'reports', 'data-health'],
+            'auditor' => ['inventory', 'subcontractors', 'contracts', 'boq', 'financials', 'bidding'],
+            'other' => ['rfi', 'schedule', 'field', 'sheq', 'inventory', 'equipment', 'subcontractors', 'contracts', 'boq', 'financials', 'bidding', 'reports', 'data-health'],
+        ];
+        foreach ($closed as $role => $keys) {
+            $keys = array_values(array_filter($keys));
+            $user = $this->external($role);
+            $menu = array_merge(...array_map('array_keys', array_values(ProjectNavigation::groups($this->project, $user))));
+            $this->assertEqualsCanonicalizing($keys, array_values(array_diff(array_keys(array_merge(...array_values(ProjectNavigation::GROUPS))), $menu)), $role);
+            foreach (ProjectNavigation::PAGES as $key => $classes) {
+                if (in_array($key, ['settings', 'overview'], true)) {
+                    continue;
+                }
+                $page = $this->page($classes[0]);
+                in_array($key, $keys, true) ? $page->assertForbidden() : $page->assertOk();
+            }
+        }
+    }
+
+    public function test_the_client_sees_invoices_and_contract_sums_but_no_costs(): void
+    {
+        $this->make(Invoice::class, ['invoice_number' => 'INV-7', 'issue_date' => now(), 'total_amount' => 500, 'status' => 'sent']);
+        $this->make(Expense::class, ['title' => 'Bitumen', 'amount' => 321, 'category' => 'materials', 'expense_date' => now(), 'status' => 'pending', 'recorded_by' => $this->admin->id]);
+        $this->external('client');
+
+        $this->page(Modules\FinancialsPage::class)->assertSee('INV-7')->assertDontSee('Net Balance')->assertDontSee('Financial analysis');
+        Livewire::withQueryParams(['tab' => 'expenses'])->test(Modules\FinancialsPage::class, ['record' => $this->project->getRouteKey()])
+            ->assertSet('activeTab', 'invoices')->assertDontSee('Bitumen');
+        $this->page(Modules\FinancialsPage::class)->set('activeTab', 'expenses')->assertDontSee('Bitumen');
+        $this->assertSame(0, Expense::count());
+        $this->page(Modules\CostContractsPage::class)->assertOk();
+        $this->page(ViewCdeProject::class)->assertDontSee('987,654')->assertDontSee('Budget');
+    }
+
+    public function test_auditors_see_finances_only_where_the_project_opens_them(): void
+    {
+        $this->external('auditor');
+        $this->page(Modules\FinancialsPage::class)->assertForbidden();
+
+        $this->actingAs($this->admin);
+        $this->page(DataHealthPage::class)->callAction('responsibilityMatrix', ['see' => ['auditor' => ['see_schedule', 'see_contracts', 'see_costs']]])->assertHasNoActionErrors();
+        $this->project->refresh();
+
+        $user = $this->external('auditor');
+        $this->page(Modules\FinancialsPage::class)->assertOk()->assertSee('Expenses');
+        $matrix = app(ProjectResponsibilityMatrix::class);
+        $this->assertFalse($matrix->can($user, $this->project, 'manage_commercial'), 'still read-only');
+        $this->assertFalse($matrix->can($user, $this->project, 'see_site'), 'unticked');
+    }
+
+    public function test_costs_of_the_company_need_their_own_switch_for_external_people(): void
+    {
+        $matrix = app(ProjectResponsibilityMatrix::class);
+        $external = $this->external('main_contractor');
+        $staff = $this->external('main_contractor', 'member');
+        $this->assertFalse($matrix->can($external, $this->project, 'see_costs'));
+        $this->assertTrue($matrix->can($staff, $this->project, 'see_costs'));
+        $this->project->update(['standards' => ['matrix' => ['main_contractor' => ['external_costs' => true]]]]);
+        $this->assertTrue($matrix->can($external, $this->project->fresh(), 'see_costs'));
+        $this->assertFalse($matrix->can($external, $this->project->fresh(), 'see_stock'), 'stock belongs to the company');
+    }
+
+    public function test_a_subcontractor_sees_its_own_work_and_what_was_sent_to_it(): void
+    {
+        $ours = Subcontractor::withoutGlobalScopes()->create(['company_id' => $this->company->id, 'name' => 'Ours', 'status' => 'active']);
+        $rival = Subcontractor::withoutGlobalScopes()->create(['company_id' => $this->company->id, 'name' => 'Rival', 'status' => 'active']);
+        $party = $this->party('subcontractor', ['subcontractor_id' => $ours->id]);
+        foreach ([$ours, $rival] as $sub) {
+            $this->make(SubcontractorPackage::class, ['subcontractor_id' => $sub->id, 'title' => $sub->name.' package', 'status' => 'awarded', 'contract_value' => 1000]);
+        }
+        $me = $this->external('subcontractor');
+        $colleague = $this->external('subcontractor');
+        $this->make(Task::class, ['title' => 'Mine', 'status' => 'to_do', 'priority' => 'medium', 'assigned_to' => $me->id]);
+        $this->make(Task::class, ['title' => 'Colleague', 'status' => 'to_do', 'priority' => 'medium', 'assigned_to' => $colleague->id]);
+        $this->make(Task::class, ['title' => 'Someone else', 'status' => 'to_do', 'priority' => 'medium', 'assigned_to' => $this->admin->id]);
+        $this->make(Ncr::class, ['ncr_number' => 'NCR-1', 'title' => 'Rival NCR', 'type' => 'minor', 'severity' => 'minor', 'status' => 'open', 'reported_by' => $this->admin->id]);
+        $this->make(Rfi::class, ['rfi_number' => 'RFI-0041', 'subject' => 'Hidden', 'question' => '?', 'priority' => 'medium', 'status' => 'open', 'raised_by' => $this->admin->id]);
+
+        $this->document('approved');
+        $sent = $this->document('wip', ['title' => 'Sent to us']);
+        $transmittal = $this->make(Transmittal::class, ['transmittal_number' => 'TR-1', 'subject' => 's', 'status' => 'sent', 'from_user_id' => $this->admin->id, 'to_organization' => 'Sub', 'project_party_id' => $party->id]);
+        TransmittalItem::withoutGlobalScopes()->create(['company_id' => $this->company->id, 'transmittal_id' => $transmittal->id, 'cde_document_id' => $sent->id, 'copies' => 1]);
+
+        $this->actingAs($me);
+        $this->assertSame(['Colleague', 'Mine'], Task::orderBy('title')->pluck('title')->all());
+        $this->assertSame(['Ours package'], SubcontractorPackage::pluck('title')->all());
+        $this->assertSame(['Sent to us'], CdeDocument::pluck('title')->all());
+        $this->assertSame([0, 0], [Ncr::count(), Rfi::count()]);
+        $this->page(Modules\SubcontractorPage::class)->assertSee('Ours package')->assertDontSee('Rival');
+        $this->page(Modules\CdePage::class)->call('downloadDocument', CdeDocument::withoutGlobalScopes()->where('status', 'approved')->value('id'))->assertNotified('Document not found');
+        $this->assertCount(0, (new JumpToSearchProvider)->records('RFI-0041'));
+
+        // A new RFI still gets the next free number, though they cannot see the others.
+        $this->page(Modules\RfiSubmittalPage::class)->mountAction('createRfi')->assertActionDataSet(['rfi_number' => 'RFI-0042']);
+    }
+
+    public function test_progress_on_a_hidden_schedule_still_adds_up(): void
+    {
+        $me = $this->external('subcontractor');
+        $phase = $this->make(Task::class, ['title' => 'Phase', 'status' => 'to_do', 'priority' => 'medium', 'is_summary' => true, 'assigned_to' => $this->admin->id]);
+        $mine = $this->make(Task::class, ['title' => 'Mine', 'status' => 'to_do', 'priority' => 'medium', 'parent_id' => $phase->id, 'assigned_to' => $me->id]);
+        $this->make(Task::class, ['title' => 'Other', 'status' => 'to_do', 'priority' => 'medium', 'parent_id' => $phase->id, 'assigned_to' => $this->admin->id]);
+        $this->page(Modules\TaskWorkflowPage::class)->call('openProgressModal', $mine->id)->set('progressTask.progress_percent', 100)->call('submitProgress');
+        $this->assertSame(50, (int) Task::withoutGlobalScopes()->find($phase->id)->progress_percent);
+    }
+
+    public function test_totals_count_only_what_the_person_sees(): void
+    {
+        foreach (['A', 'B'] as $title) {
+            $this->make(Task::class, ['title' => $title, 'status' => 'to_do', 'priority' => 'medium', 'assigned_to' => $this->admin->id, 'estimated_hours' => 40]);
+        }
+        $this->make(\App\Models\WorkOrder::class, ['wo_number' => 'WO-1', 'title' => 'x', 'status' => 'pending', 'priority' => 'medium', 'assigned_to' => $this->admin->id]);
+        $this->make(\App\Models\SafetyIncident::class, ['incident_number' => 'INC-1', 'title' => 'x', 'description' => 'x', 'type' => 'near_miss', 'severity' => 'minor', 'status' => 'reported', 'incident_date' => now(), 'reported_by' => $this->admin->id]);
+        $total = fn (string $class) => $this->page($class)->instance()->getStats()[0]['value'];
+        $pages = [Modules\TaskWorkflowPage::class, Modules\CoreFsmPage::class, Modules\SheqPage::class];
+
+        $me = $this->external('subcontractor');
+        $this->make(Task::class, ['title' => 'Mine', 'status' => 'to_do', 'priority' => 'medium', 'assigned_to' => $me->id]);
+        $this->assertSame([1, 0, 0], array_map(fn ($p) => (int) $total($p), $pages));
+        $this->assertSame(['tasks_total' => 1, 'wo_total' => 0], array_intersect_key($this->page(Modules\TaskWorkflowPage::class)->instance()->getScheduleStats(), ['tasks_total' => 1, 'wo_total' => 1]));
+
+        $this->external('consultant');
+        $this->assertSame([3, 1, 1], array_map(fn ($p) => (int) $total($p), $pages));
+    }
+
+    public function test_only_people_who_see_the_whole_schedule_change_it_as_a_whole(): void
+    {
+        $me = $this->external('subcontractor');
+        $task = $this->make(Task::class, ['title' => 'Mine', 'status' => 'to_do', 'priority' => 'medium', 'assigned_to' => $me->id, 'start_date' => '2026-12-01', 'due_date' => '2026-12-05']);
+        $this->page(Modules\TaskWorkflowPage::class)->assertSee('New Task')->assertDontSeeHtml('wire:click="doSaveBaseline"')->assertDontSeeHtml('wire:click="doRebuildWbs"')
+            ->call('doSaveBaseline')->call('openImportMspModal')->assertSet('showImportMspModal', false);
+        $this->assertNull($task->fresh()->baseline_start);
+
+        $this->external('main_contractor');
+        $this->page(Modules\TaskWorkflowPage::class)->assertSeeHtml('wire:click="doSaveBaseline"')->call('doSaveBaseline');
+        $this->assertNotNull($task->fresh()->baseline_start);
+    }
+
+    public function test_unsent_drafts_stay_with_those_who_prepare_them(): void
+    {
+        $contract = Contract::withoutGlobalScopes()->create(['company_id' => $this->company->id, 'contract_number' => 'C-1', 'title' => 'Main', 'type' => 'main', 'status' => 'active', 'original_value' => 1000]);
+        foreach (['draft' => 700, 'sent' => 500] as $status => $amount) {
+            $this->make(Invoice::class, ['invoice_number' => 'INV-'.$status, 'issue_date' => now(), 'total_amount' => $amount, 'status' => $status, 'created_by' => $this->admin->id]);
+            $this->make(ChangeOrder::class, ['contract_id' => $contract->id, 'co_number' => 'CO-'.$status, 'title' => $status, 'status' => $status === 'sent' ? 'submitted' : 'draft', 'requested_by' => $this->admin->id]);
+        }
+        $this->external('client');
+        $this->assertSame([['INV-sent'], ['CO-sent']], [Invoice::pluck('invoice_number')->all(), ChangeOrder::pluck('co_number')->all()]);
+        $this->assertStringContainsString('500', $this->page(Modules\FinancialsPage::class)->instance()->getStats()[0]['full_value']);
+
+        $this->external('main_contractor');
+        $this->assertSame([2, 2], [Invoice::count(), ChangeOrder::count()]);
+    }
+
+    public function test_people_who_cannot_upload_are_not_offered_document_buttons(): void
+    {
+        \App\Models\CdeFolder::withoutGlobalScopes()->create(['company_id' => $this->company->id, 'cde_project_id' => $this->project->id, 'name' => 'Drawings', 'created_by' => $this->admin->id]);
+        $this->external('client');
+        $this->page(Modules\CdePage::class)->assertSee('Drawings')->assertDontSeeHtml("mountAction('uploadDocument')")->assertDontSeeHtml('openNewFolderModal(')->assertDontSeeHtml('deleteFolder(');
+        $this->external('main_contractor');
+        $this->page(Modules\CdePage::class)->assertSeeHtml("mountAction('uploadDocument')")->assertSeeHtml('deleteFolder(');
+    }
+
+    public function test_links_in_emails_open_the_project_page_for_external_people(): void
+    {
+        $task = $this->make(Task::class, ['title' => 'Mine', 'status' => 'to_do', 'priority' => 'medium', 'assigned_to' => $this->external('subcontractor')->id]);
+        $this->get(\App\Filament\App\Resources\TaskResource::getUrl('view', ['record' => $task]))
+            ->assertRedirect(CdeProjectResource::getUrl('module-task-workflow', ['record' => $this->project]));
+    }
+
+    public function test_own_staff_without_a_party_keep_seeing_the_whole_project(): void
+    {
+        $staff = $this->external(null, 'member');
+        $matrix = app(ProjectResponsibilityMatrix::class);
+        foreach (array_keys(ProjectResponsibilityMatrix::SEES) as $permission) {
+            $this->assertTrue($matrix->can($staff, $this->project, $permission), $permission);
+        }
+    }
+
+    public function test_a_client_portal_login_counts_as_the_client(): void
+    {
+        $user = $this->external(null, 'client');
+        $this->make(Invoice::class, ['invoice_number' => 'INV-9', 'issue_date' => now(), 'total_amount' => 500, 'status' => 'sent']);
+        $matrix = app(ProjectResponsibilityMatrix::class);
+        $this->assertFalse($matrix->can($user, $this->project, 'see_costs'));
+
+        Filament::setCurrentPanel('client');
+        $this->assertSame(['INV-9'], \App\Filament\Client\Resources\ClientInvoiceResource::getEloquentQuery()->pluck('invoice_number')->all());
+        $this->assertSame([$this->project->id], \App\Filament\Client\Resources\ClientProjectResource::getEloquentQuery()->pluck('id')->all());
+    }
+
+    // ─── 4. Approval belongs to reviewers ────────────────────────────────────
+
+    public function test_only_reviewers_approve_or_publish_documents(): void
+    {
+        $this->external('main_contractor');
+        $doc = $this->document('under_review', ['uploaded_by' => auth()->id()]);
+        $page = $this->page(Modules\CdePage::class);
+        foreach (['approved', 'published', 'revision', 'archived', 'made-up'] as $status) {
+            $page->call('updateDocumentStatus', $doc->id, $status);
+            $this->assertSame('under_review', $doc->fresh()->status, $status);
+        }
+        $this->assertSame(['wip', 'draft', 'under_review'], array_keys($page->instance()->documentStatusChoices('under_review')));
+
+        $this->external('consultant');
+        $this->page(Modules\CdePage::class)->call('updateDocumentStatus', $doc->id, 'approved');
+        $this->assertSame('approved', $doc->fresh()->status);
+    }
+
+    public function test_approvals_through_the_api_follow_the_same_rules(): void
+    {
+        $doc = $this->document('under_review');
+        $documents = "/api/v1/projects/{$this->project->getRouteKey()}/documents";
+        $diary = $this->make(\App\Models\DailySiteDiary::class, ['diary_date' => '2026-12-01', 'prepared_by' => $this->admin->id, 'work_performed' => 'x']);
+        $as = function (string $party): void {
+            $user = $this->external($party, 'member');
+            foreach (['documents.approve', 'documents.create', 'documents.update', 'field_logs.approve'] as $name) {
+                $user->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate($name, 'web'));
+            }
+            \Laravel\Sanctum\Sanctum::actingAs($user->fresh());
+        };
+
+        $as('main_contractor');
+        $this->postJson("{$documents}/{$doc->getRouteKey()}/approve")->assertForbidden();
+        $this->postJson("{$documents}/{$doc->getRouteKey()}/reject", ['reason' => 'x'])->assertForbidden();
+        $this->postJson($documents, ['document_number' => 'D-9', 'title' => 'Self-approved', 'status' => 'approved'])->assertForbidden();
+        $this->postJson("/api/v1/site-diaries/{$diary->getRouteKey()}/approve")->assertForbidden();
+        $rfi = $this->make(Rfi::class, ['rfi_number' => 'RFI-1', 'subject' => 'Q', 'question' => '?', 'priority' => 'medium', 'status' => 'open', 'raised_by' => $this->admin->id]);
+        $submittal = $this->make(Submittal::class, ['submittal_number' => 'SUB-1', 'title' => 'Steel', 'type' => array_key_first(Submittal::$types), 'status' => 'pending', 'submitted_by' => $this->admin->id]);
+        $project = "/api/v1/projects/{$this->project->getRouteKey()}";
+        $this->postJson("{$project}/rfis/{$rfi->getRouteKey()}/answer", ['answer' => 'Yes'])->assertForbidden();
+        $this->postJson("{$project}/submittals/{$submittal->getRouteKey()}/review", ['decision' => 'approved'])->assertForbidden();
+        $this->assertSame(['under_review', 'open', 'pending'], [$doc->fresh()->status, $rfi->fresh()->status, $submittal->fresh()->status]);
+        $this->assertNull($diary->fresh()->approved_by);
+
+        $as('consultant');
+        $this->postJson("{$documents}/{$doc->getRouteKey()}/approve")->assertSuccessful();
+        $this->postJson("/api/v1/site-diaries/{$diary->getRouteKey()}/approve")->assertSuccessful();
+        $this->postJson("{$project}/rfis/{$rfi->getRouteKey()}/answer", ['answer' => 'Yes'])->assertSuccessful();
+        $this->postJson("{$project}/submittals/{$submittal->getRouteKey()}/review", ['decision' => 'approved'])->assertSuccessful();
+        $this->assertSame('approved', $doc->fresh()->status);
+        $this->assertNotNull($diary->fresh()->approved_by);
+    }
+
+    public function test_read_only_people_cannot_write_site_records_through_the_api(): void
+    {
+        $write = function (string $party): array {
+            $user = $this->external($party, 'member');
+            foreach (['safety.create', 'field_logs.create'] as $name) {
+                $user->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate($name, 'web'));
+            }
+            \Laravel\Sanctum\Sanctum::actingAs($user->fresh());
+
+            return [
+                $this->postJson('/api/v1/site-diaries', ['cde_project_id' => $this->project->id, 'diary_date' => '2026-12-02', 'work_performed' => 'x'])->status(),
+                $this->postJson('/api/v1/safety-incidents', ['cde_project_id' => $this->project->id, 'title' => 'x', 'description' => 'x', 'incident_date' => '2026-12-02', 'severity' => 'low'])->status(),
+            ];
+        };
+        $this->assertSame([403, 403], $write('auditor'));
+        $this->assertSame([201, 201], $write('main_contractor'));
+    }
+
+    public function test_a_permission_that_was_never_set_up_is_a_refusal_not_an_error(): void
+    {
+        $this->assertFalse($this->user('member')->hasModulePermission('nothing.like_this'));
+    }
+
+    public function test_the_contractor_cannot_accept_its_own_submittal_or_rfi_through_the_edit_form(): void
+    {
+        $me = $this->external('main_contractor');
+        $submittal = $this->make(Submittal::class, ['submittal_number' => 'SUB-1', 'title' => 'Steel', 'type' => array_key_first(Submittal::$types), 'status' => 'pending', 'submitted_by' => $me->id]);
+        $rfi = $this->make(Rfi::class, ['rfi_number' => 'RFI-1', 'subject' => 'Q', 'question' => '?', 'priority' => 'medium', 'status' => 'open', 'raised_by' => $me->id]);
+
+        $this->page(Modules\RfiSubmittalPage::class)->callTableAction('edit_rfi', $rfi, ['status' => 'closed'])->assertHasTableActionErrors(['status']);
+        Livewire::withQueryParams(['tab' => 'submittals'])->test(Modules\RfiSubmittalPage::class, ['record' => $this->project->getRouteKey()])->callTableAction('edit_submittal', $submittal, ['status' => 'approved'])->assertHasTableActionErrors(['status']);
+        $this->assertSame(['pending', 'open'], [$submittal->fresh()->status, $rfi->fresh()->status]);
+    }
+
+    public function test_a_variation_changes_the_contract_only_when_approved_by_someone_else(): void
+    {
+        $contract = Contract::withoutGlobalScopes()->create(['company_id' => $this->company->id, 'contract_number' => 'C-1', 'title' => 'Main', 'type' => 'main', 'status' => 'active', 'original_value' => 1000, 'revised_value' => 1000]);
+        $contract->projects()->attach($this->project->id);
+
+        $this->external('main_contractor');
+        $this->page(Modules\CostContractsPage::class)->callTableAction('addVariation', $contract, ['variation_amount' => 200, 'reason' => 'Extra pier']);
+        $request = ChangeOrder::withoutGlobalScopes()->where('cde_project_id', $this->project->id)->sole();
+        $this->assertSame(['submitted', 1000], [$request->status, (int) $contract->fresh()->revised_value]);
+        $this->page(Modules\CostContractsPage::class)->assertSee('Extra pier')->assertActionHidden('decideVariation');
+
+        // Even with the right to approve, not one's own request.
+        $this->project->update(['standards' => ['matrix' => ['main_contractor' => ['approve_variation' => true]]]]);
+        $this->page(Modules\CostContractsPage::class)->callAction('decideVariation', ['decision' => 'approved'], ['variation' => $request->id]);
+        $this->assertSame(1000, (int) $contract->fresh()->revised_value);
+
+        $this->external('client');
+        $this->page(Modules\CostContractsPage::class)->callAction('decideVariation', ['decision' => 'approved'], ['variation' => $request->id])->assertHasNoActionErrors();
+        $this->assertSame(['approved', 1200], [$request->fresh()->status, (int) $contract->fresh()->revised_value]);
+        $this->page(Modules\CostContractsPage::class)->callAction('decideVariation', ['decision' => 'approved'], ['variation' => $request->id]);
+        $this->assertSame(1200, (int) $contract->fresh()->revised_value, 'not twice');
+    }
+}

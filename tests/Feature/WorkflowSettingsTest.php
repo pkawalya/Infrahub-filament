@@ -113,14 +113,16 @@ class WorkflowSettingsTest extends TestCase
         $this->assertFalse($matrix->can($this->contractor, $this->project, 'answer_rfi'));
 
         Livewire::test(WorkflowSettingsPage::class)
-            ->set('data.matrix.main_contractor', ['view', 'raise_rfi', 'answer_rfi'])
-            ->set('data.matrix.auditor', ['view', 'approve_variation'])
+            ->set('data.matrix.do.main_contractor', ['view', 'raise_rfi', 'answer_rfi'])
+            ->set('data.matrix.do.auditor', ['view', 'approve_variation'])
+            ->set('data.matrix.see.auditor', ['see_costs'])
             ->call('save');
 
         $project = $this->project->fresh();
         $this->assertTrue($matrix->can($this->contractor, $project, 'answer_rfi'));
         $this->assertFalse($matrix->can($this->contractor, $project, 'submit_claim'), 'unticked capabilities are removed');
         $this->assertFalse($matrix->matrixForProject($project)['auditor']['approve_variation']);
+        $this->assertFalse($matrix->matrixForProject($project)['auditor']['see_costs'], 'finances are opened per project, never for every auditor');
 
         // A project's own matrix still wins over the company default.
         $project->update(['standards' => ['matrix' => ['main_contractor' => ['answer_rfi' => false]]]]);

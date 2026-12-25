@@ -145,6 +145,82 @@ class ProjectNavigation
     ];
 
     /**
+     * Who can open what: item key => permissions, any one of which is enough.
+     * Items not listed are open to everyone on the project. Pages list only the
+     * records the person may see, so someone who can add a record gets the page.
+     */
+    public const NEEDS = [
+        'rfi' => ['see_rfis', 'raise_rfi', 'answer_rfi', 'submit_submittal', 'review_submittal'],
+        'schedule' => ['see_schedule', 'create_record'],
+        'field' => ['see_site', 'create_record'],
+        'sheq' => ['see_site', 'create_record', 'report_ncr', 'action_ncr', 'verify_ncr'],
+        'inventory' => ['see_stock'],
+        'equipment' => ['see_site'],
+        'subcontractors' => ['see_packages'],
+        'contracts' => ['see_contracts'],
+        'boq' => ['see_boq'],
+        'financials' => ['see_contracts', 'see_costs'],
+        'bidding' => ['see_boq'],
+        'reports' => ['see_reports'],
+        'data-health' => ['see_reports'],
+    ];
+
+    /** What the project-wide pages (reports, data health) add up, so what you must see to open them. */
+    public const REPORTS_NEED = ['see_schedule', 'see_site', 'see_rfis', 'see_documents'];
+
+    /** Older pages that belong to a menu item but are not in the menu. */
+    public const EXTRA_PAGES = [
+        \App\Filament\App\Resources\CdeProjectResource\Pages\Modules\CoreFsmPage::class => 'schedule',
+        \App\Filament\App\Resources\CdeProjectResource\Pages\Modules\PlanningProgressPage::class => 'schedule',
+    ];
+
+    /** The menu item a page class belongs to. */
+    public static function keyOf(string $page): ?string
+    {
+        foreach (self::PAGES as $key => $classes) {
+            foreach ($classes as $class) {
+                if (is_a($page, $class, true)) {
+                    return $key;
+                }
+            }
+        }
+
+        return self::EXTRA_PAGES[$page] ?? null;
+    }
+
+    /** May this person open this part of the project? */
+    public static function canOpen(CdeProject $project, ?User $user, ?string $key): bool
+    {
+        if (! $user) {
+            return false;
+        }
+        if ($key === null || ! isset(self::NEEDS[$key])) {
+            return true;
+        }
+
+        $matrix = app(\App\Services\ProjectResponsibilityMatrix::class);
+
+        // Tenders are the company's own, not the project's.
+        if ($key === 'bidding' && $matrix->isExternal($user, $project)) {
+            return false;
+        }
+        // Subcontractors open the page for their own packages.
+        if ($key === 'subcontractors' && $matrix->userPartyRole($user, $project) === 'subcontractor') {
+            return true;
+        }
+
+        foreach (self::NEEDS[$key] as $permission) {
+            if ($permission === 'see_reports'
+                ? collect(self::REPORTS_NEED)->every(fn ($p) => $matrix->allows($user, $project, $p))
+                : $matrix->allows($user, $project, $permission)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Role-based shortcuts ("Your work"): label, capability (responsibility
      * matrix), target item key, tab, and the hand-off types it counts.
      */
@@ -187,7 +263,7 @@ class ProjectNavigation
      */
     public static function menu(CdeProject $project, ?User $user): array
     {
-        $groups = self::groups($project);
+        $groups = self::groups($project, $user);
         $role = $user ? self::partyRole($project, $user) : null;
 
         if (! $role || ! isset(self::ROLE_VIEWS[$role])) {
@@ -230,12 +306,13 @@ class ProjectNavigation
     }
 
     /** Items available on this project: group => [key => item]. */
-    public static function groups(CdeProject $project): array
+    public static function groups(CdeProject $project, ?User $user = null): array
     {
         $enabled = $project->getEnabledModules();
 
         return collect(self::GROUPS)
-            ->map(fn ($items) => array_filter($items, fn ($item) => empty($item['modules']) || array_intersect($item['modules'], $enabled)))
+            ->map(fn ($items) => array_filter($items, fn ($item, $key) => (empty($item['modules']) || array_intersect($item['modules'], $enabled))
+                && (! $user || self::canOpen($project, $user, $key)), ARRAY_FILTER_USE_BOTH))
             ->filter()
             ->all();
     }
@@ -247,21 +324,33 @@ class ProjectNavigation
         return $tab ? $url.'?'.http_build_query(['tab' => $tab]) : $url;
     }
 
+    /** Tabs with their own permission, on pages that also have open tabs. */
+    public const TAB_NEEDS = ['invoices' => 'see_contracts', 'receipts' => 'see_contracts', 'expenses' => 'see_costs', 'quotations' => 'see_costs'];
+
+    public static function canOpenTab(CdeProject $project, User $user, string $tab): bool
+    {
+        return ! isset(self::TAB_NEEDS[$tab])
+            || app(\App\Services\ProjectResponsibilityMatrix::class)->allows($user, $project, self::TAB_NEEDS[$tab]);
+    }
+
     /**
      * Every place on the project that can be jumped to: modules and their
      * tabs, each with the words it can be found by.
      *
      * @return list<array{label: string, where: string, url: string, words: string}>
      */
-    public static function destinations(CdeProject $project): array
+    public static function destinations(CdeProject $project, ?User $user = null): array
     {
         $out = [];
 
-        foreach (self::groups($project) as $group => $items) {
+        foreach (self::groups($project, $user) as $group => $items) {
             foreach ($items as $item) {
                 $out[] = ['label' => $item['label'], 'where' => $group ?: 'Project', 'url' => self::url($project, $item), 'words' => $item['words'] ?? ''];
 
                 foreach ($item['tabs'] ?? [] as $tab => $label) {
+                    if ($user && ! self::canOpenTab($project, $user, $tab)) {
+                        continue;
+                    }
                     [$label, $words] = array_pad(explode('|', $label, 2), 2, '');
                     $out[] = ['label' => $label, 'where' => $item['label'], 'url' => self::url($project, $item, $tab), 'words' => $words];
                 }
@@ -297,9 +386,9 @@ class ProjectNavigation
             }
 
             $today = now()->toDateString();
-            $overdue = Rfi::withoutGlobalScopes()->where('cde_project_id', $project->id)
+            $overdue = Rfi::query()->where('cde_project_id', $project->id)
                 ->whereIn('status', ['open', 'under_review'])->whereDate('due_date', '<', $today)->count()
-                + Submittal::withoutGlobalScopes()->where('cde_project_id', $project->id)
+                + Submittal::query()->where('cde_project_id', $project->id)
                     ->whereIn('status', ['pending', 'under_review'])->whereDate('due_date', '<', $today)->count();
             if ($overdue) {
                 $badges['rfi'] = [$overdue, 'danger', 'Overdue'];

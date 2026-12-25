@@ -128,23 +128,21 @@ class ProjectInvitation extends Model
                 if (! \App\Models\Company::find($this->company_id)?->canAddUser()) {
                     return false;
                 }
-                $memberships->grant($user, $this->company_id, 'member', $memberships->rolesForLevel('member', $this->company_id, []));
+                $memberships->grant($user, $this->company_id, 'external', $memberships->rolesForLevel('external', $this->company_id, []));
             }
         }
 
-        // Add user to the project (if not already a member)
-        \DB::table('cde_project_members')->updateOrInsert(
-            [
-                'cde_project_id' => $this->cde_project_id,
-                'user_id' => $user->id,
-            ],
-            [
-                'role' => $this->role,
-                'invited_by' => $this->invited_by,
-                'updated_at' => now(),
-                'created_at' => now(),
-            ]
-        );
+        // Add them to the project. These links name no organisation, so there is
+        // no access until the project team sets one on Data health.
+        \DB::table('cde_project_members')->insertOrIgnore([
+            'cde_project_id' => $this->cde_project_id,
+            'user_id' => $user->id,
+            'role' => $user->user_type === 'client' ? $this->role : \App\Services\ProjectVisibility::PENDING,
+            'invited_by' => $this->invited_by,
+            'updated_at' => now(),
+            'created_at' => now(),
+        ]);
+        \App\Services\ProjectResponsibilityMatrix::forget();
 
         // Mark invitation as accepted
         $this->update([

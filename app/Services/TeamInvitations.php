@@ -6,6 +6,8 @@ use App\Models\CdeProject;
 use App\Models\Company;
 use App\Models\CompanyInvitation;
 use App\Models\ProjectInvitation;
+use App\Models\ProjectParty;
+use App\Models\Subcontractor;
 use App\Models\User;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +29,9 @@ use Illuminate\Support\Str;
  */
 class TeamInvitations
 {
+    /** Project role stored for a member of each kind of party. */
+    public const MEMBER_ROLES = ['client' => 'client', 'consultant' => 'engineer', 'supervisor' => 'supervisor', 'auditor' => 'viewer'];
+
     public function __construct(
         protected CompanyMembership $memberships,
         protected InvitationService $invitations,
@@ -34,13 +39,17 @@ class TeamInvitations
 
     /**
      * @param  list<array{email: string, name?: ?string}>  $people
-     * @param  array<int, string>  $projects  project id => project role
+     * @param  array<int, string|array{role?: string, party_id?: ?int}>  $projects  project id => project role, or role and party
+     * @param  ?array{name: string, role: string, subcontractor_id?: ?int}  $organisation  who they represent; created on a project that does not have it yet
      * @return array{sent: list<string>, updated: list<string>, skipped: list<string>}
      */
-    public function invite(Company $company, array $people, string $level, array $projects, User $inviter): array
+    public function invite(Company $company, array $people, string $level, array $projects, User $inviter, ?array $organisation = null): array
     {
         $level = array_key_exists($level, CompanyMembership::LEVELS) ? $level : 'member';
         $projects = $this->ownProjects($company, $projects);
+        if ($organisation) {
+            $projects = $this->placeInOrganisation($company, array_keys($projects), $organisation);
+        }
         $result = ['sent' => [], 'updated' => [], 'skipped' => []];
 
         foreach ($people as $person) {
@@ -137,6 +146,13 @@ class TeamInvitations
         return $result;
     }
 
+    /** Put someone already in the company on projects, as part of an organisation. */
+    public function addMember(User $user, Company $company, array $projectIds, array $organisation, User $by): void
+    {
+        $projects = $this->ownProjects($company, array_fill_keys(array_map('intval', $projectIds), 'member'));
+        $this->addToProjects($user, $this->placeInOrganisation($company, array_keys($projects), $organisation), $by);
+    }
+
     /** Project ids => role, keeping only this company's projects and known roles. */
     protected function ownProjects(Company $company, array $projects): array
     {
@@ -145,8 +161,35 @@ class TeamInvitations
 
         return collect($projects)
             ->only($ids)
-            ->map(fn ($role) => array_key_exists($role, ProjectInvitation::$roles) ? $role : 'member')
+            ->map(function ($access, $projectId) {
+                $access = is_array($access) ? $access : ['role' => $access];
+                $role = $access['role'] ?? 'member';
+
+                return [
+                    'role' => array_key_exists($role, ProjectInvitation::$roles) ? $role : 'member',
+                    // The party may have been removed since the invitation was sent.
+                    'party_id' => empty($access['party_id']) ? null
+                        : ProjectParty::withoutGlobalScopes()->where('cde_project_id', $projectId)->whereKey($access['party_id'])->value('id'),
+                ];
+            })
             ->all();
+    }
+
+    /** The organisation on each project, created where it is new: project id => role and party. */
+    protected function placeInOrganisation(Company $company, array $projectIds, array $organisation): array
+    {
+        $role = array_key_exists($organisation['role'] ?? '', ProjectParty::ROLES) ? $organisation['role'] : 'other';
+        $subcontractor = $role === 'subcontractor' && ! empty($organisation['subcontractor_id'])
+            ? Subcontractor::withoutGlobalScopes()->where('company_id', $company->id)->whereKey($organisation['subcontractor_id'])->value('id') : null;
+
+        return collect($projectIds)->mapWithKeys(function ($projectId) use ($company, $organisation, $role, $subcontractor) {
+            $party = ProjectParty::withoutGlobalScopes()->firstOrCreate(
+                ['cde_project_id' => $projectId, 'name' => trim($organisation['name']), 'role' => $role],
+                ['company_id' => $company->id, 'subcontractor_id' => $subcontractor],
+            );
+
+            return [$projectId => ['role' => self::MEMBER_ROLES[$role] ?? 'member', 'party_id' => $party->id]];
+        })->all();
     }
 
     /** Accept an invitation (signed in as the invited person). */
@@ -188,7 +231,7 @@ class TeamInvitations
 
     /**
      * Company admins may grant any level; managers and project managers only
-     * Member / Field-technician (project managers: for projects they manage).
+     * External / Member / Field-technician (project managers: for projects they manage).
      */
     protected function inviterMayStillGrant(CompanyInvitation $invitation): bool
     {
@@ -199,7 +242,7 @@ class TeamInvitations
             return false;
         }
 
-        $lowLevel = in_array($invitation->level, ['member', 'technician'], true);
+        $lowLevel = in_array($invitation->level, ['member', 'technician', 'external'], true);
 
         if ($membership->user_type === 'company_admin') {
             return true;
@@ -217,12 +260,23 @@ class TeamInvitations
 
     protected function addToProjects(User $user, array $projects, User $inviter): void
     {
-        foreach ($projects as $projectId => $role) {
+        foreach ($projects as $projectId => $access) {
+            $values = ['role' => $access['role'], 'invited_by' => $inviter->id, 'updated_at' => now()];
+            $current = DB::table('cde_project_members')->where('cde_project_id', $projectId)->where('user_id', $user->id)->first();
+
+            if ($access['party_id']) {
+                $values['project_party_id'] = $access['party_id'];
+            } elseif (! $current?->project_party_id && (! $current || $current->role === ProjectVisibility::PENDING)) {
+                // Nobody has rights on a project before their organisation is set.
+                $values['role'] = ProjectVisibility::PENDING;
+            }
+
             DB::table('cde_project_members')->updateOrInsert(
                 ['cde_project_id' => $projectId, 'user_id' => $user->id],
-                ['role' => $role, 'invited_by' => $inviter->id, 'updated_at' => now(), 'created_at' => now()]
+                $values + ($current ? [] : ['created_at' => now()])
             );
         }
+        ProjectResponsibilityMatrix::forget();
     }
 
     protected function sendCompanyInvitation(User $user, Company $company, string $level, array $projects, User $inviter): void

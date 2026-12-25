@@ -36,6 +36,7 @@ class WorkOrderController extends BaseApiController
     public function store(Request $request, CdeProject $project): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'create_record');
 
         $data = $request->validate([
             'title' => 'required|string|max:255',
@@ -71,6 +72,7 @@ class WorkOrderController extends BaseApiController
     public function update(Request $request, CdeProject $project, WorkOrder $workOrder): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'create_record');
         $this->authorizeWo($project, $workOrder);
 
         $data = $request->validate([
@@ -92,6 +94,7 @@ class WorkOrderController extends BaseApiController
     public function destroy(Request $request, CdeProject $project, WorkOrder $workOrder): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'create_record');
         $this->authorizeWo($project, $workOrder);
 
         $workOrder->delete();

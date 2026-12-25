@@ -187,6 +187,12 @@ class InventoryWorkflowTest extends TestCase
         $this->stock(20);
         foreach (['client', 'auditor', 'consultant'] as $role) {
             $this->actingAs($this->person($role));
+            $this->page()->assertForbidden(); // stock is not theirs to see
+        }
+        // A site team that may look, but not change.
+        $this->project->update(['standards' => ['matrix' => ['consultant' => ['see_stock' => true]]]]);
+        foreach (['consultant'] as $role) {
+            $this->actingAs($this->person($role));
             $this->page()->set('adjustmentForm', ['warehouse_id' => $this->main->id, 'product_id' => $this->cement->id, 'type' => 'count', 'new_quantity' => 1, 'reason' => 'x', 'notes' => ''])
                 ->call('submitAdjustment');
         }
@@ -304,12 +310,13 @@ class InventoryWorkflowTest extends TestCase
         $this->assertSame([6, 0, 6], [$this->onHand($this->main), (int) $level->fresh()->quantity_reserved, (int) $level->fresh()->quantity_available]);
     }
 
-    public function test_every_inventory_tab_opens_for_staff_and_for_a_read_only_visitor(): void
+    public function test_every_inventory_tab_opens_for_staff_and_for_someone_who_may_only_look(): void
     {
         $this->stock(5);
         $this->requisition();
         $this->po('submitted');
-        foreach ([$this->storekeeper, $this->admin, $this->person('auditor')] as $user) {
+        $this->project->update(['standards' => ['matrix' => ['supervisor' => ['see_stock' => true]]]]);
+        foreach ([$this->storekeeper, $this->admin, $this->person('supervisor')] as $user) {
             $this->actingAs($user);
             foreach (['products', 'stores', 'stock_monitor', 'assets', 'requisitions', 'purchase_orders', 'grn', 'issuances', 'delivery_notes', 'transfers', 'tracking', 'adjustments', 'inv_reports', 'audit_trail'] as $tab) {
                 $this->page()->set('activeInventoryTab', $tab)->assertOk();

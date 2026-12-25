@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class SubcontractorPackage extends Model
 {
-    use BelongsToCompany;
+    use BelongsToCompany, Concerns\VisibleToParty;
 
     protected $fillable = [
         'company_id',
@@ -59,5 +59,17 @@ class SubcontractorPackage extends Model
     public function getBalanceDueAttribute(): float
     {
         return max(0, (float) $this->contract_value - (float) $this->paid_to_date);
+    }
+
+    public static function visibilityPermission(): string
+    {
+        return 'see_packages';
+    }
+
+    public static function whereTheirs($query, array $who): void
+    {
+        // The packages of the subcontractor their organisation is linked to.
+        $query->whereIn('subcontractor_id', \DB::table('project_parties')->whereIn('id', $who['parties'])
+            ->whereNotNull('subcontractor_id')->select('subcontractor_id'));
     }
 }

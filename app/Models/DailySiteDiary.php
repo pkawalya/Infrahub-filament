@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class DailySiteDiary extends Model
 {
-    use BelongsToCompany, HasHashedRouteKey, LogsActivity, SoftDeletes;
+    use BelongsToCompany, Concerns\VisibleToParty, HasHashedRouteKey, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -134,5 +134,15 @@ class DailySiteDiary extends Model
     public function getTotalWorkforceAttribute(): int
     {
         return $this->workers_on_site + $this->subcontractor_workers;
+    }
+
+    public static function visibilityPermission(): string
+    {
+        return 'see_site';
+    }
+
+    public static function whereTheirs($query, array $who): void
+    {
+        $query->whereIn('prepared_by', $who['users']);
     }
 }

@@ -322,12 +322,12 @@ class FieldManagementPage extends BaseModulePage implements HasForms, HasTable
             $task->update($updates);
 
             // Roll up through the full parent chain: subtask → parent → grandparent → ...
-            $ancestor = $task->parent_id ? Task::find($task->parent_id) : null;
+            $ancestor = $task->parent_id ? Task::withoutGlobalScope('visibility')->find($task->parent_id) : null;
             while ($ancestor) {
                 if ($ancestor->is_summary) {
                     $ancestor->rollUpFromChildren();
                 }
-                $ancestor = $ancestor->parent_id ? Task::find($ancestor->parent_id) : null;
+                $ancestor = $ancestor->parent_id ? Task::withoutGlobalScope('visibility')->find($ancestor->parent_id) : null;
             }
         }
     }

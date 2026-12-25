@@ -25,7 +25,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 class Task extends Model
 {
-    use BelongsToCompany, HasHashedRouteKey, LogsActivity, SoftDeletes;
+    use BelongsToCompany, Concerns\VisibleToParty, HasHashedRouteKey, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -234,7 +234,8 @@ class Task extends Model
      */
     public static function regenerateWbs(int $projectId): void
     {
-        $tasks = static::where('cde_project_id', $projectId)
+        // Codes cover the whole schedule, also for someone who sees only part of it.
+        $tasks = static::withoutGlobalScope('visibility')->where('cde_project_id', $projectId)
             ->orderBy('sort_order')
             ->orderBy('id')
             ->get();
@@ -267,7 +268,7 @@ class Task extends Model
             $task->update([
                 'wbs_code' => $wbs,
                 'outline_level' => $level,
-                'is_summary' => static::where('parent_id', $task->id)
+                'is_summary' => static::withoutGlobalScope('visibility')->where('parent_id', $task->id)
                     ->where('cde_project_id', $projectId)->exists(),
             ]);
         }
@@ -321,7 +322,7 @@ class Task extends Model
      */
     public function forwardPass(): void
     {
-        $successors = $this->successorLinks()->with('task')->get();
+        $successors = $this->successorLinks()->with(['task' => fn ($q) => $q->withoutGlobalScope('visibility')])->get();
 
         foreach ($successors as $link) {
             $successor = $link->task;
@@ -528,7 +529,7 @@ class Task extends Model
             return;
         }
 
-        $children = static::where('parent_id', $this->id)->get();
+        $children = static::withoutGlobalScope('visibility')->where('parent_id', $this->id)->get();
         if ($children->isEmpty()) {
             return;
         }
@@ -605,8 +606,10 @@ class Task extends Model
             ->orderBy('id')
             ->get();
 
-        $dependencies = TaskDependency::whereIn('task_id', $tasks->pluck('id'))
-            ->get();
+        $shown = $tasks->pluck('id');
+        $dependencies = TaskDependency::whereIn('task_id', $shown)->whereIn('depends_on_id', $shown)->get();
+        $project = CdeProject::withoutGlobalScopes()->find($projectId);
+        $costs = $project && \App\Filament\App\Support\GovernanceUiHelper::canOnProject($project, 'see_costs');
 
         return [
             'tasks' => $tasks->map(fn (Task $t) => [
@@ -627,13 +630,13 @@ class Task extends Model
                 'is_summary' => (bool) $t->is_summary,
                 'is_milestone' => (bool) $t->is_milestone,
                 'outline_level' => $t->outline_level ?? 0,
-                'parent_id' => $t->parent_id,
+                'parent_id' => $shown->contains($t->parent_id) ? $t->parent_id : null,
                 'assignee' => $t->assignee?->name,
                 'assigned_to' => $t->assigned_to,
                 'resource_names' => $t->resource_names,
                 'estimated_hours' => (float) ($t->estimated_hours ?? 0),
                 'actual_hours' => (float) ($t->actual_hours ?? 0),
-                'fixed_cost' => (float) ($t->fixed_cost ?? 0),
+                'fixed_cost' => $costs ? (float) ($t->fixed_cost ?? 0) : 0.0,
                 'predecessors' => $t->getPredecessorString(),
                 'has_children' => ($t->subtasks_count ?? 0) > 0,
                 'sort_order' => $t->sort_order,
@@ -649,5 +652,16 @@ class Task extends Model
                 'lag' => $d->lag_days,
             ])->values()->toArray(),
         ];
+    }
+
+    public static function visibilityPermission(): string
+    {
+        return 'see_schedule';
+    }
+
+    public static function whereTheirs($query, array $who): void
+    {
+        $query->whereIn('assigned_to', $who['users'])
+            ->orWhereIn('created_by', $who['users']);
     }
 }

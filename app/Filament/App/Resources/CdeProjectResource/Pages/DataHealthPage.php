@@ -2,6 +2,7 @@
 
 namespace App\Filament\App\Resources\CdeProjectResource\Pages;
 
+use App\Filament\App\Support\ResponsibilityMatrixForm;
 use App\Models\ProjectObligation;
 use App\Models\ProjectObligationItem;
 use App\Models\ProjectParty;
@@ -86,7 +87,7 @@ class DataHealthPage extends BaseModulePage
                 ->where('cde_project_members.cde_project_id', $this->record->id)->whereNull('cde_project_members.project_party_id')
                 ->pluck('users.name')->all(),
             'groups' => \App\Models\ProjectGroup::where('cde_project_id', $this->record->id)->with(['lead', 'members'])->orderBy('name')->get(),
-            'capabilityLabels' => ProjectResponsibilityMatrix::CAPABILITIES,
+            'capabilityLabels' => ProjectResponsibilityMatrix::ALL,
             'canManage' => $this->canManage(),
             'roleLabels' => app(\App\Services\ProjectStandards::class)->roleOptions($this->record),
             'standards' => app(\App\Services\ProjectStandards::class)->forProject($this->record),
@@ -125,7 +126,7 @@ class DataHealthPage extends BaseModulePage
             Forms\Components\Select::make('lead_user_id')->label('Group lead (acts when work is routed to the group)')
                 ->options(fn () => $this->memberOptions())->searchable()->nullable(),
             Forms\Components\CheckboxList::make('capabilities')->label('Extra permissions for members')
-                ->options(collect(ProjectResponsibilityMatrix::CAPABILITIES)->except('view')->all())
+                ->options(collect(ProjectResponsibilityMatrix::ALL)->except(['view', 'external_costs'])->all())
                 ->columns(2)->bulkToggleable()
                 ->helperText('Added to what each member\'s party may already do. Auditors stay read-only.'),
         ];
@@ -143,9 +144,10 @@ class DataHealthPage extends BaseModulePage
             'name' => trim($data['name']),
             'description' => $data['description'] ?? null,
             'lead_user_id' => isset($this->memberOptions()[$data['lead_user_id'] ?? 0]) ? $data['lead_user_id'] : null,
-            'capabilities' => array_values(array_intersect($data['capabilities'] ?? [], array_keys(ProjectResponsibilityMatrix::CAPABILITIES))),
+            'capabilities' => array_values(array_intersect($data['capabilities'] ?? [], array_keys(ProjectResponsibilityMatrix::ALL))),
         ])->save();
         $group->members()->sync($members);
+        ProjectResponsibilityMatrix::forget();
     }
 
     public function addGroupAction(): Action
@@ -200,7 +202,8 @@ class DataHealthPage extends BaseModulePage
             ->schema([
                 Forms\Components\TextInput::make('name')->label('Organisation')->required()->maxLength(255)
                     ->placeholder('e.g. Kolin Construction'),
-                Forms\Components\Select::make('role')->options(fn () => app(\App\Services\ProjectStandards::class)->roleOptions($this->record))->required(),
+                Forms\Components\Select::make('role')->options(fn () => app(\App\Services\ProjectStandards::class)->roleOptions($this->record))->required()->live(),
+                $this->subcontractorField(),
                 Forms\Components\Select::make('lead_user_id')->label('Party Lead (weekly summary & escalations)')
                     ->options(fn () => $this->memberOptions())->searchable()->nullable(),
                 Forms\Components\TextInput::make('contact_email')->label('Lead / Contact Email')->email()->maxLength(255)->nullable(),
@@ -215,6 +218,7 @@ class DataHealthPage extends BaseModulePage
                     'role' => $data['role'],
                     'lead_user_id' => $data['lead_user_id'] ?? null,
                     'contact_email' => $data['contact_email'] ?? null,
+                    'subcontractor_id' => $data['role'] === 'subcontractor' ? ($data['subcontractor_id'] ?? null) : null,
                 ]);
                 $this->assignMembers($party, $data['member_ids'] ?? []);
                 Notification::make()->success()->title("{$party->name} added")->send();
@@ -233,13 +237,15 @@ class DataHealthPage extends BaseModulePage
                     'role' => $party->role,
                     'lead_user_id' => $party->lead_user_id,
                     'contact_email' => $party->contact_email,
+                    'subcontractor_id' => $party->subcontractor_id,
                     'member_ids' => DB::table('cde_project_members')
                         ->where('cde_project_id', $this->record->id)->where('project_party_id', $party->id)->pluck('user_id')->all(),
                 ];
             })
             ->schema([
                 Forms\Components\TextInput::make('name')->label('Organisation')->required()->maxLength(255),
-                Forms\Components\Select::make('role')->options(fn () => app(\App\Services\ProjectStandards::class)->roleOptions($this->record))->required(),
+                Forms\Components\Select::make('role')->options(fn () => app(\App\Services\ProjectStandards::class)->roleOptions($this->record))->required()->live(),
+                $this->subcontractorField(),
                 Forms\Components\Select::make('lead_user_id')->label('Party Lead (weekly summary & escalations)')
                     ->options(fn () => $this->memberOptions())->searchable()->nullable(),
                 Forms\Components\TextInput::make('contact_email')->label('Lead / Contact Email')->email()->maxLength(255)->nullable(),
@@ -253,6 +259,7 @@ class DataHealthPage extends BaseModulePage
                     'role' => $data['role'],
                     'lead_user_id' => $data['lead_user_id'] ?? null,
                     'contact_email' => $data['contact_email'] ?? null,
+                    'subcontractor_id' => $data['role'] === 'subcontractor' ? ($data['subcontractor_id'] ?? null) : null,
                 ]);
                 $this->assignMembers($party, $data['member_ids'] ?? []);
                 Notification::make()->success()->title('Party saved')->send();
@@ -268,54 +275,14 @@ class DataHealthPage extends BaseModulePage
             ->visible(fn () => $this->canManage())
             ->modalWidth('4xl')
             ->modalHeading('Project Responsibility Matrix')
-            ->modalDescription('Control what each project party role can do. Auditors are always strictly read-only.')
-            ->fillForm(function () {
-                $matrix = app(ProjectResponsibilityMatrix::class)->matrixForProject($this->record);
-                $state = [];
-                foreach ($matrix as $role => $caps) {
-                    if ($role === 'auditor') {
-                        continue;
-                    }
-                    $state["role_{$role}"] = array_keys(array_filter($caps));
-                }
-
-                return $state;
-            })
-            ->schema(function () {
-                $roles = app(\App\Services\ProjectStandards::class)->roleOptions($this->record);
-                $fields = [];
-                foreach ($roles as $role => $label) {
-                    if ($role === 'auditor') {
-                        $fields[] = Forms\Components\Placeholder::make('auditor_note')
-                            ->label($label)
-                            ->content('Strictly read-only (view only). Auditors cannot create, edit, approve, or revise records.');
-
-                        continue;
-                    }
-                    $fields[] = Forms\Components\CheckboxList::make("role_{$role}")
-                        ->label($label)
-                        ->options(ProjectResponsibilityMatrix::CAPABILITIES)
-                        ->columns(3);
-                }
-
-                return $fields;
-            })
+            ->modalDescription('What each party on this project may do, and which records it may see. A party always sees its own records: what it raised, what is assigned to it and what was sent to it.')
+            ->fillForm(fn () => ResponsibilityMatrixForm::state(app(ProjectResponsibilityMatrix::class)->matrixForProject($this->record)))
+            ->schema(fn () => ResponsibilityMatrixForm::fields(app(\App\Services\ProjectStandards::class)->roleOptions($this->record), auditorSees: true))
             ->action(function (array $data) {
-                $matrix = [];
-                foreach (array_keys(ProjectParty::ROLES) as $role) {
-                    if ($role === 'auditor') {
-                        continue;
-                    }
-                    $selected = $data["role_{$role}"] ?? [];
-                    $caps = [];
-                    foreach (array_keys(ProjectResponsibilityMatrix::CAPABILITIES) as $cap) {
-                        $caps[$cap] = in_array($cap, $selected, true);
-                    }
-                    $matrix[$role] = $caps;
-                }
                 $standards = $this->record->standards ?? [];
-                $standards['matrix'] = $matrix;
+                $standards['matrix'] = ResponsibilityMatrixForm::matrix($data, auditorSees: true);
                 $this->record->update(['standards' => $standards]);
+                ProjectResponsibilityMatrix::forget();
                 Notification::make()->success()->title('Responsibility matrix saved')->send();
             });
     }
@@ -443,12 +410,26 @@ class DataHealthPage extends BaseModulePage
         ];
     }
 
+    /** Which subcontractor record a subcontractor party is, so its people see their packages. */
+    protected function subcontractorField(): Forms\Components\Select
+    {
+        return Forms\Components\Select::make('subcontractor_id')->label('Subcontractor record')
+            ->options(fn () => \App\Models\Subcontractor::where('company_id', $this->record->company_id)->orderBy('name')->pluck('name', 'id'))
+            ->searchable()
+            ->helperText('Its people see the work packages of this subcontractor, and no others.')
+            ->visible(fn ($get) => $get('role') === 'subcontractor');
+    }
+
     protected function assignMembers(ProjectParty $party, array $userIds): void
     {
         DB::table('cde_project_members')->where('cde_project_id', $this->record->id)->where('project_party_id', $party->id)
             ->update(['project_party_id' => null]);
         DB::table('cde_project_members')->where('cde_project_id', $this->record->id)->whereIn('user_id', $userIds)
             ->update(['project_party_id' => $party->id]);
+        // Invited without an organisation: linking them is what gives access.
+        DB::table('cde_project_members')->where('project_party_id', $party->id)->where('role', \App\Services\ProjectVisibility::PENDING)
+            ->update(['role' => \App\Services\TeamInvitations::MEMBER_ROLES[$party->role] ?? 'member']);
+        ProjectResponsibilityMatrix::forget();
     }
 
     protected function party(int $id): ProjectParty

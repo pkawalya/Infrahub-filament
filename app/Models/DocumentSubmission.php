@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class DocumentSubmission extends Model
 {
-    use BelongsToCompany, LogsActivity, SoftDeletes;
+    use BelongsToCompany, Concerns\VisibleToParty, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -110,5 +110,15 @@ class DocumentSubmission extends Model
         }
 
         return round($this->file_size / 1048576, 1).' MB';
+    }
+
+    public static function visibilityPermission(): string
+    {
+        return 'see_documents';
+    }
+
+    public static function whereTheirs($query, array $who): void
+    {
+        $query->whereIn('submitted_by', $who['users']);
     }
 }

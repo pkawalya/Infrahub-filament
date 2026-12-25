@@ -66,10 +66,7 @@ class CdeProjectResource extends Resource
 
         // If not a company admin, restrict strictly to assigned projects
         if (! $user->canManageCompany()) {
-            $query->where(function (Builder $q) use ($user) {
-                $q->whereHas('members', fn (Builder $m) => $m->where('users.id', $user->id))
-                    ->orWhere('cde_projects.manager_id', $user->id);
-            });
+            \App\Services\ProjectVisibility::openTo($query, $user);
         }
 
         return $query;
@@ -77,6 +74,10 @@ class CdeProjectResource extends Resource
 
     public static function canCreate(): bool
     {
+        if (auth()->user()?->isExternal()) {
+            return false;
+        }
+
         $company = auth()->user()?->company;
 
         return $company ? $company->canAddProject() : false;
@@ -418,11 +419,12 @@ class CdeProjectResource extends Resource
                     ->badge()
                     ->color('primary')
                     ->suffix(' enabled'),
-                Tables\Columns\TextColumn::make('budget')->formatStateUsing(CurrencyHelper::formatter()),
+                Tables\Columns\TextColumn::make('budget')->hidden(fn () => (bool) auth()->user()?->isExternal())->formatStateUsing(CurrencyHelper::formatter()),
                 Tables\Columns\TextColumn::make('start_date')->date(UIStandards::DATE_FORMAT),
                 Tables\Columns\TextColumn::make('end_date')->date(UIStandards::DATE_FORMAT),
             ])
             ->defaultSort('created_at', 'desc')
+            ->emptyStateDescription(fn () => auth()->user()?->isExternal() ? 'Your access is not ready yet. The project team still has to link you to your organisation.' : null)
             ->recordUrl(fn (CdeProject $record) => static::getUrl('view', ['record' => $record]))
             ->filters([
                 Tables\Filters\SelectFilter::make('status')->options(CdeProject::$statuses),
@@ -521,7 +523,7 @@ class CdeProjectResource extends Resource
     {
         $data = static::getNavigationBadgeData();
 
-        if ($data['company'] && $data['limit']) {
+        if ($data['company'] && $data['limit'] && ! auth()->user()?->isExternal()) {
             return "{$data['count']}/{$data['limit']}";
         }
 

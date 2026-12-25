@@ -311,7 +311,7 @@ class BoqPage extends BaseModulePage implements HasForms, HasTable
     {
         return [
             Forms\Components\TextInput::make('boq_number')->label('BOQ #')
-                ->default(fn () => $isCreate ? 'BOQ-'.str_pad((string) (Boq::where('cde_project_id', $this->pid())->count() + 1), 4, '0', STR_PAD_LEFT) : null)
+                ->default(fn () => $isCreate ? \App\Support\RecordNumber::next(Boq::class, 'boq_number', 'BOQ-', (int) $this->record->company_id, $this->pid(), 4) : null)
                 ->required()->maxLength(50),
             Forms\Components\TextInput::make('name')->required()->maxLength(255),
             Forms\Components\Select::make('contract_id')->label('Contract')
@@ -367,7 +367,7 @@ class BoqPage extends BaseModulePage implements HasForms, HasTable
             $action === 'trackProgress' => 'create_record',
             $action === 'approve' => 'approve_commercial',
             // An approved BOQ is the agreed price: only an approver may still change it.
-            $bulkDelete, $approved && in_array($action, ['edit', 'updateStatus', 'delete', 'deleteItems', 'addItems', 'quickAdd', 'bulkPaste', 'bulkUpload'], true) => 'approve_commercial',
+            $bulkDelete, $approved && in_array($action, ['edit', 'updateStatus', 'delete', 'deleteItems', 'addItems', 'quickAdd', 'bulkPaste', 'bulkUpload', 'addVariation'], true) => 'approve_commercial',
             default => 'manage_commercial',
         };
     }
@@ -1131,7 +1131,7 @@ class BoqPage extends BaseModulePage implements HasForms, HasTable
                         ->requiresConfirmation()->modalDescription('Copies the BOQ with all line items (excluding variations).')
                         ->action(function (Boq $record): void {
                             $new = $record->replicate(['approved_by', 'approved_at']);
-                            $new->boq_number = 'BOQ-'.str_pad((string) (Boq::where('cde_project_id', $this->pid())->count() + 1), 4, '0', STR_PAD_LEFT);
+                            $new->boq_number = \App\Support\RecordNumber::next(Boq::class, 'boq_number', 'BOQ-', (int) $this->record->company_id, $this->pid(), 4);
                             $new->status = 'draft';
                             $new->created_by = auth()->id();
                             $new->save();

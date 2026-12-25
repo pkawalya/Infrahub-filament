@@ -18,6 +18,8 @@ class ScheduleExportController extends Controller
             403,
             'Access denied.'
         );
+        \Illuminate\Support\Facades\Gate::authorize('view', $project);
+        abort_unless(\App\Filament\App\Support\ProjectNavigation::canOpen($project, auth()->user(), 'schedule'), 403, 'Access denied.');
 
         $xml = app(MsProjectService::class)->export(
             projectId: $project->id,

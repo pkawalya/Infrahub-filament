@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Ncr extends Model
 {
-    use BelongsToCompany, LockableAndRevisable, LogsActivity, SoftDeletes, TracksHandOff;
+    use BelongsToCompany, Concerns\VisibleToParty, LockableAndRevisable, LogsActivity, SoftDeletes, TracksHandOff;
 
     protected $fillable = [
         'company_id',
@@ -190,5 +190,18 @@ class Ncr extends Model
             'closed' => 'Verification notes must be documented before closure.',
             default => null,
         };
+    }
+
+    public static function visibilityPermission(): string
+    {
+        return 'see_site';
+    }
+
+    public static function whereTheirs($query, array $who): void
+    {
+        $query->whereIn('reported_by', $who['users'])
+            ->orWhereIn('assigned_to', $who['users'])
+            ->orWhereIn('ball_in_court_user_id', $who['users'])
+            ->orWhereIn('ball_in_court_party_id', $who['parties']);
     }
 }

@@ -74,6 +74,8 @@ class AppPanelProvider extends PanelProvider
                 ShareSaasLimits::class,
                 ForcePasswordChange::class,
             ])
+            // Also on every later request from an open page.
+            ->authMiddleware([\App\Http\Middleware\KeepExternalPeopleInProjects::class], isPersistent: true)
             ->plugins([
                 // Companies manage roles via Admin → Roles (CompanyRoleResource, company-scoped);
                 // Shield's own screen stays reachable by URL but out of the menu and

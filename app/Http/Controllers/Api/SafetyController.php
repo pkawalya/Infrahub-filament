@@ -19,7 +19,7 @@ class SafetyController extends BaseApiController
             ->when($request->project_id, fn ($q, $id) => $q->where('cde_project_id', $id))
             ->when($request->severity, fn ($q, $s) => $q->where('severity', $s))
             ->when($request->status, fn ($q, $s) => $q->where('status', $s))
-            ->with(['project:id,name', 'reportedBy:id,name'])
+            ->with(['project:id,name', 'reporter:id,name'])
             ->orderBy('incident_date', 'desc')
             ->paginate($perPage);
 
@@ -43,6 +43,10 @@ class SafetyController extends BaseApiController
         $data['company_id'] = $request->user()->company_id;
         $data['reported_by'] = $request->user()->id;
         $data['status'] = 'reported';
+        $data['type'] = $data['incident_type'] ?? null;
+        unset($data['incident_type']);
+        $data['incident_number'] = \App\Support\RecordNumber::next(SafetyIncident::class, 'incident_number', 'INC-', $data['company_id']);
+        $this->requireOnProject($request, \App\Models\CdeProject::find($data['cde_project_id']), 'create_record');
         $incident = SafetyIncident::create($data);
 
         return $this->success($incident, 'Safety incident reported', 201);
@@ -52,12 +56,13 @@ class SafetyController extends BaseApiController
     {
         abort_if($incident->company_id !== $request->user()->company_id, 403);
 
-        return $this->success($incident->load(['project:id,name', 'reportedBy:id,name']));
+        return $this->success($incident->load(['project:id,name', 'reporter:id,name']));
     }
 
     public function update(Request $request, SafetyIncident $incident): JsonResponse
     {
         abort_if($incident->company_id !== $request->user()->company_id, 403);
+        $this->requireOnProject($request, $incident->project, 'create_record');
 
         $data = $request->validate([
             'status' => 'nullable|string|in:reported,investigating,resolved,closed',

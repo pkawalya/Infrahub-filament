@@ -1,5 +1,5 @@
 @php
-    $projects = \App\Models\CdeProject::query()
+    $projects = \App\Filament\App\Resources\CdeProjectResource::getEloquentQuery()
         ->select('id', 'name', 'code', 'status')
         ->orderBy('name')
         ->get();

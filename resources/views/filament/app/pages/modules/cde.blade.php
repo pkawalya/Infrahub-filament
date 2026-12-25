@@ -34,7 +34,9 @@
             <div class="cde-tree-toolbar">
                 <span style="font-weight:700;">Folders</span>
                 <div style="display:flex;gap:4px;">
+@if($this->canOnProject('upload_document'))
                     <button type="button" wire:click="openNewFolderModal(null)" class="cde-tree-btn" title="Add Root Folder">+ New</button>
+@endif
                     <button type="button" wire:click="expandAllFolders" class="cde-tree-btn" title="Expand All">Expand</button>
                     <button type="button" wire:click="collapseAllFolders" class="cde-tree-btn" title="Collapse All">Collapse</button>
                 </div>
@@ -75,9 +77,11 @@
                     <div style="padding: 20px 12px; text-align: center; color: var(--cde-text-muted); font-size: 11px;">
                         No folders found.
                         <div style="margin-top: 8px;">
+@if($this->canOnProject('upload_document'))
                             <button type="button" wire:click="initializeFolderTemplate('infrastructure', true)" class="cde-btn-primary" style="font-size:11px;padding:4px 10px;">
                                 Setup Directory Template
                             </button>
+@endif
                         </div>
                     </div>
                 @endforelse
@@ -220,6 +224,7 @@
 
                     <div class="cde-toolbar-right">
                         {{-- Upload Button (calls Filament upload document action) --}}
+@if($this->canOnProject('upload_document'))
                         <button type="button"
                                 wire:click="mountAction('uploadDocument')"
                                 class="cde-btn-primary">
@@ -227,6 +232,7 @@
                             Upload
                             <svg viewBox="0 0 20 20" width="11" height="11" fill="currentColor"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg>
                         </button>
+@endif
 
                         {{-- Download Button (Batch / Folder download) --}}
                         <button type="button"
@@ -301,6 +307,7 @@
                                     </button>
                                 @endif
 
+@if($this->canOnProject('upload_document'))
                                 <button type="button"
                                         wire:click="openRenameFolderModal({{ $currFolder->id }})"
                                         class="cde-btn-secondary"
@@ -311,6 +318,7 @@
                                     </svg>
                                     <span>Edit Guidelines</span>
                                 </button>
+@endif
                             </div>
                         </div>
                     @endif
@@ -511,10 +519,12 @@
                                 <tr>
                                     <td colspan="8" style="padding: 40px; text-align: center; color: var(--cde-text-muted);">
                                         <div style="font-size: 14px; font-weight: 600; margin-bottom: 6px;">No documents in this folder</div>
-                                        <div style="font-size: 12px; margin-bottom: 14px;">Upload documents or switch folders using the folder tree on the left.</div>
+                                        <div style="font-size: 12px; margin-bottom: 14px;">{{ $this->canOnProject('upload_document') ? 'Upload documents or switch' : 'Switch' }} folders using the folder tree on the left.</div>
+@if($this->canOnProject('upload_document'))
                                         <button type="button" wire:click="mountAction('uploadDocument')" class="cde-btn-primary">
                                             Upload Document
                                         </button>
+@endif
                                     </td>
                                 </tr>
                             @endforelse
@@ -1058,7 +1068,7 @@
                                     <select wire:change="updateDocumentStatus({{ $selectedDoc->id }}, $event.target.value)"
                                             style="font-size:11px;padding:2px 6px;border-radius:4px;border:1px solid var(--cde-border);background:var(--cde-surface);color:var(--cde-text);cursor:pointer;">
                                         <option value="" disabled>Change status...</option>
-                                        @foreach(\App\Models\CdeDocument::$statuses as $stKey => $stLabel)
+                                        @foreach($this->documentStatusChoices($selectedDoc->status) as $stKey => $stLabel)
                                             <option value="{{ $stKey }}" {{ $normStatus === $stKey ? 'selected' : '' }}>{{ $stLabel }}</option>
                                         @endforeach
                                     </select>

@@ -736,6 +736,7 @@ class CdeDocumentModuleTest extends TestCase
         // A subcontractor cannot publish or revise an approved document (no revise_locked).
         $sub = User::create(['name' => 'Sub', 'email' => 'sub_'.uniqid().'@test.com', 'password' => bcrypt('x'), 'company_id' => $company->id, 'user_type' => 'member', 'is_active' => true]);
         $party = \App\Models\ProjectParty::withoutGlobalScopes()->create(['company_id' => $company->id, 'cde_project_id' => $project->id, 'name' => 'SubCo', 'role' => 'subcontractor']);
+        \App\Models\DocumentShare::create(['company_id' => $company->id, 'cde_document_id' => $doc->id, 'shared_by' => $admin->id, 'shared_with' => $sub->id, 'permission' => 'download', 'is_active' => true]);
         \Illuminate\Support\Facades\DB::table('cde_project_members')->insert(['cde_project_id' => $project->id, 'user_id' => $sub->id, 'role' => 'member', 'project_party_id' => $party->id]);
         $this->actingAs($sub);
 

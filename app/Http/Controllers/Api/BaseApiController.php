@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\CdeProject;
+use App\Services\ProjectResponsibilityMatrix;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 
 abstract class BaseApiController extends Controller
@@ -57,5 +60,12 @@ abstract class BaseApiController extends Controller
                 'total' => $paginator->total(),
             ],
         ]);
+    }
+
+    /** The same right the web page asks for (see ProjectResponsibilityMatrix). */
+    protected function requireOnProject(Request $request, ?CdeProject $project, string $capability): void
+    {
+        abort_unless($project && app(ProjectResponsibilityMatrix::class)->can($request->user(), $project, $capability), 403,
+            'Your role on this project does not allow this: '.lcfirst(ProjectResponsibilityMatrix::CAPABILITIES[$capability]).'.');
     }
 }

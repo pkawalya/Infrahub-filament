@@ -146,7 +146,8 @@ Tabs are grouped into four sections — **Stock** (Products, Stores, Stock monit
 - **Assets Registry**: Fixed assets tracker. Track asset assignments, check-out dates, expected returns, and log maintenance events (e.g., inspections, breakdowns, maintenance costs).
 
 #### Who Can Do What
-- **Request materials**: anyone who may create records on the project.
+- **See stock**: the main contractor's people in your company and your own staff who are not linked to a party. External people never see it.
+- **Request materials**: anyone who may create records on the project and can open Inventory.
 - **Manage stock, purchasing and assets**: company admins, the project manager, the main contractor's people and company staff who are not linked to a party on the project.
 - **Approve requisitions and purchase orders**: company admins and the project manager. To let others approve, tick **Approve requisitions & purchase orders** for their party (see [Workflows & Responsibilities](#workflows--responsibilities)). Nobody else may approve a request they made, or an order they created, edited or submitted; only a company admin can.
 
@@ -235,6 +236,7 @@ Monitors cash flow, incoming payments, and outgoing operational expenses.
 2. **Invoice Payments**: Record payment amount, receipt dates, reference numbers (cheques/electronic transfers), and payment methods.
 3. **Expenses Tracking**: Categorize expenses (material, labor, permit, equipment, overhead). Routes requests through an approval workflow (Draft → Submitted → Approved/Rejected).
 4. **Financial Health Stats**: Aggregates Outstanding receivables, Collection rate, and Cash balances.
+5. **Who Sees What**: Invoices are shown to parties that may see *Contract sums, variations, claims & invoices*. Draft invoices, variations and claims stay hidden from other parties until they are sent. Expenses, budgets, quotations and the net balance are shown only to parties that may see *Costs*. By default a client sees invoices but no costs.
 
 ---
 
@@ -254,8 +256,10 @@ Handles formal contracts with subcontractors, suppliers, or the client.
    - If `retainage_percent` is configured (e.g., 10%), the system automatically calculates the retainage amount from the payment, updating the `retainage_held` aggregate.
    - **Retainage Release**: Record a release payment to subtract from `retainage_held` and add to `retainage_released`.
 3. **Variation Action**:
-   - Apply additions or deductions to the contract.
-   - Automatically recalculates the `revised_value` and appends a structured log entry to the contract description: `[Variation Date — +Amount] Reason`.
+   - Add an addition or deduction to the contract, with the reason.
+   - If you may approve variations, the contract sum changes straight away. If not, a variation request is sent for approval and the contract sum stays the same.
+   - Requests appear under **Variations waiting for a decision**. An approver clicks **Decide** and approves or rejects (a rejection needs a reason). Nobody can decide on their own request.
+   - Approval recalculates the `revised_value` and appends a structured log entry to the contract description: `[Variation Date — +Amount] Reason`.
 
 ---
 
@@ -310,6 +314,10 @@ ISO 19650 compliant document manager for blueprint revisions, manuals, and corre
    - An approved document can still move forward to **Published** or **Archived**.
    - To change it, add a **new revision** and describe what changed — the reason is required. The approved version is kept as a snapshot and the document goes back for review (**Needs Revision**).
    - Only parties allowed to *revise locked records* (see **Setup → Workflows & responsibilities**, or the project's responsibility matrix on Data health) can publish, archive or revise approved documents.
+7. **Reviewers Approve**:
+   - Only parties allowed to *approve documents* can set a document to Approved, Needs Revision, Published or Archived. By default these are the client, the consultant and the supervisor, plus company admins and the project manager.
+   - Everyone else who may add documents can move them between Work in Progress, Draft and Under Review.
+8. **Documents You Can See**: A party that may see *All documents* sees everything, drafts included. The client sees approved and published documents. Subcontractors see the documents they uploaded and those shared with them or sent to them by transmittal.
 
 ---
 
@@ -387,11 +395,15 @@ Settings and tools for company administrators.
 One login can belong to several companies, with a different access level in each.
 
 #### Key Workflows & Features
-1. **Invite People**: Under **Admin → Users**, or from a project's team, click **Invite people**. Enter one or more email addresses, choose the access level in the company and, optionally, the projects and project role. The person receives an email and joins once they accept.
+1. **Invite People**: Under **Admin → Users**, or from a project's team, click **Invite people**. Enter one or more email addresses, then choose the access level and the projects. The person receives an email and joins once they accept.
+   - **External** is for clients, consultants, subcontractors, authorities and anyone else outside your company. They open only the projects they are invited to: no company dashboard, lists, users or settings, and no mobile app data.
+   - **Organisation**: when you invite someone to a project, choose the organisation they represent, or add a new one with its role (client, consultant, supervisor, main contractor, subcontractor, auditor, other). It decides what they can see and do.
+   - An external person without an organisation has no access to the project until one is set on the project's **Data health** page.
 2. **Existing Accounts**: If the email already has an InfraHub account (for example with another company), the invitation is added to that account — no second login is needed.
 3. **Switching Company**: Users who belong to more than one company switch between them from the company menu in the top bar. Each company's data stays completely separate.
 4. **Re-sending**: Inviting someone who has not yet activated their account sends the onboarding email again.
-5. **Removing Access**: Removing a user from a company only removes access to that company; their access to other companies is untouched.
+5. **Changing Someone to External**: People from outside who were invited earlier as *Member* keep that level. Edit them under **Admin → Users**, set the level to **External** and link them to their organisation on each project.
+6. **Removing Access**: Removing a user from a company only removes access to that company; their access to other companies is untouched.
 
 ---
 
@@ -399,12 +411,12 @@ One login can belong to several companies, with a different access level in each
 Tracks every organisation on a project (client, consultant, supervisor, contractors, auditors) and the records each must supply, so nothing goes missing.
 
 #### Key Workflows & Features
-1. **Parties**: On a project's **Data health** page, add each party, its role, lead person and contact email. Link team members to their party.
+1. **Parties**: On a project's **Data health** page, add each party, its role, lead person and contact email. Link team members to their party. For a subcontractor, also choose its **subcontractor record**, so its people see their own packages.
 2. **Required Records**: Choose which records each party must submit and how often (e.g. daily site diary, weekly progress report, monthly safety report). **Standard setup** adds the company template in one click.
 3. **Tracking**: The page shows what is received, due and missing for every period. Daily records are only expected on working days; public holidays are excused automatically. Items can be waived with a reason.
 4. **Missed-Record Alerts**: The responsible party (and optionally the project manager) is notified when a record is missing.
 5. **Open Hand-offs**: Lists everything waiting on each party (ball in court), with the oldest and overdue items first.
-6. **Responsibility Matrix**: Adjust what each party may do on this project. It starts from the company default.
+6. **Responsibility Matrix**: Adjust what each party can see and do on this project. It starts from the company default. To let a funder or authority see the finances of one project, tick *Contract sums, variations, claims & invoices* and *Costs* for auditors here.
 7. **Groups**: Teams inside the project that cut across parties — e.g. a *Design review panel* with the consultant's engineer and the client's representative, or a *QA team*. Click **Add group**, name it, pick members (people can be in several groups) and an optional lead, and tick any **extra permissions** the members should have on top of their party's (auditors always stay read-only). Groups can then be chosen as *who acts next* in **Settings → Standards → Review routing** (the lead acts and every member sees the item in My actions), and named in approval chains.
 
 ---
@@ -424,15 +436,30 @@ On a project, open **Settings → Standards**. Each section follows the company 
 ---
 
 ### Workflows & Responsibilities
-Company admins decide who acts next and what each party may do, under **Setup → Workflows & responsibilities**.
+Company admins decide who acts next and what each party can see and do, under **Setup → Workflows & responsibilities**.
 
 #### Settings
 1. **Who Acts Next**: For each stage of RFIs, submittals, NCRs, variations and claims, choose the responsible party — e.g. submittals in review go to the Consultant, or to the Client. **Originator's own party** sends the record back to whoever raised it. This drives ball in court, reminders and escalations.
-2. **Responsibility Matrix**: Tick what each party role may do — raise or answer RFIs, submit or review submittals, report, action or verify NCRs, request or approve variations, manage stock, approve requisitions and purchase orders, manage BOQ, contracts, tenders and finances, approve BOQs and expenses, approve daily site logs, submit or determine claims, revise locked records, manage standards. Company admins and the project manager can always do everything; auditors are always read-only.
+2. **Responsibility Matrix**: For each party role, tick what it **can see** and what it **can do** — raise or answer RFIs, submit or review submittals, report, action or verify NCRs, request or approve variations, manage stock, approve requisitions and purchase orders, manage BOQ, contracts, tenders and finances, approve BOQs and expenses, approve daily site logs, submit or determine claims, revise locked records, manage standards. Company admins and the project manager can always do everything; auditors are always read-only.
    - **Prices and money**: by default the main contractor and the consultant manage BOQs, contracts, tenders and finances. Subcontractors, supervisors and others record site work and progress only.
    - **Approving BOQs and expenses**: only company admins and the project manager, unless you tick it for a party. After approval, only an approver can edit or delete the record.
    - **Approving daily site logs**: the supervisor and the consultant, plus company admins and the project manager. An approved log can only be changed by an approver.
    - Buttons a person may not use are hidden.
+   - **Approving documents**: the client, the consultant and the supervisor, plus company admins and the project manager.
+   - The mobile app follows the same rules as the web pages.
+   - **What each party can see**: tick the kinds of records each party sees in full. For the rest, they see only what is theirs: raised by them, assigned to them or sent to them. Pages with nothing for them are left out of the menu.
+
+     | Party | Default |
+     |---|---|
+     | Client | Schedule, approved and published documents, contract sums, variations, claims and invoices, plus RFIs, submittals and other records that are theirs. No costs, BOQ rates, stock or subcontractor packages. |
+     | Consultant | Everything on the project except costs and stock. |
+     | Supervisor | Schedule, site records, documents, RFIs and submittals. No money or stock. |
+     | Main contractor | Everything. External people need *Costs, also for external people* switched on and never see your stock. |
+     | Subcontractor | Its own tasks, packages, site records, RFIs and documents. |
+     | Auditor | Read-only. No financial records, unless the project switches them on. |
+     | Other | Only documents and items sent to them. |
+
+   - Your own staff who are not linked to a party see the whole project.
 3. **Approval Chains**: Multi-step sign-off sequences are set up under **Workflow templates** (linked from the page).
 4. **Document Distribution**: For each purpose (For review, For approval, For information, For construction), tick the party roles that receive the documents and the days allowed to reply (empty = the contract's review period for review and approval). Optionally send documents out automatically when they become *Under review*, *Approved* or *Published*.
 5. **Restore Defaults**: Puts routing, the matrix and distribution rules back to the built-in defaults.

@@ -41,6 +41,8 @@
                 </svg>
                 New Task
             </button>
+            @endif
+            @if($this->canChangeSchedule())
             <button class="ih-btn ih-btn--ghost" wire:click="openMilestoneModal" type="button">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M12 2l3 9h9l-7 5 3 9-8-6-8 6 3-9-7-5h9z" />
@@ -97,7 +99,7 @@
                 x-cloak
                 style="position:absolute;right:0;top:calc(100% + 6px);z-index:50;min-width:210px;background:var(--ih-surface);border:1px solid var(--ih-line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);overflow:hidden;">
 
-                @if($this->canOnProject())
+                @if($this->canChangeSchedule())
                 {{-- Import MS Project --}}
                 <button type="button"
                     wire:click="openImportMspModal" @click="open = false"
@@ -196,7 +198,7 @@
 
             <div style="width:1px;height:20px;background:#d1d5db"></div>
 
-            @if($this->canOnProject())
+            @if($this->canChangeSchedule())
             <div class="gantt-indent-controls" style="display:flex;gap:2px;">
                 <button class="ih-btn ih-btn--ghost ih-btn--sm gantt-indent-btn" onclick="if(window.selectedTaskId) @this.outdentTask(window.selectedTaskId)" title="Outdent" onmouseover="this.style.background='var(--ih-subtle)'" onmouseout="this.style.background='none'">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">

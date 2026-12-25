@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ChangeOrder extends Model
 {
-    use BelongsToCompany, HasHashedRouteKey, HasWorkflow, LockableAndRevisable, LogsActivity, SoftDeletes, TracksHandOff;
+    use BelongsToCompany, Concerns\HidesDrafts, HasHashedRouteKey, HasWorkflow, LockableAndRevisable, LogsActivity, SoftDeletes, TracksHandOff;
 
     protected $fillable = [
         'company_id',
@@ -151,5 +151,10 @@ class ChangeOrder extends Model
     public function approver()
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public static function draftedBy(): string
+    {
+        return 'requested_by';
     }
 }
