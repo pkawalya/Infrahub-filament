@@ -41,8 +41,10 @@ trait BulkImportsFromCsv
 
     /**
      * Optional validation rules per row.
+     *
+     * @param  array<string, string>  $row  the row being checked, for rules that depend on another column
      */
-    protected function importRules(): array
+    protected function importRules(array $row = []): array
     {
         return [];
     }
@@ -110,7 +112,6 @@ trait BulkImportsFromCsv
         // Normalise headers
         $headers = array_map(fn ($h) => strtolower(trim(str_replace([' ', '-'], '_', $h))), $headers);
         $allowedColumns = $this->importColumns();
-        $rules = $this->importRules();
         $defaults = $this->importDefaults();
 
         $imported = 0;
@@ -136,6 +137,7 @@ trait BulkImportsFromCsv
                 $rowData = array_intersect_key($rowData, array_flip($allowedColumns));
 
                 // Validate if rules exist
+                $rules = $this->importRules($rowData);
                 if (! empty($rules)) {
                     $validator = Validator::make($rowData, $rules);
                     if ($validator->fails()) {

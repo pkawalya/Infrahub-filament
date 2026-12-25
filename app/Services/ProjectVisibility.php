@@ -59,6 +59,56 @@ class ProjectVisibility
         return self::openTo(DB::table('cde_projects')->where('id', $project->id), $user)->exists();
     }
 
+    /** A company-wide list for this person: records on projects they may open, and records without a project. */
+    public function onOpenProjects(Builder $query, User $user): Builder
+    {
+        if ($user->canManageCompany()) {
+            return $query;
+        }
+        $column = $query->getModel()->qualifyColumn('cde_project_id');
+
+        return $query->where(fn ($q) => $q->whereNull($column)->orWhereIn($column, $this->openProjectIds($user)));
+    }
+
+    // ─── People ─────────────────────────────────────────────────────
+
+    /** Who can be given work on the project: everyone who can open it. Without a project: everyone in the company. */
+    public function assignable(int $companyId, ?int $projectId): Builder
+    {
+        $people = User::memberOf($companyId)->where('users.is_active', true);
+        if (! $projectId) {
+            return $people;
+        }
+
+        return $people->where(fn ($q) => $q
+            ->where(fn ($admin) => $admin->hasLevelIn($companyId, ['super_admin', 'company_admin']))
+            ->orWhereExists(fn ($m) => $m->from('cde_project_members as am')->whereColumn('am.user_id', 'users.id')
+                ->where('am.cde_project_id', $projectId)->whereNotNull('am.project_party_id'))
+            // As in openTo(): external people need an organisation, own staff do not.
+            ->orWhere(fn ($staff) => $staff
+                ->whereNot(fn ($w) => $w->hasLevelIn($companyId, ['external']))
+                ->where(fn ($w) => $w
+                    ->whereExists(fn ($m) => $m->from('cde_project_members as am')->whereColumn('am.user_id', 'users.id')
+                        ->where('am.cde_project_id', $projectId)->where('am.role', '!=', self::PENDING))
+                    ->orWhereExists(fn ($p) => $p->from('cde_projects as ap')->whereColumn('ap.manager_id', 'users.id')
+                        ->where('ap.id', $projectId)))));
+    }
+
+    /**
+     * The same people for a dropdown, plus whoever is already on the record.
+     *
+     * @return array<int, string>
+     */
+    public function assigneeOptions(int $companyId, ?int $projectId, ?int $current = null): array
+    {
+        $options = $this->assignable($companyId, $projectId)->orderBy('name')->pluck('name', 'id')->all();
+        if ($current && ! isset($options[$current]) && $name = User::whereKey($current)->value('name')) {
+            $options[$current] = $name;
+        }
+
+        return $options;
+    }
+
     // ─── Records ────────────────────────────────────────────────────
 
     /** External people never read a record that is not on one of their projects. */

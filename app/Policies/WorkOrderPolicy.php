@@ -6,12 +6,13 @@ namespace App\Policies;
 
 use App\Models\WorkOrder;
 use App\Policies\Concerns\EnforcesCompanyOwnership;
+use App\Policies\Concerns\FollowsProject;
 use Illuminate\Auth\Access\HandlesAuthorization;
 use Illuminate\Foundation\Auth\User as AuthUser;
 
 class WorkOrderPolicy
 {
-    use EnforcesCompanyOwnership, HandlesAuthorization;
+    use EnforcesCompanyOwnership, FollowsProject, HandlesAuthorization;
 
     public function viewAny(AuthUser $authUser): bool
     {
@@ -20,7 +21,8 @@ class WorkOrderPolicy
 
     public function view(AuthUser $authUser, WorkOrder $workOrder): bool
     {
-        return $this->ownedByCompany($authUser, $workOrder) && $authUser->can('view_work::order');
+        return $this->ownedByCompany($authUser, $workOrder) && $authUser->can('view_work::order')
+            && $this->projectIsOpen($authUser, $workOrder);
     }
 
     public function create(AuthUser $authUser): bool
@@ -30,22 +32,26 @@ class WorkOrderPolicy
 
     public function update(AuthUser $authUser, WorkOrder $workOrder): bool
     {
-        return $this->ownedByCompany($authUser, $workOrder) && $authUser->can('update_work::order');
+        return $this->ownedByCompany($authUser, $workOrder) && $authUser->can('update_work::order')
+            && $this->projectAllowsChanges($authUser, $workOrder);
     }
 
     public function delete(AuthUser $authUser, WorkOrder $workOrder): bool
     {
-        return $this->ownedByCompany($authUser, $workOrder) && $authUser->can('delete_work::order');
+        return $this->ownedByCompany($authUser, $workOrder) && $authUser->can('delete_work::order')
+            && $this->projectAllowsChanges($authUser, $workOrder);
     }
 
     public function restore(AuthUser $authUser, WorkOrder $workOrder): bool
     {
-        return $this->ownedByCompany($authUser, $workOrder) && $authUser->can('restore_work::order');
+        return $this->ownedByCompany($authUser, $workOrder) && $authUser->can('restore_work::order')
+            && $this->projectAllowsChanges($authUser, $workOrder);
     }
 
     public function forceDelete(AuthUser $authUser, WorkOrder $workOrder): bool
     {
-        return $this->ownedByCompany($authUser, $workOrder) && $authUser->can('force_delete_work::order');
+        return $this->ownedByCompany($authUser, $workOrder) && $authUser->can('force_delete_work::order')
+            && $this->projectAllowsChanges($authUser, $workOrder);
     }
 
     public function forceDeleteAny(AuthUser $authUser): bool
@@ -60,7 +66,8 @@ class WorkOrderPolicy
 
     public function replicate(AuthUser $authUser, WorkOrder $workOrder): bool
     {
-        return $this->ownedByCompany($authUser, $workOrder) && $authUser->can('replicate_work::order');
+        return $this->ownedByCompany($authUser, $workOrder) && $authUser->can('replicate_work::order')
+            && $this->projectAllowsChanges($authUser, $workOrder);
     }
 
     public function reorder(AuthUser $authUser): bool

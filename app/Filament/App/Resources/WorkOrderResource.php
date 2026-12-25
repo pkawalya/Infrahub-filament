@@ -5,6 +5,7 @@ namespace App\Filament\App\Resources;
 use App\Filament\App\Resources\WorkOrderResource\Pages;
 use App\Filament\Concerns\UIStandards;
 use App\Models\WorkOrder;
+use App\Services\ProjectVisibility;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Infolists;
@@ -41,7 +42,9 @@ class WorkOrderResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->where('company_id', auth()->user()?->company_id);
+        $query = parent::getEloquentQuery()->where('company_id', auth()->user()?->company_id)->with('cdeProject');
+
+        return auth()->user() ? app(ProjectVisibility::class)->onOpenProjects($query, auth()->user()) : $query;
     }
 
     public static function infolist(Schema $schema): Schema
@@ -185,9 +188,8 @@ class WorkOrderResource extends Resource
                     ->searchable()
                     ->preload(),
                 Forms\Components\Select::make('assigned_to')
-                    ->relationship('assignee', 'name', fn ($query) => $query->memberOf(auth()->user()?->company_id)->where('is_active', true))
-                    ->searchable()
-                    ->preload(),
+                    ->options(fn (?WorkOrder $record) => app(ProjectVisibility::class)->assigneeOptions((int) auth()->user()?->company_id, $record?->cde_project_id, $record?->assigned_to))
+                    ->searchable(),
                 Forms\Components\DatePicker::make('due_date'),
                 Forms\Components\DatePicker::make('preferred_date'),
                 Forms\Components\TimePicker::make('preferred_time'),
@@ -332,7 +334,7 @@ class WorkOrderResource extends Resource
                         $record->transitionTo('approved');
                         Notification::make()->title('Work order approved')->success()->send();
                     })
-                    ->hidden(fn (WorkOrder $record) => ! $record->canTransitionTo('approved')),
+                    ->visible(fn (WorkOrder $record) => $record->canTransitionTo('approved') && auth()->user()->can('update', $record)),
 
                 Actions\Action::make('start')
                     ->label('Start Work')
@@ -342,7 +344,7 @@ class WorkOrderResource extends Resource
                         $record->transitionTo('in_progress');
                         Notification::make()->title('Work order started')->success()->send();
                     })
-                    ->hidden(fn (WorkOrder $record) => ! $record->canTransitionTo('in_progress')),
+                    ->visible(fn (WorkOrder $record) => $record->canTransitionTo('in_progress') && auth()->user()->can('update', $record)),
 
                 Actions\Action::make('complete')
                     ->label('Complete')
@@ -353,7 +355,7 @@ class WorkOrderResource extends Resource
                         $record->transitionTo('completed');
                         Notification::make()->title('Work order completed')->success()->send();
                     })
-                    ->hidden(fn (WorkOrder $record) => ! $record->canTransitionTo('completed')),
+                    ->visible(fn (WorkOrder $record) => $record->canTransitionTo('completed') && auth()->user()->can('update', $record)),
 
                 Actions\Action::make('hold')
                     ->label('Place on Hold')
@@ -367,7 +369,7 @@ class WorkOrderResource extends Resource
                         $record->transitionTo('on_hold');
                         Notification::make()->title('Work order placed on hold')->warning()->send();
                     })
-                    ->hidden(fn (WorkOrder $record) => ! $record->canTransitionTo('on_hold')),
+                    ->visible(fn (WorkOrder $record) => $record->canTransitionTo('on_hold') && auth()->user()->can('update', $record)),
 
                 Actions\Action::make('cancel')
                     ->label('Cancel')
@@ -381,12 +383,12 @@ class WorkOrderResource extends Resource
                         $record->transitionTo('cancelled');
                         Notification::make()->title('Work order cancelled')->danger()->send();
                     })
-                    ->hidden(fn (WorkOrder $record) => ! $record->canTransitionTo('cancelled')),
+                    ->visible(fn (WorkOrder $record) => $record->canTransitionTo('cancelled') && auth()->user()->can('update', $record)),
 
                 Actions\EditAction::make(),
             ])
             ->bulkActions([
-                Actions\DeleteBulkAction::make(),
+                Actions\DeleteBulkAction::make()->authorizeIndividualRecords('delete'),
             ])
             ->persistFiltersInSession()
             ->persistSearchInSession();

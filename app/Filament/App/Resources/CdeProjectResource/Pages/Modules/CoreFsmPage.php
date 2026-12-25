@@ -126,12 +126,10 @@ class CoreFsmPage extends BaseModulePage implements HasForms, HasTable
         return \App\Support\RecordNumber::next(WorkOrder::class, 'wo_number', 'WO-', (int) $this->record->company_id, $this->projectId(), 5);
     }
 
-    private function teamOptions(): array
+    /** People on this project, plus whoever already has the work order. */
+    private function teamOptions(?int $current = null): array
     {
-        return User::memberOf($this->companyId())
-            ->where('is_active', true)
-            ->pluck('name', 'id')
-            ->toArray();
+        return app(\App\Services\ProjectVisibility::class)->assigneeOptions($this->companyId(), $this->projectId(), $current);
     }
 
     private function clientOptions(): array
@@ -243,7 +241,7 @@ class CoreFsmPage extends BaseModulePage implements HasForms, HasTable
                     ->default($isCreate ? 'pending' : null),
                 Forms\Components\Select::make('assigned_to')
                     ->label('Assign To')
-                    ->options(fn () => $this->teamOptions())
+                    ->options(fn ($record) => $this->teamOptions($record instanceof WorkOrder ? $record->assigned_to : null))
                     ->searchable()
                     ->nullable(),
                 Forms\Components\DatePicker::make('due_date'),
@@ -409,7 +407,7 @@ class CoreFsmPage extends BaseModulePage implements HasForms, HasTable
                     ->multiple(),
                 Tables\Filters\SelectFilter::make('assigned_to')
                     ->label('Assigned To')
-                    ->options(fn () => $this->teamOptions()),
+                    ->options(fn () => User::whereIn('id', WorkOrder::where('cde_project_id', $this->projectId())->whereNotNull('assigned_to')->select('assigned_to'))->orderBy('name')->pluck('name', 'id')->all()),
                 Tables\Filters\SelectFilter::make('work_order_type_id')
                     ->label('Type')
                     ->options(fn () => $this->typeOptions()),
@@ -634,7 +632,7 @@ class CoreFsmPage extends BaseModulePage implements HasForms, HasTable
                         ->schema([
                             Forms\Components\Select::make('assigned_to')
                                 ->label('Assign To')
-                                ->options(fn () => $this->teamOptions())
+                                ->options(fn ($record) => $this->teamOptions($record instanceof WorkOrder ? $record->assigned_to : null))
                                 ->searchable()
                                 ->required(),
                         ])
@@ -657,6 +655,10 @@ class CoreFsmPage extends BaseModulePage implements HasForms, HasTable
                             $new->wo_number = $this->nextWoNumber();
                             $new->status = 'pending';
                             $new->created_by = auth()->id();
+                            // The copy is new work: only for someone still on the project.
+                            if ($new->assigned_to && ! app(\App\Services\ProjectVisibility::class)->assignable($this->companyId(), $this->projectId())->whereKey($new->assigned_to)->exists()) {
+                                $new->assigned_to = null;
+                            }
                             $new->save();
 
                             // Copy tasks

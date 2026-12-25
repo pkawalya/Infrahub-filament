@@ -6,6 +6,10 @@ use App\Filament\App\Resources\CdeProjectResource;
 use App\Filament\App\Resources\CdeProjectResource\Pages\DataHealthPage;
 use App\Filament\App\Resources\CdeProjectResource\Pages\Modules;
 use App\Filament\App\Resources\CdeProjectResource\Pages\ViewCdeProject;
+use App\Filament\App\Resources\TaskResource;
+use App\Filament\App\Resources\TaskResource\Pages as TaskPages;
+use App\Filament\App\Resources\WorkOrderResource;
+use App\Filament\App\Resources\WorkOrderResource\Pages as WorkOrderPages;
 use App\Filament\App\Support\JumpToSearchProvider;
 use App\Filament\App\Support\ProjectNavigation;
 use App\Models\CdeDocument;
@@ -699,6 +703,134 @@ class ExternalPeopleTest extends TestCase
         $this->getJson('/api/v1/projects')->assertOk()->assertJsonPath('meta.total', 3);
     }
 
+    /** Staff with every company permission for tasks and work orders. */
+    private function taskStaff(?string $role = null, bool $onProject = true): User
+    {
+        $user = $onProject ? $this->external($role, 'member') : $this->user('member');
+        foreach (['task', 'work::order'] as $on) {
+            foreach (['view_any', 'view', 'create', 'update', 'delete'] as $action) {
+                $user->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate("{$action}_{$on}", 'web'));
+            }
+        }
+        $this->actingAs($user = $user->fresh());
+        \App\Services\ProjectVisibility::forget();
+
+        return $user;
+    }
+
+    public function test_company_task_and_work_order_pages_follow_the_project_rule(): void
+    {
+        $by = $this->admin->id;
+        $records = fn (array $data): array => [
+            [TaskResource::class, TaskPages\ListTasks::class, Task::withoutGlobalScopes()->create($data + ['company_id' => $this->company->id, 'title' => 'T', 'status' => 'to_do', 'priority' => 'medium', 'created_by' => $by])],
+            [WorkOrderResource::class, WorkOrderPages\ListWorkOrders::class, \App\Models\WorkOrder::withoutGlobalScopes()->create($data + ['company_id' => $this->company->id, 'wo_number' => 'WO-'.uniqid(), 'title' => 'W', 'status' => 'pending', 'priority' => 'medium', 'created_by' => $by])],
+        ];
+        $onProject = $records(['cde_project_id' => $this->project->id]);
+        $general = $records([]);
+        $tiles = fn (): array => array_map(fn ($tile) => $tile['open'], array_intersect_key((new \App\Filament\App\Widgets\TenantDashboardOverview)->getViewData()['stats'], ['tasks' => 1, 'workOrders' => 1]));
+
+        // Not on the project: only the records without a project.
+        $this->taskStaff(onProject: false);
+        foreach ($onProject as $i => [$resource, $list, $record]) {
+            Livewire::test($list)->assertCanSeeTableRecords([$general[$i][2]])->assertCanNotSeeTableRecords([$record]);
+            $this->assertContains($this->get($resource::getUrl('view', ['record' => $record]))->status(), [403, 404]);
+            $this->assertContains($this->get($resource::getUrl('edit', ['record' => $record]))->status(), [403, 404]);
+            $this->get($resource::getUrl('edit', ['record' => $general[$i][2]]))->assertOk();
+        }
+        $this->assertSame(['tasks' => 1, 'workOrders' => 1], $tiles());
+
+        // An auditor reads, and changes nothing.
+        $this->taskStaff('auditor');
+        foreach ($onProject as [$resource, $list, $record]) {
+            $page = Livewire::test($list)->assertCanSeeTableRecords([$record])->assertTableActionHidden('edit', $record);
+            $this->assertFalse(auth()->user()->can('update', $record));
+            Livewire::test($resource::getPages()['edit']->getPage(), ['record' => $record->getRouteKey()])->assertForbidden();
+            $page->callTableBulkAction('delete', [$record]);
+            $this->assertNotSoftDeleted($record);
+        }
+        Livewire::test(WorkOrderPages\ListWorkOrders::class)->assertTableActionHidden('approve', $onProject[1][2]);
+        $this->assertSame([], TaskResource::projectOptions());
+
+        // Own staff on the project work as before.
+        $this->taskStaff();
+        foreach ($onProject as [$resource, $list, $record]) {
+            Livewire::test($list)->assertCanSeeTableRecords([$record])->assertTableActionVisible('edit', $record);
+            Livewire::test($resource::getPages()['edit']->getPage(), ['record' => $record->getRouteKey()])->assertOk();
+        }
+        $this->assertSame([$this->project->id], array_keys(TaskResource::projectOptions()));
+        $this->assertSame(['tasks' => 2, 'workOrders' => 2], $tiles());
+        Livewire::test(WorkOrderPages\ListWorkOrders::class)->callTableAction('approve', $onProject[1][2]);
+        $this->assertSame('approved', $onProject[1][2]->fresh()->status);
+        Livewire::test(TaskPages\ListTasks::class)->callTableBulkAction('delete', [$onProject[0][2]]);
+        $this->assertSoftDeleted($onProject[0][2]);
+    }
+
+    public function test_tasks_and_work_orders_are_given_only_to_people_who_can_open_the_project(): void
+    {
+        $outside = $this->user('member');
+        $pending = $this->user('member');
+        DB::table('cde_project_members')->insert(['cde_project_id' => $this->project->id, 'user_id' => $pending->id, 'role' => 'pending']);
+        $noOrganisation = $this->external(null);
+        $gone = $this->external(null, 'member');
+        $gone->update(['is_active' => false]);
+        $manager = $this->user('member');
+        $this->project->update(['manager_id' => $manager->id]);
+        $may = [$this->admin->id, $manager->id, $this->external(null, 'member')->id, $this->external('subcontractor')->id];
+
+        // The list is exactly the people for whom the project opens.
+        $this->actingAs($this->admin);
+        $visibility = app(\App\Services\ProjectVisibility::class);
+        $this->assertEqualsCanonicalizing($may, $visibility->assignable($this->company->id, $this->project->id)->pluck('id')->all());
+        foreach (User::memberOf($this->company->id)->where('is_active', true)->get() as $user) {
+            $this->assertSame($user->canManageCompany() || $visibility->isOpen($user, $this->project), in_array($user->id, $may), $user->name);
+        }
+
+        // Project page: new work only for them, and an earlier assignee does not block other edits.
+        $old = $this->make(Task::class, ['title' => 'Old', 'status' => 'to_do', 'priority' => 'medium', 'assigned_to' => $outside->id]);
+        $this->page(Modules\TaskWorkflowPage::class)
+            ->call('openEditTaskModal', $old->id)->set('editTask.title', 'Renamed')->call('submitEditTask')->assertHasNoErrors()
+            ->call('openEditTaskModal', $old->id)->set('editTask.assigned_to', $noOrganisation->id)->call('submitEditTask')->assertHasErrors('editTask.assigned_to');
+        $this->assertSame(['Renamed', $outside->id], [$old->fresh()->title, (int) $old->fresh()->assigned_to]);
+        $order = $this->make(\App\Models\WorkOrder::class, ['wo_number' => 'WO-1', 'title' => 'x', 'status' => 'pending', 'priority' => 'medium']);
+        $this->page(Modules\CoreFsmPage::class)->callTableAction('assign', $order, ['assigned_to' => $outside->id])->assertHasTableActionErrors(['assigned_to']);
+        $this->page(Modules\CoreFsmPage::class)->callTableAction('assign', $order, ['assigned_to' => $manager->id])->assertHasNoTableActionErrors();
+
+        // Company page: depends on the chosen project; without one, anyone in the company.
+        $create = fn (array $data) => Livewire::test(TaskPages\CreateTask::class)->fillForm($data + ['title' => 'New', 'assigned_to' => $outside->id])->call('create');
+        $create(['cde_project_id' => $this->project->id])->assertHasFormErrors(['assigned_to']);
+        $create([])->assertHasNoFormErrors();
+        $create(['cde_project_id' => $this->project->id, 'assigned_to' => $manager->id])->assertHasNoFormErrors();
+        Livewire::test(TaskPages\EditTask::class, ['record' => $old->getRouteKey()])->fillForm(['title' => 'Again'])->call('save')->assertHasNoFormErrors();
+        Livewire::test(TaskPages\EditTask::class, ['record' => $old->getRouteKey()])->fillForm(['cde_project_id' => $this->otherProject->id])->call('save')->assertHasFormErrors(['assigned_to']);
+
+        // API and offline devices.
+        \Laravel\Sanctum\Sanctum::actingAs($this->admin);
+        foreach (['tasks', 'work-orders'] as $path) {
+            $url = "/api/v1/projects/{$this->project->getRouteKey()}/{$path}";
+            $this->postJson($url, ['title' => 'x', 'assigned_to' => $outside->id])->assertJsonValidationErrors('assigned_to');
+            $this->postJson($url, ['title' => 'x', 'assigned_to' => $manager->id])->assertCreated();
+            $sync = fn (array $data, ?int $id = null) => $this->postJson('/api/v1/offline-sync/generic', ['resource' => $path, 'action' => $id ? 'update' : 'create', 'record_id' => $id, 'data' => $data]);
+            $sync(['title' => 'x', 'cde_project_id' => $this->project->id, 'assigned_to' => $outside->id])->assertUnprocessable();
+            $id = $sync(['title' => 'x', 'assigned_to' => $outside->id])->assertCreated()->json('id');
+            $sync(['title' => 'y', 'assigned_to' => $outside->id], $id)->assertOk();
+            $sync(['cde_project_id' => $this->project->id], $id)->assertUnprocessable();
+            $sync(['cde_project_id' => $this->project->id, 'assigned_to' => $manager->id], $id)->assertOk();
+        }
+    }
+
+    public function test_a_task_file_cannot_reach_other_projects_or_people(): void
+    {
+        $staff = $this->taskStaff();
+        $outside = $this->user('member');
+        $rows = [['Good', $this->project->id, $staff->id], ['Other project', $this->otherProject->id, ''], ['Other person', $this->project->id, $outside->id], ['General', '', $outside->id]];
+        $file = 'import-'.uniqid().'.csv';
+        @mkdir(storage_path('app/public'), 0775, true);
+        file_put_contents(storage_path('app/public/'.$file), "title,cde_project_id,assigned_to\n".implode("\n", array_map(fn ($row) => implode(',', $row), $rows))."\n");
+        $page = Livewire::test(TaskPages\ListTasks::class)->instance();
+        (fn () => $this->processImport($file))->call($page);
+        $this->assertEqualsCanonicalizing(['Good', 'General'], Task::withoutGlobalScopes()->where('company_id', $this->company->id)->pluck('title')->all());
+    }
+
     public function test_a_verified_ncr_is_reopened_before_it_can_be_edited(): void
     {
         $this->actingAs($this->admin);
@@ -718,7 +850,7 @@ class ExternalPeopleTest extends TestCase
         $theirProject = CdeProject::withoutGlobalScopes()->create(['company_id' => $rival->id, 'name' => 'Theirs', 'code' => uniqid(), 'status' => 'active'])->id;
         $theirClient = Client::withoutGlobalScopes()->create(['company_id' => $rival->id, 'name' => 'Their client'])->id;
         $theirAsset = \App\Models\Asset::withoutGlobalScopes()->create(['company_id' => $rival->id, 'name' => 'Their crane', 'asset_tag' => uniqid(), 'status' => 'active'])->id;
-        $colleague = $this->user('member');
+        $colleague = $this->external(null, 'member');
         \Laravel\Sanctum\Sanctum::actingAs($this->admin);
         $url = "/api/v1/projects/{$this->project->getRouteKey()}";
 

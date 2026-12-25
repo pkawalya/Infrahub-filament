@@ -8,8 +8,10 @@ use App\Models\CrewAttendance;
 use App\Models\DailySiteDiary;
 use App\Models\SafetyIncident;
 use App\Models\User;
+use App\Rules\AssignableOnProject;
 use App\Services\ProjectResponsibilityMatrix;
 use App\Support\RecordNumber;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -165,6 +167,23 @@ class OfflineSyncController extends Controller
         return response()->json(['success' => false, 'message' => 'You do not have permission to sync this resource.'], 403);
     }
 
+    /** Tasks and work orders go to people on their project; whoever has the record already may stay on it. */
+    private function wrongAssignee(string $resource, array $data, int $companyId, ?Model $record = null): ?JsonResponse
+    {
+        if (! in_array($resource, ['tasks', 'work-orders'], true)) {
+            return null;
+        }
+        $projectId = (int) ($data['cde_project_id'] ?? $record?->cde_project_id) ?: null;
+        $moved = $record && (int) $record->cde_project_id !== (int) $projectId;
+        $assignee = $data['assigned_to'] ?? ($moved ? $record->assigned_to : null);
+        $validator = Validator::make(['assigned_to' => $assignee],
+            ['assigned_to' => ['nullable', new AssignableOnProject($companyId, $projectId, $moved ? null : $record?->assigned_to)]]);
+
+        return $validator->fails()
+            ? response()->json(['success' => false, 'message' => $validator->errors()->first(), 'errors' => $validator->errors()], 422)
+            : null;
+    }
+
     private function companyMember(int $companyId): \Closure
     {
         return function (string $attribute, mixed $value, \Closure $fail) use ($companyId): void {
@@ -278,6 +297,9 @@ class OfflineSyncController extends Controller
                 if ($refused = $this->refuse($user, $module, 'update', $record->cde_project_id)) {
                     return $refused;
                 }
+                if ($refused = $this->wrongAssignee($resource, $cleanData, (int) $user->company_id, $record)) {
+                    return $refused;
+                }
 
                 $record->update($cleanData);
 
@@ -292,6 +314,10 @@ class OfflineSyncController extends Controller
                     'id' => $record->id,
                 ]);
             } else {
+                if ($refused = $this->wrongAssignee($resource, $cleanData, (int) $user->company_id)) {
+                    return $refused;
+                }
+
                 // Create new record
                 $record = DB::transaction(function () use ($modelClass, $resource, $cleanData, $user) {
                     // [column, prefix]: these records cannot be saved without a number.

@@ -2,7 +2,8 @@
 
 namespace App\Filament\App\Widgets;
 
-use App\Models\Task;
+use App\Filament\App\Resources\TaskResource;
+use App\Filament\App\Resources\WorkOrderResource;
 use App\Support\CurrencyHelper;
 use Filament\Widgets\Widget;
 
@@ -19,16 +20,22 @@ class TenantDashboardOverview extends Widget
         $companyId = auth()->user()?->company_id;
         $now = now();
 
-        // Single query for project, task, and work order stats
+        // Project stats
         $stats = \DB::selectOne("
             SELECT
                 (SELECT COUNT(*) FROM cde_projects WHERE company_id = ? AND deleted_at IS NULL AND status = 'active') as active_projects,
-                (SELECT COUNT(*) FROM cde_projects WHERE company_id = ? AND deleted_at IS NULL) as total_projects,
-                (SELECT COUNT(*) FROM work_orders WHERE company_id = ? AND status NOT IN ('completed','cancelled')) as open_wo,
-                (SELECT COUNT(*) FROM work_orders WHERE company_id = ? AND status = 'completed' AND MONTH(completed_at) = ? AND YEAR(completed_at) = ?) as completed_wo,
-                (SELECT COUNT(*) FROM tasks WHERE company_id = ? AND status NOT IN ('done','cancelled')) as open_tasks,
-                (SELECT COUNT(*) FROM tasks WHERE company_id = ? AND status NOT IN ('done','cancelled') AND due_date < ?) as overdue_tasks
-        ", [$companyId, $companyId, $companyId, $companyId, $now->month, $now->year, $companyId, $companyId, $now]);
+                (SELECT COUNT(*) FROM cde_projects WHERE company_id = ? AND deleted_at IS NULL) as total_projects
+        ", [$companyId, $companyId]);
+
+        // These two tiles open the lists, so they count what the person sees there.
+        $orders = WorkOrderResource::getEloquentQuery()->toBase()->selectRaw("
+            COALESCE(SUM(status NOT IN ('completed','cancelled')), 0) as open_count,
+            COALESCE(SUM(status = 'completed' AND MONTH(completed_at) = ? AND YEAR(completed_at) = ?), 0) as completed_count
+        ", [$now->month, $now->year])->first();
+        $tasks = TaskResource::getEloquentQuery()->toBase()->selectRaw("
+            COALESCE(SUM(status NOT IN ('done','cancelled')), 0) as open_count,
+            COALESCE(SUM(status NOT IN ('done','cancelled') AND due_date < ?), 0) as overdue_count
+        ", [$now])->first();
 
         // Revenue query
         $revenue = \DB::selectOne("
@@ -53,12 +60,12 @@ class TenantDashboardOverview extends Widget
                     'total' => (int) $stats->total_projects,
                 ],
                 'tasks' => [
-                    'open' => (int) $stats->open_tasks,
-                    'overdue' => (int) $stats->overdue_tasks,
+                    'open' => (int) $tasks->open_count,
+                    'overdue' => (int) $tasks->overdue_count,
                 ],
                 'workOrders' => [
-                    'open' => (int) $stats->open_wo,
-                    'completed' => (int) $stats->completed_wo,
+                    'open' => (int) $orders->open_count,
+                    'completed' => (int) $orders->completed_count,
                 ],
                 'revenue' => [
                     'current' => CurrencyHelper::format($monthlyRevenue, 2),

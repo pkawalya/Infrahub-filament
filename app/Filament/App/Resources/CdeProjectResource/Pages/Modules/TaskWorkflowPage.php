@@ -164,10 +164,10 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
         return $this->record->company_id;
     }
 
-    public function teamOptions(): array
+    /** People on this project, plus whoever already has the task. */
+    public function teamOptions(?int $current = null): array
     {
-        return User::memberOf($this->cid())
-            ->where('is_active', true)->pluck('name', 'id')->toArray();
+        return app(\App\Services\ProjectVisibility::class)->assigneeOptions($this->cid(), $this->pid(), $current);
     }
 
     public function taskOptions(): array
@@ -312,7 +312,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
             Section::make('Resources & Effort')->schema([
                 Forms\Components\Select::make('assigned_to')->label('Primary Assignee')
-                    ->options(fn () => $this->teamOptions())
+                    ->options(fn ($record) => $this->teamOptions($record instanceof Task ? $record->assigned_to : null))
                     ->searchable()->nullable(),
                 Forms\Components\TextInput::make('resource_names')
                     ->label('Resource Names')
@@ -453,7 +453,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
     }
 
     /** Only the form's own fields, checked against this company and project. */
-    private function taskData(string $form, array $fields): array
+    private function taskData(string $form, array $fields, ?Task $task = null): array
     {
         $this->validate(array_intersect_key([
             "{$form}.title" => 'required|string|max:255',
@@ -465,7 +465,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
             "{$form}.duration_days" => 'nullable|integer|min:0',
             "{$form}.progress_percent" => 'nullable|numeric|between:0,100',
             "{$form}.actual_hours" => 'nullable|numeric|min:0',
-            "{$form}.assigned_to" => ['nullable', \Illuminate\Validation\Rule::in(array_keys($this->teamOptions()))],
+            "{$form}.assigned_to" => ['nullable', \Illuminate\Validation\Rule::in(array_keys($this->teamOptions($task?->assigned_to)))],
             "{$form}.parent_id" => ['nullable', \Illuminate\Validation\Rule::in(array_keys($this->taskOptions()))],
         ], array_flip(array_map(fn ($f) => "{$form}.{$f}", $fields))));
 
@@ -733,7 +733,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
             return;
         }
 
-        $task->update($this->taskData('editTask', ['title', 'status', 'priority', 'start_date', 'due_date', 'assigned_to', 'description']));
+        $task->update($this->taskData('editTask', ['title', 'status', 'priority', 'start_date', 'due_date', 'assigned_to', 'description'], $task));
         $this->showEditModal = false;
         Notification::make()->title('Task updated')->success()->send();
         $this->dispatch('gantt-refresh');
@@ -1105,7 +1105,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
                         ->label('Assign')->icon('heroicon-o-user-plus')->color('info')
                         ->schema([
                             Forms\Components\Select::make('assigned_to')->label('Assign To')
-                                ->options($this->teamOptions())->searchable()->required(),
+                                ->options(fn ($record) => $this->teamOptions($record instanceof Task ? $record->assigned_to : null))->searchable()->required(),
                             Forms\Components\TextInput::make('resource_names')->label('Resource Names')
                                 ->placeholder('Additional resources'),
                             Forms\Components\TextInput::make('resource_units')->label('Units %')

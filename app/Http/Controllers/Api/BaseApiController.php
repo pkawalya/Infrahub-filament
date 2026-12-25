@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Models\CdeDocument;
 use App\Models\CdeProject;
 use App\Models\User;
+use App\Rules\AssignableOnProject;
 use App\Services\ProjectResponsibilityMatrix;
 use App\Services\ProjectVisibility;
 use Closure;
@@ -80,10 +81,7 @@ abstract class BaseApiController extends Controller
     /** The same rule for a company-wide list; records without a project stay in it. */
     protected function onOpenProjects(Request $request, Builder $query): Builder
     {
-        $user = $request->user();
-
-        return $user->canManageCompany() ? $query : $query->where(fn ($q) => $q->whereNull('cde_project_id')
-            ->orWhereIn('cde_project_id', app(ProjectVisibility::class)->openProjectIds($user)));
+        return app(ProjectVisibility::class)->onOpenProjects($query, $request->user());
     }
 
     /** The same right the web page asks for (see ProjectResponsibilityMatrix). */
@@ -111,6 +109,12 @@ abstract class BaseApiController extends Controller
                 $fail('The selected person is not in this company.');
             }
         };
+    }
+
+    /** Validation rule: someone who can open this project. $current is the value already saved. */
+    protected function onProject(CdeProject $project, ?int $current = null): AssignableOnProject
+    {
+        return new AssignableOnProject($project->company_id, $project->id, $current);
     }
 
     /** Validation rule: a record of the person's company. */

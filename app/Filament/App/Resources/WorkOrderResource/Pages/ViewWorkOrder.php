@@ -19,7 +19,7 @@ class ViewWorkOrder extends ViewRecord
                 ->label('Approve')
                 ->icon('heroicon-o-check-circle')
                 ->color('success')
-                ->visible(fn () => $this->record->canTransitionTo('approved'))
+                ->visible(fn () => $this->record->canTransitionTo('approved') && auth()->user()->can('update', $this->record))
                 ->action(function () {
                     $this->record->transitionTo('approved');
                     Notification::make()->title('Work order approved')->success()->send();
@@ -29,7 +29,7 @@ class ViewWorkOrder extends ViewRecord
                 ->label('Start Work')
                 ->icon('heroicon-o-play')
                 ->color('primary')
-                ->visible(fn () => $this->record->canTransitionTo('in_progress'))
+                ->visible(fn () => $this->record->canTransitionTo('in_progress') && auth()->user()->can('update', $this->record))
                 ->action(function () {
                     $this->record->transitionTo('in_progress');
                     Notification::make()->title('Work order started')->success()->send();
@@ -40,7 +40,7 @@ class ViewWorkOrder extends ViewRecord
                 ->icon('heroicon-o-check-badge')
                 ->color('success')
                 ->requiresConfirmation()
-                ->visible(fn () => $this->record->canTransitionTo('completed'))
+                ->visible(fn () => $this->record->canTransitionTo('completed') && auth()->user()->can('update', $this->record))
                 ->form(fn () => $this->isTransitionIrreversible('completed') ? [
                     Forms\Components\Textarea::make('reason')->label('Completion Notes')->required(),
                 ] : [])
@@ -54,7 +54,7 @@ class ViewWorkOrder extends ViewRecord
                 ->icon('heroicon-o-pause-circle')
                 ->color('warning')
                 ->requiresConfirmation()
-                ->visible(fn () => $this->record->canTransitionTo('on_hold'))
+                ->visible(fn () => $this->record->canTransitionTo('on_hold') && auth()->user()->can('update', $this->record))
                 ->form([
                     Forms\Components\Textarea::make('reason')->label('Reason for Hold')->required(),
                 ])
@@ -68,7 +68,7 @@ class ViewWorkOrder extends ViewRecord
                 ->icon('heroicon-o-x-circle')
                 ->color('danger')
                 ->requiresConfirmation()
-                ->visible(fn () => $this->record->canTransitionTo('cancelled'))
+                ->visible(fn () => $this->record->canTransitionTo('cancelled') && auth()->user()->can('update', $this->record))
                 ->form([
                     Forms\Components\Textarea::make('reason')->label('Cancellation Reason')->required(),
                 ])

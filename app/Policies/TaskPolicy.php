@@ -6,12 +6,13 @@ namespace App\Policies;
 
 use App\Models\Task;
 use App\Policies\Concerns\EnforcesCompanyOwnership;
+use App\Policies\Concerns\FollowsProject;
 use Illuminate\Auth\Access\HandlesAuthorization;
 use Illuminate\Foundation\Auth\User as AuthUser;
 
 class TaskPolicy
 {
-    use EnforcesCompanyOwnership, HandlesAuthorization;
+    use EnforcesCompanyOwnership, FollowsProject, HandlesAuthorization;
 
     public function viewAny(AuthUser $authUser): bool
     {
@@ -20,7 +21,8 @@ class TaskPolicy
 
     public function view(AuthUser $authUser, Task $task): bool
     {
-        return $this->ownedByCompany($authUser, $task) && $authUser->can('view_task');
+        return $this->ownedByCompany($authUser, $task) && $authUser->can('view_task')
+            && $this->projectIsOpen($authUser, $task);
     }
 
     public function create(AuthUser $authUser): bool
@@ -30,22 +32,26 @@ class TaskPolicy
 
     public function update(AuthUser $authUser, Task $task): bool
     {
-        return $this->ownedByCompany($authUser, $task) && $authUser->can('update_task');
+        return $this->ownedByCompany($authUser, $task) && $authUser->can('update_task')
+            && $this->projectAllowsChanges($authUser, $task);
     }
 
     public function delete(AuthUser $authUser, Task $task): bool
     {
-        return $this->ownedByCompany($authUser, $task) && $authUser->can('delete_task');
+        return $this->ownedByCompany($authUser, $task) && $authUser->can('delete_task')
+            && $this->projectAllowsChanges($authUser, $task);
     }
 
     public function restore(AuthUser $authUser, Task $task): bool
     {
-        return $this->ownedByCompany($authUser, $task) && $authUser->can('restore_task');
+        return $this->ownedByCompany($authUser, $task) && $authUser->can('restore_task')
+            && $this->projectAllowsChanges($authUser, $task);
     }
 
     public function forceDelete(AuthUser $authUser, Task $task): bool
     {
-        return $this->ownedByCompany($authUser, $task) && $authUser->can('force_delete_task');
+        return $this->ownedByCompany($authUser, $task) && $authUser->can('force_delete_task')
+            && $this->projectAllowsChanges($authUser, $task);
     }
 
     public function forceDeleteAny(AuthUser $authUser): bool
@@ -60,7 +66,8 @@ class TaskPolicy
 
     public function replicate(AuthUser $authUser, Task $task): bool
     {
-        return $this->ownedByCompany($authUser, $task) && $authUser->can('replicate_task');
+        return $this->ownedByCompany($authUser, $task) && $authUser->can('replicate_task')
+            && $this->projectAllowsChanges($authUser, $task);
     }
 
     public function reorder(AuthUser $authUser): bool
