@@ -170,6 +170,8 @@ Each module page includes:
 | **RFIs** | CRUD + answer/close (project-scoped) | `module:documents.*` |
 | **Submittals** | CRUD + review/resubmit (project-scoped) | `module:documents.*` |
 | **Work Orders** | CRUD (project-scoped) | `module:work_orders.*` |
+| **NCRs** | CRUD + investigate/corrective action/verify/close (project-scoped) | `module:quality.*` |
+| **Document Submissions** | CRUD + submit/approve/reject (project-scoped) | `module:documents.*` |
 | **Site Diaries** | CRUD + approval | `module:field_logs.*` |
 | **Attendance** | CRUD + today view | `module:crew.*` |
 | **Equipment** | Allocations + fuel logs | `module:equipment.*` |

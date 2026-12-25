@@ -479,6 +479,125 @@ class ExternalPeopleTest extends TestCase
         $this->assertSame([201, 201], $write('main_contractor'));
     }
 
+    /** Signs in to the API as a person of the party, with the company permissions these pages need. */
+    private function apiAs(string $party): User
+    {
+        $user = $this->external($party, 'member');
+        foreach (['quality.view', 'quality.create', 'quality.update', 'quality.delete', 'documents.view', 'documents.create', 'documents.update', 'documents.delete'] as $name) {
+            $user->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate($name, 'web'));
+        }
+        \Laravel\Sanctum\Sanctum::actingAs($user = $user->fresh());
+
+        return $user;
+    }
+
+    public function test_an_ncr_goes_from_report_to_closed_through_the_api(): void
+    {
+        $url = "/api/v1/projects/{$this->project->getRouteKey()}/ncrs";
+        $doc = $this->document('under_review');
+        // Numbers are unique per company, so another project's NCRs count too.
+        Ncr::withoutGlobalScopes()->create(['company_id' => $this->company->id, 'cde_project_id' => $this->otherProject->id, 'ncr_number' => 'NCR-0001', 'title' => 'Other', 'reported_by' => $this->admin->id, 'type' => 'product', 'severity' => 'minor', 'status' => 'open']);
+
+        $contractor = $this->apiAs('main_contractor');
+        $id = $this->postJson($url, ['title' => 'Cracked slab', 'cde_document_id' => $doc->id, 'assigned_to' => $contractor->id])
+            ->assertCreated()->assertJsonPath('data.ncr_number', 'NCR-0002')->json('data.id');
+        $this->getJson($url)->assertOk()->assertJsonPath('meta.total', 1);
+        $this->getJson("{$url}/{$id}")->assertOk()->assertJsonPath('data.title', 'Cracked slab');
+        $this->putJson("{$url}/{$id}", ['severity' => 'major'])->assertOk()->assertJsonPath('data.severity', 'major');
+        $this->postJson("{$url}/{$id}/corrective-action", ['corrective_action' => 'Too early'])->assertUnprocessable();
+        $this->postJson("{$url}/{$id}/investigate", ['root_cause' => 'Curing'])->assertOk()->assertJsonPath('data.status', 'investigating');
+        $this->postJson("{$url}/{$id}/corrective-action", ['corrective_action' => 'Recast'])->assertOk()->assertJsonPath('data.status', 'corrective_action');
+        $this->postJson("{$url}/{$id}/verify", ['verification_notes' => 'Fine'])->assertForbidden();
+
+        $consultant = $this->apiAs('consultant');
+        $this->postJson("{$url}/{$id}/verify", ['verification_notes' => 'Fine'])->assertOk()->assertJsonPath('data.verified_by', $consultant->id);
+        $this->postJson("{$url}/{$id}/close", ['closure_notes' => 'Done'])->assertOk()->assertJsonPath('data.closure_notes', 'Done');
+        $this->assertSame('approved', $doc->fresh()->status);
+        $this->deleteJson("{$url}/{$id}")->assertUnprocessable();
+        $this->apiAs('main_contractor');
+        $this->putJson("{$url}/{$id}", ['title' => 'Rewritten'])->assertUnprocessable();
+        $this->assertSame('Cracked slab', Ncr::withoutGlobalScopes()->find($id)->title);
+    }
+
+    public function test_closing_an_ncr_does_not_approve_its_document_for_someone_who_may_not(): void
+    {
+        $doc = $this->document('under_review');
+        $ncr = $this->make(Ncr::class, ['ncr_number' => 'NCR-1', 'title' => 'x', 'reported_by' => $this->admin->id, 'type' => 'product', 'severity' => 'minor', 'status' => 'verified', 'verification_notes' => 'ok', 'cde_document_id' => $doc->id]);
+        $this->project->update(['standards' => ['matrix' => ['consultant' => ['approve_document' => false]]]]);
+        $this->apiAs('consultant');
+        $this->postJson("/api/v1/projects/{$this->project->getRouteKey()}/ncrs/{$ncr->getRouteKey()}/close", ['closure_notes' => 'Done'])->assertOk();
+        $this->assertSame(['closed', 'under_review'], [$ncr->fresh()->status, $doc->fresh()->status]);
+    }
+
+    public function test_a_document_submission_is_sent_reviewed_and_kept_through_the_api(): void
+    {
+        $url = "/api/v1/projects/{$this->project->getRouteKey()}/document-submissions";
+        $doc = $this->document('under_review');
+
+        // A subcontractor keeps seeing the submission it created.
+        $this->apiAs('subcontractor');
+        $id = $this->postJson($url, ['title' => 'Method statement', 'stage' => 'construction'])->assertCreated()->json('data.id');
+        $this->getJson($url)->assertOk()->assertJsonPath('meta.total', 1);
+        $this->postJson("{$url}/{$id}/submit")->assertOk()->assertJsonPath('data.status', 'submitted');
+        $this->postJson("{$url}/{$id}/approve")->assertForbidden();
+
+        $this->apiAs('consultant');
+        $this->postJson("{$url}/{$id}/reject", ['rejection_reason' => 'Incomplete'])->assertOk()->assertJsonPath('data.status', 'rejected');
+        $this->putJson("{$url}/{$id}", ['cde_document_id' => $doc->id])->assertOk();
+        $this->postJson("{$url}/{$id}/submit")->assertOk();
+        $this->postJson("{$url}/{$id}/approve")->assertOk()->assertJsonPath('data.status', 'approved');
+        $this->assertSame('approved', $doc->fresh()->status);
+        $this->putJson("{$url}/{$id}", ['title' => 'Rewritten'])->assertUnprocessable();
+        $this->deleteJson("{$url}/{$id}")->assertUnprocessable();
+
+        $this->apiAs('auditor');
+        $this->getJson($url)->assertOk();
+        $this->postJson($url, ['title' => 'x', 'stage' => 'design'])->assertForbidden();
+    }
+
+    public function test_ncrs_and_submissions_cannot_point_outside_the_project_or_company(): void
+    {
+        $foreign = $this->document('under_review');
+        DB::table('cde_documents')->where('id', $foreign->id)->update(['cde_project_id' => $this->otherProject->id]);
+        $otherCompany = Company::create(['name' => 'Rival '.uniqid(), 'slug' => 'rival-'.uniqid(), 'is_active' => true]);
+        $stranger = User::create(['name' => 'Stranger', 'email' => uniqid().'@test.com', 'password' => bcrypt('x'), 'company_id' => $otherCompany->id, 'user_type' => 'member', 'is_active' => true]);
+        $ncr = $this->make(Ncr::class, ['ncr_number' => 'NCR-1', 'title' => 'x', 'reported_by' => $this->admin->id, 'type' => 'product', 'severity' => 'minor', 'status' => 'open']);
+        \Laravel\Sanctum\Sanctum::actingAs($this->admin);
+
+        $url = "/api/v1/projects/{$this->project->getRouteKey()}";
+        $this->postJson("{$url}/ncrs", ['title' => 'x', 'cde_document_id' => $foreign->id])->assertJsonValidationErrors('cde_document_id');
+        $this->postJson("{$url}/ncrs", ['title' => 'x', 'assigned_to' => $stranger->id])->assertJsonValidationErrors('assigned_to');
+        $this->postJson("{$url}/ncrs", ['title' => 'x', 'ncr_number' => 'NCR-1'])->assertJsonValidationErrors('ncr_number');
+        $this->postJson("{$url}/document-submissions", ['title' => 'x', 'stage' => 'design', 'cde_document_id' => $foreign->id])->assertJsonValidationErrors('cde_document_id');
+        $this->getJson("/api/v1/projects/{$this->otherProject->getRouteKey()}/ncrs/{$ncr->getRouteKey()}")->assertNotFound();
+    }
+
+    public function test_print_pages_are_only_for_people_on_the_project_or_in_the_company_invoice_list(): void
+    {
+        $client = Client::withoutGlobalScopes()->create(['company_id' => $this->company->id, 'name' => 'Payer']);
+        $invoice = $this->make(Invoice::class, ['client_id' => $client->id, 'invoice_number' => 'INV-'.uniqid(), 'status' => 'sent', 'issue_date' => '2026-12-01', 'due_date' => '2026-12-31', 'total_amount' => 100, 'created_by' => $this->admin->id]);
+        $quotation = $this->make(\App\Models\Quotation::class, ['client_id' => $client->id, 'quotation_number' => 'Q-'.uniqid(), 'status' => 'sent', 'issue_date' => '2026-12-01', 'total_amount' => 100, 'created_by' => $this->admin->id]);
+        $this->actingAs($this->admin);
+        $payment = \App\Models\InvoicePayment::create(['invoice_id' => $invoice->id, 'amount' => 10, 'payment_date' => '2026-12-02', 'payment_method' => 'cash', 'recorded_by' => $this->admin->id]);
+        $open = fn (User $user): array => array_map(function (string $url) use ($user): int {
+            \App\Services\ProjectVisibility::forget();
+
+            return $this->actingAs($user)->get($url)->status();
+        }, [route('print.invoice', $invoice), route('print.receipt', $payment), route('print.quotation', $quotation)]);
+
+        $this->assertSame([200, 200, 200], $open($this->admin));
+        $this->assertSame([200, 200, 200], $open($this->external('main_contractor', 'member')), 'on the project');
+
+        foreach (['member', 'client'] as $level) {
+            $user = $this->user($level);
+            $user->syncRoles([]);
+            $this->assertSame([403, 403, 403], $open($user->fresh()), $level.' who is not on the project');
+        }
+        $accountant = $this->user('member');
+        $accountant->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('view_invoice', 'web'));
+        $this->assertSame([200, 200, 403], $open($accountant->fresh()), 'works from the company invoice list');
+    }
+
     public function test_a_permission_that_was_never_set_up_is_a_refusal_not_an_error(): void
     {
         $this->assertFalse($this->user('member')->hasModulePermission('nothing.like_this'));

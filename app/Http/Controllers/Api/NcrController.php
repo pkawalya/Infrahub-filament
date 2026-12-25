@@ -4,8 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\CdeProject;
 use App\Models\Ncr;
+use App\Services\ProjectResponsibilityMatrix;
+use App\Support\RecordNumber;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class NcrController extends BaseApiController
 {
@@ -32,7 +36,7 @@ class NcrController extends BaseApiController
         }
 
         return $this->paginated(
-            $query->orderBy('created_at', 'desc')->paginate($request->per_page ?? 20)
+            $query->orderBy('created_at', 'desc')->paginate($this->perPage($request))
         );
     }
 
@@ -42,27 +46,26 @@ class NcrController extends BaseApiController
         $this->requireOnProject($request, $project, 'report_ncr');
 
         $data = $request->validate([
-            'ncr_number' => 'nullable|string|max:50',
+            'ncr_number' => ['nullable', 'string', 'max:50', Rule::unique('ncrs')->where('company_id', $project->company_id)],
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
             'type' => 'nullable|string|in:'.implode(',', array_keys(Ncr::$types)),
             'severity' => 'nullable|string|in:'.implode(',', array_keys(Ncr::$severities)),
-            'assigned_to' => 'nullable|exists:users,id',
+            'assigned_to' => ['nullable', 'integer', $this->teamMemberOf($project)],
             'due_date' => 'nullable|date',
-            'cde_document_id' => 'nullable|exists:cde_documents,id',
+            'cde_document_id' => ['nullable', 'integer', $this->documentOf($project)],
         ]);
 
-        $count = $project->ncrs()->count();
-        $ncr = Ncr::create([
+        $ncr = DB::transaction(fn () => Ncr::create([
             ...$data,
-            'ncr_number' => $data['ncr_number'] ?? 'NCR-'.str_pad($count + 1, 4, '0', STR_PAD_LEFT),
+            'ncr_number' => $data['ncr_number'] ?? RecordNumber::next(Ncr::class, 'ncr_number', 'NCR-', $project->company_id, pad: 4),
             'company_id' => $request->user()->company_id,
             'cde_project_id' => $project->id,
             'reported_by' => $request->user()->id,
             'type' => $data['type'] ?? 'product',
             'severity' => $data['severity'] ?? 'minor',
             'status' => 'open',
-        ]);
+        ]));
 
         return $this->success($ncr, 'NCR created', 201);
     }
@@ -86,13 +89,17 @@ class NcrController extends BaseApiController
             'description' => 'nullable|string',
             'type' => 'sometimes|string|in:'.implode(',', array_keys(Ncr::$types)),
             'severity' => 'sometimes|string|in:'.implode(',', array_keys(Ncr::$severities)),
-            'assigned_to' => 'nullable|exists:users,id',
+            'assigned_to' => ['nullable', 'integer', $this->teamMemberOf($project)],
             'due_date' => 'nullable|date',
-            'cde_document_id' => 'nullable|exists:cde_documents,id',
+            'cde_document_id' => ['nullable', 'integer', $this->documentOf($project)],
             'root_cause' => 'nullable|string',
             'corrective_action' => 'nullable|string',
             'preventive_action' => 'nullable|string',
         ]);
+
+        if ($ncr->isLocked()) {
+            return $this->error('A closed NCR cannot be changed.', 422);
+        }
 
         $ncr->update($data);
 
@@ -104,6 +111,10 @@ class NcrController extends BaseApiController
         $this->authorizeProject($request, $project);
         $this->requireOnProject($request, $project, 'verify_ncr');
         $this->authorizeNcr($project, $ncr);
+
+        if ($ncr->isLocked()) {
+            return $this->error('A closed NCR cannot be deleted.', 422);
+        }
 
         $ncr->delete();
 
@@ -120,10 +131,7 @@ class NcrController extends BaseApiController
             'root_cause' => 'required|string',
         ]);
 
-        $ncr->transitionTo('investigating');
-        $ncr->update(['root_cause' => $data['root_cause']]);
-
-        return $this->success($ncr->fresh(), 'NCR investigation started');
+        return $this->moveOn($ncr, 'open', 'investigating', $data, 'NCR investigation started');
     }
 
     public function proposeCorrectiveAction(Request $request, CdeProject $project, Ncr $ncr): JsonResponse
@@ -137,13 +145,7 @@ class NcrController extends BaseApiController
             'preventive_action' => 'nullable|string',
         ]);
 
-        $ncr->transitionTo('corrective_action');
-        $ncr->update([
-            'corrective_action' => $data['corrective_action'],
-            'preventive_action' => $data['preventive_action'] ?? null,
-        ]);
-
-        return $this->success($ncr->fresh(), 'Corrective action proposed');
+        return $this->moveOn($ncr, 'investigating', 'corrective_action', $data, 'Corrective action proposed');
     }
 
     public function verify(Request $request, CdeProject $project, Ncr $ncr): JsonResponse
@@ -156,14 +158,11 @@ class NcrController extends BaseApiController
             'verification_notes' => 'required|string',
         ]);
 
-        $ncr->transitionTo('verified');
-        $ncr->update([
-            'verification_notes' => $data['verification_notes'],
+        return $this->moveOn($ncr, 'corrective_action', 'verified', [
+            ...$data,
             'verified_by' => $request->user()->id,
             'verified_at' => now(),
-        ]);
-
-        return $this->success($ncr->fresh(), 'NCR verified');
+        ], 'NCR verified');
     }
 
     public function closeNcr(Request $request, CdeProject $project, Ncr $ncr): JsonResponse
@@ -173,21 +172,34 @@ class NcrController extends BaseApiController
         $this->authorizeNcr($project, $ncr);
 
         $data = $request->validate([
-            'closure_notes' => 'nullable|string',
+            'closure_notes' => 'required|string',
         ]);
 
-        $ncr->transitionTo('closed');
-        $ncr->update([
-            'closure_notes' => $data['closure_notes'] ?? null,
-            'closed_at' => now(),
-        ]);
+        // Closing also approves a linked document under review, if the person may approve documents.
+        $document = $ncr->document;
+        $approve = $document?->status === 'under_review'
+            && app(ProjectResponsibilityMatrix::class)->can($request->user(), $project, 'approve_document');
 
-        // If linked to a document that is under review, auto-approve it
-        if ($ncr->cde_document_id && $ncr->document && $ncr->document->status === 'under_review') {
-            $ncr->document->transitionTo('approved');
+        return DB::transaction(function () use ($ncr, $data, $document, $approve) {
+            $response = $this->moveOn($ncr, 'verified', 'closed', [...$data, 'closed_at' => now()], 'NCR closed');
+            if ($approve && $response->isSuccessful()) {
+                $document->transitionTo('approved');
+            }
+
+            return $response;
+        });
+    }
+
+    /** One step of the workflow. Saved in one go: closing locks the record against later changes. */
+    private function moveOn(Ncr $ncr, string $from, string $to, array $data, string $message): JsonResponse
+    {
+        if ($ncr->status !== $from) {
+            return $this->error("This NCR is '".Ncr::$statuses[$ncr->status]."'; this step needs it to be '".Ncr::$statuses[$from]."'.", 422);
         }
 
-        return $this->success($ncr->fresh(), 'NCR closed');
+        $ncr->fill($data)->transitionTo($to);
+
+        return $this->success($ncr->fresh(), $message);
     }
 
     private function authorizeProject(Request $request, CdeProject $project): void

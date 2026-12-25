@@ -4,8 +4,10 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CrewAttendanceController;
 use App\Http\Controllers\Api\DailySiteDiaryController;
 use App\Http\Controllers\Api\DocumentController;
+use App\Http\Controllers\Api\DocumentSubmissionController;
 use App\Http\Controllers\Api\EquipmentController;
 use App\Http\Controllers\Api\HealthController;
+use App\Http\Controllers\Api\NcrController;
 use App\Http\Controllers\Api\OfflineSyncController;
 use App\Http\Controllers\Api\ProjectController;
 use App\Http\Controllers\Api\RfiController;
@@ -128,6 +130,35 @@ Route::prefix('v1')
                 Route::patch('tasks/{task}/progress', [TaskController::class, 'updateProgress']);
             });
             Route::middleware('module:tasks.delete')->delete('tasks/{task}', [TaskController::class, 'destroy']);
+
+            // ─ NCRs ───────────────────────────────────────────
+            Route::middleware('module:quality.view')->group(function () {
+                Route::get('ncrs', [NcrController::class, 'index']);
+                Route::get('ncrs/{ncr}', [NcrController::class, 'show']);
+            });
+            Route::middleware('module:quality.create')->post('ncrs', [NcrController::class, 'store']);
+            Route::middleware('module:quality.update')->group(function () {
+                Route::put('ncrs/{ncr}', [NcrController::class, 'update']);
+                Route::post('ncrs/{ncr}/investigate', [NcrController::class, 'investigate']);
+                Route::post('ncrs/{ncr}/corrective-action', [NcrController::class, 'proposeCorrectiveAction']);
+                Route::post('ncrs/{ncr}/verify', [NcrController::class, 'verify']);
+                Route::post('ncrs/{ncr}/close', [NcrController::class, 'closeNcr']);
+            });
+            Route::middleware('module:quality.delete')->delete('ncrs/{ncr}', [NcrController::class, 'destroy']);
+
+            // ─ Document Submissions ───────────────────────────
+            Route::middleware('module:documents.view')->group(function () {
+                Route::get('document-submissions', [DocumentSubmissionController::class, 'index']);
+                Route::get('document-submissions/{submission}', [DocumentSubmissionController::class, 'show']);
+            });
+            Route::middleware('module:documents.create')->post('document-submissions', [DocumentSubmissionController::class, 'store']);
+            Route::middleware('module:documents.update')->group(function () {
+                Route::put('document-submissions/{submission}', [DocumentSubmissionController::class, 'update']);
+                Route::post('document-submissions/{submission}/submit', [DocumentSubmissionController::class, 'submit']);
+                Route::post('document-submissions/{submission}/approve', [DocumentSubmissionController::class, 'approve']);
+                Route::post('document-submissions/{submission}/reject', [DocumentSubmissionController::class, 'reject']);
+            });
+            Route::middleware('module:documents.delete')->delete('document-submissions/{submission}', [DocumentSubmissionController::class, 'destroy']);
         });
 
         // ─ Daily Site Diaries ─────────────────────────────
@@ -156,35 +187,6 @@ Route::prefix('v1')
             Route::post('equipment/allocations', [EquipmentController::class, 'storeAllocation']);
             Route::post('equipment/fuel-logs', [EquipmentController::class, 'storeFuelLog']);
         });
-
-        // ─ NCRs ───────────────────────────────────────────
-        Route::middleware('module:quality.view')->group(function () {
-            Route::get('ncrs', [\App\Http\Controllers\Api\NcrController::class, 'index']);
-            Route::get('ncrs/{ncr}', [\App\Http\Controllers\Api\NcrController::class, 'show']);
-        });
-        Route::middleware('module:quality.create')->post('ncrs', [\App\Http\Controllers\Api\NcrController::class, 'store']);
-        Route::middleware('module:quality.update')->group(function () {
-            Route::put('ncrs/{ncr}', [\App\Http\Controllers\Api\NcrController::class, 'update']);
-            Route::post('ncrs/{ncr}/investigate', [\App\Http\Controllers\Api\NcrController::class, 'investigate']);
-            Route::post('ncrs/{ncr}/corrective-action', [\App\Http\Controllers\Api\NcrController::class, 'proposeCorrectiveAction']);
-            Route::post('ncrs/{ncr}/verify', [\App\Http\Controllers\Api\NcrController::class, 'verify']);
-            Route::post('ncrs/{ncr}/close', [\App\Http\Controllers\Api\NcrController::class, 'closeNcr']);
-        });
-        Route::middleware('module:quality.delete')->delete('ncrs/{ncr}', [\App\Http\Controllers\Api\NcrController::class, 'destroy']);
-
-        // ─ Document Submissions ───────────────────────────
-        Route::middleware('module:documents.view')->group(function () {
-            Route::get('document-submissions', [\App\Http\Controllers\Api\DocumentSubmissionController::class, 'index']);
-            Route::get('document-submissions/{submission}', [\App\Http\Controllers\Api\DocumentSubmissionController::class, 'show']);
-        });
-        Route::middleware('module:documents.create')->post('document-submissions', [\App\Http\Controllers\Api\DocumentSubmissionController::class, 'store']);
-        Route::middleware('module:documents.update')->group(function () {
-            Route::put('document-submissions/{submission}', [\App\Http\Controllers\Api\DocumentSubmissionController::class, 'update']);
-            Route::post('document-submissions/{submission}/submit', [\App\Http\Controllers\Api\DocumentSubmissionController::class, 'submit']);
-            Route::post('document-submissions/{submission}/approve', [\App\Http\Controllers\Api\DocumentSubmissionController::class, 'approve']);
-            Route::post('document-submissions/{submission}/reject', [\App\Http\Controllers\Api\DocumentSubmissionController::class, 'reject']);
-        });
-        Route::middleware('module:documents.delete')->delete('document-submissions/{submission}', [\App\Http\Controllers\Api\DocumentSubmissionController::class, 'destroy']);
 
         // ─ Safety Incidents ───────────────────────────────
         Route::middleware('module:safety.view')->group(function () {

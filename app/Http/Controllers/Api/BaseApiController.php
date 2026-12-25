@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\CdeDocument;
 use App\Models\CdeProject;
+use App\Models\User;
 use App\Services\ProjectResponsibilityMatrix;
+use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -67,5 +70,30 @@ abstract class BaseApiController extends Controller
     {
         abort_unless($project && app(ProjectResponsibilityMatrix::class)->can($request->user(), $project, $capability), 403,
             'Your role on this project does not allow this: '.lcfirst(ProjectResponsibilityMatrix::CAPABILITIES[$capability]).'.');
+    }
+
+    /** Validation rule: a document of this project that the person may see. */
+    protected function documentOf(CdeProject $project): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($project): void {
+            if (! CdeDocument::where('cde_project_id', $project->id)->whereKey($value)->exists()) {
+                $fail('The selected document is not in this project.');
+            }
+        };
+    }
+
+    /** Validation rule: an active person in the project's company. */
+    protected function teamMemberOf(CdeProject $project): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($project): void {
+            if (! User::memberOf($project->company_id)->where('is_active', true)->whereKey($value)->exists()) {
+                $fail('The selected person is not in this company.');
+            }
+        };
+    }
+
+    protected function perPage(Request $request): int
+    {
+        return min(max((int) $request->input('per_page', 20), 1), 100);
     }
 }

@@ -26,27 +26,29 @@ class DocumentSubmissionController extends BaseApiController
         return $this->paginated(
             $query->orderByRaw("FIELD(status, 'rejected','overdue','pending','submitted','approved','waived')")
                 ->orderBy('due_date')
-                ->paginate($request->per_page ?? 20)
+                ->paginate($this->perPage($request))
         );
     }
 
     public function store(Request $request, CdeProject $project): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'upload_document');
 
         $data = $request->validate([
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
-            'discipline' => 'nullable|string',
-            'stage' => 'required|string',
+            'discipline' => 'nullable|string|max:255',
+            'stage' => 'required|string|in:'.implode(',', array_keys(DocumentSubmission::$stages)),
             'due_date' => 'nullable|date',
-            'cde_document_id' => 'nullable|exists:cde_documents,id',
+            'cde_document_id' => ['nullable', 'integer', $this->documentOf($project)],
         ]);
 
         $submission = DocumentSubmission::create([
             ...$data,
             'company_id' => $request->user()->company_id,
             'cde_project_id' => $project->id,
+            'submitted_by' => $request->user()->id,
             'status' => 'pending',
         ]);
 
@@ -64,16 +66,21 @@ class DocumentSubmissionController extends BaseApiController
     public function update(Request $request, CdeProject $project, DocumentSubmission $submission): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'upload_document');
         $this->authorizeSubmission($project, $submission);
 
         $data = $request->validate([
             'title' => 'sometimes|string|max:255',
             'description' => 'nullable|string',
-            'discipline' => 'nullable|string',
-            'stage' => 'sometimes|string',
+            'discipline' => 'nullable|string|max:255',
+            'stage' => 'sometimes|string|in:'.implode(',', array_keys(DocumentSubmission::$stages)),
             'due_date' => 'nullable|date',
-            'cde_document_id' => 'nullable|exists:cde_documents,id',
+            'cde_document_id' => ['nullable', 'integer', $this->documentOf($project)],
         ]);
+
+        if ($submission->status === 'approved') {
+            return $this->error('An approved submission cannot be changed.', 422);
+        }
 
         $submission->update($data);
 
@@ -83,7 +90,12 @@ class DocumentSubmissionController extends BaseApiController
     public function destroy(Request $request, CdeProject $project, DocumentSubmission $submission): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'upload_document');
         $this->authorizeSubmission($project, $submission);
+
+        if ($submission->status === 'approved') {
+            return $this->error('An approved submission cannot be deleted.', 422);
+        }
 
         $submission->delete();
 
@@ -93,6 +105,7 @@ class DocumentSubmissionController extends BaseApiController
     public function submit(Request $request, CdeProject $project, DocumentSubmission $submission): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->requireOnProject($request, $project, 'upload_document');
         $this->authorizeSubmission($project, $submission);
 
         if (! in_array($submission->status, ['pending', 'rejected'])) {
@@ -100,7 +113,6 @@ class DocumentSubmissionController extends BaseApiController
         }
 
         $data = $request->validate([
-            'file_path' => 'nullable|string',
             'review_notes' => 'nullable|string|max:1000',
         ]);
 
@@ -108,7 +120,6 @@ class DocumentSubmissionController extends BaseApiController
             'status' => 'submitted',
             'submitted_at' => now(),
             'submitted_by' => $request->user()->id,
-            'file_path' => $data['file_path'] ?? $submission->file_path,
             'review_notes' => $data['review_notes'] ?? null,
         ]);
 

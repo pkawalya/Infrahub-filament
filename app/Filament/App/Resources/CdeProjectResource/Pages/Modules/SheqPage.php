@@ -450,7 +450,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                 ->schema([
                     Section::make('Non-Conformance Report')->schema([
                         Forms\Components\TextInput::make('ncr_number')->label('NCR #')
-                            ->default(fn () => \App\Support\RecordNumber::next(Ncr::class, 'ncr_number', 'NCR-', (int) $this->record->company_id, $this->pid(), 4))
+                            ->default(fn () => \App\Support\RecordNumber::next(Ncr::class, 'ncr_number', 'NCR-', (int) $this->record->company_id, pad: 4))
                             ->required()->maxLength(50),
                         Forms\Components\TextInput::make('title')->required()->maxLength(255)->columnSpanFull(),
                         Forms\Components\Select::make('type')->options(Ncr::$types)->required()->searchable(),

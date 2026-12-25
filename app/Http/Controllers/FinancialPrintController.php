@@ -2,16 +2,33 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CdeProject;
 use App\Models\Invoice;
 use App\Models\InvoicePayment;
 use App\Models\Quotation;
+use App\Services\ProjectVisibility;
+use Illuminate\Database\Eloquent\Model;
 
 class FinancialPrintController extends Controller
 {
-    /** The same "who can see" rules as the project pages (see ProjectVisibility). */
-    private function authorizeProjectRecord(\Illuminate\Database\Eloquent\Model $record, string $what): void
+    /**
+     * The same people as the pages these print buttons are on: those on the
+     * project whose party sees such records, and for invoices also staff who
+     * may open the company's invoice list.
+     */
+    private function authorizeProjectRecord(Model $record, string $what): void
     {
-        abort_unless(app(\App\Services\ProjectVisibility::class)->sees(auth()->user(), $record), 403, "You do not have access to this {$what}.");
+        $user = auth()->user();
+        $visibility = app(ProjectVisibility::class);
+        $project = $record->cde_project_id ? CdeProject::find($record->cde_project_id) : null;
+
+        $allowed = $visibility->sees($user, $record) && (
+            $user->canManageCompany()
+            || ($project && $visibility->isOpen($user, $project))
+            || ($record instanceof Invoice && $user->user_type !== 'client' && ! $user->isExternal() && $user->can('view', $record))
+        );
+
+        abort_unless($allowed, 403, "You do not have access to this {$what}.");
     }
 
     public function printInvoice(Invoice $invoice)
