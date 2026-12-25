@@ -675,7 +675,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
             'editTask.due_date' => 'nullable|date',
         ]);
 
-        $task = Task::find($this->editingTaskId);
+        $task = Task::where('cde_project_id', $this->pid())->find($this->editingTaskId);
         if (! $task) {
             return;
         }
@@ -688,7 +688,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
     public function openProgressModal(int $taskId): void
     {
-        $task = Task::find($taskId);
+        $task = Task::where('cde_project_id', $this->pid())->find($taskId);
         if (! $task) {
             return;
         }
@@ -704,7 +704,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
     public function submitProgress(): void
     {
-        $task = Task::find($this->editingTaskId);
+        $task = Task::where('cde_project_id', $this->pid())->find($this->editingTaskId);
         if (! $task) {
             return;
         }

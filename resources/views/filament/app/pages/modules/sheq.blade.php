@@ -418,7 +418,7 @@
             /* Snag/Social Summary */
             .sheq-snag-summary {
                 display: grid;
-                grid-template-columns: repeat(4, 1fr);
+                grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
                 gap: 10px;
                 margin-bottom: 1rem;
             }

@@ -332,16 +332,19 @@ class SuggestionBoxPage extends BaseModulePage implements HasTable
                 )
             )
             ->toolbarActions([
-                $this->exportCsvAction('suggestions', fn () => ProjectSuggestion::query()->where('cde_project_id', $pid)->with(['author', 'responder']), [
-                    'priority' => 'Priority',
-                    'author_display' => 'From',
-                    'category' => 'Category',
-                    'content' => 'Suggestion',
-                    'upvotes' => 'Upvotes',
-                    'status' => 'Status',
-                    'admin_response' => 'Response',
-                    'created_at' => 'Submitted',
-                ]),
+                $this->exportCsvAction('suggestions', fn () => ProjectSuggestion::query()
+                    ->where('company_id', $cid)
+                    ->where(fn ($q) => $q->where('cde_project_id', $pid)->orWhereNull('cde_project_id'))
+                    ->with(['author', 'responder']), [
+                        'priority' => 'Priority',
+                        'author_display' => 'From',
+                        'category' => 'Category',
+                        'content' => 'Suggestion',
+                        'upvotes' => 'Upvotes',
+                        'status' => 'Status',
+                        'admin_response' => 'Response',
+                        'created_at' => 'Submitted',
+                    ]),
             ])
             ->emptyStateHeading('No suggestions yet')
             ->emptyStateDescription('Be the first to share a suggestion! Click "Submit Suggestion" above to get started.')

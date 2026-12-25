@@ -241,7 +241,7 @@
                                     <div class="mb-4">
                                         <h4 class="text-sm font-medium text-gray-900 dark:text-gray-300 mb-2">Description</h4>
                                         <div class="bg-gray-50 dark:bg-gray-700 p-3 rounded-md text-sm text-gray-900 dark:text-gray-300">
-                                            {!! $epic->description !!}
+                                            {!! str((string) $epic->description)->sanitizeHtml() !!}
                                         </div>
                                     </div>
                                 @endif

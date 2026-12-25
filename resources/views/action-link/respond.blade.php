@@ -6,12 +6,14 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="no-referrer">
     <title>Respond — {{ config('app.name') }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; min-height: 100vh; background: #f1f5f9; padding: 24px 16px; color: #0f172a; }
-        .card { background: #fff; border-radius: 14px; box-shadow: 0 12px 32px -12px rgba(15, 23, 42, .25); max-width: 640px; margin: 0 auto; overflow: hidden; border-top: 4px solid #0f766e; }
+        body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; min-height: 100vh; background: #f1f5f9; padding: 24px 16px; color: #0f172a; }
+        .card { background: #fff; border-radius: 14px; box-shadow: 0 12px 32px -12px rgba(15, 23, 42, .25); max-width: 640px; margin: 0 auto; overflow: hidden; border-top: 4px solid #1d4ed8; }
         .hdr { padding: 20px 24px 14px; border-bottom: 1px solid #e2e8f0; }
-        .hdr small { color: #64748b; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+        .hdr small { color: #475569; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
         .hdr h1 { font-size: 19px; margin-top: 4px; }
         .body { padding: 20px 24px 24px; font-size: 14px; line-height: 1.55; }
         .meta { display: flex; flex-wrap: wrap; gap: 8px 18px; color: #475569; font-size: 13px; margin-bottom: 14px; }
@@ -19,16 +21,24 @@
         .question { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; margin-bottom: 18px; white-space: pre-line; }
         label { display: block; font-weight: 600; font-size: 13px; margin: 14px 0 6px; }
         textarea { width: 100%; min-height: 140px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; font: inherit; }
+        textarea:focus-visible, .btn:focus-visible, a:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }
         .codes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
         .codes label { margin: 0; font-weight: 500; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; cursor: pointer; display: flex; gap: 8px; align-items: center; }
-        .codes input:checked + span { font-weight: 700; color: #0f766e; }
-        input[type=file] { font-size: 13px; }
-        .btn { margin-top: 18px; background: #0f766e; color: #fff; border: 0; border-radius: 8px; padding: 11px 20px; font-size: 14px; font-weight: 600; cursor: pointer; }
-        .note { margin-top: 14px; color: #64748b; font-size: 12px; }
+        .codes input:checked + span { font-weight: 700; color: #1d4ed8; }
+        input[type=file] { font-size: 13px; max-width: 100%; }
+        .btn { margin-top: 18px; background: #1d4ed8; color: #fff; border: 0; border-radius: 8px; padding: 11px 20px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; }
+        .note { margin-top: 14px; color: #475569; font-size: 12px; }
         .ok { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; }
         .warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; }
         .err { color: #b91c1c; font-size: 13px; margin-top: 6px; }
-        a { color: #0f766e; }
+        a { color: #1d4ed8; }
+        @media (max-width: 480px) {
+            body { padding: 14px 10px; }
+            .hdr { padding: 16px 16px 12px; }
+            .body { padding: 16px; }
+            .codes { grid-template-columns: 1fr; }
+            .btn { width: 100%; }
+        }
     </style>
 </head>
 <body>

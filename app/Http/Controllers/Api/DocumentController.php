@@ -35,8 +35,13 @@ class DocumentController extends BaseApiController
             });
         }
 
-        $docs = $query->orderBy($request->sort ?? 'created_at', $request->direction ?? 'desc')
-            ->paginate($request->per_page ?? 20);
+        $allowedSorts = ['created_at', 'updated_at', 'title', 'document_number', 'status', 'discipline'];
+        $sort = in_array($request->sort, $allowedSorts, true) ? $request->sort : 'created_at';
+        $direction = strtolower((string) $request->direction) === 'asc' ? 'asc' : 'desc';
+        $perPage = min(max((int) $request->input('per_page', 20), 1), 100);
+
+        $docs = $query->orderBy($sort, $direction)
+            ->paginate($perPage);
 
         return $this->paginated($docs);
     }
@@ -70,8 +75,13 @@ class DocumentController extends BaseApiController
             });
         }
 
-        $docs = $query->orderBy($request->sort ?? 'created_at', $request->direction ?? 'desc')
-            ->paginate($request->per_page ?? 30);
+        $allowedSorts = ['created_at', 'updated_at', 'title', 'document_number', 'status', 'discipline'];
+        $sort = in_array($request->sort, $allowedSorts, true) ? $request->sort : 'created_at';
+        $direction = strtolower((string) $request->direction) === 'asc' ? 'asc' : 'desc';
+        $perPage = min(max((int) $request->input('per_page', 30), 1), 100);
+
+        $docs = $query->orderBy($sort, $direction)
+            ->paginate($perPage);
 
         return $this->paginated($docs);
     }
@@ -91,7 +101,7 @@ class DocumentController extends BaseApiController
             'type' => 'nullable|string|max:50',
             'status' => 'nullable|string|in:'.implode(',', array_keys(CdeDocument::$statuses ?? ['draft' => 'Draft'])),
             'revision' => 'nullable|string|max:10',
-            'cde_folder_id' => 'nullable|exists:cde_folders,id',
+            'cde_folder_id' => ['nullable', \Illuminate\Validation\Rule::exists('cde_folders', 'id')->where('cde_project_id', $project->id)],
         ]);
 
         $doc = CdeDocument::create([
@@ -133,7 +143,7 @@ class DocumentController extends BaseApiController
             'discipline' => 'nullable|string|max:50',
             'type' => 'nullable|string|max:50',
             'revision' => 'nullable|string|max:10',
-            'cde_folder_id' => 'nullable|exists:cde_folders,id',
+            'cde_folder_id' => ['nullable', \Illuminate\Validation\Rule::exists('cde_folders', 'id')->where('cde_project_id', $project->id)],
         ]);
 
         $document->update($data);

@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Api;
 use App\Models\SafetyIncident;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class SafetyController extends BaseApiController
 {
     public function index(Request $request): JsonResponse
     {
         $cid = $request->user()->company_id;
+        $perPage = min(max((int) $request->input('per_page', 20), 1), 100);
 
         $incidents = SafetyIncident::query()
             ->where('company_id', $cid)
@@ -19,7 +21,7 @@ class SafetyController extends BaseApiController
             ->when($request->status, fn ($q, $s) => $q->where('status', $s))
             ->with(['project:id,name', 'reportedBy:id,name'])
             ->orderBy('incident_date', 'desc')
-            ->paginate($request->per_page ?? 20);
+            ->paginate($perPage);
 
         return $this->paginated($incidents);
     }
@@ -27,7 +29,7 @@ class SafetyController extends BaseApiController
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'cde_project_id' => 'required|exists:cde_projects,id',
+            'cde_project_id' => ['required', Rule::exists('cde_projects', 'id')->where('company_id', $request->user()->company_id)],
             'title' => 'required|string|max:255',
             'description' => 'required|string',
             'incident_date' => 'required|date',
@@ -55,6 +57,8 @@ class SafetyController extends BaseApiController
 
     public function update(Request $request, SafetyIncident $incident): JsonResponse
     {
+        abort_if($incident->company_id !== $request->user()->company_id, 403);
+
         $data = $request->validate([
             'status' => 'nullable|string|in:reported,investigating,resolved,closed',
             'corrective_action' => 'nullable|string',

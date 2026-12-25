@@ -59,6 +59,20 @@ abstract class BaseModulePage extends Page
         return static::$title ?? static::getNavigationLabel();
     }
 
+    protected function canOnProject(string $capability = 'create_record'): bool
+    {
+        return \App\Filament\App\Support\GovernanceUiHelper::canOnProject($this->record, $capability);
+    }
+
+    protected function canModifyRecord(?\Illuminate\Database\Eloquent\Model $record = null, string $capability = 'create_record'): bool
+    {
+        if (! $this->canOnProject($capability)) {
+            return false;
+        }
+
+        return ! ($record && method_exists($record, 'isLocked') && $record->isLocked());
+    }
+
     public function getBreadcrumbs(): array
     {
         return [

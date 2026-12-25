@@ -34,18 +34,46 @@ class SendActionDigest extends Command
         $users = User::withoutGlobalScopes()->whereIn('id', $userIds)->where('is_active', true)
             ->when($this->option('user'), fn ($q, $id) => $q->whereKey($id))->get();
 
+        if ($users->isEmpty()) {
+            return self::SUCCESS;
+        }
+
+        // Preload user digest preferences, memberships, and active projects in bulk.
+        $targetUserIds = $users->pluck('id')->all();
+        $digestPrefs = Setting::whereIn('user_id', $targetUserIds)
+            ->where('key', 'digest_frequency')
+            ->pluck('value', 'user_id');
+
+        $memberships = DB::table('cde_project_members')
+            ->whereIn('user_id', $targetUserIds)
+            ->get(['user_id', 'cde_project_id'])
+            ->groupBy('user_id');
+
+        $allProjectIds = $memberships->flatten(1)->pluck('cde_project_id')->unique()->values()->all();
+        $projectsById = CdeProject::withoutGlobalScopes()
+            ->whereIn('id', $allProjectIds)
+            ->whereIn('status', ['active', 'planning'])
+            ->orderBy('name')
+            ->get()
+            ->keyBy('id');
+
         foreach ($users as $user) {
-            $choice = (string) Setting::getUserValue('digest_frequency', 'weekly', $user->id);
+            $choice = (string) ($digestPrefs[$user->id] ?? 'weekly');
             if ($choice !== $period || ! $user->email) {
                 continue;
             }
 
-            $projectIds = DB::table('cde_project_members')->where('user_id', $user->id)->pluck('cde_project_id');
+            $userProjects = ($memberships->get($user->id) ?? collect())
+                ->pluck('cde_project_id')
+                ->map(fn ($id) => $projectsById->get($id))
+                ->filter()
+                ->sortBy('name');
+
             $blocks = [];
             $total = 0;
             $overdue = 0;
 
-            foreach (CdeProject::withoutGlobalScopes()->whereIn('id', $projectIds)->whereIn('status', ['active', 'planning'])->orderBy('name')->get() as $project) {
+            foreach ($userProjects as $project) {
                 $items = $tracker->openHandOffsForProject($project, $user)
                     ->map(fn ($i) => $i + ['action_url' => match ($i['type']) {
                         'rfi' => in_array($i['status'], ['open', 'under_review'], true) ? ActionNotifier::actionUrl('rfi', $i['id'], $user->id) : null,

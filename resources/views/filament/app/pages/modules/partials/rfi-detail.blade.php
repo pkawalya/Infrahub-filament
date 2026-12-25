@@ -81,7 +81,7 @@
     <div class="bg-gray-50 dark:bg-gray-800 rounded-xl p-4">
         <h4 class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">Question</h4>
         <div class="prose prose-sm max-w-none dark:prose-invert">
-            {!! $rfi->question !!}
+            {!! str((string) $rfi->question)->sanitizeHtml() !!}
         </div>
     </div>
 
@@ -92,7 +92,7 @@
             <h4 class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider mb-2">Response
             </h4>
             <div class="prose prose-sm max-w-none dark:prose-invert">
-                {!! $rfi->answer !!}
+                {!! str((string) $rfi->answer)->sanitizeHtml() !!}
             </div>
         </div>
     @endif

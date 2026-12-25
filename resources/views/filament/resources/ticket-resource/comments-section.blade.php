@@ -72,7 +72,7 @@
                                 </div>
                             </div>
                             <div class="prose prose-sm dark:prose-invert max-w-none">
-                                {!! convertVideoImgsToVideoTags($comment->comment) !!}
+                                {!! str((string) convertVideoImgsToVideoTags($comment->comment))->sanitizeHtml() !!}
                             </div>
                             @if($comment->created_at != $comment->updated_at)
                                 <div class=" text-xs text-gray-400 dark:text-gray-500 mt-1">

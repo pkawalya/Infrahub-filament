@@ -93,7 +93,7 @@ class ReportingPage extends BaseModulePage
         $wip = $r->documents()->where('status', 'S0')->count();
         $approved = $r->documents()->whereIn('status', ['S4', 'S6', 'S7'])->count();
 
-        $openRfis = $r->rfis()->whereIn('status', ['open', 'submitted'])->count();
+        $openRfis = $r->rfis()->whereIn('status', ['open', 'under_review'])->count();
         $totalRfis = $r->rfis()->count();
 
         $openIncidents = $r->safetyIncidents()->whereNotIn('status', ['closed', 'resolved'])->count();
@@ -104,7 +104,7 @@ class ReportingPage extends BaseModulePage
         $costVariancePct = $contractOriginal > 0 ? round((($contractRevised - $contractOriginal) / $contractOriginal) * 100, 1) : 0;
 
         $invoiced = (float) Invoice::where('cde_project_id', $r->id)->sum('total_amount');
-        $received = (float) InvoicePayment::where('cde_project_id', $r->id)->sum('amount');
+        $received = (float) InvoicePayment::where('company_id', $r->company_id)->where('cde_project_id', $r->id)->sum('amount');
         $expenses = (float) Expense::where('cde_project_id', $r->id)->where('status', '!=', 'rejected')->sum('amount');
 
         $openSnags = $r->snagItems()->whereIn('status', ['open', 'in_progress'])->count();
@@ -156,11 +156,11 @@ class ReportingPage extends BaseModulePage
         $totalTasks = $r->tasks()->count();
         $doneTasks = $r->tasks()->where('status', 'done')->count();
         $overdueTasks = $r->tasks()->where('status', '!=', 'done')->whereNotNull('due_date')->where('due_date', '<', now())->count();
-        $openRfis = $r->rfis()->whereIn('status', ['open', 'submitted'])->count();
+        $openRfis = $r->rfis()->whereIn('status', ['open', 'under_review'])->count();
         $openIncidents = $r->safetyIncidents()->whereNotIn('status', ['closed', 'resolved'])->count();
         $critIncidents = $r->safetyIncidents()->whereIn('severity', ['critical', 'fatal'])->whereNotIn('status', ['closed', 'resolved'])->count();
         $invoiced = (float) Invoice::where('cde_project_id', $r->id)->sum('total_amount');
-        $received = (float) InvoicePayment::where('cde_project_id', $r->id)->sum('amount');
+        $received = (float) InvoicePayment::where('company_id', $r->company_id)->where('cde_project_id', $r->id)->sum('amount');
         $openSnags = $r->snagItems()->whereIn('status', ['open', 'in_progress'])->count();
 
         $context = <<<CONTEXT
@@ -454,15 +454,15 @@ CONTEXT;
 
         $rfis = $r->rfis()->whereBetween('created_at', [$from, $to])->with('assignee')->get();
         $byStatus = $rfis->groupBy('status')->map->count()->toArray();
-        $avgResponseDays = $rfis->filter(fn ($r) => $r->responded_at)->avg(fn ($r) => $r->created_at->diffInDays($r->responded_at));
+        $avgResponseDays = $rfis->filter(fn ($rfi) => $rfi->answered_at)->avg(fn ($rfi) => $rfi->created_at->diffInDays($rfi->answered_at));
 
-        $details = $rfis->sortByDesc('created_at')->take(20)->map(fn ($r) => [
-            'number' => $r->rfi_number ?? '—',
-            'subject' => $r->subject,
-            'status' => $r->status,
-            'assignee' => $r->assignee?->name ?? '—',
-            'date' => $r->created_at->format('M d, Y'),
-            'response_days' => $r->responded_at ? $r->created_at->diffInDays($r->responded_at) : null,
+        $details = $rfis->sortByDesc('created_at')->take(20)->map(fn ($rfi) => [
+            'number' => $rfi->rfi_number ?? '—',
+            'subject' => $rfi->subject,
+            'status' => $rfi->status,
+            'assignee' => $rfi->assignee?->name ?? '—',
+            'date' => $rfi->created_at->format('M d, Y'),
+            'response_days' => $rfi->answered_at ? $rfi->created_at->diffInDays($rfi->answered_at) : null,
         ])->values()->toArray();
 
         return ['total' => $rfis->count(), 'by_status' => $byStatus, 'avg_response_days' => round($avgResponseDays ?? 0, 1), 'details' => $details];

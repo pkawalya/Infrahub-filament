@@ -69,11 +69,11 @@ Route::post('/respond/{kind}/{id}/{user}', [\App\Http\Controllers\ActionLinkCont
     ->whereIn('kind', ['rfi', 'review', 'transmittal'])->whereNumber(['id', 'user'])
     ->middleware(['signed', 'throttle:10,1'])->name('action-link.submit');
 
-Route::get('/invitation/accept/{token}', [InvitationController::class, 'accept'])->name('invitation.accept');
+Route::get('/invitation/accept/{token}', [InvitationController::class, 'accept'])->middleware('throttle:30,1')->name('invitation.accept');
 Route::post('/invitation/accept/{token}', [InvitationController::class, 'confirm'])->middleware('throttle:5,1')->name('invitation.confirm');
 
 // Project Invitation Acceptance
-Route::get('/project-invite/{token}', [ProjectInvitationController::class, 'accept'])->name('project-invitation.accept');
+Route::get('/project-invite/{token}', [ProjectInvitationController::class, 'accept'])->middleware('throttle:30,1')->name('project-invitation.accept');
 Route::post('/project-invite/{token}', [ProjectInvitationController::class, 'confirm'])->middleware('throttle:5,1')->name('project-invitation.confirm');
 Route::post('/project-invite/{token}/register', [ProjectInvitationController::class, 'register'])->middleware('throttle:5,1')->name('project-invitation.register');
 

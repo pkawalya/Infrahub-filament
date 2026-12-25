@@ -116,19 +116,28 @@ class ProjectInvitationController extends Controller
         // Determine user type based on invitation role
         $userType = $invitation->role === 'client' ? 'client' : 'member';
 
-        // Create the user account
-        $user = User::create([
-            'name' => $request->name,
-            'email' => $invitation->email,
-            'password' => Hash::make($request->password),
-            'company_id' => $invitation->company_id,
-            'user_type' => $userType,
-            'is_active' => true,
-            'email_verified_at' => now(), // Verified via invitation link
-        ]);
+        if ($userType !== 'client' && $invitation->company && ! $invitation->company->canAddUser()) {
+            return redirect()->route('project-invitation.accept', $token)
+                ->with('error', 'This organization has reached its user seat limit. Please contact the administrator.');
+        }
 
-        // Accept the invitation (adds user to project)
-        $invitation->accept($user);
+        // Create the user account and accept atomically
+        $user = \Illuminate\Support\Facades\DB::transaction(function () use ($request, $invitation, $userType) {
+            $user = User::create([
+                'name' => $request->name,
+                'email' => $invitation->email,
+                'password' => Hash::make($request->password),
+                'company_id' => $invitation->company_id,
+                'user_type' => $userType,
+                'is_active' => true,
+                'email_verified_at' => now(), // Verified via invitation link
+            ]);
+
+            // Accept the invitation (adds user to project)
+            $invitation->accept($user);
+
+            return $user;
+        });
 
         // Log the user in
         Auth::login($user);

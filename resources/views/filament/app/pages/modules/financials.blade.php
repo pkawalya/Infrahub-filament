@@ -146,14 +146,17 @@
     </div>
 
     {{-- Tab Navigation --}}
-    <div class="financials-tabs">
+    <div class="financials-tabs" role="tablist" aria-label="Financial views" style="flex-wrap:wrap;">
         @foreach([
             'invoices' => ['icon' => 'heroicon-o-document-text', 'label' => 'Invoices'],
             'quotations' => ['icon' => 'heroicon-o-clipboard-document-list', 'label' => 'Quotations'],
             'receipts' => ['icon' => 'heroicon-o-banknotes', 'label' => 'Receipts'],
             'expenses' => ['icon' => 'heroicon-o-credit-card', 'label' => 'Expenses'],
         ] as $tab => $meta)
-            <button wire:click="$set('activeTab', '{{ $tab }}')"
+            <button type="button"
+                role="tab"
+                aria-selected="{{ $this->activeTab === $tab ? 'true' : 'false' }}"
+                wire:click="$set('activeTab', '{{ $tab }}')"
                 class="financials-tab {{ $this->activeTab === $tab ? 'active' : '' }}">
                 <x-dynamic-component :component="$meta['icon']" style="width:14px;height:14px;" />
                 {{ $meta['label'] }}

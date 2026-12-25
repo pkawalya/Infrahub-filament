@@ -27,62 +27,78 @@
         .card {
             background: #ffffff;
             border-radius: 16px;
+            border-top: 4px solid #1d4ed8;
             box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
-            max-width: 480px;
+            max-width: 440px;
             width: 100%;
             text-align: center;
-            padding: 48px 32px;
+            padding: 36px 28px;
         }
 
-        .emoji {
-            font-size: 56px;
-            margin-bottom: 20px;
+        .brand {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 18px;
+        }
+
+        .brand img {
+            height: 36px;
+            width: auto;
+            object-fit: contain;
         }
 
         h1 {
-            color: #1f2937;
-            font-size: 22px;
+            color: #0f172a;
+            font-size: 20px;
             font-weight: 700;
-            margin-bottom: 12px;
+            margin-bottom: 10px;
         }
 
         p {
-            color: #6b7280;
-            font-size: 15px;
-            line-height: 1.7;
-            margin-bottom: 24px;
+            color: #475569;
+            font-size: 14px;
+            line-height: 1.6;
+            margin-bottom: 18px;
         }
 
         .btn-login {
             display: inline-block;
-            padding: 12px 32px;
-            background: linear-gradient(135deg, #3b82f6, #4f46e5);
+            padding: 11px 28px;
+            background: #1d4ed8;
             color: #ffffff;
             border: none;
-            border-radius: 10px;
-            font-size: 15px;
+            border-radius: 8px;
+            font-size: 14.5px;
             font-weight: 600;
             cursor: pointer;
             text-decoration: none;
-            transition: all 0.2s ease;
+            transition: opacity 0.15s ease, transform 0.15s ease;
         }
 
         .btn-login:hover {
+            opacity: 0.95;
             transform: translateY(-1px);
-            box-shadow: 0 10px 25px -5px rgba(79, 70, 229, 0.4);
+        }
+
+        .btn-login:focus-visible {
+            outline: 2px solid #1d4ed8;
+            outline-offset: 2px;
         }
 
         .help-text {
-            margin-top: 24px;
-            font-size: 13px;
-            color: #9ca3af;
+            margin-top: 18px;
+            margin-bottom: 0;
+            font-size: 12.5px;
+            color: #475569;
         }
     </style>
 </head>
 
 <body>
     <div class="card">
-        <div class="emoji">⚠️</div>
+        <div class="brand">
+            <img src="{{ asset('logo/infrahub-logo-light.png') }}" alt="{{ config('app.name') }}">
+        </div>
         <h1>Invalid or Expired Invitation</h1>
         <p>
             This invitation link is no longer valid. It may have already been accepted, expired, or been revoked.

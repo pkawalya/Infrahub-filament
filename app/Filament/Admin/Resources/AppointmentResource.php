@@ -127,7 +127,7 @@ class AppointmentResource extends Resource
                         'confirmed' => 'info',
                         'completed' => 'success',
                         'cancelled' => 'danger',
-                        default => 'secondary',
+                        default => 'gray',
                     }),
                 Infolists\Components\TextEntry::make('message')
                     ->label('Submitted Notes / Goals')
@@ -206,14 +206,26 @@ class AppointmentResource extends Resource
                     ->label('Confirm')
                     ->icon('heroicon-o-check-circle')
                     ->color('info')
+                    ->requiresConfirmation()
+                    ->successNotificationTitle('Appointment confirmed')
                     ->visible(fn (Appointment $record) => $record->status === 'pending')
                     ->action(fn (Appointment $record) => $record->update(['status' => 'confirmed'])),
                 Actions\Action::make('complete')
                     ->label('Complete')
                     ->icon('heroicon-o-check-badge')
                     ->color('success')
+                    ->requiresConfirmation()
+                    ->successNotificationTitle('Appointment marked as completed')
                     ->visible(fn (Appointment $record) => in_array($record->status, ['pending', 'confirmed']))
                     ->action(fn (Appointment $record) => $record->update(['status' => 'completed'])),
+                Actions\Action::make('cancel')
+                    ->label('Cancel')
+                    ->icon('heroicon-o-x-circle')
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->successNotificationTitle('Appointment cancelled')
+                    ->visible(fn (Appointment $record) => in_array($record->status, ['pending', 'confirmed']))
+                    ->action(fn (Appointment $record) => $record->update(['status' => 'cancelled'])),
                 Actions\DeleteAction::make(),
             ])
             ->bulkActions([

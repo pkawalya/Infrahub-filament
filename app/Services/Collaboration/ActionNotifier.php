@@ -103,6 +103,9 @@ class ActionNotifier
             $actorId = auth()->id();
             $users = User::withoutGlobalScopes()->whereIn('id', array_diff($userIds, [$actorId]))->where('is_active', true)->get();
             $target = $actionTarget ?? $record;
+            $emailPrefs = \App\Models\Setting::whereIn('user_id', $users->pluck('id'))
+                ->where('key', 'notify_action_email')
+                ->pluck('value', 'user_id');
 
             foreach ($users as $user) {
                 $openUrl = RecordUrl::for($record, $record instanceof Transmittal ? 'distribution' : null);
@@ -114,7 +117,8 @@ class ActionNotifier
                     ->actions([\Filament\Actions\Action::make('open')->label('Open')->url($openUrl)])
                     ->sendToDatabase($user);
 
-                if ($user->email && self::wantsEmails($user->id)) {
+                $wantsEmail = $emailPrefs->has($user->id) ? (bool) $emailPrefs->get($user->id) : true;
+                if ($user->email && $wantsEmail) {
                     Mail::to($user->email)->queue(new ActionRequiredMail(
                         projectName: $project->name,
                         reference: $title['reference'],

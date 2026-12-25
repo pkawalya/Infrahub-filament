@@ -44,25 +44,27 @@ class EquipmentPage extends BaseModulePage implements HasTable
         $pid = $this->pid();
         $cid = $this->cid();
 
-        $allocations = EquipmentAllocation::where('cde_project_id', $pid)->get();
-        $activeCount = $allocations->where('status', 'active')->count();
-        $totalDailyRate = $allocations->where('status', 'active')->sum('daily_rate');
+        $allocAgg = EquipmentAllocation::where('cde_project_id', $pid)->toBase()
+            ->selectRaw("COUNT(*) AS total, SUM(status = 'active') AS active_count, SUM(CASE WHEN status = 'active' THEN daily_rate ELSE 0 END) AS active_daily_rate")
+            ->first();
+        $totalAllocations = (int) ($allocAgg->total ?? 0);
+        $activeCount = (int) ($allocAgg->active_count ?? 0);
+        $totalDailyRate = (float) ($allocAgg->active_daily_rate ?? 0);
 
-        $fuelThisMonth = EquipmentFuelLog::where('cde_project_id', $pid)
+        $fuelAgg = EquipmentFuelLog::where('cde_project_id', $pid)
             ->whereMonth('log_date', now()->month)
             ->whereYear('log_date', now()->year)
-            ->sum('total_cost');
-
-        $fuelLitersMonth = EquipmentFuelLog::where('cde_project_id', $pid)
-            ->whereMonth('log_date', now()->month)
-            ->whereYear('log_date', now()->year)
-            ->sum('liters');
+            ->toBase()
+            ->selectRaw('COALESCE(SUM(total_cost), 0) AS total_cost, COALESCE(SUM(liters), 0) AS total_liters')
+            ->first();
+        $fuelThisMonth = (float) ($fuelAgg->total_cost ?? 0);
+        $fuelLitersMonth = (float) ($fuelAgg->total_liters ?? 0);
 
         return [
             [
                 'label' => 'Active Equipment',
                 'value' => $activeCount,
-                'sub' => $allocations->count().' total allocations',
+                'sub' => $totalAllocations.' total allocations',
                 'sub_type' => 'neutral',
                 'icon_svg' => \Illuminate\Support\Facades\Blade::render('<x-heroicon-o-truck class="w-5 h-5 text-violet-600 dark:text-violet-400" />'),
                 'icon_bg' => '#ede9fe',
@@ -183,6 +185,8 @@ class EquipmentPage extends BaseModulePage implements HasTable
 
         return $table
             ->query(EquipmentAllocation::query()->where('cde_project_id', $pid)->with(['asset', 'operator']))
+            ->persistFiltersInSession()
+            ->persistSortInSession()
             ->columns([
                 Tables\Columns\TextColumn::make('asset.name')->label('Equipment')->searchable()->weight('bold'),
                 Tables\Columns\TextColumn::make('operator.name')->label('Operator')->placeholder('—'),
@@ -197,13 +201,18 @@ class EquipmentPage extends BaseModulePage implements HasTable
             ->defaultSort('start_date', 'desc')
             ->recordActions([
                 Actions\EditAction::make()
+                    ->visible(fn () => $this->canOnProject())
                     ->form([
                         Forms\Components\Select::make('status')
                             ->options(['active' => 'Active', 'completed' => 'Completed', 'cancelled' => 'Cancelled'])->required(),
                         Forms\Components\DatePicker::make('end_date'),
                         Forms\Components\Textarea::make('notes')->rows(2),
                     ]),
-                Actions\DeleteAction::make(),
-            ]);
+                Actions\DeleteAction::make()
+                    ->visible(fn () => $this->canOnProject()),
+            ])
+            ->emptyStateHeading('No equipment allocated')
+            ->emptyStateDescription('Allocate equipment to this project to track utilization and fuel logs.')
+            ->emptyStateIcon('heroicon-o-truck');
     }
 }

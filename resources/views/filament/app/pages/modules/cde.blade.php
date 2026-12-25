@@ -25,6 +25,7 @@
                     <input type="text"
                            wire:model.live.debounce.250ms="folderSearch"
                            placeholder="Search Folders"
+                           aria-label="Search folders"
                            class="cde-search-input" />
                 </div>
             </div>
@@ -182,15 +183,12 @@
                                 </div>
 
                                 <div style="margin-bottom:10px;">
-                                    <label style="display:block;font-size:11px;font-weight:600;color:var(--cde-text-muted);margin-bottom:4px;">Suitability / Status</label>
+                                    <label style="display:block;font-size:11px;font-weight:600;color:var(--cde-text-muted);margin-bottom:4px;">Status</label>
                                     <select wire:model.live="filterStatus" style="width:100%;font-size:12px;padding:5px;border-radius:4px;border:1px solid var(--cde-border);">
                                         <option value="">All Statuses</option>
-                                        <option value="S0">S0 - Work In Progress</option>
-                                        <option value="S1">S1 - For Coordination</option>
-                                        <option value="S2">S2 - For Information</option>
-                                        <option value="S3">S3 - For Review & Comment</option>
-                                        <option value="S4">S4 - For Stage Approval</option>
-                                        <option value="S7">S7 - For AIM Handover</option>
+                                        @foreach(\App\Models\CdeDocument::$statuses as $code => $label)
+                                            <option value="{{ $code }}">{{ $label }}</option>
+                                        @endforeach
                                     </select>
                                 </div>
 
@@ -239,12 +237,6 @@
                             Download
                         </button>
 
-                        {{-- Column view toggle icon --}}
-                        <button type="button" class="cde-btn-secondary" style="padding:6px 8px;" title="View options">
-                            <svg viewBox="0 0 20 20" width="14" height="14" fill="currentColor"><path fill-rule="evenodd" d="M3 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clip-rule="evenodd" /></svg>
-                            <svg viewBox="0 0 20 20" width="10" height="10" fill="currentColor"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg>
-                        </button>
-
                         {{-- Drawer / Info icon --}}
                         <button type="button"
                                 wire:click="$set('activeDocTab', 'pipeline')"
@@ -257,28 +249,20 @@
                 </div>
 
                 {{-- 3. Breadcrumb Path Bar --}}
-                <div class="cde-breadcrumb-bar">
-                    <span class="cde-breadcrumb-item" wire:click="selectFolder(null)">Root</span>
+                <nav class="cde-breadcrumb-bar" aria-label="Breadcrumb">
+                    <button type="button" class="cde-breadcrumb-item" wire:click="selectFolder(null)">Root</button>
                     @if($this->currentFolderId)
-                        @php
-                            $breadcrumbs = [];
-                            $curr = \App\Models\CdeFolder::find($this->currentFolderId);
-                            while ($curr) {
-                                array_unshift($breadcrumbs, $curr);
-                                $curr = $curr->parent;
-                            }
-                        @endphp
-                        @foreach($breadcrumbs as $bc)
-                            <span style="color:var(--cde-text-subtle);">›</span>
+                        @foreach($this->folderBreadcrumb()['ancestors'] as $bc)
+                            <span style="color:var(--cde-text-subtle);" aria-hidden="true">›</span>
                             @if($loop->last)
-                                <span class="cde-breadcrumb-current">{{ $bc->name }}</span>
+                                <span class="cde-breadcrumb-current" aria-current="page">{{ $bc['name'] }}</span>
                             @else
-                                <span class="cde-breadcrumb-item" wire:click="selectFolder({{ $bc->id }})">{{ $bc->name }}</span>
+                                <button type="button" class="cde-breadcrumb-item" wire:click="selectFolder({{ $bc['id'] }})">{{ $bc['name'] }}</button>
                             @endif
                         @endforeach
                     @endif
                     <span style="flex:1;"></span>
-                </div>
+                </nav>
 
                 {{-- Folder Comments & Purpose Guidelines Banner (Clean Design) --}}
                 @if($this->currentFolderId)
@@ -423,6 +407,7 @@
                                     <td style="text-align: center;">
                                         <input type="checkbox"
                                                wire:click="toggleSelectDoc({{ $doc->id }})"
+                                               aria-label="Select {{ $doc->document_number }}"
                                                {{ $isSelectedRow ? 'checked' : '' }}
                                                style="border-radius:3px;cursor:pointer;" />
                                     </td>
@@ -453,9 +438,9 @@
                                     {{-- Doc Ref (Bold Blue Link) --}}
                                     <td>
                                         <div>
-                                            <a wire:click="openDrawer({{ $doc->id }})" class="cde-doc-link" title="{{ $doc->title }}">
+                                            <button type="button" wire:click="openDrawer({{ $doc->id }})" class="cde-doc-link" title="{{ $doc->title }}">
                                                 {{ $doc->document_number }}
-                                            </a>
+                                            </button>
                                             <div class="cde-doc-title">
                                                 <span class="cde-badge cde-badge-rev">{{ $doc->revision }}</span>
                                                 <span class="cde-badge {{ $suitabilityBadgeClass }}" style="margin-left:2px;">{{ \App\Models\CdeDocument::statusLabel($doc->status) }}</span>
@@ -576,11 +561,6 @@
                             </button>
                         </div>
 
-                        {{-- Customise dropdown --}}
-                        <button type="button" class="cde-btn-secondary" style="font-size:11px;padding:4px 8px;">
-                            Customise
-                            <svg viewBox="0 0 20 20" width="10" height="10" fill="currentColor"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg>
-                        </button>
                     </div>
                 </div>
 
@@ -1019,7 +999,12 @@
     @if($this->drawerOpen && $this->selectedDocId)
         @php $selectedDoc = $this->getSelectedDocument(); @endphp
         @if($selectedDoc)
-            <div class="cde-drawer-overlay" wire:click.self="closeDrawer">
+            <div class="cde-drawer-overlay"
+                 role="dialog"
+                 aria-modal="true"
+                 aria-label="Document details"
+                 @keydown.escape.window="$wire.closeDrawer()"
+                 wire:click.self="closeDrawer">
                 <div class="cde-drawer-panel">
                     {{-- Header --}}
                     <div class="cde-drawer-header">
@@ -1031,7 +1016,7 @@
                             <button type="button" wire:click="downloadDocument({{ $selectedDoc->id }})" class="cde-btn-primary" style="padding:4px 10px;font-size:11px;">
                                 Download
                             </button>
-                            <button type="button" wire:click="closeDrawer" class="cde-icon-btn" style="padding:6px;">
+                            <button type="button" wire:click="closeDrawer" class="cde-icon-btn" style="padding:6px;" aria-label="Close drawer" title="Close">
                                 ✕
                             </button>
                         </div>
@@ -1230,9 +1215,16 @@
          ══════════════════════════════════════════════════════════════════════ --}}
     @if($this->showNewFolderModal)
         @php
-            $parentFolder = $this->newFolderParentId ? \App\Models\CdeFolder::find($this->newFolderParentId) : null;
+            $parentFolder = $this->newFolderParentId
+                ? \App\Models\CdeFolder::where('cde_project_id', $this->record->id)->find($this->newFolderParentId)
+                : null;
         @endphp
-        <div class="cde-modal-backdrop" wire:click.self="$set('showNewFolderModal', false)">
+        <div class="cde-modal-backdrop"
+             role="dialog"
+             aria-modal="true"
+             aria-label="Create New Folder"
+             @keydown.escape.window="$wire.set('showNewFolderModal', false)"
+             wire:click.self="$set('showNewFolderModal', false)">
             <div class="cde-modal-card">
                 {{-- Header --}}
                 <div class="cde-modal-header">
@@ -1302,7 +1294,12 @@
     @endif
 
     @if($this->showRenameFolderModal)
-        <div class="cde-modal-backdrop" wire:click.self="$set('showRenameFolderModal', false)">
+        <div class="cde-modal-backdrop"
+             role="dialog"
+             aria-modal="true"
+             aria-label="Edit Folder & Guidelines"
+             @keydown.escape.window="$wire.set('showRenameFolderModal', false)"
+             wire:click.self="$set('showRenameFolderModal', false)">
             <div class="cde-modal-card">
                 {{-- Header --}}
                 <div class="cde-modal-header">

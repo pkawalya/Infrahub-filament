@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Api;
 use App\Models\DailySiteDiary;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class DailySiteDiaryController extends BaseApiController
 {
     public function index(Request $request): JsonResponse
     {
         $cid = $request->user()->company_id;
+        $perPage = min(max((int) $request->input('per_page', 20), 1), 100);
 
         $diaries = DailySiteDiary::query()
             ->where('company_id', $cid)
@@ -18,7 +20,7 @@ class DailySiteDiaryController extends BaseApiController
             ->when($request->status, fn ($q, $s) => $s === 'pending' ? $q->whereNull('approved_by') : $q->whereNotNull('approved_by'))
             ->with(['project:id,name', 'preparedBy:id,name', 'approvedBy:id,name'])
             ->orderBy('diary_date', 'desc')
-            ->paginate($request->per_page ?? 20);
+            ->paginate($perPage);
 
         return $this->paginated($diaries);
     }
@@ -26,7 +28,7 @@ class DailySiteDiaryController extends BaseApiController
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'cde_project_id' => 'required|exists:cde_projects,id',
+            'cde_project_id' => ['required', Rule::exists('cde_projects', 'id')->where('company_id', $request->user()->company_id)],
             'diary_date' => 'required|date',
             'weather' => 'nullable|string|max:50',
             'temperature' => 'nullable|numeric',
@@ -78,6 +80,8 @@ class DailySiteDiaryController extends BaseApiController
 
     public function approve(Request $request, DailySiteDiary $diary): JsonResponse
     {
+        abort_if($diary->company_id !== $request->user()->company_id, 403);
+
         if ($diary->approved_by) {
             return $this->error('Already approved', 422);
         }

@@ -39,7 +39,7 @@ class OfflineSyncController extends Controller
 
     /**
      * Map of URL resource slugs to Eloquent model classes.
-     * Only whitelisted resources can be synced offline.
+     * Restricted to field/operational resources safe for offline sync.
      */
     private const RESOURCE_MAP = [
         'tasks' => \App\Models\Task::class,
@@ -47,16 +47,32 @@ class OfflineSyncController extends Controller
         'daily-site-diaries' => \App\Models\DailySiteDiary::class,
         'crew-attendances' => \App\Models\CrewAttendance::class,
         'safety-incidents' => \App\Models\SafetyIncident::class,
-        'invoices' => \App\Models\Invoice::class,
-        'assets' => \App\Models\Asset::class,
-        'clients' => \App\Models\Client::class,
-        'subcontractors' => \App\Models\Subcontractor::class,
-        'tenders' => \App\Models\Tender::class,
-        'drawings' => \App\Models\Drawing::class,
-        'payment-certificates' => \App\Models\PaymentCertificate::class,
-        'cde-projects' => \App\Models\CdeProject::class,
-        'change-orders' => \App\Models\ChangeOrder::class,
         'snag-items' => \App\Models\SnagItem::class,
+    ];
+
+    /**
+     * Required module permission prefix per offline-syncable resource.
+     */
+    private const RESOURCE_MODULES = [
+        'tasks' => 'tasks',
+        'work-orders' => 'field_management',
+        'daily-site-diaries' => 'field_management',
+        'crew-attendances' => 'field_management',
+        'safety-incidents' => 'sheq',
+        'snag-items' => 'field_management',
+    ];
+
+    /**
+     * Protected fields that must never be overwritten via generic offline sync.
+     */
+    private const PROTECTED_FIELDS = [
+        'id',
+        'company_id',
+        'approved_by',
+        'approved_at',
+        'created_by',
+        'reported_by',
+        'prepared_by',
     ];
 
     /**
@@ -91,6 +107,16 @@ class OfflineSyncController extends Controller
             ], 422);
         }
 
+        // Enforce module-level authorization for the requested action
+        $module = self::RESOURCE_MODULES[$resource];
+        $permissionAction = $action === 'update' ? 'update' : 'create';
+        if (! $user->canModule($module, $permissionAction)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You do not have permission to sync this resource.',
+            ], 403);
+        }
+
         $modelClass = self::RESOURCE_MAP[$resource];
 
         try {
@@ -98,11 +124,24 @@ class OfflineSyncController extends Controller
             $model = new $modelClass;
             $fillable = $model->getFillable();
 
-            // Filter data to only include fillable fields
+            // Filter data to only include fillable, non-protected fields
             $cleanData = [];
             foreach ($data as $key => $value) {
-                if (in_array($key, $fillable) && $value !== null && $value !== '') {
+                if (in_array($key, $fillable, true) && ! in_array($key, self::PROTECTED_FIELDS, true) && $value !== null && $value !== '') {
                     $cleanData[$key] = $value;
+                }
+            }
+
+            // Validate cde_project_id belongs to the user's company if provided
+            if (isset($cleanData['cde_project_id'])) {
+                $ownsProject = \App\Models\CdeProject::where('id', $cleanData['cde_project_id'])
+                    ->where('company_id', $user->company_id)
+                    ->exists();
+                if (! $ownsProject) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Invalid project reference.',
+                    ], 422);
                 }
             }
 

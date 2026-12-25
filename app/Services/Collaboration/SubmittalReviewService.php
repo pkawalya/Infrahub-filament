@@ -46,7 +46,7 @@ class SubmittalReviewService
             ?? now()->addDays(app(\App\Services\ProjectStandards::class)->timeLimit($project, 'submittal_review'))->toDateString();
         $revision = (string) ($submittal->current_revision ?? '0');
 
-        return DB::transaction(function () use ($submittal, $parties, $dueDate, $revision, $by) {
+        $reviews = DB::transaction(function () use ($submittal, $parties, $dueDate, $revision, $by) {
             // A new round replaces anything still pending from an earlier one.
             $this->cancelPending($submittal);
 
@@ -70,7 +70,6 @@ class SubmittalReviewService
                     'requested_by' => $by->id,
                 ]);
                 $this->turns->start($review, 'submittal_review', $submittal->company_id, $submittal->cde_project_id, $party->id, $dueDate, 'pending');
-                $this->notifier->reviewRequested($review);
 
                 return $review;
             });
@@ -80,6 +79,10 @@ class SubmittalReviewService
 
             return $reviews;
         });
+
+        $reviews->each(fn (SubmittalReview $review) => $this->notifier->reviewRequested($review));
+
+        return $reviews;
     }
 
     /** May this person give this party's review? Their own party, or someone who manages the project. */
@@ -139,6 +142,10 @@ class SubmittalReviewService
     /** Close the round now with the responses so far (or a chosen code). */
     public function issueNow(Submittal $submittal, User $by, ?string $code = null): void
     {
+        if ($code === null && $this->currentRound($submittal)->where('status', 'responded')->isEmpty()) {
+            throw new \DomainException('No review responses have been submitted yet. Choose a review code to issue anyway.');
+        }
+
         DB::transaction(function () use ($submittal, $by, $code) {
             $this->cancelPending($submittal);
             $this->consolidate($submittal, $by, $code);

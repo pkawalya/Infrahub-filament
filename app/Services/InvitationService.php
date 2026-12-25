@@ -45,6 +45,7 @@ class InvitationService
             $variables = [
                 'invitation_url' => $invitation->getAcceptUrl(),
                 'login_url' => $loginUrl,
+                'company_name' => $user->company?->name ?? config('app.name'),
                 'user_role' => User::$userTypes[$user->user_type] ?? $user->user_type,
                 'inviter_name' => $this->getInviterName($invitedBy),
                 'expiry_days' => $expiryDays,
@@ -70,7 +71,7 @@ class InvitationService
                 \Illuminate\Support\Facades\Mail::html(
                     '<p>Hi '.e($user->name).',</p>'
                     .'<p><strong>'.e($variables['inviter_name']).'</strong> invited you to join <strong>'.e($variables['company_name']).'</strong> on InfraHub.</p>'
-                    .'<p><a href="'.e($invitationUrl).'" style="display:inline-block;padding:10px 18px;background:#1d4ed8;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:600;">Set Your Password &amp; Join</a></p>'
+                    .'<p><a href="'.e($variables['invitation_url']).'" style="display:inline-block;padding:10px 18px;background:#1d4ed8;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:600;">Set Your Password &amp; Join</a></p>'
                     .'<p>This invitation expires on '.e($variables['expiry_date']).'.</p>',
                     fn ($m) => $m->to($user->email)->subject("You're invited to {$variables['company_name']} on InfraHub")
                 );

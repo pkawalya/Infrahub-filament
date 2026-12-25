@@ -32,7 +32,7 @@
             max-width: 440px;
             width: 100%;
             overflow: hidden;
-            border-top: 4px solid #4f46e5;
+            border-top: 4px solid #1d4ed8;
         }
 
         .card-body {
@@ -88,11 +88,11 @@
         }
 
         .meta-label {
-            font-size: 11px;
+            font-size: 12px;
             font-weight: 600;
             text-transform: uppercase;
             letter-spacing: 0.04em;
-            color: #64748b;
+            color: #475569;
             margin-bottom: 2px;
         }
 
@@ -138,13 +138,19 @@
         }
 
         .form-group input:focus {
-            border-color: #4f46e5;
-            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+            border-color: #1d4ed8;
+            box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+        }
+
+        .form-group input:focus-visible,
+        .btn-accept:focus-visible {
+            outline: 2px solid #1d4ed8;
+            outline-offset: 2px;
         }
 
         .helper-text {
-            font-size: 11.5px;
-            color: #64748b;
+            font-size: 12px;
+            color: #475569;
             margin-top: 4px;
         }
 
@@ -159,7 +165,7 @@
             width: 100%;
             margin-top: 6px;
             padding: 11px 18px;
-            background: linear-gradient(135deg, #3b82f6, #4f46e5);
+            background: #1d4ed8;
             color: #ffffff;
             border: none;
             border-radius: 8px;
@@ -171,9 +177,9 @@
         }
 
         .btn-accept:hover {
-            opacity: 0.96;
+            opacity: 0.95;
             transform: translateY(-1px);
-            box-shadow: 0 8px 20px -6px rgba(79, 70, 229, 0.45);
+            box-shadow: 0 8px 20px -6px rgba(29, 78, 216, 0.45);
         }
 
         .card-footer {
@@ -181,8 +187,20 @@
             background: #f8fafc;
             border-top: 1px solid #e2e8f0;
             text-align: center;
-            font-size: 11.5px;
-            color: #64748b;
+            font-size: 12px;
+            color: #475569;
+        }
+
+        @media (max-width: 480px) {
+            .card-body {
+                padding: 22px 18px 20px;
+            }
+            .meta-grid {
+                grid-template-columns: 1fr;
+            }
+            .card-footer {
+                padding: 12px 18px;
+            }
         }
     </style>
 </head>

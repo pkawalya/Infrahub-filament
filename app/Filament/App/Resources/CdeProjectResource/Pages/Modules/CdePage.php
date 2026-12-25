@@ -4,6 +4,7 @@ namespace App\Filament\App\Resources\CdeProjectResource\Pages\Modules;
 
 use App\Filament\App\Concerns\ExportsTableCsv;
 use App\Filament\App\Resources\CdeProjectResource\Pages\BaseModulePage;
+use App\Filament\App\Support\GovernanceUiHelper;
 use App\Models\CdeActivityLog;
 use App\Models\CdeDocument;
 use App\Models\CdeDocumentComment;
@@ -174,7 +175,7 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
      * Returns: ['ancestors' => [['id' => int, 'name' => string], ...] (root → parent), 'path' => 'Root / A / B']
      * Memoized for the duration of the current Livewire request.
      */
-    protected function folderBreadcrumb(): array
+    public function folderBreadcrumb(): array
     {
         if ($this->folderBreadcrumb !== null) {
             return $this->folderBreadcrumb;
@@ -1203,21 +1204,45 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
     public function batchDelete(): void
     {
+        if (! GovernanceUiHelper::canOnProject($this->record, 'upload_document')) {
+            Notification::make()->title('You do not have permission to delete documents on this project')->danger()->send();
+
+            return;
+        }
+
         if (empty($this->selectedDocIds)) {
             return;
         }
 
-        CdeDocument::whereIn('id', $this->selectedDocIds)
-            ->where('cde_project_id', $this->record->id)
-            ->delete();
+        $query = CdeDocument::whereIn('id', $this->selectedDocIds)
+            ->where('cde_project_id', $this->record->id);
+
+        $lockedCount = (clone $query)->whereNotNull('locked_at')->count();
+        $deletedCount = (clone $query)->whereNull('locked_at')->delete();
 
         $this->selectedDocIds = [];
         $this->selectAll = false;
+
+        if ($lockedCount > 0) {
+            Notification::make()
+                ->title("{$deletedCount} document(s) deleted; {$lockedCount} locked document(s) skipped")
+                ->warning()
+                ->send();
+
+            return;
+        }
+
         Notification::make()->title('Selected documents deleted')->success()->send();
     }
 
     public function batchFlag(): void
     {
+        if (! GovernanceUiHelper::canOnProject($this->record, 'upload_document')) {
+            Notification::make()->title('You do not have permission to modify documents on this project')->danger()->send();
+
+            return;
+        }
+
         if (empty($this->selectedDocIds)) {
             return;
         }
@@ -1278,8 +1303,15 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
             return $query->where('name', 'like', $s)->get();
         }
 
-        // Return top-level folders
-        return $query->whereNull('parent_id')->with('children.children')->get();
+        // Load all project folders with document counts in one query and assemble the tree in memory.
+        $allFolders = $query->get();
+        $byParent = $allFolders->groupBy(fn (CdeFolder $f) => $f->parent_id ?? 0);
+
+        foreach ($allFolders as $folder) {
+            $folder->setRelation('children', $byParent->get($folder->id, new \Illuminate\Database\Eloquent\Collection));
+        }
+
+        return $byParent->get(0, new \Illuminate\Database\Eloquent\Collection);
     }
 
     /** @var CdeFolder|null|false Memoized current folder + comments (blade calls this twice per render). */
@@ -1351,7 +1383,8 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
             $query->where('discipline', $this->filterDiscipline);
         }
         if (! empty($this->filterStatus)) {
-            $query->where('status', $this->filterStatus);
+            $normalized = CdeDocument::normalizeStatus($this->filterStatus);
+            $query->whereIn('status', array_unique([$this->filterStatus, $normalized]));
         }
         if (! empty($this->filterFileType)) {
             $query->where('file_type', $this->filterFileType);
@@ -1542,6 +1575,16 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
             return '';
         }
 
+        if (! \Illuminate\Support\Facades\Route::has('documents.public-share')) {
+            Notification::make()
+                ->title('Public share links are not enabled')
+                ->body('Use user-specific sharing to grant access to project members.')
+                ->warning()
+                ->send();
+
+            return '';
+        }
+
         $expiryDays = max(0, min($expiryDays, 365));
 
         $share = DocumentShare::create([
@@ -1593,12 +1636,18 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
     public function getStats(): array
     {
         $p = $this->record;
-        $totalDocs = $p->documents()->count();
+        $docAgg = CdeDocument::where('cde_project_id', $p->id)->toBase()
+            ->selectRaw('COUNT(*) AS total, SUM(created_at >= ?) AS recent', [now()->subDays(7)])
+            ->first();
+        $totalDocs = (int) ($docAgg->total ?? 0);
+        $recentUploads = (int) ($docAgg->recent ?? 0);
         $totalFolders = $p->folders()->count();
-        $recentUploads = $p->documents()->where('created_at', '>=', now()->subDays(7))->count();
         $transmittalCount = Transmittal::where('cde_project_id', $p->id)->count();
-        $openRfis = Rfi::where('cde_project_id', $p->id)->whereNotIn('status', ['closed', 'void'])->count();
-        $totalRfis = Rfi::where('cde_project_id', $p->id)->count();
+        $rfiAgg = Rfi::where('cde_project_id', $p->id)->toBase()
+            ->selectRaw("COUNT(*) AS total, SUM(status NOT IN ('closed', 'void')) AS open_count")
+            ->first();
+        $openRfis = (int) ($rfiAgg->open_count ?? 0);
+        $totalRfis = (int) ($rfiAgg->total ?? 0);
 
         return [
             ['label' => 'Documents', 'value' => $totalDocs, 'sub' => $recentUploads.' this week', 'sub_type' => 'info', 'primary' => true],
@@ -1690,16 +1739,21 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
     public function getSubmissionStats(): array
     {
-        $stages = DocumentSubmission::$stages;
+        $rows = DocumentSubmission::where('cde_project_id', $this->record->id)->toBase()
+            ->selectRaw("stage, COUNT(*) AS total, SUM(status = 'pending') AS pending, SUM(status = 'submitted') AS submitted, SUM(status = 'approved') AS approved")
+            ->groupBy('stage')
+            ->get()
+            ->keyBy('stage');
+
         $stats = [];
-        foreach ($stages as $key => $label) {
-            $subs = DocumentSubmission::where('cde_project_id', $this->record->id)->where('stage', $key)->get();
+        foreach (DocumentSubmission::$stages as $key => $label) {
+            $row = $rows->get($key);
             $stats[$key] = [
                 'label' => $label,
-                'total' => $subs->count(),
-                'pending' => $subs->where('status', 'pending')->count(),
-                'submitted' => $subs->where('status', 'submitted')->count(),
-                'approved' => $subs->where('status', 'approved')->count(),
+                'total' => (int) ($row->total ?? 0),
+                'pending' => (int) ($row->pending ?? 0),
+                'submitted' => (int) ($row->submitted ?? 0),
+                'approved' => (int) ($row->approved ?? 0),
             ];
         }
 

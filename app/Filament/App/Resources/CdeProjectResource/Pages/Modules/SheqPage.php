@@ -98,8 +98,8 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                 SUM(CASE WHEN status IN ('reported','investigating') THEN 1 ELSE 0 END) as open_count,
                 SUM(CASE WHEN severity IN ('critical','fatal') AND status NOT IN ('closed','resolved') THEN 1 ELSE 0 END) as critical,
                 SUM(CASE WHEN MONTH(incident_date) = ? AND YEAR(incident_date) = ? THEN 1 ELSE 0 END) as this_month,
-                SUM(CASE WHEN status = 'resolved' THEN 1 ELSE 0 END) as resolved
-            FROM safety_incidents WHERE cde_project_id = ?
+                SUM(CASE WHEN status IN ('resolved','closed') THEN 1 ELSE 0 END) as resolved
+            FROM safety_incidents WHERE cde_project_id = ? AND deleted_at IS NULL
         ", [$now->month, $now->year, $pid]);
 
         $total = (int) $stats->total;
@@ -1165,14 +1165,16 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                             Forms\Components\Textarea::make('closure_notes')->label('Closure Notes')->rows(3)->required(),
                         ])
                         ->action(function (array $data, Ncr $record): void {
-                            $record->update(array_merge($data, ['status' => 'closed', 'closed_at' => now()]));
-                            if ($record->document) {
-                                try {
-                                    $record->document->transitionTo('approved');
-                                } catch (\InvalidArgumentException $e) {
-                                    // Document status transition not allowed; skip silently
+                            \Illuminate\Support\Facades\DB::transaction(function () use ($data, $record): void {
+                                $record->update(array_merge($data, ['status' => 'closed', 'closed_at' => now()]));
+                                if ($record->document) {
+                                    try {
+                                        $record->document->transitionTo('approved');
+                                    } catch (\InvalidArgumentException $e) {
+                                        // Document status transition not allowed; skip silently
+                                    }
                                 }
-                            }
+                            });
                             Notification::make()->title('NCR closed')->success()->send();
                         }),
 
@@ -1181,7 +1183,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                         ->visible(fn (Ncr $r) => ! $r->isLocked() && $r->status === 'verified' && GovernanceUiHelper::canOnProject($this->record, 'verify_ncr'))
                         ->requiresConfirmation()
                         ->action(function (Ncr $record): void {
-                            $record->transitionTo($record->status === 'closed' ? 'corrective_action' : 'corrective_action');
+                            $record->transitionTo('corrective_action');
                             $record->update(['verified_at' => null, 'closed_at' => null]);
                             Notification::make()->title('NCR reopened')->success()->send();
                         }),

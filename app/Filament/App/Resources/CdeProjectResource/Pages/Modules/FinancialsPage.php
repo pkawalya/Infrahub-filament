@@ -400,29 +400,41 @@ class FinancialsPage extends BaseModulePage implements HasForms, HasTable
                         Forms\Components\Textarea::make('terms_and_conditions')->label('Terms & Conditions')->rows(2)->maxLength(1000),
                     ])->columns(2)->collapsed(),
                 ])
+                ->visible(fn () => $this->canOnProject())
                 ->action(function (array $data): void {
-                    $items = $data['items'] ?? [];
-                    unset($data['items']);
-                    $data['company_id'] = $this->cid();
-                    $data['cde_project_id'] = $this->pid();
-                    $data['created_by'] = auth()->id();
-                    $data['amount_paid'] = 0;
-                    $invoice = Invoice::create($data);
-                    foreach ($items as $i => $item) {
-                        $item['sort_order'] = $i;
-                        $item['amount'] = ($item['quantity'] ?? 1) * ($item['unit_price'] ?? 0);
-                        $invoice->items()->create($item);
+                    if (! $this->canOnProject()) {
+                        Notification::make()->title('You do not have permission to create invoices')->danger()->send();
+
+                        return;
                     }
+
+                    $invoice = \Illuminate\Support\Facades\DB::transaction(function () use ($data) {
+                        $items = $data['items'] ?? [];
+                        unset($data['items']);
+                        $data['company_id'] = $this->cid();
+                        $data['cde_project_id'] = $this->pid();
+                        $data['created_by'] = auth()->id();
+                        $data['amount_paid'] = 0;
+                        $invoice = Invoice::create($data);
+                        foreach ($items as $i => $item) {
+                            $item['sort_order'] = $i;
+                            $item['amount'] = ($item['quantity'] ?? 1) * ($item['unit_price'] ?? 0);
+                            $invoice->items()->create($item);
+                        }
+
+                        return $invoice;
+                    });
                     Notification::make()->title('Invoice '.$invoice->invoice_number.' created')->success()->send();
                 }),
 
             Action::make('recordExpense')
                 ->label('Log Expense')->icon('heroicon-o-credit-card')->color('danger')
+                ->visible(fn () => $this->canOnProject())
                 ->modalWidth('3xl')
                 ->schema([
                     Section::make('Expense Details')->schema([
                         Forms\Components\TextInput::make('title')->required()->maxLength(255),
-                        Forms\Components\TextInput::make('amount')->numeric()->prefix(fn () => CurrencyHelper::prefix())->suffix(fn () => CurrencyHelper::suffix())->required()->default(0),
+                        Forms\Components\TextInput::make('amount')->numeric()->minValue(0)->prefix(fn () => CurrencyHelper::prefix())->suffix(fn () => CurrencyHelper::suffix())->required()->default(0),
                         Forms\Components\DatePicker::make('expense_date')->required()->default(now()),
                         Forms\Components\TextInput::make('reference_number')->label('Receipt / Ref #')->maxLength(50),
                         Forms\Components\Select::make('category')->options([
@@ -449,11 +461,12 @@ class FinancialsPage extends BaseModulePage implements HasForms, HasTable
 
             Action::make('createQuotation')
                 ->label('Create Quotation')->icon('heroicon-o-clipboard-document-list')->color('success')
+                ->visible(fn () => $this->canOnProject())
                 ->modalWidth('5xl')
                 ->schema([
                     Section::make('Quotation Information')->schema([
                         Forms\Components\TextInput::make('quotation_number')->label('Quotation #')
-                            ->default(fn () => ($this->record->company->getInvoiceConfig()['quotation_prefix'] ?? 'QTN-').str_pad((string) (Quotation::where('company_id', $this->cid())->count() + 1), 5, '0', STR_PAD_LEFT))
+                            ->default(fn () => ($this->record->company?->getInvoiceConfig()['quotation_prefix'] ?? 'QTN-').str_pad((string) (Quotation::where('company_id', $this->cid())->count() + 1), 5, '0', STR_PAD_LEFT))
                             ->required()->maxLength(50),
                         Forms\Components\TextInput::make('title')->placeholder('e.g. Construction Works - Phase 1')->maxLength(255),
                         Forms\Components\Select::make('client_id')->label('Client')
@@ -472,7 +485,7 @@ class FinancialsPage extends BaseModulePage implements HasForms, HasTable
                         Forms\Components\Select::make('status')->options(Quotation::$statuses)->required()->default('draft'),
                         Forms\Components\DatePicker::make('issue_date')->required()->default(now()),
                         Forms\Components\DatePicker::make('valid_until')->label('Valid Until')
-                            ->default(now()->addDays($this->record->company->getInvoiceConfig()['quotation_validity_days'] ?? 30)),
+                            ->default(now()->addDays($this->record->company?->getInvoiceConfig()['quotation_validity_days'] ?? 30)),
                     ])->columns(3),
                     Section::make('Line Items')->schema([
                         Forms\Components\Repeater::make('items')->schema([

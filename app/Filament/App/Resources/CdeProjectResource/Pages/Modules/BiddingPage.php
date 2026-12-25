@@ -44,21 +44,31 @@ class BiddingPage extends BaseModulePage implements HasTable
     public function getStats(): array
     {
         $cid = $this->cid();
-        $tenders = Tender::where('company_id', $cid)->get();
-        $bids = TenderBid::where('company_id', $cid)->get();
+        $tenderAgg = Tender::where('company_id', $cid)->toBase()
+            ->selectRaw("
+                COUNT(*) AS total,
+                SUM(status IN ('identified', 'preparing', 'submitted', 'shortlisted')) AS active_count,
+                SUM(status = 'awarded') AS won_count,
+                COALESCE(SUM(estimated_value), 0) AS total_value
+            ")
+            ->first();
+        $bidAgg = TenderBid::where('company_id', $cid)->toBase()
+            ->selectRaw('COUNT(*) AS total, SUM(evaluated_at IS NOT NULL) AS evaluated_count')
+            ->first();
 
-        $activeTenders = $tenders->whereIn('status', ['identified', 'preparing', 'submitted', 'shortlisted'])->count();
-        $totalValue = $tenders->sum('estimated_value');
-        $wonCount = $tenders->where('status', 'awarded')->count();
-        $winRate = $tenders->count() > 0
-            ? round(($wonCount / $tenders->count()) * 100)
-            : 0;
+        $totalTenders = (int) ($tenderAgg->total ?? 0);
+        $activeTenders = (int) ($tenderAgg->active_count ?? 0);
+        $totalValue = (float) ($tenderAgg->total_value ?? 0);
+        $wonCount = (int) ($tenderAgg->won_count ?? 0);
+        $winRate = $totalTenders > 0 ? round(($wonCount / $totalTenders) * 100) : 0;
+        $totalBids = (int) ($bidAgg->total ?? 0);
+        $evaluatedBids = (int) ($bidAgg->evaluated_count ?? 0);
 
         return [
             [
                 'label' => 'Active Tenders',
                 'value' => $activeTenders,
-                'sub' => $tenders->count().' total tenders',
+                'sub' => $totalTenders.' total tenders',
                 'sub_type' => 'neutral',
                 'icon_svg' => \Illuminate\Support\Facades\Blade::render('<x-heroicon-o-trophy class="w-5 h-5 text-blue-600 dark:text-blue-400" />'),
                 'icon_bg' => '#dbeafe',
@@ -76,7 +86,7 @@ class BiddingPage extends BaseModulePage implements HasTable
             [
                 'label' => 'Win Rate',
                 'value' => $winRate.'%',
-                'sub' => $wonCount.' won of '.$tenders->count(),
+                'sub' => $wonCount.' won of '.$totalTenders,
                 'sub_type' => $winRate >= 50 ? 'success' : ($winRate >= 25 ? 'neutral' : 'danger'),
                 'icon_svg' => \Illuminate\Support\Facades\Blade::render('<x-heroicon-o-chart-bar class="w-5 h-5 text-amber-600 dark:text-amber-400" />'),
                 'icon_bg' => '#fef3c7',
@@ -84,8 +94,8 @@ class BiddingPage extends BaseModulePage implements HasTable
             ],
             [
                 'label' => 'Total Bids',
-                'value' => $bids->count(),
-                'sub' => $bids->whereNotNull('evaluated_at')->count().' evaluated',
+                'value' => $totalBids,
+                'sub' => $evaluatedBids.' evaluated',
                 'sub_type' => 'neutral',
                 'icon_svg' => \Illuminate\Support\Facades\Blade::render('<x-heroicon-o-document-text class="w-5 h-5 text-violet-600 dark:text-violet-400" />'),
                 'icon_bg' => '#ede9fe',
@@ -105,6 +115,7 @@ class BiddingPage extends BaseModulePage implements HasTable
                 ->label('New Tender')
                 ->icon('heroicon-o-plus-circle')
                 ->color('primary')
+                ->visible(fn () => $this->canOnProject())
                 ->form($this->tenderFormSchema())
                 ->action(function (array $data) use ($cid) {
                     Tender::create(array_merge($data, [
@@ -116,6 +127,7 @@ class BiddingPage extends BaseModulePage implements HasTable
                 ->label('New Bid')
                 ->icon('heroicon-o-document-plus')
                 ->color('success')
+                ->visible(fn () => $this->canOnProject())
                 ->form($this->bidFormSchema())
                 ->action(function (array $data) use ($cid) {
                     TenderBid::create(array_merge($data, [
@@ -141,7 +153,9 @@ class BiddingPage extends BaseModulePage implements HasTable
         $cid = $this->cid();
 
         return $table
-            ->query(Tender::query()->where('company_id', $cid)->with(['stage', 'assignee', 'bids']))
+            ->query(Tender::query()->where('company_id', $cid)->with(['stage', 'assignee']))
+            ->persistFiltersInSession()
+            ->persistSortInSession()
             ->columns([
                 Tables\Columns\TextColumn::make('reference')->searchable()->sortable()->weight('bold')->color('primary'),
                 Tables\Columns\TextColumn::make('title')->searchable()->limit(35),
@@ -170,9 +184,14 @@ class BiddingPage extends BaseModulePage implements HasTable
             ])
             ->recordActions([
                 Actions\EditAction::make()
+                    ->visible(fn () => $this->canOnProject())
                     ->form($this->tenderFormSchema()),
-                Actions\DeleteAction::make(),
-            ]);
+                Actions\DeleteAction::make()
+                    ->visible(fn () => $this->canOnProject()),
+            ])
+            ->emptyStateHeading('No tenders yet')
+            ->emptyStateDescription('Create a tender to start tracking opportunities and bids.')
+            ->emptyStateIcon('heroicon-o-trophy');
     }
 
     protected function bidsTable(Table $table): Table

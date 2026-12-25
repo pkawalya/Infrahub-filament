@@ -43,12 +43,22 @@ class PlanningProgressPage extends BaseModulePage implements HasForms, HasTable
     public function getStats(): array
     {
         $pid = $this->pid();
-        $base = Milestone::where('cde_project_id', $pid);
-        $total = (clone $base)->count();
-        $completed = (clone $base)->where('status', 'completed')->count();
-        $delayed = (clone $base)->where('status', 'delayed')->count();
-        $upcoming = (clone $base)->whereIn('status', ['pending', 'in_progress'])
-            ->whereNotNull('target_date')->whereBetween('target_date', [now(), now()->addDays(30)])->count();
+        $now = now()->toDateTimeString();
+        $in30Days = now()->addDays(30)->toDateTimeString();
+
+        $agg = Milestone::where('cde_project_id', $pid)->toBase()
+            ->selectRaw("
+                COUNT(*) AS total,
+                SUM(status = 'completed') AS completed,
+                SUM(status = 'delayed') AS delayed_count,
+                SUM(status IN ('pending', 'in_progress') AND target_date IS NOT NULL AND target_date BETWEEN ? AND ?) AS upcoming
+            ", [$now, $in30Days])
+            ->first();
+
+        $total = (int) ($agg->total ?? 0);
+        $completed = (int) ($agg->completed ?? 0);
+        $delayed = (int) ($agg->delayed_count ?? 0);
+        $upcoming = (int) ($agg->upcoming ?? 0);
 
         return [
             [
@@ -253,6 +263,7 @@ class PlanningProgressPage extends BaseModulePage implements HasForms, HasTable
 
                     \Filament\Actions\Action::make('duplicate')
                         ->icon('heroicon-o-document-duplicate')->color('gray')
+                        ->visible(fn () => $this->canOnProject())
                         ->requiresConfirmation()
                         ->action(function (Milestone $record): void {
                             $new = $record->replicate(['actual_date']);
@@ -264,6 +275,7 @@ class PlanningProgressPage extends BaseModulePage implements HasForms, HasTable
 
                     \Filament\Actions\Action::make('delete')
                         ->icon('heroicon-o-trash')->color('danger')->requiresConfirmation()
+                        ->visible(fn () => $this->canOnProject())
                         ->action(fn (Milestone $record) => $record->delete()),
                 ]),
             ])
@@ -278,11 +290,14 @@ class PlanningProgressPage extends BaseModulePage implements HasForms, HasTable
                 ]),
                 \Filament\Actions\BulkActionGroup::make([
                     \Filament\Actions\BulkAction::make('bulkStatus')->label('Update Status')->icon('heroicon-o-arrow-path')
+                        ->visible(fn () => $this->canOnProject())
                         ->schema([Forms\Components\Select::make('status')->options(Milestone::$statuses)->required()])
                         ->action(function (array $data, $records): void {
-                            foreach ($records as $r) {
-                                $r->update($data);
-                            }
+                            \Illuminate\Support\Facades\DB::transaction(function () use ($data, $records): void {
+                                foreach ($records as $r) {
+                                    $r->update($data);
+                                }
+                            });
                             Notification::make()->title($records->count().' milestones updated')->success()->send();
                         })->deselectRecordsAfterCompletion(),
                     \Filament\Actions\DeleteBulkAction::make(),

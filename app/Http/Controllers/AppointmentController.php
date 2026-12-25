@@ -26,21 +26,21 @@ class AppointmentController extends Controller
             'message' => 'nullable|string|max:2000',
         ]);
 
-        try {
-            // Persist appointment to database for Admin Panel access
-            \App\Models\Appointment::create([
-                'name' => $validated['name'],
-                'email' => $validated['email'],
-                'phone' => $validated['phone'] ?? null,
-                'company' => $validated['company'] ?? null,
-                'company_size' => $validated['team_size'] ?? null,
-                'preferred_date' => $validated['preferred_date'],
-                'preferred_time' => $validated['preferred_time'],
-                'timezone' => 'EAT',
-                'message' => $validated['message'] ?? null,
-                'status' => 'pending',
-            ]);
+        // Persist appointment to database for Admin Panel access (let DB errors fail loudly)
+        \App\Models\Appointment::create([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'phone' => $validated['phone'] ?? null,
+            'company' => $validated['company'] ?? null,
+            'company_size' => $validated['team_size'] ?? null,
+            'preferred_date' => $validated['preferred_date'],
+            'preferred_time' => $validated['preferred_time'],
+            'timezone' => 'EAT',
+            'message' => $validated['message'] ?? null,
+            'status' => 'pending',
+        ]);
 
+        try {
             Mail::html($this->buildHtmlEmail($validated), function ($message) use ($validated) {
                 $message->to('info@infrahub.click')
                     ->cc('appcellon@gmail.com')
@@ -53,7 +53,7 @@ class AppointmentController extends Controller
                 'email' => $validated['email'],
             ]);
         } catch (\Throwable $e) {
-            Log::error('Failed to process schedule-call submission: '.$e->getMessage());
+            Log::error('Appointment saved to DB, but failed to send notification email: '.$e->getMessage());
         }
 
         return back()->with('success', 'Your call has been scheduled! We\'ll send a confirmation to your email shortly.');

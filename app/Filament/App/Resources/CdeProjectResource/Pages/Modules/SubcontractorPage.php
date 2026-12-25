@@ -41,18 +41,27 @@ class SubcontractorPage extends BaseModulePage implements HasTable
     public function getStats(): array
     {
         $pid = $this->pid();
-        $packages = SubcontractorPackage::where('cde_project_id', $pid)->get();
+        $agg = SubcontractorPackage::where('cde_project_id', $pid)->toBase()
+            ->selectRaw("
+                COUNT(*) AS total,
+                SUM(status IN ('awarded', 'in_progress')) AS active_count,
+                COALESCE(SUM(contract_value), 0) AS total_value,
+                COALESCE(SUM(paid_to_date), 0) AS total_paid,
+                COALESCE(AVG(CASE WHEN status IN ('awarded', 'in_progress') THEN progress_percent END), 0) AS avg_progress
+            ")
+            ->first();
 
-        $activeCount = $packages->whereIn('status', ['awarded', 'in_progress'])->count();
-        $totalValue = $packages->sum('contract_value');
-        $totalPaid = $packages->sum('paid_to_date');
-        $avgProgress = $packages->whereIn('status', ['awarded', 'in_progress'])->avg('progress_percent') ?? 0;
+        $totalPackages = (int) ($agg->total ?? 0);
+        $activeCount = (int) ($agg->active_count ?? 0);
+        $totalValue = (float) ($agg->total_value ?? 0);
+        $totalPaid = (float) ($agg->total_paid ?? 0);
+        $avgProgress = (float) ($agg->avg_progress ?? 0);
 
         return [
             [
                 'label' => 'Active Packages',
                 'value' => $activeCount,
-                'sub' => $packages->count().' total work packages',
+                'sub' => $totalPackages.' total work packages',
                 'sub_type' => 'neutral',
                 'icon_svg' => \Illuminate\Support\Facades\Blade::render('<x-heroicon-o-user-group class="w-5 h-5 text-blue-600 dark:text-blue-400" />'),
                 'icon_bg' => '#dbeafe',
@@ -89,6 +98,7 @@ class SubcontractorPage extends BaseModulePage implements HasTable
                 ->label('Add Work Package')
                 ->icon('heroicon-o-plus-circle')
                 ->color('primary')
+                ->visible(fn () => $this->canOnProject())
                 ->form([
                     Forms\Components\Select::make('subcontractor_id')
                         ->label('Subcontractor')
@@ -112,10 +122,10 @@ class SubcontractorPage extends BaseModulePage implements HasTable
                         }),
                     Forms\Components\TextInput::make('title')->required()->maxLength(255),
                     Forms\Components\TextInput::make('scope_of_work')->maxLength(500),
-                    Forms\Components\TextInput::make('contract_value')->numeric()
+                    Forms\Components\TextInput::make('contract_value')->numeric()->minValue(0)
                         ->prefix(fn () => CurrencyHelper::prefix())->suffix(fn () => CurrencyHelper::suffix()),
                     Forms\Components\DatePicker::make('start_date'),
-                    Forms\Components\DatePicker::make('end_date'),
+                    Forms\Components\DatePicker::make('end_date')->afterOrEqual('start_date'),
                     Forms\Components\Select::make('status')
                         ->options(SubcontractorPackage::$statuses)->default('draft'),
                 ])
@@ -135,6 +145,8 @@ class SubcontractorPage extends BaseModulePage implements HasTable
 
         return $table
             ->query(SubcontractorPackage::query()->where('cde_project_id', $pid)->with('subcontractor'))
+            ->persistFiltersInSession()
+            ->persistSortInSession()
             ->columns([
                 Tables\Columns\TextColumn::make('subcontractor.name')->label('Subcontractor')->searchable()->weight('bold'),
                 Tables\Columns\TextColumn::make('title')->label('Package')->limit(30)->searchable(),
@@ -153,6 +165,7 @@ class SubcontractorPage extends BaseModulePage implements HasTable
             ->defaultSort('created_at', 'desc')
             ->recordActions([
                 Actions\EditAction::make()
+                    ->visible(fn () => $this->canOnProject())
                     ->form([
                         Forms\Components\Select::make('status')
                             ->options(SubcontractorPackage::$statuses)->required(),

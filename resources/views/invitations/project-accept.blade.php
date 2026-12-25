@@ -82,7 +82,7 @@
         }
 
         .detail-label {
-            color: #64748b;
+            color: #94a3b8;
         }
 
         .detail-value {
@@ -119,7 +119,13 @@
         }
 
         .form-group input:focus {
-            border-color: #e8a229;
+            border-color: #38bdf8;
+        }
+
+        .form-group input:focus-visible,
+        .btn:focus-visible {
+            outline: 2px solid #38bdf8;
+            outline-offset: 2px;
         }
 
         .form-group input[readonly] {
@@ -129,7 +135,7 @@
 
         .form-group .helper-text {
             font-size: 0.75rem;
-            color: #64748b;
+            color: #94a3b8;
             margin-top: 0.3rem;
         }
 
@@ -168,13 +174,13 @@
         }
 
         .btn-primary {
-            background: linear-gradient(135deg, #e8a229, #d4911e);
-            color: #152d4a;
+            background: #1d4ed8;
+            color: #ffffff;
         }
 
         .btn-primary:hover {
             transform: translateY(-2px);
-            box-shadow: 0 8px 25px rgba(232, 162, 41, 0.3);
+            box-shadow: 0 8px 25px rgba(29, 78, 216, 0.35);
         }
 
         .divider {
@@ -182,7 +188,7 @@
             align-items: center;
             gap: 1rem;
             margin: 1.5rem 0;
-            color: #475569;
+            color: #94a3b8;
             font-size: 0.8rem;
         }
 
@@ -200,9 +206,20 @@
         }
 
         .login-link a {
-            color: #e8a229;
+            color: #38bdf8;
             text-decoration: none;
             font-weight: 600;
+        }
+
+        @media (max-width: 480px) {
+            .card {
+                padding: 1.5rem 1.25rem;
+                border-radius: 16px;
+            }
+            .detail-row {
+                flex-direction: column;
+                gap: 0.15rem;
+            }
         }
 
         .login-link a:hover {
@@ -212,12 +229,12 @@
         .expires {
             margin-top: 1rem;
             font-size: 0.75rem;
-            color: #64748b;
+            color: #94a3b8;
         }
 
         .password-reqs {
             font-size: 0.75rem;
-            color: #64748b;
+            color: #94a3b8;
             margin-top: 0.3rem;
             line-height: 1.5;
         }
@@ -226,7 +243,9 @@
 
 <body>
     <div class="card">
-        <div class="icon">📁</div>
+        <div style="display:flex;justify-content:center;margin-bottom:1.25rem;">
+            <img src="{{ asset('logo/infrahub-logo-white.png') }}" alt="InfraHub" style="height:36px;width:auto;object-fit:contain;">
+        </div>
         <h1>You're invited!</h1>
         <p class="subtitle">
             You've been invited to join a project on InfraHub.
@@ -279,7 +298,7 @@
 
                 <div class="form-group">
                     <label for="password">Create Password</label>
-                    <input type="password" id="password" name="password" placeholder="Choose a strong password" required>
+                    <input type="password" id="password" name="password" placeholder="Choose a strong password" autocomplete="new-password" required>
                     <p class="password-reqs">Minimum 8 characters, with uppercase, lowercase, and a number.</p>
                     @error('password')
                         <p class="error-text">{{ $message }}</p>
@@ -289,7 +308,7 @@
                 <div class="form-group">
                     <label for="password_confirmation">Confirm Password</label>
                     <input type="password" id="password_confirmation" name="password_confirmation"
-                        placeholder="Re-enter your password" required>
+                        placeholder="Re-enter your password" autocomplete="new-password" required>
                 </div>
 
                 <button type="submit" class="btn btn-primary">Create Account & Join Project</button>

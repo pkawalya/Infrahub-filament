@@ -1707,12 +1707,13 @@
                                 </tr>
                             </thead>
                             <tbody>
+                                @php $grnProductOpts = $this->getProductOptions(); @endphp
                                 @foreach($grnItems as $idx => $item)
                                     <tr style="border-bottom:1px solid #f3f4f6">
                                         <td style="padding:4px 6px;color:#9ca3af;font-weight:600">{{ $idx + 1 }}</td>
                                         <td style="padding:4px 6px">
-                                            <x-searchable-select :wire-model=\"'grnItems.'.$idx.'.product_id'\"
-                                                :options=\"$this->getProductOptions()\" placeholder=\"-- Optional --\" />
+                                            <x-searchable-select :wire-model="'grnItems.'.$idx.'.product_id'"
+                                                :options="$grnProductOpts" placeholder="-- Optional --" />
                                         </td>
                                         <td style="padding:4px 6px"><input type="text"
                                                 wire:model="grnItems.{{ $idx }}.description"

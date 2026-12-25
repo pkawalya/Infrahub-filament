@@ -51,7 +51,7 @@ class CoreFsmPage extends BaseModulePage implements HasForms, HasTable
                 SUM(CASE WHEN status NOT IN ('completed','cancelled') AND due_date IS NOT NULL AND due_date < ? THEN 1 ELSE 0 END) as overdue,
                 SUM(CASE WHEN status = 'in_progress' THEN 1 ELSE 0 END) as in_progress,
                 SUM(CASE WHEN status = 'completed' AND MONTH(completed_at) = ? AND YEAR(completed_at) = ? THEN 1 ELSE 0 END) as comp_month
-            FROM work_orders WHERE cde_project_id = ?
+            FROM work_orders WHERE cde_project_id = ? AND deleted_at IS NULL
         ", [$now, $now->month, $now->year, $pid]);
 
         // Separate efficient query for total cost via JOIN (avoids loading all records)
@@ -59,7 +59,7 @@ class CoreFsmPage extends BaseModulePage implements HasForms, HasTable
             SELECT COALESCE(SUM(woi.amount), 0) as total_cost
             FROM work_order_items woi
             INNER JOIN work_orders wo ON wo.id = woi.work_order_id
-            WHERE wo.cde_project_id = ?
+            WHERE wo.cde_project_id = ? AND wo.deleted_at IS NULL
         ', [$pid]);
 
         $total = (int) $stats->total;
