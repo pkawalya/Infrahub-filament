@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\ProjectResponsibilityMatrix;
 use App\Services\ProjectVisibility;
 use Closure;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -74,6 +75,15 @@ abstract class BaseApiController extends Controller
         $user = $request->user();
         abort_unless($user->isSuperAdmin() || ($project->company_id === $user->company_id
             && ($user->canManageCompany() || app(ProjectVisibility::class)->isOpen($user, $project))), 403, 'Access denied');
+    }
+
+    /** The same rule for a company-wide list; records without a project stay in it. */
+    protected function onOpenProjects(Request $request, Builder $query): Builder
+    {
+        $user = $request->user();
+
+        return $user->canManageCompany() ? $query : $query->where(fn ($q) => $q->whereNull('cde_project_id')
+            ->orWhereIn('cde_project_id', app(ProjectVisibility::class)->openProjectIds($user)));
     }
 
     /** The same right the web page asks for (see ProjectResponsibilityMatrix). */

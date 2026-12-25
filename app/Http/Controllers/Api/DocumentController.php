@@ -53,7 +53,7 @@ class DocumentController extends BaseApiController
     public function allDocuments(Request $request): JsonResponse
     {
         $user = $request->user();
-        $query = CdeDocument::where('company_id', $user->company_id)
+        $query = $this->onOpenProjects($request, CdeDocument::where('company_id', $user->company_id))
             ->with(['project:id,name,code', 'folder:id,name', 'uploadedBy:id,name']);
 
         if ($request->filled('project_id')) {
@@ -288,6 +288,7 @@ class DocumentController extends BaseApiController
         if ($project->company_id !== $request->user()->company_id) {
             abort(403, 'You do not have access to this project.');
         }
+        $this->requireOpenProject($request, $project);
     }
 
     private function authorizeDocument(CdeProject $project, CdeDocument $document): void

@@ -37,7 +37,7 @@ class TaskController extends BaseApiController
     public function allTasks(Request $request): JsonResponse
     {
         $user = $request->user();
-        $query = Task::where('company_id', $user->company_id)
+        $query = $this->onOpenProjects($request, Task::where('company_id', $user->company_id))
             ->with(['project:id,name,code', 'assignee:id,name']);
 
         if ($request->filled('project_id')) {
@@ -168,6 +168,7 @@ class TaskController extends BaseApiController
         if ($project->company_id !== $request->user()->company_id) {
             abort(403, 'Access denied');
         }
+        $this->requireOpenProject($request, $project);
     }
 
     private function authorizeTask(CdeProject $project, Task $task): void

@@ -164,6 +164,7 @@ class SubmittalController extends BaseApiController
         if ($project->company_id !== $request->user()->company_id) {
             abort(403, 'Access denied');
         }
+        $this->requireOpenProject($request, $project);
     }
 
     private function authorizeSubmittal(CdeProject $project, Submittal $submittal): void

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\CdeProject;
+use App\Services\ProjectResponsibilityMatrix;
+use App\Services\ProjectVisibility;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -15,6 +17,10 @@ class ProjectController extends BaseApiController
     {
         $query = CdeProject::where('company_id', $request->user()->company_id)
             ->with(['client:id,name', 'manager:id,name']);
+
+        if (! $request->user()->canManageCompany()) {
+            ProjectVisibility::openTo($query, $request->user());
+        }
 
         if ($request->filled('status')) {
             $query->where('status', $request->status);
@@ -65,6 +71,8 @@ class ProjectController extends BaseApiController
             ...$data,
             'company_id' => $request->user()->company_id,
         ]);
+        // As on the web: whoever creates a project is on it.
+        $project->members()->syncWithoutDetaching([$request->user()->id => ['role' => 'admin', 'invited_by' => $request->user()->id]]);
 
         return $this->success($project->load(['client:id,name', 'manager:id,name']), 'Project created', 201);
     }
@@ -87,6 +95,7 @@ class ProjectController extends BaseApiController
     public function update(Request $request, CdeProject $project): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->refuseAuditor($request, $project);
 
         $data = $request->validate([
             'name' => 'sometimes|string|max:255',
@@ -114,6 +123,7 @@ class ProjectController extends BaseApiController
     public function destroy(Request $request, CdeProject $project): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        $this->refuseAuditor($request, $project);
 
         $project->delete();
 
@@ -157,5 +167,12 @@ class ProjectController extends BaseApiController
         if ($project->company_id !== $request->user()->company_id) {
             abort(403, 'You do not have access to this project.');
         }
+        $this->requireOpenProject($request, $project);
+    }
+
+    /** As on the web: auditors of a project never change or delete it. */
+    private function refuseAuditor(Request $request, CdeProject $project): void
+    {
+        abort_if(app(ProjectResponsibilityMatrix::class)->isAuditor($request->user(), $project), 403, 'Auditors can only read this project.');
     }
 }

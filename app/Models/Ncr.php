@@ -184,7 +184,8 @@ class Ncr extends Model
     protected function passesTransitionGuards(string $newStatus): bool
     {
         return match ($newStatus) {
-            'corrective_action' => filled($this->root_cause),
+            // Reopening a verified NCR must always work: it can't be edited until then.
+            'corrective_action' => $this->status === 'verified' || filled($this->root_cause),
             'verified' => filled($this->corrective_action),
             'closed' => filled($this->verification_notes),
             default => true,

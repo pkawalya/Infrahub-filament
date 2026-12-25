@@ -1212,7 +1212,8 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
 
                     \Filament\Actions\Action::make('editNcr')
                         ->label('Edit')->icon('heroicon-o-pencil')->modalWidth('3xl')
-                        ->visible(fn (Ncr $r) => ! $r->isLocked() && ! in_array($r->status, ['closed']) && GovernanceUiHelper::canOnProject($this->record, 'action_ncr'))
+                        // Verified means checked as it stands: reopen it to change it.
+                        ->visible(fn (Ncr $r) => ! $r->isLocked() && ! in_array($r->status, ['verified', 'closed']) && GovernanceUiHelper::canOnProject($this->record, 'action_ncr'))
                         ->schema([
                             Section::make('NCR Details')->schema([
                                 Forms\Components\TextInput::make('ncr_number')->label('#')->required(),

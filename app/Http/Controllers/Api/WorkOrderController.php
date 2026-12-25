@@ -107,6 +107,7 @@ class WorkOrderController extends BaseApiController
         if ($project->company_id !== $request->user()->company_id) {
             abort(403, 'Access denied');
         }
+        $this->requireOpenProject($request, $project);
     }
 
     private function authorizeWo(CdeProject $project, WorkOrder $wo): void

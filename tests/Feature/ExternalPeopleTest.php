@@ -630,6 +630,87 @@ class ExternalPeopleTest extends TestCase
         $this->getJson("{$url}/ncrs")->assertOk()->assertJsonPath('meta.total', 1);
     }
 
+    public function test_staff_read_project_records_through_the_api_only_on_their_projects(): void
+    {
+        $by = $this->admin->id;
+        $records = [
+            'documents' => $this->document('approved'),
+            'rfis' => $this->make(Rfi::class, ['rfi_number' => 'RFI-1', 'subject' => 'x', 'question' => 'x', 'raised_by' => $by, 'status' => 'open', 'priority' => 'medium']),
+            'submittals' => $this->make(Submittal::class, ['submittal_number' => 'SUB-1', 'title' => 'x', 'type' => array_key_first(Submittal::$types), 'submitted_by' => $by, 'status' => 'pending']),
+            'tasks' => $this->make(Task::class, ['title' => 'x', 'status' => 'todo', 'priority' => 'medium', 'created_by' => $by]),
+            'work-orders' => $this->make(\App\Models\WorkOrder::class, ['wo_number' => 'WO-1', 'title' => 'x', 'status' => 'draft', 'priority' => 'medium', 'created_by' => $by]),
+        ];
+        $general = Task::withoutGlobalScopes()->create(['company_id' => $this->company->id, 'title' => 'No project', 'status' => 'todo', 'priority' => 'medium', 'created_by' => $by]);
+        $url = "/api/v1/projects/{$this->project->getRouteKey()}";
+        $staff = $this->user('member');
+        foreach (['projects.view', 'documents.view', 'tasks.view', 'work_orders.view'] as $name) {
+            $staff->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate($name, 'web'));
+        }
+        $check = function (User $user, int $status, int $listed) use ($records, $url, $general): void {
+            \Laravel\Sanctum\Sanctum::actingAs($user->fresh());
+            foreach ($records as $path => $record) {
+                $this->assertSame($status, $this->getJson("{$url}/{$path}")->status(), $path);
+                $this->assertSame($status, $this->getJson("{$url}/{$path}/{$record->getRouteKey()}")->status(), $path.' record');
+            }
+            $this->getJson("{$url}/stats")->assertStatus($status);
+            foreach (['documents', 'drawings', 'rfis'] as $path) {
+                $this->getJson("/api/v1/{$path}")->assertOk()->assertJsonPath('meta.total', $listed);
+            }
+            $this->getJson('/api/v1/tasks')->assertOk()->assertJsonPath('meta.total', $listed + 1)->assertSee($general->title);
+        };
+
+        $check($staff, 403, 0);
+        $check($this->admin, 200, 1);
+        DB::table('cde_project_members')->insert(['cde_project_id' => $this->project->id, 'user_id' => $staff->id, 'role' => 'member']);
+        $check($staff, 200, 1);
+    }
+
+    public function test_the_api_opens_and_changes_projects_only_for_people_on_them(): void
+    {
+        $url = "/api/v1/projects/{$this->project->getRouteKey()}";
+        $as = function (User $user): User {
+            foreach (['view', 'create', 'update', 'delete'] as $action) {
+                $user->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate("projects.{$action}", 'web'));
+            }
+            \Laravel\Sanctum\Sanctum::actingAs($user = $user->fresh());
+
+            return $user;
+        };
+
+        $outsider = $as($this->user('member'));
+        $this->getJson('/api/v1/projects')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->getJson($url)->assertForbidden();
+        $this->putJson($url, ['manager_id' => $outsider->id])->assertForbidden();
+        $this->deleteJson($url)->assertForbidden();
+        $this->postJson('/api/v1/projects', ['name' => 'Own '.uniqid()])->assertCreated();
+        $this->getJson('/api/v1/projects')->assertOk()->assertJsonPath('meta.total', 1);
+
+        $as($this->external('auditor', 'member'));
+        $this->getJson($url)->assertOk();
+        $this->putJson($url, ['name' => 'x'])->assertForbidden();
+        $this->deleteJson($url)->assertForbidden();
+        $this->assertSame([$this->admin->id, 'Bridge'], [(int) $this->project->fresh()->manager_id, $this->project->fresh()->name]);
+
+        $as($this->external('main_contractor', 'member'));
+        $this->getJson('/api/v1/projects')->assertOk()->assertJsonPath('meta.total', 1);
+        $this->putJson($url, ['name' => 'Bridge 2'])->assertOk()->assertJsonPath('data.name', 'Bridge 2');
+
+        \Laravel\Sanctum\Sanctum::actingAs($this->admin);
+        $this->getJson('/api/v1/projects')->assertOk()->assertJsonPath('meta.total', 3);
+    }
+
+    public function test_a_verified_ncr_is_reopened_before_it_can_be_edited(): void
+    {
+        $this->actingAs($this->admin);
+        $ncr = $this->make(Ncr::class, ['ncr_number' => 'NCR-1', 'title' => 'x', 'reported_by' => $this->admin->id, 'type' => 'product', 'severity' => 'minor', 'status' => 'verified', 'corrective_action' => 'Fixed', 'verification_notes' => 'ok']);
+        $page = $this->page(Modules\SheqPage::class)->set('activeTab', 'ncrs')->call('$refresh')
+            ->assertTableActionHidden('editNcr', $ncr)
+            ->callTableAction('reopenNcr', $ncr);
+        $this->assertSame('corrective_action', $ncr->fresh()->status);
+        $page->callTableAction('editNcr', $ncr->fresh(), ['title' => 'Changed'])->assertHasNoTableActionErrors();
+        $this->assertSame('Changed', $ncr->fresh()->title);
+    }
+
     public function test_the_api_refuses_people_and_records_of_another_company(): void
     {
         $rival = Company::create(['name' => 'Rival '.uniqid(), 'slug' => 'rival-'.uniqid(), 'is_active' => true]);

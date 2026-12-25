@@ -40,7 +40,7 @@ class RfiController extends BaseApiController
     public function allRfis(Request $request): JsonResponse
     {
         $user = $request->user();
-        $query = Rfi::where('company_id', $user->company_id)
+        $query = $this->onOpenProjects($request, Rfi::where('company_id', $user->company_id))
             ->with(['project:id,name,code', 'raisedBy:id,name', 'assignee:id,name', 'document:id,document_number,title']);
 
         if ($request->filled('project_id')) {
@@ -192,6 +192,7 @@ class RfiController extends BaseApiController
         if ($project->company_id !== $request->user()->company_id) {
             abort(403, 'Access denied');
         }
+        $this->requireOpenProject($request, $project);
     }
 
     private function authorizeRfi(CdeProject $project, Rfi $rfi): void
