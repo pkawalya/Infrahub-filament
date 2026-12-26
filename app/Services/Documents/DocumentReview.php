@@ -64,10 +64,19 @@ class DocumentReview
                 return $template->steps->isNotEmpty()
                     && (empty($for['registers']) || in_array($register, $for['registers'], true))
                     && (empty($for['projects']) || in_array((int) $record->cde_project_id, array_map('intval', $for['projects']), true))
-                    && (empty($for['disciplines']) || collect($for['disciplines'])->contains(fn ($d) => str_starts_with(strtolower($record->discipline ?: 'other'), $d)));
+                    && (empty($for['disciplines']) || collect($for['disciplines'])->contains(fn ($d) => $this->isDiscipline($record->discipline, $d)));
             })
             ->sortByDesc(fn ($t) => [! empty($t->settings['projects']), ! empty($t->settings['disciplines']), ! empty($t->settings['registers']), $t->id])
             ->first();
+    }
+
+    /** A discipline nobody knows (the API takes any text) counts as each of them, so a spelling never avoids a workflow. */
+    private function isDiscipline(?string $given, string $wanted): bool
+    {
+        $given = strtolower(trim((string) $given)) ?: 'other';
+        $known = collect(array_keys(self::DISCIPLINES))->first(fn ($discipline) => str_starts_with($given, $discipline));
+
+        return $known === null || $known === $wanted;
     }
 
     public function inReview(Model $record): bool
@@ -122,11 +131,19 @@ class DocumentReview
         if (! $step || ! ($this->runs($user, $record, $project) || ($project && $this->names($step, $project, $user)))) {
             return $refused;
         }
-        if (empty($review->template?->settings['self_approval']) && in_array($user->id, [(int) $review->submitted_by, (int) ($record->uploaded_by ?? $record->drawn_by)], true)) {
+        if (empty($review->template?->settings['self_approval']) && in_array((int) $user->id, $this->authors($record, $review), true)) {
             return 'Someone else has to check this: you uploaded or submitted it.';
         }
 
         return null;
+    }
+
+    /** @return list<int> everyone whose own work this is: who submitted it, first uploaded or drew it, or supplied the present revision */
+    private function authors(Model $record, WorkflowInstance $review): array
+    {
+        return array_map('intval', array_filter([$review->submitted_by, ...($record instanceof Drawing
+            ? [$record->drawn_by, $record->revisions()->where('status', 'current')->latest('id')->value('revised_by')]
+            : [$record->uploaded_by, $record->revised_by])]));
     }
 
     /** Company admins and the project manager can act at any step, so a review never gets stuck. */
@@ -162,7 +179,7 @@ class DocumentReview
     }
 
     /** @return Collection<int, User> the people a step names, else those who run the project */
-    public function peopleFor(WorkflowInstance $review, CdeProject $project): Collection
+    public function peopleFor(WorkflowInstance $review, CdeProject $project, Model $record): Collection
     {
         $step = $review->currentStep();
         $people = User::withoutGlobalScopes()->where('is_active', true)
@@ -170,7 +187,7 @@ class DocumentReview
                 ->when($step?->assigned_user_id, fn ($q, $id) => $q->orWhere('id', $id)))->get()
             ->filter(fn (User $user) => $step && $this->names($step, $project, $user));
         if (empty($review->template?->settings['self_approval'])) {
-            $people = $people->where('id', '!=', $review->submitted_by);
+            $people = $people->whereNotIn('id', $this->authors($record, $review));
         }
         if ($people->isNotEmpty()) {
             return $people->values();
@@ -388,7 +405,7 @@ class DocumentReview
             return false;
         }
         $step = $review->currentStep();
-        $this->tell($this->peopleFor($review, $project)->all(), $slug, $record, "{$what} (step \"{$step?->name}\")"
+        $this->tell($this->peopleFor($review, $project, $record)->all(), $slug, $record, "{$what} (step \"{$step?->name}\")"
             .($review->due_date ? ', due '.$review->due_date->format('j M Y') : '').'.');
 
         return true;

@@ -794,8 +794,10 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
             return;
         }
-        if ($doc->openReview()->exists() || (in_array($newStatus, ['approved', 'published', 'revision'], true)
-            && ! in_array($from, ['approved', 'published', 'archived'], true) && $review->workflowFor($doc))) {
+        // With a workflow the only move made here among these is publishing what was approved. Being archived proves
+        // nothing: a draft can be archived too.
+        if ($doc->openReview()->exists() || ($newStatus !== $from && in_array($newStatus, ['under_review', 'approved', 'published', 'revision'], true)
+            && [$from, $newStatus] !== ['approved', 'published'] && $review->workflowFor($doc))) {
             Notification::make()->warning()->title('This document follows an approval workflow')
                 ->body('Submit it for review; each step is approved or returned from the document itself.')->send();
 
@@ -1042,6 +1044,7 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
             $doc->file_type = strtolower(pathinfo($file, PATHINFO_EXTENSION));
         }
 
+        $doc->revised_by = auth()->id(); // may not approve it either; uploaded_by stays the owner
         $doc->revision = $newRevision;
         if ($changeDescription) {
             $doc->version_notes = $changeDescription;

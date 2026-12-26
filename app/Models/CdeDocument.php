@@ -29,6 +29,7 @@ class CdeDocument extends Model
         'file_size',
         'file_type',
         'uploaded_by',
+        'revised_by',
         'is_flagged',
         'due_date',
         'locked_at',

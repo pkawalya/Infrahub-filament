@@ -332,4 +332,52 @@ class DocumentWorkflowTest extends TestCase
             $this->assertFalse(WorkflowTemplateResource::canAccess());
         }
     }
+
+    public function test_archiving_a_draft_is_no_way_around_the_steps(): void
+    {
+        $this->workflow();
+        $this->as('admin');
+        foreach (['approved', 'published', 'revision', 'under_review'] as $status) {
+            $doc = $this->document();
+            $page = Livewire::test(CdePage::class, ['record' => $this->project->getRouteKey()])->call('updateDocumentStatus', $doc->id, 'archived');
+            $this->assertSame('archived', $doc->fresh()->status);
+            $page->call('updateDocumentStatus', $doc->id, $status);
+            $this->assertSame('archived', $doc->fresh()->status, "archived to {$status}");
+        }
+        $old = $this->document(['status' => 'approved']);
+        $page->call('updateDocumentStatus', $old->id, 'under_review');
+        $this->assertSame('approved', $old->fresh()->status);
+        $page->call('updateDocumentStatus', $old->id, 'published');
+        $this->assertSame('published', $old->fresh()->status);
+    }
+
+    public function test_whoever_supplied_the_present_revision_does_not_approve_it(): void
+    {
+        $this->workflow([], ['consultant']);
+        $doc = $this->document();
+        $this->as('admin');
+        $page = Livewire::test(CdePage::class, ['record' => $this->project->getRouteKey()]);
+        (new \ReflectionMethod($page->instance(), 'saveRevision'))->invoke($page->instance(), $doc->id, 'P02', 'New levels');
+        $this->assertSame($this->people['admin']->id, (int) $doc->fresh()->revised_by);
+        $doc = $doc->fresh();
+        $this->review()->submit($doc, $this->as('main_contractor'));
+        $this->refused(fn () => $this->review()->approve($doc, $this->as('admin')));
+        $this->review()->approve($doc, $this->as('consultant'));
+        $this->assertSame('approved', $doc->fresh()->status);
+
+        $drawing = Drawing::create(['company_id' => $this->company->id, 'cde_project_id' => $this->project->id, 'drawing_number' => 'A-'.uniqid(), 'title' => 'Plan',
+            'discipline' => 'civil', 'status' => 'wip', 'drawn_by' => $this->people['main_contractor']->id]);
+        $this->as('admin');
+        $drawing->addRevision(['revision_code' => 'B']);
+        $this->review()->submit($drawing, $this->as('main_contractor'));
+        $this->refused(fn () => $this->review()->approve($drawing, $this->as('admin')));
+    }
+
+    public function test_an_unknown_discipline_does_not_avoid_a_workflow(): void
+    {
+        $this->workflow(['disciplines' => ['structural']]);
+        foreach (['structural' => true, ' Structural' => true, 'Strctural' => true, 'civil' => false, '' => false] as $discipline => $applies) {
+            $this->assertSame($applies, $this->review()->workflowFor($this->document(['discipline' => $discipline])) !== null, "'{$discipline}'");
+        }
+    }
 }
