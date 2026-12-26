@@ -158,6 +158,30 @@ class JoiningTest extends TestCase
         $this->assertFalse(TrustedDevice::trusts($admin));
     }
 
+    public function test_a_device_is_not_trusted_without_a_code(): void
+    {
+        Filament::setCurrentPanel('app');
+        $user = $this->person('member', ['bypass_2fa' => true]);
+        Livewire::test(Login::class)->set('data.email', $user->email)->set('data.password', 'Secret123')
+            ->set('data.multiFactor.email_code.remember_device', true)->call('authenticate');
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertNull(\Illuminate\Support\Facades\Cookie::queued(TrustedDevice::name($user)));
+    }
+
+    public function test_a_link_sent_to_an_old_address_stops_working(): void
+    {
+        foreach ([true, false] as $withEvents) {
+            $invitation = $this->invite();
+            $this->new->forceFill(['email' => uniqid('moved').'@test.com']);
+            $withEvents ? $this->new->save() : $this->new->saveQuietly();
+
+            $this->get("/invitation/accept/{$invitation->token}")->assertDontSee('Choose a strong password')->assertDontSee('Send me a new link');
+            $this->post("/invitation/accept/{$invitation->token}", ['password' => 'Fresh1234', 'password_confirmation' => 'Fresh1234']);
+            $this->assertGuest();
+        }
+    }
+
     public function test_the_people_list_shows_who_has_not_joined_and_resends_in_one_go(): void
     {
         $this->actingAs($this->admin);

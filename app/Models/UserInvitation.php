@@ -90,13 +90,19 @@ class UserInvitation extends Model
         // company (consultants), so the token alone must resolve it.
         return static::withoutGlobalScope('company')->where('token', $token)
             ->valid()
-            ->first();
+            ->first()?->forCurrentAddress();
+    }
+
+    /** A link opens the account only while the address it was sent to is still the account's. */
+    protected function forCurrentAddress(): ?self
+    {
+        return $this->user && strcasecmp((string) $this->email, (string) $this->user->email) === 0 ? $this : null;
     }
 
     /** Is it still worth something: the person is active in the company and has not joined yet? */
     public function stillWanted(): bool
     {
-        return $this->status !== 'accepted' && $this->user?->is_active && ! $this->user->hasJoined()
+        return $this->status !== 'accepted' && $this->forCurrentAddress() && $this->user?->is_active && ! $this->user->hasJoined()
             && DB::table('company_user')->where('company_id', $this->company_id)->where('user_id', $this->user_id)->where('is_active', true)->exists();
     }
 

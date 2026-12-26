@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Cookie;
 
 /**
  * "Don't ask for a code on this device": a signed cookie for one person, good
- * for 30 days and only until they change their password. Never for platform
+ * for 30 days and only until their password, email or code settings change. Never for platform
  * administrators.
  */
 class TrustedDevice
@@ -37,6 +37,6 @@ class TrustedDevice
 
     private static function sign(User $user, int $until): string
     {
-        return hash_hmac('sha256', "trusted-device|{$user->id}|{$until}|{$user->password}", (string) config('app.key'));
+        return hash_hmac('sha256', "trusted-device|{$user->id}|{$until}|{$user->password}|{$user->email}|".(int) $user->has_email_authentication.(int) $user->bypass_2fa, (string) config('app.key'));
     }
 }

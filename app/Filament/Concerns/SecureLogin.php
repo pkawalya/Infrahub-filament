@@ -60,12 +60,16 @@ trait SecureLogin
         RateLimiter::hit($ipKey, 120);
 
         try {
+            // Set (and locked) by the step that sent the code; a response after it means the code was right.
+            $askedForCode = $user && filled($this->userUndertakingMultiFactorAuthentication)
+                && (int) decrypt($this->userUndertakingMultiFactorAuthentication) === (int) $user->id;
+
             $response = parent::authenticate();
 
             // Success — clear rate limiters
             RateLimiter::clear($emailKey);
 
-            if ($response && $user && ($this->data['multiFactor']['email_code']['remember_device'] ?? false)) {
+            if ($response && $askedForCode && ($this->data['multiFactor']['email_code']['remember_device'] ?? false)) {
                 TrustedDevice::remember($user->fresh());
             }
 

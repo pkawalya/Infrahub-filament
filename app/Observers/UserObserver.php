@@ -3,6 +3,7 @@
 namespace App\Observers;
 
 use App\Models\User;
+use App\Models\UserInvitation;
 use App\Services\EmailService;
 use App\Services\InvitationService;
 use Illuminate\Support\Facades\Log;
@@ -70,6 +71,14 @@ class UserObserver
             Log::warning('Failed to send welcome/invitation email to '.$user->email.': '.$e->getMessage());
         }
 
+    }
+
+    /** Links sent to the old address stop working. */
+    public function updated(User $user): void
+    {
+        if ($user->wasChanged('email')) {
+            UserInvitation::withoutGlobalScope('company')->where('user_id', $user->id)->where('status', 'pending')->update(['status' => 'revoked']);
+        }
     }
 
     public function deleted(User $user): void
