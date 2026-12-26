@@ -3,10 +3,10 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Admin\Pages\Dashboard;
+use App\Filament\Auth\BoundEmailAuthentication;
 use App\Filament\Concerns\PanelStandards;
 use App\Http\Middleware\FilamentUserSettings;
 use App\Http\Middleware\SessionSecurity;
-use Filament\Auth\MultiFactor\Email\EmailAuthentication;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -33,7 +33,7 @@ class AdminPanelProvider extends PanelProvider
             ->passwordReset()
             ->profile()
             ->multiFactorAuthentication(
-                EmailAuthentication::make()
+                BoundEmailAuthentication::make()
                     ->codeExpiryMinutes(10)
                     ->codeNotification(\App\Notifications\VerifyEmailAuthenticationNotification::class),
             )

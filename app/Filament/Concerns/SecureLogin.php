@@ -2,7 +2,7 @@
 
 namespace App\Filament\Concerns;
 
-use App\Filament\Auth\RememberedEmailAuthentication;
+use App\Filament\Auth\BoundEmailAuthentication;
 use App\Models\User;
 use App\Support\TrustedDevice;
 use Filament\Auth\Http\Responses\Contracts\LoginResponse;
@@ -61,13 +61,13 @@ trait SecureLogin
         RateLimiter::hit($ipKey, 120);
 
         try {
-            request()->attributes->remove(RememberedEmailAuthentication::VERIFIED);
+            request()->attributes->remove(BoundEmailAuthentication::VERIFIED);
             $response = parent::authenticate();
 
             // Success — clear rate limiters
             RateLimiter::clear($emailKey);
 
-            if ($response && $user && request()->attributes->get(RememberedEmailAuthentication::VERIFIED) === true
+            if ($response && $user && BoundEmailAuthentication::verifiedFor($user)
                 && ($this->data['multiFactor']['email_code']['remember_device'] ?? false)) {
                 TrustedDevice::remember($user->fresh());
             }

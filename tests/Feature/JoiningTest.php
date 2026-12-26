@@ -169,6 +169,41 @@ class JoiningTest extends TestCase
         $this->assertNull(\Illuminate\Support\Facades\Cookie::queued(TrustedDevice::name($user)));
     }
 
+    public function test_a_code_only_opens_the_account_it_was_sent_to(): void
+    {
+        foreach (['app' => Login::class, 'admin' => \App\Filament\Admin\Pages\Auth\Login::class] as $panel => $login) {
+            Notification::fake();
+            Filament::setCurrentPanel($panel);
+            [$victim, $attacker] = [$this->person('member'), $this->person('member')];
+            if ($panel === 'admin') {
+                collect([$victim, $attacker])->each(fn (User $user) => $user->forceFill(['user_type' => 'super_admin'])->saveQuietly());
+            }
+            $start = fn (User $user) => Livewire::test($login)->set('data.email', $user->email)->set('data.password', 'Secret123')->call('authenticate');
+            $codeOf = function (User $user): string {
+                $code = '';
+                Notification::assertSentTo($user, VerifyEmailAuthenticationNotification::class, function ($n) use (&$code) {
+                    $code = $n->code;
+
+                    return true;
+                });
+
+                return $code;
+            };
+
+            $page = $start($victim);
+            $start($attacker);
+            $page->set('data.multiFactor.email_code.code', $codeOf($attacker))->set('data.multiFactor.email_code.remember_device', true)->call('authenticate');
+            $this->assertGuest(null);
+            $this->assertNull(\Illuminate\Support\Facades\Cookie::queued(TrustedDevice::name($victim)));
+
+            // Their own code still works.
+            $page = $start($attacker);
+            $page->set('data.multiFactor.email_code.code', $codeOf($attacker))->call('authenticate')->assertHasNoErrors();
+            $this->assertAuthenticatedAs($attacker);
+            auth()->logout();
+        }
+    }
+
     public function test_trust_is_not_renewed_when_the_code_step_disappears(): void
     {
         Notification::fake();
