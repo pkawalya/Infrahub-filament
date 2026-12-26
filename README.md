@@ -376,7 +376,9 @@ InfraHub uses background jobs for heavy processing:
 | `backup:run` | Daily | Executes automated backups |
 | `backup:monitor` | Daily | Monitors backup status and alerts on failures |
 | `users:deactivate-dormant --days=90` | Daily | Deactivates users inactive for 90 days |
-| `infrahub:deadline-reminders` | Daily | Sends project deadline reminders |
+| `infrahub:deadline-reminders` | Daily 7:30 AM | Work due today or in 2 days (one message per person); plan limit warnings (weekly) |
+| `alerts:compliance` | Daily 7:15 AM | Expiring certificates, insurance, permits and contracts; tender deadlines; equipment service |
+| `sheq:escalate-overdue` | Daily 8:00 AM | Overdue work, per person and per project manager: when it becomes late, then on Mondays |
 | `app:cleanup-read-notifications` | Daily | Removes old read notifications |
 
 To run the scheduler in development:

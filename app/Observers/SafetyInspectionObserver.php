@@ -55,7 +55,7 @@ class SafetyInspectionObserver
         if ($inspection->status === 'completed') {
             $project = $inspection->project;
             if ($project) {
-                $this->notifications->notifyProjectTeam('inspection-completed', $project->id, $vars, $url, $inspection->inspector_id);
+                $this->notifications->notifyProjectTeam('inspection-completed', $project->id, $vars, $url, $inspection->inspector_id, SafetyInspection::visibilityPermission());
             }
         }
 

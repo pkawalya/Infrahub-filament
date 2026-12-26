@@ -26,6 +26,7 @@ class MaterialRequisitionObserver
 
         $vars = [
             'requisition_number' => $mr->requisition_number ?? '',
+            'status' => MaterialRequisition::$statuses[$mr->status] ?? $mr->status,
             'purpose' => $mr->purpose ?? '',
             'priority' => ucfirst($mr->priority ?? 'normal'),
             'required_date' => $mr->required_date?->format('M d, Y') ?? '',
@@ -36,7 +37,7 @@ class MaterialRequisitionObserver
         $url = \App\Support\RecordUrl::for($mr);
 
         match ($mr->status) {
-            'submitted', 'pending_approval' => $this->notifications->notifyCompanyAdmins(
+            'level1_approved' => $this->notifications->notifyCompanyAdmins(
                 'requisition-submitted',
                 $mr->company_id,
                 $vars,
@@ -45,6 +46,7 @@ class MaterialRequisitionObserver
             'approved' => $this->notifyRequester($mr, 'requisition-approved', $vars, $url),
             'rejected' => $this->notifyRequester($mr, 'requisition-rejected', $vars, $url),
             'issued' => $this->notifyRequester($mr, 'requisition-issued', $vars, $url),
+            'partially_issued' => $this->notifyRequester($mr, 'requisition-partially-issued', $vars, $url),
             default => null,
         };
     }

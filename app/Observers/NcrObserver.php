@@ -14,7 +14,9 @@ class NcrObserver
     {
         if ($ncr->assigned_to) {
             $assignee = User::find($ncr->assigned_to);
-            if ($assignee) {
+            // Whoever holds the ball already gets "Waiting on you" (Collaboration\ActionNotifier).
+            $told = $ncr->cde_project_id && (int) $ncr->ball_in_court_user_id === (int) $ncr->assigned_to && ! $ncr->ball_in_court_group_id;
+            if ($assignee && ! $told) {
                 $this->notifications->notifyUser('ncr-created', $assignee, [
                     'ncr_number' => $ncr->ncr_number ?? '',
                     'ncr_title' => $ncr->title ?? '',
@@ -58,7 +60,7 @@ class NcrObserver
             $vars['status'] = Ncr::$statuses[$newStatus] ?? ucfirst(str_replace('_', ' ', $newStatus));
 
             if (in_array($newStatus, ['investigating', 'corrective_action', 'verified', 'closed'])) {
-                $assignee = $ncr->assigned_to ? User::find($ncr->assigned_to) : null;
+                $assignee = $ncr->assigned_to && (int) $ncr->assigned_to !== (int) $ncr->reported_by ? User::find($ncr->assigned_to) : null;
                 if ($assignee && (int) $assignee->id !== (int) auth()->id()) {
                     $this->notifications->notifyUser("ncr-{$newStatus}-assignee", $assignee, $vars, $url);
                 }
@@ -72,7 +74,10 @@ class NcrObserver
             if ($newStatus === 'closed') {
                 $project = $ncr->project;
                 if ($project) {
-                    $this->notifications->notifyProjectTeam('ncr-closed', $project->id, $vars, $url, auth()->id());
+                    // The assignee and the reporter were told above.
+                    $team = $this->notifications->projectTeam($project, Ncr::visibilityPermission())
+                        ->whereNotIn('id', [$ncr->assigned_to, $ncr->reported_by]);
+                    $this->notifications->notify('ncr-closed', $team, $vars, $url, $ncr->company_id);
                 }
             }
         }
@@ -80,7 +85,8 @@ class NcrObserver
         // ── Notify on reassignment ──
         if ($ncr->isDirty('assigned_to') && $ncr->assigned_to) {
             $newAssignee = User::find($ncr->assigned_to);
-            if ($newAssignee && (int) $newAssignee->id !== (int) auth()->id()) {
+            $told = $ncr->cde_project_id && (int) $ncr->ball_in_court_user_id === (int) $ncr->assigned_to && ! $ncr->ball_in_court_group_id;
+            if ($newAssignee && ! $told) {
                 $this->notifications->notifyUser('ncr-assigned', $newAssignee, $vars, $url);
             }
         }

@@ -25,4 +25,10 @@
     @endif
 
     {!! $body !!}
+
+    @if(!empty($actionUrl))
+        <p style="text-align:center; margin:24px 0 0;">
+            <a href="{{ $actionUrl }}" style="display:inline-block; padding:11px 24px; font-size:14px; font-weight:600; color:#ffffff; background:#152d4a; border-radius:8px; text-decoration:none;">Open in InfraHub</a>
+        </p>
+    @endif
 @endsection

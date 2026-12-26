@@ -27,7 +27,8 @@ class InvoiceObserver
             'invoice_number' => $invoice->invoice_number ?? '',
             'total_amount' => number_format($invoice->total_amount ?? 0, 2),
             'due_date' => $invoice->due_date?->format('M d, Y') ?? '',
-            'project_name' => $invoice->project?->name ?? '',
+            'status' => Invoice::$statuses[$invoice->status] ?? $invoice->status,
+            'project_name' => $invoice->cdeProject?->name ?? '',
             'client_name' => $invoice->client?->name ?? '',
         ];
 

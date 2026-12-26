@@ -29,9 +29,10 @@ class SafetyIncidentObserver
 
         $url = \App\Support\RecordUrl::for($incident);
 
-        // Critical/high severity → notify company admins + project team
+        // The project team; for critical/high severity the company admins as well (once each)
+        $people = $this->notifications->projectTeam($incident->cde_project_id ? (int) $incident->cde_project_id : null, SafetyIncident::visibilityPermission());
         if (in_array($severity, ['critical', 'high'])) {
-            $this->notifications->notifyCompanyAdmins($slug, $incident->company_id, $vars, $url);
+            $people = $people->merge($this->notifications->companyAdmins($incident->company_id));
         }
 
         CdeActivityLog::record(
@@ -40,16 +41,7 @@ class SafetyIncidentObserver
             "Safety incident '{$incident->incident_number}' reported (severity: {$incident->severity})",
         );
 
-        // Always notify project team
-        if ($incident->cde_project_id) {
-            $this->notifications->notifyProjectTeam(
-                $slug,
-                $incident->cde_project_id,
-                $vars,
-                $url,
-                auth()->id()
-            );
-        }
+        $this->notifications->notify($slug, $people, $vars, $url, $incident->company_id);
 
         if (! $incident->is_ptw && $incident->company_id) {
             $companyId = (int) $incident->company_id;
@@ -88,5 +80,13 @@ class SafetyIncidentObserver
             "Safety incident '{$incident->incident_number}' status changed to '{$incident->status}'",
             ['from' => $incident->getOriginal('status'), 'to' => $incident->status],
         );
+
+        $this->notifications->notifyAbout($incident, 'safety-incident-status', [$incident->reported_by, $incident->investigated_by], [
+            'incident_number' => $incident->incident_number ?? '',
+            'incident_title' => $incident->title ?? '',
+            'status' => SafetyIncident::$statuses[$incident->status] ?? $incident->status,
+            'project_name' => $incident->project?->name ?? '',
+            'actioned_by' => auth()->user()?->name ?? 'System',
+        ]);
     }
 }

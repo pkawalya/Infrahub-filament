@@ -25,6 +25,7 @@ class PaymentCertificateObserver
         );
 
         $vars = [
+            'status' => PaymentCertificate::$statuses[$cert->status] ?? $cert->status,
             'cert_number' => $cert->certificate_number,
             'cert_type' => PaymentCertificate::$types[$cert->type] ?? $cert->type,
             'net_payable' => number_format($cert->net_payable, 2),

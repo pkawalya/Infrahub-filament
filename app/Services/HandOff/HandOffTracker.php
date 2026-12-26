@@ -413,8 +413,9 @@ class HandOffTracker
                     continue;
                 }
 
-                // Throttle to once per 24 hours per escalation level
-                if ($record->escalated_at && Carbon::parse($record->escalated_at)->gt(now()->subHours(24))) {
+                // Daily for the first three days, then once a week
+                $quiet = (int) $record->escalation_level >= 3 ? 24 * 7 : 24;
+                if ($record->escalated_at && Carbon::parse($record->escalated_at)->gt(now()->subHours($quiet)->addHour())) {
                     continue;
                 }
 
@@ -452,6 +453,7 @@ class HandOffTracker
                             ->body($body)
                             ->icon('heroicon-o-clock')
                             ->iconColor($isOverdue ? 'danger' : 'warning')
+                            ->actions([\Filament\Actions\Action::make('open')->label('Open')->url(\App\Support\RecordUrl::for($record))->markAsRead()])
                             ->sendToDatabase($user);
                     } catch (\Throwable) {
                     }
@@ -460,7 +462,7 @@ class HandOffTracker
                 $leadEmail = $record->ballInCourtParty?->leadEmail();
                 if ($leadEmail) {
                     try {
-                        app(EmailService::class)->sendRaw($leadEmail, $title, nl2br(e($body)));
+                        app(EmailService::class)->sendRaw($leadEmail, $title, $body, \App\Support\RecordUrl::for($record));
                     } catch (\Throwable) {
                     }
                 }

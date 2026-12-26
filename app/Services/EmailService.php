@@ -74,6 +74,12 @@ class EmailService
         return $this->dispatch($email, $template, $variables);
     }
 
+    /** Send a plain message to an address, without a template. */
+    public function sendRaw(string $email, string $subject, string $text, ?string $actionUrl = null): void
+    {
+        Mail::to($email)->queue(new \App\Mail\RecordNotificationMail($subject, [$text], null, $actionUrl));
+    }
+
     /**
      * Send to multiple users at once.
      */

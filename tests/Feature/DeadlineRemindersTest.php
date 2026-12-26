@@ -4,11 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\Company;
 use App\Models\User;
-use App\Notifications\SubscriptionLimitWarningNotification;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class DeadlineRemindersTest extends TestCase
@@ -25,9 +24,9 @@ class DeadlineRemindersTest extends TestCase
         return User::create(['name' => $level, 'email' => 'r_'.uniqid().'@test.com', 'password' => bcrypt('x'), 'company_id' => $company->id, 'user_type' => $level, 'is_active' => $active]);
     }
 
-    public function test_only_an_active_company_admin_is_warned_and_only_once_a_day(): void
+    public function test_only_an_active_company_admin_is_warned_and_not_again_the_same_week(): void
     {
-        Notification::fake();
+        Mail::fake();
         $expired = $this->company(['subscription_expires_at' => now()->subDay()]);
         $member = $this->person($expired, 'member');
         $inactive = $this->person($expired, 'company_admin', false);
@@ -39,13 +38,17 @@ class DeadlineRemindersTest extends TestCase
         $this->artisan('infrahub:deadline-reminders')->assertSuccessful();
         $this->artisan('infrahub:deadline-reminders')->assertSuccessful();
 
-        Notification::assertSentToTimes($admin, SubscriptionLimitWarningNotification::class, 1);
-        Notification::assertNotSentTo([$member, $inactive, $healthyAdmin], SubscriptionLimitWarningNotification::class);
+        $this->assertSame(1, $admin->notifications()->count());
+        $this->assertStringContainsString('Subscription expired', $admin->notifications()->first()->data['body']);
+        foreach ([$member, $inactive, $healthyAdmin] as $other) {
+            $this->assertSame(0, $other->notifications()->count());
+        }
+        Mail::assertQueued(\App\Mail\RecordNotificationMail::class, 1);
     }
 
     public function test_the_admin_is_found_while_working_in_another_company(): void
     {
-        Notification::fake();
+        Mail::fake();
         $expired = $this->company(['subscription_expires_at' => now()->subDay()]);
         $admin = $this->person($expired, 'company_admin');
         $other = $this->company(['subscription_expires_at' => now()->addYear()]);
@@ -53,7 +56,7 @@ class DeadlineRemindersTest extends TestCase
 
         $this->artisan('infrahub:deadline-reminders')->assertSuccessful();
 
-        Notification::assertSentToTimes($admin, SubscriptionLimitWarningNotification::class, 1);
+        $this->assertSame(1, $admin->notifications()->count());
     }
 
     public function test_every_scheduled_command_exists(): void

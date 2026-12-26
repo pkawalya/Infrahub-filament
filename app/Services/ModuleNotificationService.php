@@ -2,17 +2,28 @@
 
 namespace App\Services;
 
+use App\Mail\RecordNotificationMail;
+use App\Models\CdeProject;
 use App\Models\EmailTemplate;
+use App\Models\Setting;
 use App\Models\User;
+use App\Support\RecordUrl;
 use Filament\Notifications\Notification;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 
 /**
  * Central notification dispatcher for all module events.
  *
  * Sends both:
  * 1. In-app Filament database notifications
- * 2. Email via EmailTemplate (if template exists and is active)
+ * 2. Email: the EmailTemplate with the same slug, or a plain one when the event asks for it
+ *
+ * What each event says, and whether it is emailed: config/notifications.php.
  *
  * Usage:
  *   app(ModuleNotificationService::class)->notify(
@@ -35,63 +46,132 @@ class ModuleNotificationService
     /**
      * Send notification to one or more users via all channels.
      *
-     * @param  string  $slug  Template slug (e.g., 'task-assigned')
-     * @param  User[]  $recipients  Array of User models to notify
-     * @param  array  $variables  Template variables for rendering
+     * Everyone is told once, whoever did it is not told, and nothing goes out
+     * for work that is rolled back.
+     *
+     * @param  string  $slug  Entry in config/notifications.php (e.g., 'task-assigned')
+     * @param  iterable<User|null>  $recipients  Who to notify
+     * @param  array  $variables  Template variables; 'title', 'body' and 'lines' (list) replace the catalogue wording
      * @param  string|null  $actionUrl  URL for "View" button in notification
      * @param  int|null  $companyId  Company context for template resolution
+     * @param  string|null  $key  With $quietDays: a person who got this key in that time is not told again
      */
     public function notify(
         string $slug,
-        array $recipients,
+        iterable $recipients,
         array $variables = [],
         ?string $actionUrl = null,
         ?int $companyId = null,
+        ?string $key = null,
+        int $quietDays = 0,
     ): void {
-        if (empty($recipients)) {
+        $actor = auth()->id();
+        $people = collect($recipients)
+            ->filter(fn ($user) => $user instanceof User && $user->is_active !== false && (int) $user->id !== (int) $actor)
+            ->unique('id')->values();
+
+        if ($people->isEmpty()) {
             return;
         }
 
-        // Resolve template for title/body rendering
-        $template = EmailTemplate::resolve($slug, $companyId);
-        $title = $template?->renderSubject($variables) ?? $this->fallbackTitle($slug, $variables);
-        $body = $template ? strip_tags(substr($template->render($variables), 0, 300)) : ($variables['body'] ?? '');
-
-        foreach ($recipients as $user) {
-            if (! $user instanceof User) {
-                continue;
+        DB::afterCommit(function () use ($slug, $people, $variables, $actionUrl, $companyId, $key, $quietDays): void {
+            // The work is already saved: a message that fails is logged, never shown.
+            try {
+                $this->deliver($slug, $people, $variables, $actionUrl, $companyId, $key, $quietDays);
+            } catch (\Throwable $e) {
+                Log::warning("ModuleNotification: '{$slug}' failed: {$e->getMessage()}");
             }
+        });
+    }
 
+    protected function deliver(string $slug, Collection $people, array $variables, ?string $actionUrl, ?int $companyId, ?string $key, int $quietDays): void
+    {
+        $event = static::event($slug);
+        $lines = array_values(array_filter((array) ($variables['lines'] ?? [])));
+        unset($variables['lines']);
+        if ($lines) {
+            $more = count($lines) - 3;
+            $variables['body'] = implode(' · ', array_slice($lines, 0, 3)).($more > 0 ? " · and {$more} more" : '');
+        }
+        $variables = array_filter($variables, fn ($value) => $value === null || is_scalar($value) || $value instanceof \Stringable);
+
+        $template = EmailTemplate::resolve($slug, $companyId);
+        $title = $template?->renderSubject($variables) ?? $variables['title'] ?? $this->fill($event['title'], $variables);
+        $title = $this->tidy($title) ?: $this->fallbackTitle($slug, $variables);
+        $body = $this->tidy($variables['body'] ?? $this->fill($event['body'], $variables));
+
+        if ($key && $quietDays > 0) {
+            $told = DB::table('notifications')->where('notifiable_type', (new User)->getMorphClass())
+                ->whereIn('notifiable_id', $people->pluck('id'))
+                ->where('created_at', '>', now()->subDays($quietDays)->addHour())
+                ->where('data->viewData->key', $key)->pluck('notifiable_id')->map(fn ($id) => (int) $id)->all();
+            $people = $people->reject(fn (User $user) => in_array((int) $user->id, $told, true));
+        }
+
+        // A template that was switched off means: no email for this event.
+        $switchedOff = ! $template && EmailTemplate::withoutGlobalScopes()->where('slug', $slug)
+            ->where(fn ($q) => $q->whereNull('company_id')->orWhere('company_id', $companyId))->exists();
+
+        foreach ($people as $user) {
             // ── In-app notification (Filament database) ────
             try {
                 $notification = Notification::make()
                     ->title($title)
                     ->body($body)
                     ->icon($this->iconForSlug($slug))
-                    ->iconColor($this->colorForSlug($slug));
+                    ->iconColor($this->colorForSlug($slug))
+                    ->viewData(array_filter(['slug' => $slug, 'key' => $key]));
 
                 if ($actionUrl) {
                     $notification->actions([
                         \Filament\Actions\Action::make('view')
                             ->label('View')
-                            ->url($actionUrl),
+                            ->url($actionUrl)
+                            ->markAsRead(),
                     ]);
                 }
 
                 $notification->sendToDatabase($user);
             } catch (\Throwable $e) {
-                Log::warning("ModuleNotification: in-app failed for {$user->email}: {$e->getMessage()}");
+                Log::warning("ModuleNotification: in-app '{$slug}' failed for user #{$user->id}: {$e->getMessage()}");
             }
 
             // ── Email notification ─────────────────────────
             try {
-                if ($template && $template->is_active) {
-                    $this->emailService->send($slug, $user, $variables, $companyId ?? $user->company_id);
+                if (! $user->email || $switchedOff || ! static::wantsEmail($user->id, $event['kind'])) {
+                    continue;
+                }
+                if ($template) {
+                    $this->emailService->send($slug, $user, $variables + array_filter(['action_url' => $actionUrl]), $companyId ?? $user->company_id);
+                } elseif ($event['email']) {
+                    Mail::to($user->email)->queue(new RecordNotificationMail($title, $lines ?: [$body], $user->name, $actionUrl));
                 }
             } catch (\Throwable $e) {
-                Log::warning("ModuleNotification: email failed for {$user->email}: {$e->getMessage()}");
+                Log::warning("ModuleNotification: email '{$slug}' failed for user #{$user->id}: {$e->getMessage()}");
             }
         }
+    }
+
+    /** Wording and delivery of one event, from config/notifications.php. */
+    public static function event(string $slug): array
+    {
+        $events = config('notifications.events', []);
+        if (isset($events[$slug])) {
+            return $events[$slug];
+        }
+        foreach ($events as $pattern => $event) {
+            if (Str::is($pattern, $slug)) {
+                return $event;
+            }
+        }
+
+        return ['title' => '', 'body' => '', 'kind' => 'update', 'email' => false];
+    }
+
+    /** Does this person want this kind of message by email? (Profile → Notifications; on by default.) */
+    public static function wantsEmail(int $userId, string $kind): bool
+    {
+        return (string) Setting::getUserValue($kind === 'action' ? 'notify_action_email' : 'notify_update_email', '1', $userId) !== '0';
     }
 
     /**
@@ -107,6 +187,25 @@ class ModuleNotificationService
     }
 
     /**
+     * Notify people named on a record (assignee, author…): those of them who may open its project.
+     *
+     * @param  array<int|string|null>  $userIds
+     */
+    public function notifyAbout(Model $record, string $slug, array $userIds, array $variables = [], ?Model $link = null): void
+    {
+        $ids = array_filter(array_unique(array_map('intval', $userIds)));
+        if (! $ids || ! $record->company_id) {
+            return;
+        }
+
+        $projectId = $record->getAttribute('cde_project_id');
+        $people = app(ProjectVisibility::class)->assignable((int) $record->company_id, $projectId ? (int) $projectId : null)
+            ->whereIn('users.id', $ids)->get();
+
+        $this->notify($slug, $people, $variables, RecordUrl::for($link ?? $record), (int) $record->company_id);
+    }
+
+    /**
      * Notify all company admins for a company.
      */
     public function notifyCompanyAdmins(
@@ -115,16 +214,31 @@ class ModuleNotificationService
         array $variables = [],
         ?string $actionUrl = null,
     ): void {
-        $admins = User::hasLevelIn($companyId, ['company_admin'])
-            ->where('is_active', true)
-            ->get()
-            ->all();
+        $this->notify($slug, $this->companyAdmins($companyId), $variables, $actionUrl, $companyId);
+    }
 
-        $this->notify($slug, $admins, $variables, $actionUrl, $companyId);
+    public function companyAdmins(?int $companyId): Collection
+    {
+        return $companyId ? User::hasLevelIn($companyId, ['company_admin'])->where('is_active', true)->get() : collect();
     }
 
     /**
-     * Notify project team members.
+     * People on the project who may see this kind of record (a SEES permission of the responsibility matrix).
+     */
+    public function projectTeam(CdeProject|int|null $project, string $permission = 'view'): Collection
+    {
+        $project = is_int($project) ? CdeProject::withoutGlobalScopes()->find($project) : $project;
+        if (! $project) {
+            return collect();
+        }
+        $matrix = app(ProjectResponsibilityMatrix::class);
+
+        return $project->members()->where('is_active', true)->get()
+            ->filter(fn (User $user) => $matrix->can($user, $project, $permission))->values();
+    }
+
+    /**
+     * Notify project team members who may see this kind of record.
      */
     public function notifyProjectTeam(
         string $slug,
@@ -132,21 +246,35 @@ class ModuleNotificationService
         array $variables = [],
         ?string $actionUrl = null,
         ?int $excludeUserId = null,
+        string $permission = 'view',
     ): void {
-        $project = \App\Models\CdeProject::with('members')->find($projectId);
+        $project = CdeProject::withoutGlobalScopes()->find($projectId);
         if (! $project) {
             return;
         }
 
-        $members = $project->members
-            ->where('is_active', true)
-            ->when($excludeUserId, fn ($c) => $c->where('id', '!=', $excludeUserId))
-            ->all();
-
         $variables['project_name'] = $variables['project_name'] ?? $project->name;
-        $variables['project_code'] = $variables['project_code'] ?? $project->project_code;
+        $variables['project_code'] = $variables['project_code'] ?? $project->code;
 
-        $this->notify($slug, $members, $variables, $actionUrl, $project->company_id);
+        $this->notify($slug, $this->projectTeam($project, $permission)->where('id', '!=', $excludeUserId), $variables, $actionUrl, $project->company_id);
+    }
+
+    protected function fill(string $text, array $variables): string
+    {
+        foreach ($variables as $name => $value) {
+            $text = str_replace('{{'.$name.'}}', trim((string) $value), $text);
+        }
+
+        return $text;
+    }
+
+    /** Leave out the parts between dots that ended up empty ("RFI 4 ·  · due 3 May"). */
+    protected function tidy(string $text): string
+    {
+        $parts = array_map(fn ($part) => trim(preg_replace('/\s+/', ' ', preg_replace('/\{\{\w+\}\}/', '', $part))), explode(' · ', $text));
+        $parts = array_filter($parts, fn ($part) => $part !== '' && ! preg_match('/^(by|from|due|score|rev|target|needed|deadline|was due|review by)$/i', $part));
+
+        return Str::limit(rtrim(implode(' · ', $parts), ' :'), 1200);
     }
 
     /**
@@ -154,9 +282,7 @@ class ModuleNotificationService
      */
     protected function fallbackTitle(string $slug, array $variables): string
     {
-        $title = str_replace(['-', '_'], ' ', $slug);
-
-        return ucwords($title);
+        return ucwords(str_replace(['-', '_'], ' ', $slug));
     }
 
     /**
@@ -204,8 +330,8 @@ class ModuleNotificationService
     {
         return match (true) {
             str_contains($slug, 'approved') || str_contains($slug, 'completed') => 'success',
-            str_contains($slug, 'rejected') || str_contains($slug, 'overdue') || str_contains($slug, 'alert') || str_contains($slug, 'low-stock') => 'danger',
-            str_contains($slug, 'submitted') || str_contains($slug, 'review') || str_contains($slug, 'pending') => 'warning',
+            str_contains($slug, 'rejected') || Str::contains($slug, ['overdue', 'alert', 'low-stock', 'critical', 'extreme', 'overrun', 'failing', 'blocked']) => 'danger',
+            Str::contains($slug, ['due-soon', 'expiring', 'limit-warning', 'reopened']) || str_contains($slug, 'submitted') || str_contains($slug, 'review') || str_contains($slug, 'pending') => 'warning',
             str_contains($slug, 'assigned') || str_contains($slug, 'created') || str_contains($slug, 'issued') || str_contains($slug, 'received') || str_contains($slug, 'suggestion') => 'info',
             str_contains($slug, 'awarded') || str_contains($slug, 'award') => 'success',
             str_contains($slug, 'lost') => 'danger',

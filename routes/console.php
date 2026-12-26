@@ -46,7 +46,7 @@ Schedule::command('billing:generate --finalize')
     ->onOneServer()
     ->appendOutputTo(storage_path('logs/billing.log'));
 
-// ── Financial Alerts: overdue invoices + subscription expiry (daily 6 AM) ──
+// ── Financial Alerts: overdue invoices + lapsing quotations (daily 6 AM) ──
 Schedule::command('financial:process-alerts')
     ->dailyAt('06:00')
     ->withoutOverlapping()
@@ -128,7 +128,14 @@ Schedule::command('infrahub:deadline-reminders')
     ->onOneServer()
     ->appendOutputTo(storage_path('logs/deadline-reminders.log'));
 
-// ── SHEQ overdue item escalation (daily 8 AM) ──
+// ── Expiring certificates, insurance, permits, contracts; service due; tender deadlines (daily 7:15 AM) ──
+Schedule::command('alerts:compliance')
+    ->dailyAt('07:15')
+    ->withoutOverlapping()
+    ->onOneServer()
+    ->appendOutputTo(storage_path('logs/compliance-alerts.log'));
+
+// ── Overdue work: per person and per project manager (daily 8 AM) ──
 Schedule::command('sheq:escalate-overdue')
     ->dailyAt('08:00')
     ->withoutOverlapping()

@@ -2049,7 +2049,6 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
         $req = $this->attempt(fn () => $this->operations()->decideRequisition($this->record, $id, auth()->user(), approve: true));
         if ($req) {
             Notification::make()->title("Requisition {$req->requisition_number} approved")->success()->send();
-            $this->tell(fn ($notify) => $notify->requisitionApproved($req->load(['requester', 'items']), auth()->user()));
         }
     }
 
@@ -2232,7 +2231,6 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
                         ->action(function (PurchaseOrder $record): void {
                             $record->update(['status' => 'submitted', 'submitted_at' => now(), 'preparer_ids' => $record->preparersWith(auth()->id()), 'rejection_reason' => null]);
                             Notification::make()->title("PO {$record->po_number} submitted for approval")->success()->send();
-                            $this->tell(fn ($notify) => $notify->poSubmitted($record->load(['supplier', 'creator']), auth()->user()));
                         }),
 
                     // ── Approve ──
@@ -2245,7 +2243,6 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
                         ->action(function (PurchaseOrder $record): void {
                             if ($po = $this->attempt(fn () => $this->operations()->decidePurchaseOrder($this->record, $record->id, auth()->user(), approve: true))) {
                                 Notification::make()->title("PO {$po->po_number} approved")->success()->send();
-                                $this->tell(fn ($notify) => $notify->poApproved($po->load(['supplier', 'creator']), auth()->user()));
                             }
                         }),
 
@@ -2264,7 +2261,6 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
                             $po = $this->attempt(fn () => $this->operations()->decidePurchaseOrder($this->record, $record->id, auth()->user(), approve: false, reason: $data['rejection_reason']));
                             if ($po) {
                                 Notification::make()->title("PO {$po->po_number} rejected")->warning()->send();
-                                $this->tell(fn ($notify) => $notify->poRejected($po->load(['supplier', 'creator']), auth()->user(), $data['rejection_reason']));
                             }
                         }),
 

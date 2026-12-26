@@ -14,7 +14,7 @@ class ChangeOrderObserver
     public function created(ChangeOrder $co): void
     {
         // Derive project from the linked contract
-        $project = $co->contract?->primaryProject();
+        $project = $co->project ?? $co->contract?->primaryProject();
         if (! $project) {
             return;
         }
@@ -26,10 +26,12 @@ class ChangeOrderObserver
                 'co_reference' => $co->co_number,
                 'co_title' => $co->title,
                 'amount' => number_format($co->amount ?? 0, 2),
+                'status' => ChangeOrder::$statuses[$co->status] ?? 'New',
                 'requested_by' => $co->requester?->name ?? 'Unknown',
             ],
             \App\Support\RecordUrl::for($co),
             auth()->id(),
+            'see_contracts',
         );
     }
 
@@ -43,35 +45,21 @@ class ChangeOrderObserver
                 ['from' => $co->getOriginal('status'), 'to' => $co->status],
             );
 
-            $slug = match ($co->status) {
-                'approved' => 'change-order-approved',
-                'rejected' => 'change-order-rejected',
-                'submitted' => 'change-order-submitted',
-                default => null,
-            };
-
-            if ($slug) {
-                // Notify the requester
-                $requester = $co->requested_by ? User::find($co->requested_by) : null;
-                if ($requester && $requester->id !== auth()->id()) {
-                    $this->notifications->notifyUser($slug, $requester, [
-                        'co_reference' => $co->co_number,
-                        'co_title' => $co->title,
-                        'amount' => $co->amount ? number_format($co->amount, 2) : 'N/A',
-                        'actioned_by' => auth()->user()?->name ?? 'System',
-                    ], \App\Support\RecordUrl::for($co));
+            if (in_array($co->status, ['submitted', 'approved', 'rejected', 'implemented'], true)) {
+                $project = $co->project ?? $co->contract?->primaryProject();
+                $people = collect([$co->requested_by ? User::find($co->requested_by) : null]);
+                if (in_array($co->status, ['submitted', 'approved'], true)) {
+                    $people = $people->merge($this->notifications->companyAdmins($co->company_id));
                 }
 
-                // Notify company admins on approval
-                if ($co->status === 'approved' && $co->company_id) {
-                    $project = $co->contract?->primaryProject();
-                    $this->notifications->notifyCompanyAdmins('change-order-approved', $co->company_id, [
-                        'co_reference' => $co->co_number,
-                        'co_title' => $co->title,
-                        'amount' => number_format($co->amount ?? 0, 2),
-                        'project_name' => $project?->name ?? '',
-                    ], \App\Support\RecordUrl::for($co));
-                }
+                $this->notifications->notify("change-order-{$co->status}", $people, [
+                    'co_reference' => $co->co_number,
+                    'co_title' => $co->title,
+                    'amount' => number_format((float) $co->amount, 2),
+                    'status' => ChangeOrder::$statuses[$co->status] ?? $co->status,
+                    'project_name' => $project?->name ?? '',
+                    'actioned_by' => auth()->user()?->name ?? 'System',
+                ], \App\Support\RecordUrl::for($co), $co->company_id);
             }
         }
     }

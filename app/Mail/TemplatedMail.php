@@ -39,7 +39,8 @@ class TemplatedMail extends Mailable
         ], $this->variables);
 
         $this->renderedSubject = $this->template->renderSubject($this->variables);
-        $this->renderedBody = $this->template->render($this->variables);
+        // The body is HTML; what people typed into a record is not.
+        $this->renderedBody = $this->template->render(array_map(fn ($value) => is_scalar($value) || $value === null ? e((string) $value) : $value, $this->variables));
     }
 
     public function envelope(): Envelope
@@ -67,6 +68,8 @@ class TemplatedMail extends Mailable
             with: [
                 'body' => $this->renderedBody,
                 'templateName' => $this->template->name,
+                // The record's own page, unless the template already links to it.
+                'actionUrl' => str_contains($this->template->body, '{{action_url}}') ? null : ($this->variables['action_url'] ?? null),
                 'companyName' => $branding['name'] ?? $this->variables['company_name'] ?? config('app.name'),
                 'companyLogoUrl' => $branding['logo_url'] ?? null,
                 'companyPrimaryColor' => $branding['primary_color'] ?? '#4f46e5',

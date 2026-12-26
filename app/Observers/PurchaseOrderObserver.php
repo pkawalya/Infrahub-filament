@@ -26,6 +26,7 @@ class PurchaseOrderObserver
 
         $vars = [
             'po_number' => $po->po_number ?? '',
+            'status' => PurchaseOrder::$statuses[$po->status] ?? $po->status,
             'total_amount' => number_format($po->total_amount ?? 0, 2),
             'supplier' => $po->supplier?->name ?? '',
             'project_name' => $po->cdeProject?->name ?? '',
@@ -46,6 +47,7 @@ class PurchaseOrderObserver
                 'rejection_reason' => $po->rejection_reason ?? '',
             ]), $url),
             'received' => $this->notifyCreator($po, 'po-received', $vars, $url),
+            'ordered', 'partially_received', 'cancelled' => $this->notifyCreator($po, "po-{$po->status}", $vars, $url),
             default => null,
         };
     }

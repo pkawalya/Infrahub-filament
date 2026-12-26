@@ -22,12 +22,17 @@ class RfiObserver
             return;
         }
 
+        // Whoever holds the ball already gets "Waiting on you" (Collaboration\ActionNotifier).
+        if ($rfi->cde_project_id && (int) $rfi->ball_in_court_user_id === (int) $rfi->assigned_to && ! $rfi->ball_in_court_group_id) {
+            return;
+        }
+
         $this->notifications->notifyUser('rfi-created', $assignee, [
             'rfi_number' => $rfi->rfi_number ?? '',
             'rfi_subject' => $rfi->subject ?? '',
             'priority' => ucfirst($rfi->priority ?? 'normal'),
             'due_date' => $rfi->due_date?->format('M d, Y') ?? 'No deadline',
-            'project_name' => $rfi->cdeProject?->name ?? '',
+            'project_name' => $rfi->project?->name ?? '',
             'raised_by' => auth()->user()?->name ?? 'System',
         ], \App\Support\RecordUrl::for($rfi));
     }
@@ -42,7 +47,7 @@ class RfiObserver
             'rfi_number' => $rfi->rfi_number ?? '',
             'rfi_subject' => $rfi->subject ?? '',
             'status' => ucfirst(str_replace('_', ' ', $rfi->status)),
-            'project_name' => $rfi->cdeProject?->name ?? '',
+            'project_name' => $rfi->project?->name ?? '',
             'actioned_by' => auth()->user()?->name ?? 'System',
         ];
 
@@ -57,7 +62,7 @@ class RfiObserver
 
         match ($rfi->status) {
             'answered' => $this->notifyRaiser($rfi, 'rfi-answered', $vars, $url),
-            'closed' => $this->notifyRaiser($rfi, 'rfi-closed', $vars, $url),
+            'closed', 'void' => $this->notifyRaiser($rfi, 'rfi-closed', $vars, $url),
             default => null,
         };
     }

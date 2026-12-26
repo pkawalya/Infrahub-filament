@@ -61,7 +61,7 @@ class DocumentSubmissionObserver
 
         // Notify project team when submitted for review
         if ($newStatus === 'submitted' && $project) {
-            $this->notifications->notifyProjectTeam('document-submission-submitted', $project->id, $vars, $url, $submission->submitted_by);
+            $this->notifications->notifyProjectTeam('document-submission-submitted', $project->id, $vars, $url, $submission->submitted_by, DocumentSubmission::visibilityPermission());
         }
     }
 

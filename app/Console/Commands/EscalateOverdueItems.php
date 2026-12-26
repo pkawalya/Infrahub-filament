@@ -2,191 +2,122 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\ReadsEveryCompany;
 use App\Models\CdeActivityLog;
+use App\Models\CdeProject;
 use App\Models\DocumentSubmission;
 use App\Models\Ncr;
 use App\Models\SafetyInspection;
 use App\Models\SnagItem;
+use App\Models\Task;
+use App\Models\User;
+use App\Models\WorkOrder;
 use App\Services\ModuleNotificationService;
+use App\Support\RecordUrl;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 
+/**
+ * Overdue work: one message per person with everything that is late, and one per
+ * project for its manager. Sent the day after something becomes overdue and
+ * again on Mondays, not every day.
+ */
 class EscalateOverdueItems extends Command
 {
+    use ReadsEveryCompany;
+
     protected $signature = 'sheq:escalate-overdue';
 
-    protected $description = 'Escalate overdue NCRs, document submissions, inspections, and snags';
+    protected $description = 'Tell people about their overdue tasks, work orders, NCRs, submissions, inspections and snags';
 
     public function handle(ModuleNotificationService $notifications): int
     {
-        $this->info('Checking overdue items...');
+        $items = $this->overdue();
+        $this->info("Found {$items->count()} overdue item(s)");
 
-        $this->escalateOverdueNcrs($notifications);
-        $this->escalateOverdueSubmissions($notifications);
-        $this->escalateOverdueInspections($notifications);
-        $this->escalateOverdueSnags($notifications);
+        foreach ($items->where('new', true) as $item) {
+            CdeActivityLog::record($item['record'], 'escalated', "{$item['label']} is overdue (due: {$item['due']->format('M d, Y')})");
+        }
+        foreach ($items as $item) {
+            if ($item['record'] instanceof DocumentSubmission && $item['record']->status !== 'overdue') {
+                $item['record']->update(['status' => 'overdue']);
+            }
+        }
 
-        $this->info('Done.');
+        $people = User::withoutGlobalScopes()->whereIn('id', $items->pluck('user_id')->filter()->unique())->where('is_active', true)->get()->keyBy('id');
+        foreach ($items->whereNotNull('user_id')->groupBy(fn ($i) => $i['user_id'].'-'.$i['record']->company_id) as $mine) {
+            $user = $people->get($mine->first()['user_id']);
+            if ($user && $this->isTime($mine)) {
+                $this->send($notifications, 'overdue-mine', $user, $mine, 'You have '.$this->count($mine).' overdue');
+            }
+        }
 
-        return Command::SUCCESS;
+        $projects = CdeProject::withoutGlobalScopes()->with('manager')->whereIn('id', $items->pluck('project_id')->filter()->unique())->get()->keyBy('id');
+        foreach ($items->whereNotNull('project_id')->groupBy('project_id') as $projectId => $late) {
+            $manager = $projects->get($projectId)?->manager;
+            $others = $late->where('user_id', '!=', $manager?->id); // their own are in the message above
+            if ($manager && $others->isNotEmpty() && $this->isTime($others)) {
+                $this->send($notifications, 'overdue-project', $manager, $others, "{$projects[$projectId]->name}: ".$this->count($others).' overdue', $projects[$projectId]);
+            }
+        }
+
+        return self::SUCCESS;
     }
 
-    protected function escalateOverdueNcrs(ModuleNotificationService $notifications): void
+    protected function send(ModuleNotificationService $notifications, string $slug, User $user, Collection $items, string $title, ?CdeProject $project = null): void
     {
-        $overdueNcrs = Ncr::where('due_date', '<', now())
-            ->whereIn('status', ['open', 'investigating', 'corrective_action'])
-            ->with(['project', 'assignee', 'reporter'])
-            ->get();
-
-        if ($overdueNcrs->isEmpty()) {
-            return;
-        }
-
-        $this->info("Found {$overdueNcrs->count()} overdue NCR(s)");
-
-        foreach ($overdueNcrs as $ncr) {
-            $vars = [
-                'ncr_number' => $ncr->ncr_number ?? '',
-                'ncr_title' => $ncr->title ?? '',
-                'status' => Ncr::$statuses[$ncr->status] ?? $ncr->status,
-                'due_date' => $ncr->due_date?->format('M d, Y') ?? 'Unknown',
-                'project_name' => $ncr->project?->name ?? '',
-            ];
-
-            $url = \App\Support\RecordUrl::for($ncr);
-
-            // Notify assignee
-            if ($ncr->assignee) {
-                $notifications->notifyUser('ncr-overdue', $ncr->assignee, $vars, $url);
-            }
-
-            // Notify project team
-            if ($ncr->cde_project_id) {
-                $notifications->notifyProjectTeam('ncr-overdue', $ncr->cde_project_id, $vars, $url, $ncr->assignee?->id);
-            }
-
-            CdeActivityLog::record(
-                $ncr,
-                'escalated',
-                "NCR '{$ncr->ncr_number}' escalated as overdue (due: {$ncr->due_date?->format('M d, Y')})",
-            );
-        }
+        $sorted = $items->sortBy(fn ($i) => $i['due']->timestamp)->values();
+        $notifications->notify($slug, [$user], [
+            'title' => $title,
+            'lines' => $sorted->take(20)->map(fn ($i) => "{$i['label']} (due {$i['due']->format('j M')})")->all(),
+        ], RecordUrl::for($project ?? $sorted->first()['record']), $sorted->first()['record']->company_id,
+            key: $slug.':'.($project->id ?? 'c'.$sorted->first()['record']->company_id), quietDays: 1);
     }
 
-    protected function escalateOverdueSubmissions(ModuleNotificationService $notifications): void
+    /** Something became overdue yesterday, or it is Monday. */
+    protected function isTime(Collection $items): bool
     {
-        $overdue = DocumentSubmission::where('due_date', '<', now())
-            ->whereIn('status', ['pending', 'submitted'])
-            ->with(['project', 'submitter'])
-            ->get();
-
-        if ($overdue->isEmpty()) {
-            return;
-        }
-
-        $this->info("Found {$overdue->count()} overdue document submission(s)");
-
-        foreach ($overdue as $submission) {
-            $submission->update(['status' => 'overdue']);
-
-            $vars = [
-                'submission_title' => $submission->title ?? '',
-                'due_date' => $submission->due_date?->format('M d, Y') ?? 'Unknown',
-                'project_name' => $submission->project?->name ?? '',
-            ];
-
-            $url = \App\Support\RecordUrl::for($submission);
-
-            if ($submission->submitter) {
-                $notifications->notifyUser('document-submission-overdue', $submission->submitter, $vars, $url);
-            }
-
-            if ($submission->cde_project_id) {
-                $notifications->notifyProjectTeam('document-submission-overdue', $submission->cde_project_id, $vars, $url);
-            }
-
-            CdeActivityLog::record(
-                $submission,
-                'escalated',
-                "Document submission '{$submission->title}' marked as overdue",
-            );
-        }
+        return today()->isMonday() || $items->contains('new', true);
     }
 
-    protected function escalateOverdueInspections(ModuleNotificationService $notifications): void
+    protected function count(Collection $items): string
     {
-        $overdue = SafetyInspection::where('scheduled_date', '<', now())
-            ->whereIn('status', ['scheduled', 'in_progress'])
-            ->with(['project', 'inspector'])
-            ->get();
-
-        if ($overdue->isEmpty()) {
-            return;
-        }
-
-        $this->info("Found {$overdue->count()} overdue inspection(s)");
-
-        foreach ($overdue as $inspection) {
-            $vars = [
-                'inspection_title' => $inspection->title ?? '',
-                'scheduled_date' => $inspection->scheduled_date?->format('M d, Y') ?? 'Unknown',
-                'project_name' => $inspection->project?->name ?? '',
-            ];
-
-            $url = \App\Support\RecordUrl::for($inspection);
-
-            if ($inspection->inspector) {
-                $notifications->notifyUser('inspection-overdue', $inspection->inspector, $vars, $url);
-            }
-
-            if ($inspection->cde_project_id) {
-                $notifications->notifyProjectTeam('inspection-overdue', $inspection->cde_project_id, $vars, $url, $inspection->inspector?->id);
-            }
-
-            CdeActivityLog::record(
-                $inspection,
-                'escalated',
-                "Inspection '{$inspection->inspection_number}' overdue (scheduled: {$inspection->scheduled_date?->format('M d, Y')})",
-            );
-        }
+        return $items->count().' '.($items->count() === 1 ? 'item' : 'items');
     }
 
-    protected function escalateOverdueSnags(ModuleNotificationService $notifications): void
+    /** @return Collection<int, array{record: Model, label: string, due: \Carbon\Carbon, user_id: ?int, project_id: ?int, new: bool}> */
+    protected function overdue(): Collection
     {
-        $overdue = SnagItem::where('due_date', '<', now())
-            ->whereIn('status', ['open', 'in_progress'])
-            ->with(['project', 'assignee'])
-            ->get();
+        $late = fn (string $class, string $due) => $this->every($class)
+            ->whereNotNull($due)->where($due, '<', today())
+            ->where(fn ($q) => $q->whereNull('cde_project_id')->orWhereIn('cde_project_id', CdeProject::withoutGlobalScopes()
+                ->whereNull('deleted_at')->whereIn('status', ['active', 'planning'])->select('id')));
 
-        if ($overdue->isEmpty()) {
-            return;
-        }
+        $sets = [
+            // NCRs with a turn are chased by handoffs:escalate, those in sign-off by their steps.
+            [$late(Ncr::class, 'due_date')->whereIn('status', ['open', 'investigating', 'corrective_action'])
+                ->whereNull('ball_in_court_user_id')->whereNull('ball_in_court_party_id')->whereDoesntHave('openReview'),
+                'due_date', 'assigned_to', fn ($r) => "NCR {$r->ncr_number} {$r->title}"],
+            [$late(DocumentSubmission::class, 'due_date')->whereIn('status', ['pending', 'overdue']),
+                'due_date', 'submitted_by', fn ($r) => "Document {$r->title}"],
+            [$late(SafetyInspection::class, 'scheduled_date')->whereIn('status', ['scheduled', 'in_progress']),
+                'scheduled_date', 'inspector_id', fn ($r) => "Inspection {$r->title}"],
+            [$late(SnagItem::class, 'due_date')->whereIn('status', ['open', 'in_progress']),
+                'due_date', 'assigned_to', fn ($r) => "Snag {$r->snag_number} {$r->title}"],
+            [$late(Task::class, 'due_date')->whereNotIn('status', ['done', 'cancelled'])->where(fn ($q) => $q->whereNull('is_summary')->orWhere('is_summary', false)),
+                'due_date', 'assigned_to', fn ($r) => "Task {$r->title}"],
+            [$late(WorkOrder::class, 'due_date')->whereNotIn('status', ['completed', 'cancelled']),
+                'due_date', 'assigned_to', fn ($r) => "Work order {$r->wo_number} {$r->title}"],
+        ];
 
-        $this->info("Found {$overdue->count()} overdue snag(s)");
-
-        foreach ($overdue as $snag) {
-            $vars = [
-                'snag_number' => $snag->snag_number ?? '',
-                'snag_title' => $snag->title ?? '',
-                'due_date' => $snag->due_date?->format('M d, Y') ?? 'Unknown',
-                'severity' => ucfirst($snag->severity ?? ''),
-                'project_name' => $snag->project?->name ?? '',
-            ];
-
-            $url = \App\Support\RecordUrl::for($snag);
-
-            if ($snag->assignee) {
-                $notifications->notifyUser('snag-overdue', $snag->assignee, $vars, $url);
-            }
-
-            if ($snag->cde_project_id) {
-                $notifications->notifyProjectTeam('snag-overdue', $snag->cde_project_id, $vars, $url, $snag->assignee?->id);
-            }
-
-            CdeActivityLog::record(
-                $snag,
-                'escalated',
-                "Snag '{$snag->snag_number}' overdue (due: {$snag->due_date?->format('M d, Y')})",
-            );
-        }
+        return collect($sets)->flatMap(fn (array $set) => $set[0]->get()->map(fn (Model $record) => [
+            'record' => $record,
+            'label' => trim($set[3]($record)),
+            'due' => \Carbon\Carbon::parse($record->{$set[1]}),
+            'user_id' => $record->{$set[2]} ? (int) $record->{$set[2]} : null,
+            'project_id' => $record->cde_project_id ? (int) $record->cde_project_id : null,
+            'new' => \Carbon\Carbon::parse($record->{$set[1]})->isYesterday(),
+        ]));
     }
 }

@@ -27,14 +27,14 @@ class SnagItemObserver
             'severity' => ucfirst($snag->severity ?? ''),
             'location' => $snag->location ?? '',
             'due_date' => $snag->due_date?->format('M d, Y') ?? 'No deadline',
-            'project_name' => $snag->cdeProject?->name ?? '',
+            'project_name' => $snag->project?->name ?? '',
             'reported_by' => auth()->user()?->name ?? 'System',
         ], \App\Support\RecordUrl::for($snag));
     }
 
     public function updated(SnagItem $snag): void
     {
-        if (! $snag->isDirty('status')) {
+        if (! $snag->isDirty('status') && ! $snag->isDirty('assigned_to')) {
             return;
         }
 
@@ -42,13 +42,22 @@ class SnagItemObserver
             'snag_number' => $snag->snag_number ?? '',
             'snag_title' => $snag->title ?? '',
             'status' => ucfirst(str_replace('_', ' ', $snag->status)),
-            'project_name' => $snag->cdeProject?->name ?? '',
+            'severity' => ucfirst($snag->severity ?? ''),
+            'location' => $snag->location ?? '',
+            'due_date' => $snag->due_date?->format('M d, Y') ?? 'No deadline',
+            'reported_by' => auth()->user()?->name ?? 'System',
+            'project_name' => $snag->project?->name ?? '',
             'actioned_by' => auth()->user()?->name ?? 'System',
         ];
 
         $url = \App\Support\RecordUrl::for($snag);
 
-        if ($snag->status === 'resolved' || $snag->status === 'closed') {
+        // Put back to open: whoever fixed it has to look again
+        if ($snag->isDirty('status') && $snag->status === 'open' && ! $snag->isDirty('assigned_to')) {
+            $this->notifications->notifyAbout($snag, 'snag-reopened', [$snag->assigned_to], $vars);
+        }
+
+        if ($snag->isDirty('status') && in_array($snag->status, ['resolved', 'verified', 'closed'], true)) {
             // Notify the reporter
             $reporter = User::find($snag->reported_by);
             if ($reporter && $reporter->id !== auth()->id()) {

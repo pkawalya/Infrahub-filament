@@ -172,6 +172,13 @@ class WebhookDispatcher
 
     private function recordOutcome(CompanyWebhook $webhook, ?int $statusCode, ?string $error): void
     {
+        // Only when it breaks, not on every failed delivery after that.
+        if ($error && ! $webhook->last_error) {
+            app(\App\Services\ModuleNotificationService::class)->notifyCompanyAdmins('webhook-failing', (int) $webhook->company_id, [
+                'webhook' => $webhook->name, 'message' => Str::limit($error, 160),
+            ], \App\Support\RecordUrl::for($webhook));
+        }
+
         $webhook->forceFill([
             'last_triggered_at' => now(),
             'last_status_code' => $statusCode,

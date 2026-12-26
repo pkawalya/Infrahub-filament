@@ -23,11 +23,16 @@ class SubmittalObserver
             return;
         }
 
+        // Whoever holds the ball already gets "Waiting on you" (Collaboration\ActionNotifier).
+        if ($submittal->cde_project_id && (int) $submittal->ball_in_court_user_id === (int) $submittal->reviewer_id && ! $submittal->ball_in_court_group_id) {
+            return;
+        }
+
         $this->notifications->notifyUser('submittal-submitted', $reviewer, [
             'submittal_number' => $submittal->submittal_number ?? '',
             'submittal_title' => $submittal->title ?? '',
             'type' => ucfirst($submittal->type ?? ''),
-            'project_name' => $submittal->cdeProject?->name ?? '',
+            'project_name' => $submittal->project?->name ?? '',
             'submitted_by' => auth()->user()?->name ?? 'System',
         ], \App\Support\RecordUrl::for($submittal));
     }
@@ -42,7 +47,7 @@ class SubmittalObserver
             'submittal_number' => $submittal->submittal_number ?? '',
             'submittal_title' => $submittal->title ?? '',
             'status' => ucfirst(str_replace('_', ' ', $submittal->status)),
-            'project_name' => $submittal->cdeProject?->name ?? '',
+            'project_name' => $submittal->project?->name ?? '',
             'actioned_by' => auth()->user()?->name ?? 'System',
             'review_comments' => $submittal->review_comments ?? '',
         ];

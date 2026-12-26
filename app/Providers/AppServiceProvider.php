@@ -114,6 +114,7 @@ class AppServiceProvider extends ServiceProvider
         \App\Models\Drawing::observe(\App\Observers\DrawingObserver::class);
         \App\Models\SafetyIncident::observe(\App\Observers\SafetyIncidentObserver::class);
         \App\Models\DailySiteDiary::observe(\App\Observers\DailySiteDiaryObserver::class);
+        \App\Models\DailySiteLog::observe(\App\Observers\DailySiteDiaryObserver::class);
         \App\Models\Invoice::observe(\App\Observers\InvoiceObserver::class);
         \App\Models\WorkOrder::observe(\App\Observers\WorkOrderObserver::class);
         \App\Models\Rfi::observe(\App\Observers\RfiObserver::class);
@@ -136,6 +137,10 @@ class AppServiceProvider extends ServiceProvider
         \App\Models\Tender::observe(\App\Observers\TenderObserver::class);
         \App\Models\Contract::observe(\App\Observers\ContractObserver::class);
         \App\Models\ProjectSuggestion::observe(\App\Observers\ProjectSuggestionObserver::class);
+
+        foreach (\App\Observers\RecordNotificationObserver::MODELS as $model) {
+            $model::observe(\App\Observers\RecordNotificationObserver::class);
+        }
 
         // ── Flush mail cache when SMTP settings are changed ──
         // Ensures admin mail config changes take effect immediately.

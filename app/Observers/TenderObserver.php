@@ -30,6 +30,15 @@ class TenderObserver
 
     public function updated(Tender $tender): void
     {
+        if ($tender->isDirty('assigned_to')) {
+            $this->notifications->notifyAbout($tender, 'tender-assigned', [$tender->assigned_to], [
+                'tender_reference' => $tender->reference ?? '',
+                'tender_title' => $tender->title ?? '',
+                'client_name' => $tender->client_name ?? '',
+                'actioned_by' => auth()->user()?->name ?? 'System',
+            ]);
+        }
+
         if (! $tender->isDirty('status')) {
             return;
         }
@@ -51,21 +60,11 @@ class TenderObserver
             ['from' => $tender->getOriginal('status'), 'to' => $tender->status],
         );
 
-        // Notify assignee on key transitions
-        if ($tender->assigned_to) {
-            $assignee = User::find($tender->assigned_to);
-            if ($assignee && (int) $assignee->id !== (int) auth()->id()) {
-                $this->notifications->notifyUser("tender-{$tender->status}", $assignee, $vars, $url);
-            }
-        }
-
-        // Notify creator on award/loss
-        if (in_array($tender->status, ['awarded', 'lost'])) {
-            $creator = User::find($tender->created_by);
-            if ($creator && (int) $creator->id !== (int) auth()->id()) {
-                $this->notifications->notifyUser("tender-{$tender->status}", $creator, $vars, $url);
-            }
-        }
+        // The person in charge; on award or loss whoever entered the tender as well
+        $this->notifications->notifyAbout($tender, "tender-{$tender->status}", [
+            $tender->assigned_to,
+            in_array($tender->status, ['awarded', 'lost'], true) ? $tender->created_by : null,
+        ], $vars);
     }
 
     public function deleted(Tender $tender): void

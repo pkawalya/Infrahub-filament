@@ -21,10 +21,14 @@ class EditProfile extends BaseEditProfile
             $this->getPasswordConfirmationFormComponent(),
             $this->getCurrentPasswordFormComponent(),
             Section::make('Notifications')
-                ->description('When an RFI, submittal review or transmittal is waiting on you.')
+                ->description('Everything also appears under the bell. These choices are about email.')
                 ->schema([
                     Forms\Components\Toggle::make('notify_action_email')
-                        ->label('Email me when something needs my action (with a one-click respond link)'),
+                        ->label('Email me when something needs my action')
+                        ->helperText('Work assigned to you, approvals, reviews, reminders and overdue items.'),
+                    Forms\Components\Toggle::make('notify_update_email')
+                        ->label('Email me news about records I am involved in')
+                        ->helperText('Comments, decisions and status changes.'),
                     Forms\Components\Select::make('digest_frequency')
                         ->label('Summary of everything waiting on me')
                         ->options(SendActionDigest::FREQUENCIES)->native(false)->required(),
@@ -38,6 +42,7 @@ class EditProfile extends BaseEditProfile
 
         return $data + [
             'notify_action_email' => (string) Setting::getUserValue('notify_action_email', '1', $id) !== '0',
+            'notify_update_email' => (string) Setting::getUserValue('notify_update_email', '1', $id) !== '0',
             'digest_frequency' => (string) Setting::getUserValue('digest_frequency', 'weekly', $id),
         ];
     }
@@ -46,8 +51,9 @@ class EditProfile extends BaseEditProfile
     {
         $id = $this->getUser()->getKey();
         Setting::setUserValue('notify_action_email', ! empty($data['notify_action_email']) ? '1' : '0', 'notifications', $id);
+        Setting::setUserValue('notify_update_email', ! empty($data['notify_update_email']) ? '1' : '0', 'notifications', $id);
         Setting::setUserValue('digest_frequency', array_key_exists($data['digest_frequency'] ?? '', SendActionDigest::FREQUENCIES) ? $data['digest_frequency'] : 'weekly', 'notifications', $id);
-        unset($data['notify_action_email'], $data['digest_frequency']);
+        unset($data['notify_action_email'], $data['notify_update_email'], $data['digest_frequency']);
 
         return $data;
     }

@@ -18,7 +18,7 @@ class SocialRecordObserver
             if ($assignee) {
                 $this->notifications->notifyUser('social-record-created', $assignee, [
                     'record_number' => $record->record_number ?? '',
-                    'title' => $record->title ?? '',
+                    'title_text' => $record->title ?? '',
                     'category' => SocialRecord::$categories[$record->category] ?? $record->category ?? '',
                     'priority' => ucfirst($record->priority ?? 'normal'),
                     'project_name' => $record->project?->name ?? '',
@@ -36,7 +36,7 @@ class SocialRecordObserver
 
         $vars = [
             'record_number' => $record->record_number ?? '',
-            'title' => $record->title ?? '',
+            'title_text' => $record->title ?? '',
             'project_name' => $record->project?->name ?? '',
             'actioned_by' => auth()->user()?->name ?? 'System',
         ];
@@ -84,7 +84,7 @@ class SocialRecordObserver
         if ($reporter) {
             $this->notifications->notifyUser('social-record-deleted', $reporter, [
                 'record_number' => $record->record_number ?? '',
-                'title' => $record->title ?? '',
+                'title_text' => $record->title ?? '',
                 'project_name' => $record->project?->name ?? '',
             ]);
         }

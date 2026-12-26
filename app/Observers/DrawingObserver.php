@@ -41,7 +41,8 @@ class DrawingObserver
                 $drawing->cde_project_id,
                 $vars,
                 $url,
-                auth()->id()
+                auth()->id(),
+                $drawing->status === 'ifc' ? 'see_issued_documents' : 'see_documents',
             ),
             'approved' => $this->notifyDrawnBy($drawing, 'drawing-approved', $vars, $url),
             'ifc' => $this->notifications->notifyProjectTeam(
@@ -49,7 +50,8 @@ class DrawingObserver
                 $drawing->cde_project_id,
                 $vars,
                 $url,
-                auth()->id()
+                auth()->id(),
+                $drawing->status === 'ifc' ? 'see_issued_documents' : 'see_documents',
             ),
             default => null,
         };

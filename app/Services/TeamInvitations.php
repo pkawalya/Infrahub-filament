@@ -226,6 +226,10 @@ class TeamInvitations
             $invitation->update(['status' => 'accepted', 'accepted_at' => now()]);
         });
 
+        app(ModuleNotificationService::class)->notify('invitation-accepted', [User::withoutGlobalScopes()->find($invitation->invited_by)], [
+            'person' => $user->name, 'company' => Company::find($invitation->company_id)?->name ?? '',
+        ], \App\Support\RecordUrl::dashboard(), $invitation->company_id);
+
         return true;
     }
 
