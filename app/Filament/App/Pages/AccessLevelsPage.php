@@ -67,7 +67,9 @@ class AccessLevelsPage extends Page
                 ->requiresConfirmation()
                 ->modalDescription('Reset all access level names, descriptions and default roles back to the built-in defaults. People already in your company keep their current roles.')
                 ->action(function (): void {
-                    app(CompanyMembership::class)->saveLevels(auth()->user()->company, []);
+                    $company = auth()->user()?->company;
+                    abort_unless($company, 403);
+                    app(CompanyMembership::class)->saveLevels($company, []);
                     $this->mount();
                     Notification::make()->success()->title('Defaults restored')->send();
                 }),
@@ -117,8 +119,10 @@ class AccessLevelsPage extends Page
 
     public function save(): void
     {
+        $company = auth()->user()?->company;
+        abort_unless($company, 403);
         $state = $this->form->getState();
-        app(CompanyMembership::class)->saveLevels(auth()->user()->company, $state);
+        app(CompanyMembership::class)->saveLevels($company, $state);
         Notification::make()->success()->title('Access levels saved')->send();
     }
 }

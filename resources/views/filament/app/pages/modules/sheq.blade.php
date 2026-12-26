@@ -21,7 +21,7 @@
                 @foreach($critAlerts->take(3) as $alert)
                     <span style="opacity:0.9;">{{ $alert->incident_number }}:
                         {{ \Illuminate\Support\Str::limit($alert->title, 50) }}
-                        ({{ self::$severities[$alert->severity] ?? $alert->severity }}){{ !$loop->last ? ' · ' : '' }}</span>
+                        ({{ \App\Filament\App\Resources\CdeProjectResource\Pages\Modules\SheqPage::$severities[$alert->severity] ?? $alert->severity }}){{ !$loop->last ? ' · ' : '' }}</span>
                 @endforeach
                 @if($critAlerts->count() > 3)
                     <span style="opacity:0.7;">… and {{ $critAlerts->count() - 3 }} more</span>

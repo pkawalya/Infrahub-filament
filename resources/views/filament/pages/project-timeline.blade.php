@@ -208,15 +208,12 @@
             }
 
             document.addEventListener('DOMContentLoaded', function() {
-                console.log('Page DOM ready, waiting for dhtmlxGantt...');
                 waitForGantt(() => {
-                    console.log('dhtmlxGantt loaded, initializing...');
                     initializeGanttPage();
                 });
             });
 
             document.addEventListener('livewire:navigated', function() {
-                console.log('Livewire navigated, reinitializing gantt...');
                 if (ganttPageInitialized) {
                     gantt.clearAll();
                     ganttPageInitialized = false;
@@ -228,10 +225,7 @@
 
             function initializeGanttPage() {
                 try {
-                    console.log('Page dhtmlxGantt data:', ganttData);
-
                     if (!ganttData.data || ganttData.data.length === 0) {
-                        console.log('No page gantt data available');
                         return;
                     }
 
@@ -308,7 +302,6 @@
                     if (!ganttPageInitialized) {
                         gantt.init("gantt_here");
                         ganttPageInitialized = true;
-                        console.log('Gantt initialized for the first time');
                     }
 
                     gantt.clearAll();
@@ -321,9 +314,6 @@
                         css: "today",
                         text: "Today"
                     });
-
-                    console.log('Page dhtmlxGantt initialized successfully with', ganttData.data.length,
-                        'projects and today marker');
 
                 } catch (error) {
                     console.error('Error initializing Page dhtmlxGantt:', error);

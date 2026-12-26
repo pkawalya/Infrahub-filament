@@ -35,3 +35,6 @@ storage/gcs-key.json
 # Created on the server by deploy.sh
 /.last-deployed-commit
 /storage/backups/
+
+# macOS Finder metadata
+.DS_Store

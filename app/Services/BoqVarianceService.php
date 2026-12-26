@@ -120,7 +120,7 @@ class BoqVarianceService
             $boq = $item->boq;
         }
         if (! $projectId) {
-            $projectId = $boq->cde_project_id;
+            $projectId = $boq?->cde_project_id;
         }
 
         $actualQty = 0;

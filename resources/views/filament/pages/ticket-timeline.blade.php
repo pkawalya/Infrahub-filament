@@ -323,7 +323,6 @@
             }
 
             document.addEventListener('DOMContentLoaded', function () {
-                console.log('DOM ready, initializing gantt safely...');
                 initializeGanttSafely();
 
                 if (typeof Livewire !== 'undefined') {
@@ -334,7 +333,6 @@
             });
 
             document.addEventListener('livewire:navigated', function () {
-                console.log('Livewire navigated, reinitializing gantt...');
                 window.ganttState.currentProjectId = '{{ $projectId }}';
                 if (window.ganttState.initialized) {
                     try {
@@ -353,14 +351,12 @@
 
             function setupLivewireListeners() {
                 Livewire.on('refreshData', () => {
-                    console.log('Refreshing gantt chart...');
                     setTimeout(() => {
                         initializeGanttSafely();
                     }, 100);
                 });
 
                 Livewire.on('refreshGanttChart', () => {
-                    console.log('Refreshing gantt chart after project selection...');
                     setTimeout(() => {
                         initializeGanttSafely();
                     }, 200);
@@ -370,10 +366,8 @@
             function initializeGantt() {
                 try {
                     const ganttData = getGanttData();
-                    console.log('Initializing with gantt data:', ganttData.data.length, 'tasks');
 
                     if (!ganttData.data || ganttData.data.length === 0) {
-                        console.log('No gantt data available');
                         return;
                     }
 
@@ -461,7 +455,6 @@
                         if (!window.ganttState.initialized) {
                             gantt.init("gantt_here");
                             window.ganttState.initialized = true;
-                            console.log('Gantt initialized for the first time');
                         }
                     } catch (initError) {
                         console.error('Error initializing gantt:', initError);
@@ -518,9 +511,6 @@
                             css: "today",
                             text: "Today"
                         });
-
-                        console.log('dhtmlxGantt initialized successfully with', processedData.data.length,
-                            'tasks and today marker');
 
                     } catch (parseError) {
                         console.error('Error parsing gantt data:', parseError);
