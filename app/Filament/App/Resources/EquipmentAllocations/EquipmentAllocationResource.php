@@ -3,6 +3,7 @@
 namespace App\Filament\App\Resources\EquipmentAllocations;
 
 use App\Filament\App\Resources\EquipmentAllocations\Pages\ManageEquipmentAllocations;
+use App\Filament\App\Support\SortByRelated;
 use App\Models\Asset;
 use App\Models\EquipmentAllocation;
 use App\Services\ProjectVisibility;
@@ -120,7 +121,7 @@ class EquipmentAllocationResource extends Resource
                     ->label('Equipment')
                     ->searchable(['name', 'asset_tag'])
                     ->description(fn (EquipmentAllocation $r) => $r->asset?->asset_tag)
-                    ->sortable()
+                    ->sortable(query: SortByRelated::column('asset', 'name'))
                     ->weight('bold'),
                 Tables\Columns\TextColumn::make('project.name')
                     ->label('Project')

@@ -3,6 +3,7 @@
 namespace App\Filament\App\Resources;
 
 use App\Filament\App\Resources\TenderResource\Pages;
+use App\Filament\App\Support\SortByRelated;
 use App\Models\Company;
 use App\Models\Tender;
 use App\Support\CurrencyHelper;
@@ -254,7 +255,7 @@ class TenderResource extends Resource
                     ->color(fn (Tender $r) => $r->stage?->color ?? 'gray')
                     ->icon(fn (Tender $r) => $r->stage?->icon)
                     ->placeholder('—')
-                    ->sortable(),
+                    ->sortable(query: SortByRelated::column('stage', 'name')),
                 Tables\Columns\TextColumn::make('category')
                     ->badge()
                     ->color('info')

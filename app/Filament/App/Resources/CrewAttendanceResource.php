@@ -3,6 +3,7 @@
 namespace App\Filament\App\Resources;
 
 use App\Filament\App\Resources\CrewAttendanceResource\Pages;
+use App\Filament\App\Support\SortByRelated;
 use App\Filament\Concerns\UIStandards;
 use App\Models\Company;
 use App\Models\CrewAttendance;
@@ -103,7 +104,7 @@ class CrewAttendanceResource extends Resource
                 Tables\Columns\TextColumn::make('worker.name')
                     ->label('Worker')
                     ->searchable()
-                    ->sortable()
+                    ->sortable(query: SortByRelated::column('worker', 'name'))
                     ->weight('bold'),
                 Tables\Columns\TextColumn::make('project.name')
                     ->label('Project')

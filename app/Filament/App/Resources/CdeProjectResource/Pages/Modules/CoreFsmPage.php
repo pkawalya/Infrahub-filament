@@ -4,6 +4,7 @@ namespace App\Filament\App\Resources\CdeProjectResource\Pages\Modules;
 
 use App\Filament\App\Concerns\ExportsTableCsv;
 use App\Filament\App\Resources\CdeProjectResource\Pages\BaseModulePage;
+use App\Filament\App\Support\SortByRelated;
 use App\Models\Asset;
 use App\Models\Client;
 use App\Models\User;
@@ -341,7 +342,7 @@ class CoreFsmPage extends BaseModulePage implements HasForms, HasTable
                 Tables\Columns\TextColumn::make('assignee.name')->toggleable()
                     ->label('Assigned To')
                     ->placeholder('Unassigned')
-                    ->sortable(),
+                    ->sortable(query: SortByRelated::column('assignee', 'name')),
 
                 Tables\Columns\TextColumn::make('tasks_progress')->toggleable()
                     ->label('Tasks')

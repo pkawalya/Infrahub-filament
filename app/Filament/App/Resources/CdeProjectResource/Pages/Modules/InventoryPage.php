@@ -4,6 +4,7 @@ namespace App\Filament\App\Resources\CdeProjectResource\Pages\Modules;
 
 use App\Filament\App\Concerns\ExportsTableCsv;
 use App\Filament\App\Resources\CdeProjectResource\Pages\BaseModulePage;
+use App\Filament\App\Support\SortByRelated;
 use App\Models\Asset;
 use App\Models\AssetAssignment;
 use App\Models\AssetMaintenanceLog;
@@ -2123,7 +2124,7 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
                     ->copyable()->toggleable(),
                 Tables\Columns\TextColumn::make('name')->searchable()->sortable()->wrap()->toggleable(),
                 Tables\Columns\TextColumn::make('brand')->searchable()->sortable()->placeholder('—')->toggleable(),
-                Tables\Columns\TextColumn::make('category.name')->label('Category')->sortable()->placeholder('—')->toggleable(),
+                Tables\Columns\TextColumn::make('category.name')->label('Category')->sortable(query: SortByRelated::column('category', 'name'))->placeholder('—')->toggleable(),
                 Tables\Columns\TextColumn::make('unit_of_measure')->label('Unit')->toggleable(),
                 // Summed in the query (withSum), so it is real SQL and sortable.
                 Tables\Columns\TextColumn::make('stock_levels_sum_quantity_on_hand')->label('In Stock')->sortable()
@@ -2174,7 +2175,7 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
             ->columns([
                 Tables\Columns\TextColumn::make('po_number')->label('PO #')->searchable()->sortable()->weight('bold')->toggleable()
                     ->icon('heroicon-o-shopping-cart')->copyable(),
-                Tables\Columns\TextColumn::make('supplier.name')->label('Supplier')->searchable()->sortable()->placeholder('—')->toggleable(),
+                Tables\Columns\TextColumn::make('supplier.name')->label('Supplier')->searchable()->sortable(query: SortByRelated::column('supplier', 'name'))->placeholder('—')->toggleable(),
                 Tables\Columns\TextColumn::make('status')->badge()->toggleable()
                     ->color(fn (string $state) => match ($state) {
                         'received' => 'success', 'ordered' => 'info', 'approved' => 'primary', 'partially_received' => 'warning', 'submitted' => 'info', 'rejected' => 'danger', 'cancelled' => 'danger', default => 'gray'

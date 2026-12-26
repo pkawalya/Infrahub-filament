@@ -7,6 +7,7 @@ use App\Models\Concerns\HasHashedRouteKey;
 use App\Models\Concerns\LogsActivity;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 
 class Drawing extends Model
 {
@@ -116,7 +117,14 @@ class Drawing extends Model
         }
 
         $fromStatus = $this->status;
-        $result = $this->update(['status' => $newStatus]);
+        // The approval names whoever pressed Approve; it goes when the drawing is reopened.
+        $signOff = match (true) {
+            $newStatus === $fromStatus => [],
+            $newStatus === 'approved' => ['approved_by' => auth()->id(), 'approved_date' => now()],
+            in_array($newStatus, ['wip', 'for_review'], true) => ['approved_by' => null, 'approved_date' => null],
+            default => [],
+        };
+        $result = $this->update(['status' => $newStatus] + $signOff);
 
         if ($result) {
             CdeActivityLog::record(
@@ -128,6 +136,38 @@ class Drawing extends Model
         }
 
         return $result;
+    }
+
+    /** Approved or later: what people build from. */
+    public function isReleased(): bool
+    {
+        return in_array($this->status, ['approved', 'ifc', 'as_built', 'superseded'], true);
+    }
+
+    /** A new revision has not been reviewed, so the drawing starts again as work in progress. */
+    public function addRevision(array $data): void
+    {
+        DB::transaction(function () use ($data) {
+            $this->revisions()->where('status', 'current')->update(['status' => 'superseded']);
+            $this->revisions()->create([
+                'revision_code' => $data['revision_code'],
+                'revision_description' => $data['revision_description'] ?? null,
+                'file_path' => $data['file'] ?? null,
+                'status' => 'current',
+                'revision_date' => now(),
+                'revised_by' => auth()->id(),
+            ]);
+
+            $from = $this->status;
+            $this->update(['current_revision' => $data['revision_code'], 'status' => 'wip',
+                'checked_by' => null, 'checked_date' => null, 'approved_by' => null, 'approved_date' => null]);
+
+            if ($from !== 'wip') {
+                CdeActivityLog::record($this, 'status_changed',
+                    "Drawing '{$this->drawing_number}' status changed from '{$from}' to 'wip' by new revision '{$data['revision_code']}'",
+                    ['from' => $from, 'to' => 'wip']);
+            }
+        });
     }
 
     public static array $suitabilityCodes = [

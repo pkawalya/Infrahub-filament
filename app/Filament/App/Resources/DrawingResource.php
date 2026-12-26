@@ -96,8 +96,9 @@ class DrawingResource extends Resource
                     ->options(fn (Get $get, ?Drawing $record) => app(ProjectVisibility::class)->peopleFor($get('cde_project_id'), $record, 'checked_by'))->searchable(),
                 Forms\Components\DatePicker::make('checked_date'),
                 Forms\Components\Select::make('approved_by')->label('Approved By')
-                    ->options(fn (Get $get, ?Drawing $record) => app(ProjectVisibility::class)->peopleFor($get('cde_project_id'), $record, 'approved_by'))->searchable(),
-                Forms\Components\DatePicker::make('approved_date'),
+                    ->options(fn (Get $get, ?Drawing $record) => app(ProjectVisibility::class)->peopleFor($get('cde_project_id'), $record, 'approved_by'))
+                    ->disabled()->dehydrated(false)->helperText('Filled in when a reviewer approves the drawing.'),
+                Forms\Components\DatePicker::make('approved_date')->disabled()->dehydrated(false),
             ])->columns(3)->collapsed(),
 
             Section::make('Additional')->schema([
@@ -290,23 +291,16 @@ class DrawingResource extends Resource
 
                 Actions\Action::make('newRevision')
                     ->icon('heroicon-o-arrow-path')->color('warning')->label('New Revision')
-                    ->visible(fn (Drawing $record) => auth()->user()->can('update', $record))
+                    ->visible(fn (Drawing $record) => auth()->user()->can('revise', $record))
+                    ->modalDescription('A new revision goes back to work in progress and has to be reviewed again.')
                     ->form([
                         Forms\Components\TextInput::make('revision_code')->required()->maxLength(10),
                         Forms\Components\Textarea::make('revision_description')->rows(2),
                         Forms\Components\FileUpload::make('file')->directory(fn () => \App\Support\StoragePath::companyUploads('drawings')),
                     ])
                     ->action(function (Drawing $record, array $data): void {
-                        $record->revisions()->where('status', 'current')->update(['status' => 'superseded']);
-                        $record->revisions()->create([
-                            'revision_code' => $data['revision_code'],
-                            'revision_description' => $data['revision_description'] ?? null,
-                            'file_path' => $data['file'] ?? null,
-                            'status' => 'current',
-                            'revision_date' => now(),
-                            'revised_by' => auth()->id(),
-                        ]);
-                        $record->update(['current_revision' => $data['revision_code']]);
+                        $record->addRevision($data);
+                        Notification::make()->title('New revision created')->success()->send();
                     }),
                 Actions\DeleteAction::make(),
                 Actions\ForceDeleteAction::make(),

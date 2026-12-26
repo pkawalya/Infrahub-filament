@@ -88,24 +88,15 @@ class ViewDrawing extends ViewRecord
 
             Actions\Action::make('newRevision')
                 ->icon('heroicon-o-arrow-path')->color('warning')->label('New Revision')
-                ->visible(fn () => auth()->user()->can('update', $this->record))
+                ->visible(fn () => auth()->user()->can('revise', $this->record))
+                ->modalDescription('A new revision goes back to work in progress and has to be reviewed again.')
                 ->form([
                     Forms\Components\TextInput::make('revision_code')->required()->maxLength(10),
                     Forms\Components\Textarea::make('revision_description')->rows(2),
                     Forms\Components\FileUpload::make('file')->directory(fn () => \App\Support\StoragePath::companyUploads('drawings')),
                 ])
                 ->action(function (array $data): void {
-                    $record = $this->record;
-                    $record->revisions()->where('status', 'current')->update(['status' => 'superseded']);
-                    $record->revisions()->create([
-                        'revision_code' => $data['revision_code'],
-                        'revision_description' => $data['revision_description'] ?? null,
-                        'file_path' => $data['file'] ?? null,
-                        'status' => 'current',
-                        'revision_date' => now(),
-                        'revised_by' => auth()->id(),
-                    ]);
-                    $record->update(['current_revision' => $data['revision_code']]);
+                    $this->record->addRevision($data);
                     Notification::make()->title('New revision created')->success()->send();
                 }),
 

@@ -30,10 +30,18 @@ class DrawingPolicy
         return $authUser->can('create_drawing');
     }
 
+    // Once approved, a drawing's details are the reviewers' to change; others add a new revision.
     public function update(AuthUser $authUser, Drawing $drawing): bool
     {
         return $this->ownedByCompany($authUser, $drawing) && $authUser->can('update_drawing')
-            && $this->projectAllowsChanges($authUser, $drawing, 'upload_document');
+            && $this->projectAllowsChanges($authUser, $drawing, $drawing->isReleased() ? 'approve_document' : 'upload_document');
+    }
+
+    /** A new revision goes back to review, so those who upload may start one, except on a superseded drawing. */
+    public function revise(AuthUser $authUser, Drawing $drawing): bool
+    {
+        return $this->ownedByCompany($authUser, $drawing) && $authUser->can('update_drawing')
+            && $this->projectAllowsChanges($authUser, $drawing, $drawing->status === 'superseded' ? 'approve_document' : 'upload_document');
     }
 
     /** Approving, issuing, returning and superseding are for the project's document reviewers. */
@@ -48,19 +56,19 @@ class DrawingPolicy
     public function delete(AuthUser $authUser, Drawing $drawing): bool
     {
         return $this->ownedByCompany($authUser, $drawing) && $authUser->can('delete_drawing')
-            && $this->projectAllowsChanges($authUser, $drawing, 'upload_document');
+            && $this->projectAllowsChanges($authUser, $drawing, $drawing->isReleased() ? 'approve_document' : 'upload_document');
     }
 
     public function restore(AuthUser $authUser, Drawing $drawing): bool
     {
         return $this->ownedByCompany($authUser, $drawing) && $authUser->can('restore_drawing')
-            && $this->projectAllowsChanges($authUser, $drawing, 'upload_document');
+            && $this->projectAllowsChanges($authUser, $drawing, $drawing->isReleased() ? 'approve_document' : 'upload_document');
     }
 
     public function forceDelete(AuthUser $authUser, Drawing $drawing): bool
     {
         return $this->ownedByCompany($authUser, $drawing) && $authUser->can('force_delete_drawing')
-            && $this->projectAllowsChanges($authUser, $drawing, 'upload_document');
+            && $this->projectAllowsChanges($authUser, $drawing, $drawing->isReleased() ? 'approve_document' : 'upload_document');
     }
 
     public function forceDeleteAny(AuthUser $authUser): bool

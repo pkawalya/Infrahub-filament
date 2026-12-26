@@ -5,6 +5,7 @@ namespace App\Filament\App\Resources\CdeProjectResource\Pages\Modules;
 use App\Filament\App\Concerns\ExportsTableCsv;
 use App\Filament\App\Concerns\TableForEachTab;
 use App\Filament\App\Resources\CdeProjectResource\Pages\BaseModulePage;
+use App\Filament\App\Support\SortByRelated;
 use App\Models\Client;
 use App\Models\Expense;
 use App\Models\Invoice;
@@ -632,7 +633,7 @@ class FinancialsPage extends BaseModulePage implements HasForms, HasTable
                 Tables\Columns\TextColumn::make('total_amount')->label('Total')->formatStateUsing(CurrencyHelper::formatter(0))->sortable()->toggleable(),
                 Tables\Columns\TextColumn::make('amount_paid')->label('Paid')->formatStateUsing(CurrencyHelper::formatter(0))->sortable()->toggleable()
                     ->color(fn (Invoice $record) => $record->amount_paid > 0 && $record->amount_paid < $record->total_amount ? 'warning' : null),
-                Tables\Columns\TextColumn::make('balance_due')->label('Balance')->formatStateUsing(CurrencyHelper::formatter(0))->sortable()->toggleable()
+                Tables\Columns\TextColumn::make('balance_due')->label('Balance')->formatStateUsing(CurrencyHelper::formatter(0))->sortable(query: fn ($query, string $direction) => $query->orderByRaw('COALESCE(total_amount, 0) - COALESCE(amount_paid, 0) '.($direction === 'desc' ? 'desc' : 'asc')))->toggleable()
                     ->color(fn (Invoice $record) => $record->balance_due > 0 ? 'danger' : 'success'),
                 Tables\Columns\TextColumn::make('issue_date')->date('M d, Y')->sortable()->toggleable(),
                 Tables\Columns\TextColumn::make('due_date')->date('M d, Y')->sortable()->toggleable()
@@ -851,7 +852,7 @@ class FinancialsPage extends BaseModulePage implements HasForms, HasTable
     {
         return $table
             ->columns([
-                Tables\Columns\TextColumn::make('invoice.invoice_number')->label('Invoice #')->searchable()->sortable()->weight('bold')->toggleable()
+                Tables\Columns\TextColumn::make('invoice.invoice_number')->label('Invoice #')->searchable()->sortable(query: SortByRelated::column('invoice', 'invoice_number'))->weight('bold')->toggleable()
                     ->icon('heroicon-o-document-text'),
                 Tables\Columns\TextColumn::make('invoice.client.name')->label('Client')->placeholder('—')->toggleable(),
                 Tables\Columns\TextColumn::make('amount')->label('Amount')->formatStateUsing(CurrencyHelper::formatter(0))->sortable()->weight('bold')->color('success')->toggleable(),

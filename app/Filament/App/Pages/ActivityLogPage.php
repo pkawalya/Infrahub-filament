@@ -2,6 +2,7 @@
 
 namespace App\Filament\App\Pages;
 
+use App\Filament\App\Support\SortByRelated;
 use App\Models\CdeActivityLog;
 use App\Models\User;
 use Filament\Pages\Page;
@@ -74,7 +75,7 @@ class ActivityLogPage extends Page implements HasTable
 
                 TextColumn::make('user.name')
                     ->label('User')
-                    ->sortable()
+                    ->sortable(query: SortByRelated::column('user', 'name'))
                     ->searchable(),
 
                 TextColumn::make('ip_address')

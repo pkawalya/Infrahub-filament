@@ -3,6 +3,7 @@
 namespace App\Filament\App\Resources;
 
 use App\Filament\App\Resources\DailySiteDiaryResource\Pages;
+use App\Filament\App\Support\SortByRelated;
 use App\Models\Company;
 use App\Models\DailySiteDiary;
 use App\Services\ProjectVisibility;
@@ -336,7 +337,7 @@ class DailySiteDiaryResource extends Resource
                 Tables\Columns\TextColumn::make('project.name')
                     ->label('Project')
                     ->searchable()
-                    ->sortable(),
+                    ->sortable(query: SortByRelated::column('project', 'name')),
                 Tables\Columns\TextColumn::make('weather')
                     ->label('Weather')
                     ->formatStateUsing(fn (?string $state) => Company::options('weather_types')[$state] ?? $state ?? '—'),
