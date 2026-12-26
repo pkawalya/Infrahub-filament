@@ -169,6 +169,20 @@ class JoiningTest extends TestCase
         $this->assertNull(\Illuminate\Support\Facades\Cookie::queued(TrustedDevice::name($user)));
     }
 
+    public function test_trust_is_not_renewed_when_the_code_step_disappears(): void
+    {
+        Notification::fake();
+        Filament::setCurrentPanel('app');
+        $user = $this->person('member');
+        $page = Livewire::test(Login::class)->set('data.email', $user->email)->set('data.password', 'Secret123')->call('authenticate');
+        $this->assertGuest();
+
+        // Codes are switched off for the person between the two steps: no code is checked.
+        $user->forceFill(['bypass_2fa' => true])->saveQuietly();
+        $page->set('data.multiFactor.email_code.remember_device', true)->call('authenticate');
+        $this->assertNull(\Illuminate\Support\Facades\Cookie::queued(TrustedDevice::name($user)));
+    }
+
     public function test_a_link_sent_to_an_old_address_stops_working(): void
     {
         foreach ([true, false] as $withEvents) {

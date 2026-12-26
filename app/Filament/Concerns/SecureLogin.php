@@ -2,6 +2,7 @@
 
 namespace App\Filament\Concerns;
 
+use App\Filament\Auth\RememberedEmailAuthentication;
 use App\Models\User;
 use App\Support\TrustedDevice;
 use Filament\Auth\Http\Responses\Contracts\LoginResponse;
@@ -60,16 +61,14 @@ trait SecureLogin
         RateLimiter::hit($ipKey, 120);
 
         try {
-            // Set (and locked) by the step that sent the code; a response after it means the code was right.
-            $askedForCode = $user && filled($this->userUndertakingMultiFactorAuthentication)
-                && (int) decrypt($this->userUndertakingMultiFactorAuthentication) === (int) $user->id;
-
+            request()->attributes->remove(RememberedEmailAuthentication::VERIFIED);
             $response = parent::authenticate();
 
             // Success — clear rate limiters
             RateLimiter::clear($emailKey);
 
-            if ($response && $askedForCode && ($this->data['multiFactor']['email_code']['remember_device'] ?? false)) {
+            if ($response && $user && request()->attributes->get(RememberedEmailAuthentication::VERIFIED) === true
+                && ($this->data['multiFactor']['email_code']['remember_device'] ?? false)) {
                 TrustedDevice::remember($user->fresh());
             }
 
