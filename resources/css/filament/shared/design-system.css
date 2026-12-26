@@ -887,3 +887,94 @@ a.mod-stat-card--link:hover .mod-stat-card__arrow {
         transform: none;
     }
 }
+
+/* ── Sign-in and password pages: drawing on one side, form on the other ── */
+.fi-simple-layout:has(> .ih-auth-side) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    align-items: stretch;
+    min-height: 100dvh;
+    background: #fff;
+}
+
+.ih-auth-side {
+    display: flex;
+    flex-direction: column;
+    padding-top: 12px;
+    height: 150px;
+    overflow: hidden;
+    background: #12294a;
+    color: #c9d6e8;
+}
+
+.ih-auth-side-text { display: none; }
+
+.ih-auth-drawing { flex: 1; min-height: 0; width: 100%; overflow: visible; stroke-width: 1.5; }
+.ih-auth-dimension { display: none; }
+.ih-auth-stays { stroke: #f5a623; }
+.ih-auth-stays path { stroke-dasharray: 1; animation: ih-draw 1.1s ease-out both; }
+.ih-auth-structure { stroke: #e6edf7; stroke-width: 2; }
+.ih-auth-ground { stroke: #6f8bb0; stroke-dasharray: 10 6; }
+.ih-auth-dimension { stroke: #6f8bb0; }
+.ih-auth-dimension text { fill: #a9bdd8; stroke: none; font-size: 13px; }
+
+@keyframes ih-draw {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+}
+
+.ih-auth-side ~ .fi-simple-main-ctn { align-items: flex-start; }
+
+.ih-auth-side ~ .fi-simple-main-ctn .fi-simple-main {
+    max-width: 26rem;
+    margin-block: 0;
+    padding: 2rem 1.5rem;
+    background: transparent;
+    box-shadow: none;
+    --tw-ring-shadow: 0 0 #0000;
+}
+
+.ih-auth-side ~ .fi-simple-main-ctn .fi-simple-header { align-items: flex-start; }
+.ih-auth-side ~ .fi-simple-main-ctn .fi-logo { margin-inline-start: -6px; }
+.ih-auth-side ~ .fi-simple-main-ctn :is(.fi-simple-header-heading, .fi-simple-header-subheading) { text-align: start; }
+.ih-auth-side ~ .fi-simple-main-ctn .fi-input { min-height: 2.75rem; font-size: 1rem; }
+
+.ih-auth-side ~ .fi-simple-main-ctn .fi-btn[type='submit'] {
+    min-height: 2.75rem;
+    background: #1d4ed8;
+    color: #fff;
+    font-weight: 600;
+}
+
+.ih-auth-side ~ .fi-simple-main-ctn .fi-btn[type='submit']:hover { background: #1e40af; }
+
+.ih-auth-note { font-size: 0.875rem; line-height: 1.55; color: #475569; }
+.ih-auth-note a { color: #1d4ed8; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+
+.dark .fi-simple-layout:has(> .ih-auth-side) { background: #0f172a; }
+.dark .ih-auth-side { background: #0b1b33; }
+.dark .ih-auth-note { color: #cbd5e1; }
+.dark .ih-auth-note a { color: #93c5fd; }
+
+@media (min-width: 1024px) {
+    .fi-simple-layout:has(> .ih-auth-side) {
+        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+        grid-template-rows: minmax(100dvh, auto);
+    }
+
+    /* The drawing fits the height the page has; it never makes the page taller. */
+    .ih-auth-side { height: auto; padding: 0 0 1.5rem; contain: size; }
+    .ih-auth-side-text { display: block; max-width: 32rem; padding: 3.5rem 3.5rem 2rem; font-size: 1.0625rem; line-height: 1.6; }
+    .ih-auth-side-title { margin-bottom: 0.75rem; color: #fff; font-size: 2.25rem; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
+    .ih-auth-dimension { display: inline; }
+    .ih-auth-side ~ .fi-simple-main-ctn { align-items: center; }
+}
+
+@media (max-height: 640px) and (max-width: 1023px) {
+    .ih-auth-side { height: 72px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ih-auth-stays path { animation: none; }
+}

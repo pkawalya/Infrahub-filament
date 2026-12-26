@@ -16,9 +16,12 @@
 
 namespace App\Filament\Concerns;
 
+use Filament\Auth\Pages\PasswordReset\RequestPasswordReset;
+use Filament\Auth\Pages\PasswordReset\ResetPassword;
 use Filament\Panel;
 use Filament\Support\Colors\Color;
 use Filament\Support\Enums\Width;
+use Filament\View\PanelsRenderHook;
 
 class PanelStandards
 {
@@ -56,6 +59,18 @@ class PanelStandards
             ->brandLogoHeight('2.5rem')
             // ── Layout: content always spans 100% of available width ──
             ->maxContentWidth(Width::Full)
+            // ── Sign-in and password pages: drawing beside the form ───
+            ->renderHook(
+                PanelsRenderHook::SIMPLE_LAYOUT_START,
+                fn () => view('filament.auth.side'),
+                scopes: [
+                    \App\Filament\App\Pages\Auth\Login::class,
+                    \App\Filament\Admin\Pages\Auth\Login::class,
+                    \App\Filament\Client\Pages\Auth\Login::class,
+                    RequestPasswordReset::class,
+                    ResetPassword::class,
+                ],
+            )
             // ── Speed: SPA-mode navigation everywhere, and start loading a
             //    page when the pointer rests on its link (prefetch), so the
             //    click itself feels instant. ───────────────────────────

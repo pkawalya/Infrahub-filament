@@ -7,6 +7,8 @@ use App\Models\User;
 use Filament\Auth\Http\Responses\Contracts\LoginResponse;
 use Filament\Auth\Pages\Login as BaseLogin;
 use Filament\Facades\Filament;
+use Filament\Schemas\Components\View;
+use Filament\Schemas\Schema;
 
 class Login extends BaseLogin
 {
@@ -23,6 +25,15 @@ class Login extends BaseLogin
         }
 
         parent::mount();
+    }
+
+    public function content(Schema $schema): Schema
+    {
+        return $schema->components([
+            ...parent::content($schema)->getComponents(withHidden: true),
+            View::make('filament.auth.no-account')
+                ->visible(fn (): bool => blank($this->userUndertakingMultiFactorAuthentication)),
+        ]);
     }
 
     public function authenticate(): ?LoginResponse
