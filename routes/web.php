@@ -184,6 +184,12 @@ Route::middleware(['auth'])->group(function () {
     // Printable A4 SHEQ Safety & Quality Pack (use browser Print -> Save as PDF)
     Route::get('/app/projects/{project}/sheq-report', \App\Http\Controllers\SheqReportController::class)
         ->name('projects.sheq-report');
+
+    // Printable A4 Project Executive & Commercial Report Packs (use browser Print -> Save as PDF)
+    Route::get('/app/projects/{project}/executive-report', [\App\Http\Controllers\ProjectReportPackController::class, 'executive'])
+        ->name('projects.executive-report');
+    Route::get('/app/projects/{project}/commercial-report', [\App\Http\Controllers\ProjectReportPackController::class, 'commercial'])
+        ->name('projects.commercial-report');
 });
 
 // ── Mobile PWA ─────────────────────────────────────────────

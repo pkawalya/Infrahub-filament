@@ -4,12 +4,25 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Quotation {{ $quotation->quotation_number }}</title>
-    @php $brandColor = $company->primary_color ?? '#4f46e5'; @endphp
+    <title>Quotation {{ $quotation->quotation_number ?? '' }}</title>
+    @php
+        $brandColor = $company?->primary_color ?: '#1d4ed8';
+        $companyName = $company?->name ?: config('app.name');
+        $logoUrl = $company?->getLogoUrl();
+        $fmt = fn ($val) => \App\Support\CurrencyHelper::format($val !== null && $val !== '' ? (float) $val : null);
+        $statusKey = (string) ($quotation->status ?? 'draft');
+        $statusLabel = \App\Models\Quotation::$statuses[$statusKey] ?? ucfirst(str_replace('_', ' ', $statusKey));
+        $isExpired = method_exists($quotation, 'isExpired') ? $quotation->isExpired() : false;
+        $daysRemaining = $quotation->valid_until
+            ? (int) max(0, now()->startOfDay()->diffInDays($quotation->valid_until->copy()->startOfDay(), false))
+            : null;
+        $items = $quotation->items ?? collect();
+        $footerMeta = implode(' · ', array_filter([$companyName, $company?->phone, $company?->email]));
+    @endphp
     <style>
         @page {
             size: A4;
-            margin: 0;
+            margin: 12mm;
         }
 
         * {
@@ -18,37 +31,88 @@
             box-sizing: border-box;
         }
 
+        html,
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Tahoma, Geneva, Verdana, sans-serif;
             color: #1f2937;
             font-size: 13px;
-            line-height: 1.6;
-            background: #fff;
+            line-height: 1.55;
+            background: #f1f5f9;
+        }
+
+        /* ── Toolbar ── */
+        .no-print {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            background: #ffffff;
+            padding: 12px 24px;
+            border-bottom: 1px solid #e2e8f0;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .no-print .toolbar-title {
+            font-size: 13px;
+            color: #475569;
+        }
+
+        .no-print .toolbar-actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .btn {
+            border: 0;
+            padding: 8px 18px;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 13px;
+            line-height: 1.2;
+        }
+
+        .btn-primary {
+            background: {{ $brandColor }};
+            color: #ffffff;
+        }
+
+        .btn-secondary {
+            background: #e2e8f0;
+            color: #1e293b;
         }
 
         .quote-container {
-            max-width: 800px;
-            margin: 0 auto;
-            padding: 40px;
+            max-width: 820px;
+            margin: 24px auto;
+            padding: 36px;
+            background: #ffffff;
+            border-radius: 10px;
+            box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
         }
 
         /* ── Header ── */
-        .quote-header {
+        header.quote-header {
             display: flex;
             justify-content: space-between;
             align-items: flex-start;
-            margin-bottom: 40px;
-            border-bottom: 3px solid
-                {{ $brandColor }}
-            ;
-            padding-bottom: 24px;
+            gap: 20px;
+            margin-bottom: 32px;
+            border-bottom: 3px solid {{ $brandColor }};
+            padding-bottom: 20px;
         }
 
         .company-info h1 {
-            font-size: 24px;
-            color:
-                {{ $brandColor }}
-            ;
+            font-size: 22px;
+            color: {{ $brandColor }};
             margin-bottom: 4px;
         }
 
@@ -59,20 +123,20 @@
 
         .quote-badge {
             text-align: right;
+            flex-shrink: 0;
         }
 
         .quote-badge h2 {
             font-size: 28px;
             font-weight: 800;
-            color:
-                {{ $brandColor }}
-            ;
+            color: {{ $brandColor }};
             letter-spacing: 2px;
             text-transform: uppercase;
+            line-height: 1.1;
         }
 
         .quote-badge .quote-number {
-            font-size: 16px;
+            font-size: 15px;
             color: #6b7280;
             margin-top: 4px;
             font-weight: 600;
@@ -81,7 +145,7 @@
         /* ── Status ── */
         .status-badge {
             display: inline-block;
-            padding: 4px 16px;
+            padding: 4px 14px;
             border-radius: 20px;
             font-weight: 700;
             font-size: 11px;
@@ -97,12 +161,12 @@
 
         .status-sent {
             background: #dbeafe;
-            color: #2563eb;
+            color: #1d4ed8;
         }
 
         .status-viewed {
-            background: #e0e7ff;
-            color: #4338ca;
+            background: #e0f2fe;
+            color: #0369a1;
         }
 
         .status-accepted {
@@ -134,14 +198,14 @@
         .meta-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 24px;
-            margin-bottom: 32px;
+            gap: 20px;
+            margin-bottom: 28px;
         }
 
         .meta-box {
             background: #f9fafb;
-            border-radius: 10px;
-            padding: 20px;
+            border-radius: 8px;
+            padding: 16px 18px;
             border: 1px solid #e5e7eb;
         }
 
@@ -150,13 +214,14 @@
             text-transform: uppercase;
             letter-spacing: 1.5px;
             color: #6b7280;
-            margin-bottom: 10px;
+            margin-bottom: 8px;
             font-weight: 700;
         }
 
         .meta-box p {
             font-size: 13px;
             margin-bottom: 2px;
+            word-break: break-word;
         }
 
         .meta-box .name {
@@ -167,13 +232,10 @@
 
         /* ── Dates row ── */
         .dates-row {
-            display: flex;
-            gap: 32px;
-            margin-bottom: 32px;
-        }
-
-        .date-item {
-            flex: 1;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            margin-bottom: 24px;
         }
 
         .date-item .label {
@@ -197,25 +259,31 @@
             margin-bottom: 24px;
         }
 
+        thead {
+            display: table-header-group;
+        }
+
+        tfoot {
+            display: table-footer-group;
+        }
+
         .items-table thead th {
-            background:
-                {{ $brandColor }}
-            ;
-            color: white;
-            padding: 12px 16px;
+            background: {{ $brandColor }};
+            color: #ffffff;
+            padding: 10px 14px;
             text-align: left;
             font-size: 11px;
             text-transform: uppercase;
-            letter-spacing: 1px;
+            letter-spacing: 0.8px;
             font-weight: 700;
         }
 
         .items-table thead th:first-child {
-            border-radius: 8px 0 0 0;
+            border-radius: 6px 0 0 0;
         }
 
         .items-table thead th:last-child {
-            border-radius: 0 8px 0 0;
+            border-radius: 0 6px 0 0;
             text-align: right;
         }
 
@@ -228,8 +296,10 @@
         }
 
         .items-table tbody td {
-            padding: 12px 16px;
-            border-bottom: 1px solid #f3f4f6;
+            padding: 10px 14px;
+            border-bottom: 1px solid #f1f5f9;
+            vertical-align: top;
+            word-break: break-word;
         }
 
         .items-table tbody tr:hover {
@@ -238,10 +308,12 @@
 
         .items-table tbody td.right {
             text-align: right;
+            white-space: nowrap;
         }
 
         .items-table tbody td.center {
             text-align: center;
+            white-space: nowrap;
         }
 
         .items-table tbody td.desc {
@@ -252,48 +324,42 @@
         .summary-grid {
             display: flex;
             justify-content: flex-end;
-            margin-bottom: 32px;
+            margin-bottom: 28px;
         }
 
         .summary-box {
-            width: 300px;
+            width: 100%;
+            max-width: 300px;
         }
 
         .summary-line {
             display: flex;
             justify-content: space-between;
-            padding: 8px 0;
-            border-bottom: 1px solid #f3f4f6;
+            gap: 16px;
+            padding: 7px 0;
+            border-bottom: 1px solid #f1f5f9;
             font-size: 13px;
         }
 
         .summary-line.total {
-            border-top: 2px solid
-                {{ $brandColor }}
-            ;
+            border-top: 2px solid {{ $brandColor }};
             border-bottom: none;
-            font-size: 18px;
+            font-size: 17px;
             font-weight: 800;
-            color:
-                {{ $brandColor }}
-            ;
-            padding: 12px 0;
+            color: {{ $brandColor }};
+            padding: 10px 0;
         }
 
         /* ── Validity Banner ── */
         .validity-banner {
             background: #eff6ff;
             border: 1px solid #bfdbfe;
-            border-radius: 10px;
-            padding: 16px 20px;
-            margin-bottom: 24px;
+            border-radius: 8px;
+            padding: 12px 16px;
+            margin-bottom: 20px;
             display: flex;
-            gap: 12px;
+            gap: 10px;
             align-items: center;
-        }
-
-        .validity-banner .icon {
-            font-size: 24px;
         }
 
         .validity-banner .text {
@@ -314,9 +380,9 @@
         /* ── Notes ── */
         .notes-section {
             background: #f9fafb;
-            border-radius: 10px;
-            padding: 20px;
-            margin-bottom: 24px;
+            border-radius: 8px;
+            padding: 16px 18px;
+            margin-bottom: 20px;
             border: 1px solid #e5e7eb;
         }
 
@@ -333,14 +399,15 @@
             color: #374151;
             font-size: 12px;
             white-space: pre-line;
+            word-break: break-word;
         }
 
         /* ── Footer ── */
         .quote-footer {
             border-top: 1px solid #e5e7eb;
-            padding-top: 20px;
+            padding-top: 16px;
             text-align: center;
-            color: #9ca3af;
+            color: #6b7280;
             font-size: 11px;
         }
 
@@ -348,89 +415,112 @@
             margin-bottom: 4px;
         }
 
+        /* ── Pagination Hygiene ── */
+        tr,
+        .kpi,
+        .summary-box,
+        .totals,
+        .signature-block,
+        header,
+        .meta-box,
+        .dates-row,
+        .validity-banner,
+        .notes-section,
+        .quote-footer {
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        h2,
+        h3 {
+            break-after: avoid;
+            page-break-after: avoid;
+        }
+
         /* ── Print ── */
         @media print {
             body {
+                background: #ffffff;
                 font-size: 12px;
                 -webkit-print-color-adjust: exact !important;
                 print-color-adjust: exact !important;
-            }
-
-            .quote-container {
-                padding: 15mm 12mm 20mm 12mm;
-                max-width: 100%;
             }
 
             .no-print {
                 display: none !important;
             }
 
-            .items-table thead th {
-                background:
-                    {{ $brandColor }}
-                    !important;
-                color: white !important;
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
+            .quote-container {
+                width: 100%;
+                max-width: none;
+                padding: 0;
+                margin: 0;
+                box-shadow: none;
+                border-radius: 0;
             }
 
-            .status-badge {
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
+            .items-table tbody tr:hover {
+                background: transparent;
             }
         }
     </style>
 </head>
 
 <body>
-    <div class="no-print"
-        style="background: #f3f4f6; padding: 12px; text-align: center; border-bottom: 1px solid #e5e7eb;">
-        <button onclick="window.print()"
-            style="background: {{ $brandColor }}; color: white; border: none; padding: 10px 28px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 14px; margin-right: 8px;">🖨️
-            Print Quotation</button>
-        <button onclick="window.history.back()"
-            style="background: #6b7280; color: white; border: none; padding: 10px 28px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 14px;">←
-            Back</button>
+    <div class="no-print">
+        <div class="toolbar-title">
+            <strong>Quotation {{ $quotation->quotation_number ? '#' . $quotation->quotation_number : '' }}</strong> — ready to print or save as PDF.
+        </div>
+        <div class="toolbar-actions">
+            <button type="button" class="btn btn-primary" onclick="window.print()">Print / Save as PDF</button>
+            <button type="button" class="btn btn-secondary" onclick="window.close(); if (!window.closed) { window.history.back(); }">Close</button>
+        </div>
     </div>
 
     <div class="quote-container">
         {{-- Header --}}
-        <div class="quote-header">
+        <header class="quote-header">
             <div class="company-info">
-                @if($company->getLogoUrl())
-                    <img src="{{ $company->getLogoUrl() }}" alt="{{ $company->name }}"
-                        style="max-height:48px;max-width:200px;margin-bottom:8px;">
+                @if($logoUrl)
+                    <img src="{{ $logoUrl }}" alt="{{ $companyName }}"
+                        style="max-height:48px;max-width:200px;margin-bottom:8px;display:block;">
                 @endif
-                <h1 style="color: {{ $brandColor }};">{{ $company->name ?? config('app.name') }}</h1>
-                @if($company->address ?? false)
-                <p>{{ $company->address }}</p>@endif
-                @if($company->email ?? false)
-                <p>{{ $company->email }}</p>@endif
-                @if($company->phone ?? false)
-                <p>{{ $company->phone }}</p>@endif
+                <h1>{{ $companyName }}</h1>
+                @if($company?->address)
+                    <p>{{ $company->address }}</p>
+                @endif
+                @if($company?->email)
+                    <p>{{ $company->email }}</p>
+                @endif
+                @if($company?->phone)
+                    <p>{{ $company->phone }}</p>
+                @endif
             </div>
             <div class="quote-badge">
                 <h2>Quotation</h2>
-                <div class="quote-number"># {{ $quotation->quotation_number }}</div>
-                <span
-                    class="status-badge status-{{ $quotation->status }}">{{ \App\Models\Quotation::$statuses[$quotation->status] ?? $quotation->status }}</span>
+                <div class="quote-number"># {{ $quotation->quotation_number ?? '—' }}</div>
+                <span class="status-badge status-{{ $statusKey }}">{{ $statusLabel }}</span>
             </div>
-        </div>
+        </header>
 
         {{-- Client + Project Meta --}}
         <div class="meta-grid">
             <div class="meta-box">
                 <h3>Prepared For</h3>
                 @if($quotation->client)
-                    <p class="name">{{ $quotation->client->name }}</p>
+                    <p class="name">{{ $quotation->client->name ?? '—' }}</p>
                     @if($quotation->client->company_name)
-                    <p>{{ $quotation->client->company_name }}</p>@endif
+                        <p>{{ $quotation->client->company_name }}</p>
+                    @endif
                     @if($quotation->client->email)
-                    <p>{{ $quotation->client->email }}</p>@endif
+                        <p>{{ $quotation->client->email }}</p>
+                    @endif
                     @if($quotation->client->phone)
-                    <p>{{ $quotation->client->phone }}</p>@endif
+                        <p>{{ $quotation->client->phone }}</p>
+                    @endif
                     @if($quotation->client->address)
-                    <p>{{ $quotation->client->address }}</p>@endif
+                        <p>{{ $quotation->client->address }}</p>
+                    @endif
                 @else
                     <p class="name">—</p>
                 @endif
@@ -438,15 +528,19 @@
             <div class="meta-box">
                 <h3>Project Details</h3>
                 @if($quotation->project)
-                    <p class="name">{{ $quotation->project->name }}</p>
+                    <p class="name">{{ $quotation->project->name ?? '—' }}</p>
                     @if($quotation->project->code)
-                    <p>Code: {{ $quotation->project->code }}</p>@endif
+                        <p>Code: {{ $quotation->project->code }}</p>
+                    @endif
                 @endif
                 @if($quotation->reference)
                     <p>Ref: {{ $quotation->reference }}</p>
                 @endif
                 @if($quotation->title)
-                    <p style="margin-top:8px;font-weight:600;">{{ $quotation->title }}</p>
+                    <p style="margin-top:6px;font-weight:600;">{{ $quotation->title }}</p>
+                @endif
+                @if(!$quotation->project && !$quotation->reference && !$quotation->title)
+                    <p class="name">—</p>
                 @endif
             </div>
         </div>
@@ -459,9 +553,9 @@
             </div>
             <div class="date-item">
                 <div class="label">Valid Until</div>
-                <div class="value" style="{{ $quotation->isExpired() ? 'color:#dc2626;' : '' }}">
+                <div class="value" style="{{ $isExpired ? 'color:#dc2626;' : '' }}">
                     {{ $quotation->valid_until?->format('M d, Y') ?? '—' }}
-                    @if($quotation->isExpired())
+                    @if($isExpired)
                         <span style="font-size:11px;color:#dc2626;"> (EXPIRED)</span>
                     @endif
                 </div>
@@ -474,17 +568,15 @@
 
         {{-- Validity Banner --}}
         @if($quotation->valid_until)
-            <div class="validity-banner {{ $quotation->isExpired() ? 'expired' : '' }}">
-                <span class="icon">{{ $quotation->isExpired() ? '⚠️' : '📋' }}</span>
+            <div class="validity-banner {{ $isExpired ? 'expired' : '' }}">
                 <span class="text">
-                    @if($quotation->isExpired())
+                    @if($isExpired)
                         This quotation expired on {{ $quotation->valid_until->format('M d, Y') }}.
-                    @elseif($quotation->status === 'accepted')
-                        This quotation was
-                        accepted{{ $quotation->accepted_at ? ' on ' . $quotation->accepted_at->format('M d, Y') : '' }}.
+                    @elseif($statusKey === 'accepted')
+                        This quotation was accepted{{ $quotation->accepted_at ? ' on ' . $quotation->accepted_at->format('M d, Y') : '' }}.
                     @else
                         This quotation is valid until {{ $quotation->valid_until->format('M d, Y') }}
-                        ({{ now()->diffInDays($quotation->valid_until, false) }} days remaining).
+                        ({{ $daysRemaining }} {{ $daysRemaining === 1 ? 'day' : 'days' }} remaining).
                     @endif
                 </span>
             </div>
@@ -511,14 +603,14 @@
                 </tr>
             </thead>
             <tbody>
-                @forelse($quotation->items as $i => $item)
+                @forelse($items as $i => $item)
                     <tr>
                         <td>{{ $i + 1 }}</td>
-                        <td class="desc">{{ $item->description }}</td>
-                        <td class="center">{{ $item->quantity }}</td>
-                        <td class="center">{{ $item->unit ?? '—' }}</td>
-                        <td class="right">{{ \App\Support\CurrencyHelper::format($item->unit_price) }}</td>
-                        <td class="right">{{ \App\Support\CurrencyHelper::format($item->amount) }}</td>
+                        <td class="desc">{{ $item->description ?? '—' }}</td>
+                        <td class="center">{{ $item->quantity ?? 0 }}</td>
+                        <td class="center">{{ $item->unit ?: '—' }}</td>
+                        <td class="right">{{ $fmt($item->unit_price) }}</td>
+                        <td class="right">{{ $fmt($item->amount) }}</td>
                     </tr>
                 @empty
                     <tr>
@@ -529,27 +621,27 @@
         </table>
 
         {{-- Totals Summary --}}
-        <div class="summary-grid">
+        <div class="summary-grid totals">
             <div class="summary-box">
                 <div class="summary-line">
                     <span>Subtotal</span>
-                    <span>{{ \App\Support\CurrencyHelper::format($quotation->subtotal) }}</span>
+                    <span>{{ $fmt($quotation->subtotal) }}</span>
                 </div>
-                @if($quotation->tax_rate > 0)
+                @if((float) ($quotation->tax_rate ?? 0) > 0)
                     <div class="summary-line">
                         <span>Tax ({{ $quotation->tax_rate }}%)</span>
-                        <span>{{ \App\Support\CurrencyHelper::format($quotation->tax_amount) }}</span>
+                        <span>{{ $fmt($quotation->tax_amount) }}</span>
                     </div>
                 @endif
-                @if($quotation->discount_amount > 0)
+                @if((float) ($quotation->discount_amount ?? 0) > 0)
                     <div class="summary-line">
                         <span>Discount</span>
-                        <span>-{{ \App\Support\CurrencyHelper::format($quotation->discount_amount) }}</span>
+                        <span>-{{ $fmt($quotation->discount_amount) }}</span>
                     </div>
                 @endif
                 <div class="summary-line total">
                     <span>Total</span>
-                    <span>{{ \App\Support\CurrencyHelper::format($quotation->total_amount) }}</span>
+                    <span>{{ $fmt($quotation->total_amount) }}</span>
                 </div>
             </div>
         </div>
@@ -565,7 +657,7 @@
         {{-- Terms --}}
         @if($quotation->terms_and_conditions)
             <div class="notes-section">
-                <h3>Terms & Conditions</h3>
+                <h3>Terms &amp; Conditions</h3>
                 <p>{{ $quotation->terms_and_conditions }}</p>
             </div>
         @endif
@@ -573,9 +665,9 @@
         {{-- Footer --}}
         <div class="quote-footer">
             <p><strong>Thank you for considering our services!</strong></p>
-            <p>{{ $company->name ?? config('app.name') }} {{ $company->phone ? '· ' . $company->phone : '' }}
-                {{ $company->email ? '· ' . $company->email : '' }}
-            </p>
+            @if($footerMeta)
+                <p>{{ $footerMeta }}</p>
+            @endif
         </div>
     </div>
 </body>

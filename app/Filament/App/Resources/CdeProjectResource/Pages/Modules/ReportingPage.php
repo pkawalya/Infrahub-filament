@@ -8,6 +8,8 @@ use App\Models\Invoice;
 use App\Models\InvoicePayment;
 use App\Services\AiAssistantService;
 use App\Services\InventoryReportService;
+use App\Services\Scheduling\EvmService;
+use App\Services\Sheq\SheqMetrics;
 use App\Support\CurrencyHelper;
 use Carbon\Carbon;
 
@@ -426,6 +428,65 @@ class ReportingPage extends BaseModulePage
     }
 
     // ═══════════════════════════════════════════
+    // Report: EVM & Schedule
+    // ═══════════════════════════════════════════
+    public function getEvmReport(): array
+    {
+        $r = $this->record;
+        $evm = app(EvmService::class)->calculate($r);
+        $asOfDate = now()->startOfDay();
+
+        $overdueList = $r->tasks()
+            ->where('status', '!=', 'done')
+            ->whereNotNull('due_date')
+            ->where('due_date', '<', $asOfDate)
+            ->with('assignee:id,name')
+            ->orderBy('due_date')
+            ->limit(10)
+            ->get()
+            ->map(fn ($t) => [
+                'title' => $t->title,
+                'assignee' => $t->assignee?->name ?? '—',
+                'due' => $t->due_date?->format('M d, Y'),
+                'days_overdue' => $t->due_date ? (int) $t->due_date->diffInDays(now()) : 0,
+                'priority' => $t->priority ?? 'medium',
+            ])->toArray();
+
+        $slippingList = $r->milestones()
+            ->where(function ($query) use ($asOfDate) {
+                $query->where('status', 'delayed')
+                    ->orWhere(function ($overdue) use ($asOfDate) {
+                        $overdue->whereNotIn('status', ['completed', 'cancelled'])
+                            ->whereNotNull('target_date')
+                            ->whereDate('target_date', '<', $asOfDate->toDateString());
+                    });
+            })
+            ->orderBy('target_date')
+            ->limit(10)
+            ->get()
+            ->map(fn ($m) => [
+                'name' => $m->name,
+                'target' => $m->target_date?->format('M d, Y') ?? '—',
+                'status' => $m->status,
+                'days_late' => ($m->target_date && $m->target_date->isPast()) ? (int) $m->target_date->diffInDays(now()) : 0,
+            ])->toArray();
+
+        return array_merge($evm, [
+            'can_see_costs' => $this->sees('see_costs'),
+            'overdue_list' => $overdueList,
+            'slipping_milestone_list' => $slippingList,
+        ]);
+    }
+
+    // ═══════════════════════════════════════════
+    // Report: SHEQ Compliance
+    // ═══════════════════════════════════════════
+    public function getSheqReport(): array
+    {
+        return app(SheqMetrics::class)->forProject($this->record);
+    }
+
+    // ═══════════════════════════════════════════
     // Report: RFIs
     // ═══════════════════════════════════════════
     public function getRfiReport(): array
@@ -469,6 +530,8 @@ class ReportingPage extends BaseModulePage
                 'contracts' => $this->exportContractsCsv($handle),
                 'safety' => $this->exportSafetyCsv($handle),
                 'rfis' => $this->exportRfisCsv($handle),
+                'evm' => $this->exportEvmCsv($handle),
+                'sheq' => $this->exportSheqCsv($handle),
                 'stock_valuation' => $this->exportStockValuationCsv($handle),
                 'slow_moving' => $this->exportSlowMovingCsv($handle),
                 'expiry' => $this->exportExpiryCsv($handle),
@@ -575,6 +638,52 @@ class ReportingPage extends BaseModulePage
         foreach ($rfis as $rfi) {
             fputcsv($handle, [$rfi->rfi_number, $rfi->subject, $rfi->status, $rfi->assignee?->name, $rfi->created_at->format('Y-m-d'), $rfi->responded_at ? $rfi->created_at->diffInDays($rfi->responded_at) : '—']);
         }
+    }
+
+    private function exportEvmCsv($handle): void
+    {
+        $r = $this->record;
+        $evm = $this->getEvmReport();
+        fputcsv($handle, ['EVM & Schedule Report - '.$r->name, 'As of: '.$evm['as_of']]);
+        fputcsv($handle, []);
+        fputcsv($handle, ['Metric', 'Value']);
+        fputcsv($handle, ['Health', $evm['health_label']]);
+        fputcsv($handle, ['Planned Progress (%)', $evm['planned_percent'].'%']);
+        fputcsv($handle, ['Earned Progress (%)', $evm['earned_percent'].'%']);
+        fputcsv($handle, ['SPI', $evm['spi'] ?? '—']);
+        fputcsv($handle, ['Overdue Tasks', $evm['overdue_tasks']]);
+        fputcsv($handle, ['Slipping Milestones', $evm['slipping_milestones']]);
+
+        if ($evm['can_see_costs']) {
+            fputcsv($handle, ['BAC', $evm['bac']]);
+            fputcsv($handle, ['PV', $evm['pv']]);
+            fputcsv($handle, ['EV', $evm['ev']]);
+            fputcsv($handle, ['AC', $evm['ac']]);
+            fputcsv($handle, ['CPI', $evm['cpi'] ?? '—']);
+            fputcsv($handle, ['EAC', $evm['eac'] ?? '—']);
+            fputcsv($handle, ['VAC', $evm['vac'] ?? '—']);
+        }
+    }
+
+    private function exportSheqCsv($handle): void
+    {
+        $r = $this->record;
+        $m = $this->getSheqReport();
+        fputcsv($handle, ['SHEQ Compliance Report - '.$r->name, 'Generated: '.now()->format('Y-m-d H:i')]);
+        fputcsv($handle, []);
+        fputcsv($handle, ['Metric', 'Value']);
+        fputcsv($handle, ['Man-hours', $m['man_hours']]);
+        fputcsv($handle, ['TRIR', $m['trir'] ?? '—']);
+        fputcsv($handle, ['LTIFR', $m['ltifr'] ?? '—']);
+        fputcsv($handle, ['Near-Miss Ratio', $m['near_miss_ratio'] ?? '—']);
+        fputcsv($handle, ['Overdue CAPAs', $m['overdue_capas']]);
+        fputcsv($handle, ['Active Permits', $m['ptw_active']]);
+        fputcsv($handle, ['Expired Permits', $m['ptw_expired']]);
+        fputcsv($handle, ['Critical Risks', $m['risks']['critical']]);
+        fputcsv($handle, ['High Risks', $m['risks']['high']]);
+        fputcsv($handle, ['Toolbox Talks (Total)', $m['toolbox']['total']]);
+        fputcsv($handle, ['Toolbox Talks (This Month)', $m['toolbox']['this_month']]);
+        fputcsv($handle, ['Toolbox Attendees', $m['toolbox']['attendees']]);
     }
 
     private function exportSummaryCsv($handle): void

@@ -2,10 +2,42 @@
 
     @include('filament.app.pages.modules.partials.stat-cards', ['stats' => $this->getStats()])
 
+    {{-- ── Printable Packs Strip ── --}}
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 14px;margin-bottom:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+            <svg fill="none" viewBox="0 0 24 24" stroke="#1d4ed8" stroke-width="1.75" style="width:16px;height:16px;">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5zm-3 0h.008v.008H15V10.5z" />
+            </svg>
+            <span style="font-size:12px;font-weight:700;color:#1e293b;">Printable Packs</span>
+            <span style="font-size:11px;color:#64748b;">A4 print-ready PDF reports</span>
+        </div>
+        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;">
+            <a href="{{ route('projects.executive-report', ['project' => $this->record, 'from' => $this->dateFrom, 'to' => $this->dateTo]) }}"
+                target="_blank" rel="noopener"
+                style="display:inline-flex;align-items:center;gap:5px;padding:6px 12px;background:#1d4ed8;color:#fff;border-radius:7px;font-size:11px;font-weight:600;text-decoration:none;">
+                Executive Pack (PDF)
+            </a>
+            @if($this->mayRead('financial'))
+                <a href="{{ route('projects.commercial-report', ['project' => $this->record, 'from' => $this->dateFrom, 'to' => $this->dateTo]) }}"
+                    target="_blank" rel="noopener"
+                    style="display:inline-flex;align-items:center;gap:5px;padding:6px 12px;background:#fff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:7px;font-size:11px;font-weight:600;text-decoration:none;">
+                    Commercial Pack (PDF)
+                </a>
+            @endif
+            @if($this->record->hasModule('sheq'))
+                <a href="{{ route('projects.sheq-report', $this->record) }}"
+                    target="_blank" rel="noopener"
+                    style="display:inline-flex;align-items:center;gap:5px;padding:6px 12px;background:#fff;color:#0f766e;border:1px solid #99f6e4;border-radius:7px;font-size:11px;font-weight:600;text-decoration:none;">
+                    SHEQ Safety Pack (PDF)
+                </a>
+            @endif
+        </div>
+    </div>
+
     {{-- ── Report Selector & Date Range Toolbar ── --}}
     <div class="rpt-toolbar">
         <div class="mod-tabs" style="flex:1">
-            @foreach(['summary' => 'Summary', 'financial' => 'Financial', 'tasks' => 'Tasks', 'documents' => 'Documents', 'contracts' => 'Contracts', 'safety' => 'Safety', 'rfis' => 'RFIs'] as $key => $label)
+            @foreach(['summary' => 'Summary', 'evm' => 'EVM & Schedule', 'sheq' => 'SHEQ Compliance', 'financial' => 'Financial', 'tasks' => 'Tasks', 'documents' => 'Documents', 'contracts' => 'Contracts', 'safety' => 'Safety', 'rfis' => 'RFIs'] as $key => $label)
                 @continue(! $this->mayRead($key))
                 <button wire:click="$set('activeReport', '{{ $key }}')"
                     class="mod-tab {{ $this->activeReport === $key ? 'active' : '' }}">{{ $label }}</button>
@@ -174,6 +206,224 @@
                         </div>
                     @endforeach
                 </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- ════════════════════════════════════════════ --}}
+    {{-- EVM & SCHEDULE REPORT --}}
+    {{-- ════════════════════════════════════════════ --}}
+    @if($this->activeReport === 'evm')
+        @php
+            $evm = $this->getEvmReport();
+            $healthColors = [
+                'on_track' => ['#dcfce7', '#15803d'],
+                'at_risk' => ['#fef3c7', '#b45309'],
+                'critical' => ['#fee2e2', '#dc2626'],
+            ][$evm['health']] ?? ['#f1f5f9', '#475569'];
+            $spiColor = $evm['spi'] === null ? '#64748b' : ($evm['spi'] >= 0.95 ? '#16a34a' : ($evm['spi'] >= 0.85 ? '#d97706' : '#dc2626'));
+            $cpiColor = $evm['cpi'] === null ? '#64748b' : ($evm['cpi'] >= 0.95 ? '#16a34a' : ($evm['cpi'] >= 0.85 ? '#d97706' : '#dc2626'));
+        @endphp
+
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 14px;border-radius:8px;margin-bottom:12px;background:{{ $healthColors[0] }};border:1px solid {{ $healthColors[1] }}33;">
+            <div style="display:flex;align-items:center;gap:8px;">
+                <span class="rpt-rag-dot" style="background:{{ $healthColors[1] }};"></span>
+                <span style="font-size:12px;font-weight:700;color:{{ $healthColors[1] }};">EVM &amp; Schedule Health: {{ $evm['health_label'] }}</span>
+            </div>
+            <span style="font-size:11px;color:#475569;">As of {{ $evm['as_of'] }} · {{ $evm['completed_tasks'] }}/{{ $evm['task_count'] }} tasks completed</span>
+        </div>
+
+        {{-- Schedule KPIs (visible to everyone) --}}
+        <div class="rpt-grid-4">
+            <div class="rpt-kpi">
+                <div class="rpt-kpi-value" style="color:{{ $spiColor }};">{{ $evm['spi'] !== null ? number_format($evm['spi'], 2) : '—' }}</div>
+                <div class="rpt-kpi-label">SPI (Schedule Index)</div>
+            </div>
+            <div class="rpt-kpi">
+                <div class="rpt-kpi-value" style="color:#1d4ed8;">{{ number_format($evm['planned_percent'], 1) }}% / {{ number_format($evm['earned_percent'], 1) }}%</div>
+                <div class="rpt-kpi-label">Planned vs Earned</div>
+            </div>
+            <div class="rpt-kpi">
+                <div class="rpt-kpi-value" style="color:{{ $evm['overdue_tasks'] > 0 ? '#dc2626' : '#16a34a' }};">{{ $evm['overdue_tasks'] }}</div>
+                <div class="rpt-kpi-label">Overdue Tasks</div>
+            </div>
+            <div class="rpt-kpi">
+                <div class="rpt-kpi-value" style="color:{{ $evm['slipping_milestones'] > 0 ? '#dc2626' : '#16a34a' }};">{{ $evm['slipping_milestones'] }}</div>
+                <div class="rpt-kpi-label">Slipping Milestones</div>
+            </div>
+        </div>
+
+        {{-- Planned vs Earned Progress Bars --}}
+        <div class="rpt-card">
+            <div class="rpt-card-title">Planned vs Earned Progress</div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+                <span style="width:90px;font-size:11px;font-weight:600;color:#6b7280;text-align:right;">Planned</span>
+                <div class="rpt-bar-track" style="flex:1;">
+                    <div class="rpt-bar-fill" style="width:{{ max(0, min(100, $evm['planned_percent'])) }}%;background:#64748b;">
+                        @if($evm['planned_percent'] > 12){{ number_format($evm['planned_percent'], 1) }}%@endif
+                    </div>
+                </div>
+                <span style="width:45px;font-size:12px;font-weight:700;color:#334155;">{{ number_format($evm['planned_percent'], 1) }}%</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+                <span style="width:90px;font-size:11px;font-weight:600;color:#6b7280;text-align:right;">Earned</span>
+                <div class="rpt-bar-track" style="flex:1;">
+                    <div class="rpt-bar-fill" style="width:{{ max(0, min(100, $evm['earned_percent'])) }}%;background:#1d4ed8;">
+                        @if($evm['earned_percent'] > 12){{ number_format($evm['earned_percent'], 1) }}%@endif
+                    </div>
+                </div>
+                <span style="width:45px;font-size:12px;font-weight:700;color:#1d4ed8;">{{ number_format($evm['earned_percent'], 1) }}%</span>
+            </div>
+        </div>
+
+        {{-- Monetary EVM Figures (gated by see_costs) --}}
+        @if($evm['can_see_costs'])
+            <div class="rpt-grid-4">
+                <div class="rpt-kpi">
+                    <div class="rpt-kpi-value">{{ \App\Support\CurrencyHelper::formatCompact($evm['bac']) }}</div>
+                    <div class="rpt-kpi-label">BAC (Budget at Completion)</div>
+                </div>
+                <div class="rpt-kpi">
+                    <div class="rpt-kpi-value" style="color:#475569;">{{ \App\Support\CurrencyHelper::formatCompact($evm['pv']) }}</div>
+                    <div class="rpt-kpi-label">PV (Planned Value)</div>
+                </div>
+                <div class="rpt-kpi">
+                    <div class="rpt-kpi-value" style="color:#1d4ed8;">{{ \App\Support\CurrencyHelper::formatCompact($evm['ev']) }}</div>
+                    <div class="rpt-kpi-label">EV (Earned Value)</div>
+                </div>
+                <div class="rpt-kpi">
+                    <div class="rpt-kpi-value" style="color:#dc2626;">{{ \App\Support\CurrencyHelper::formatCompact($evm['ac']) }}</div>
+                    <div class="rpt-kpi-label">AC (Actual Cost)</div>
+                </div>
+            </div>
+            <div class="rpt-grid-3">
+                <div class="rpt-kpi">
+                    <div class="rpt-kpi-value" style="color:{{ $cpiColor }};">{{ $evm['cpi'] !== null ? number_format($evm['cpi'], 2) : '—' }}</div>
+                    <div class="rpt-kpi-label">CPI (Cost Performance Index)</div>
+                </div>
+                <div class="rpt-kpi">
+                    <div class="rpt-kpi-value">{{ $evm['eac'] !== null ? \App\Support\CurrencyHelper::formatCompact($evm['eac']) : '—' }}</div>
+                    <div class="rpt-kpi-label">EAC (Estimate at Completion)</div>
+                </div>
+                <div class="rpt-kpi">
+                    <div class="rpt-kpi-value" style="color:{{ ($evm['vac'] ?? 0) < 0 ? '#dc2626' : '#16a34a' }};">{{ $evm['vac'] !== null ? \App\Support\CurrencyHelper::formatCompact($evm['vac']) : '—' }}</div>
+                    <div class="rpt-kpi-label">VAC (Variance at Completion)</div>
+                </div>
+            </div>
+        @endif
+
+        <div class="rpt-grid-2">
+            <div class="rpt-card">
+                <div class="rpt-card-title" style="color:#dc2626;">Overdue Tasks ({{ $evm['overdue_tasks'] }})</div>
+                @if(empty($evm['overdue_list']))
+                    <div style="text-align:center;padding:1.25rem;color:#9ca3af;font-size:12px;">No overdue tasks</div>
+                @else
+                    <table class="rpt-mini-table">
+                        <thead><tr><th>Task</th><th>Assignee</th><th>Due</th><th>Late</th></tr></thead>
+                        <tbody>
+                            @foreach($evm['overdue_list'] as $ot)
+                                <tr>
+                                    <td style="font-weight:600;">{{ Str::limit($ot['title'], 36) }}</td>
+                                    <td>{{ $ot['assignee'] }}</td>
+                                    <td style="font-size:11px;">{{ $ot['due'] }}</td>
+                                    <td style="color:#dc2626;font-weight:700;">{{ $ot['days_overdue'] }}d</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                @endif
+            </div>
+            <div class="rpt-card">
+                <div class="rpt-card-title" style="color:#d97706;">Slipping Milestones ({{ $evm['slipping_milestones'] }})</div>
+                @if(empty($evm['slipping_milestone_list']))
+                    <div style="text-align:center;padding:1.25rem;color:#9ca3af;font-size:12px;">No slipping milestones</div>
+                @else
+                    <table class="rpt-mini-table">
+                        <thead><tr><th>Milestone</th><th>Target</th><th>Status</th><th>Late</th></tr></thead>
+                        <tbody>
+                            @foreach($evm['slipping_milestone_list'] as $ms)
+                                <tr>
+                                    <td style="font-weight:600;">{{ Str::limit($ms['name'], 36) }}</td>
+                                    <td style="font-size:11px;">{{ $ms['target'] }}</td>
+                                    <td><span class="rpt-badge" style="background:#fef2f2;color:#dc2626;">{{ str_replace('_', ' ', $ms['status']) }}</span></td>
+                                    <td style="color:#dc2626;font-weight:700;">{{ $ms['days_late'] }}d</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                @endif
+            </div>
+        </div>
+    @endif
+
+    {{-- ════════════════════════════════════════════ --}}
+    {{-- SHEQ COMPLIANCE REPORT --}}
+    {{-- ════════════════════════════════════════════ --}}
+    @if($this->activeReport === 'sheq')
+        @php $sheq = $this->getSheqReport(); @endphp
+
+        <div class="rpt-grid-4">
+            <div class="rpt-kpi">
+                <div class="rpt-kpi-value" style="color:#1d4ed8;">{{ number_format($sheq['man_hours']) }}</div>
+                <div class="rpt-kpi-label">Man-Hours</div>
+            </div>
+            <div class="rpt-kpi">
+                <div class="rpt-kpi-value">{{ $sheq['trir'] ?? '—' }}</div>
+                <div class="rpt-kpi-label">TRIR (per 200k hrs)</div>
+            </div>
+            <div class="rpt-kpi">
+                <div class="rpt-kpi-value">{{ $sheq['ltifr'] ?? '—' }}</div>
+                <div class="rpt-kpi-label">LTIFR (per 1M hrs)</div>
+            </div>
+            <div class="rpt-kpi">
+                <div class="rpt-kpi-value" style="color:#0f766e;">{{ $sheq['near_miss_ratio'] ?? '—' }}</div>
+                <div class="rpt-kpi-label">Near-Miss Ratio</div>
+            </div>
+        </div>
+
+        <div class="rpt-grid-4">
+            <div class="rpt-kpi">
+                <div class="rpt-kpi-value" style="color:{{ $sheq['overdue_capas'] > 0 ? '#dc2626' : '#16a34a' }};">{{ $sheq['overdue_capas'] }}</div>
+                <div class="rpt-kpi-label">Overdue CAPAs ({{ $sheq['overdue_ncrs'] }} NCR / {{ $sheq['overdue_snags'] }} Snag)</div>
+            </div>
+            <div class="rpt-kpi">
+                <div class="rpt-kpi-value" style="color:{{ $sheq['ptw_expired'] > 0 ? '#dc2626' : '#16a34a' }};">{{ $sheq['ptw_active'] }} / {{ $sheq['ptw_expired'] }}</div>
+                <div class="rpt-kpi-label">Active / Expired Permits</div>
+            </div>
+            <div class="rpt-kpi">
+                <div class="rpt-kpi-value" style="color:{{ ($sheq['risks']['critical'] + $sheq['risks']['high']) > 0 ? '#d97706' : '#16a34a' }};">{{ $sheq['risks']['critical'] }} / {{ $sheq['risks']['high'] }}</div>
+                <div class="rpt-kpi-label">Critical / High Risks</div>
+            </div>
+            <div class="rpt-kpi">
+                <div class="rpt-kpi-value" style="color:#1d4ed8;">{{ $sheq['toolbox']['total'] }}</div>
+                <div class="rpt-kpi-label">Toolbox Talks ({{ $sheq['toolbox']['this_month'] }} this mo · {{ $sheq['toolbox']['attendees'] }} att.)</div>
+            </div>
+        </div>
+
+        <div class="rpt-grid-2">
+            <div class="rpt-card">
+                <div class="rpt-card-title">Safety &amp; Permit Indicators</div>
+                <table class="rpt-mini-table">
+                    <tbody>
+                        <tr><td style="font-weight:600;">Recordable Incidents</td><td style="font-weight:700;">{{ $sheq['recordable'] }}</td></tr>
+                        <tr><td style="font-weight:600;">Lost-Time Injuries (LTI)</td><td style="font-weight:700;">{{ $sheq['lti'] }}</td></tr>
+                        <tr><td style="font-weight:600;">Near Misses Reported</td><td style="font-weight:700;">{{ $sheq['near_miss'] }}</td></tr>
+                        <tr><td style="font-weight:600;">Permits Expiring Within 24h</td><td style="font-weight:700;color:{{ $sheq['ptw_expiring'] > 0 ? '#d97706' : '#16a34a' }};">{{ $sheq['ptw_expiring'] }}</td></tr>
+                        <tr><td style="font-weight:600;">Avg Inspection Score</td><td style="font-weight:700;">{{ $sheq['avg_inspection_score'] !== null ? $sheq['avg_inspection_score'].'%' : '—' }}</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="rpt-card">
+                <div class="rpt-card-title">Risk Register &amp; Engagement</div>
+                <table class="rpt-mini-table">
+                    <tbody>
+                        <tr><td style="font-weight:600;">Total Open Risks</td><td style="font-weight:700;">{{ $sheq['risks']['total'] }}</td></tr>
+                        <tr><td style="font-weight:600;">Critical Residual Risks</td><td style="font-weight:700;color:{{ $sheq['risks']['critical'] > 0 ? '#dc2626' : '#16a34a' }};">{{ $sheq['risks']['critical'] }}</td></tr>
+                        <tr><td style="font-weight:600;">High Residual Risks</td><td style="font-weight:700;color:{{ $sheq['risks']['high'] > 0 ? '#d97706' : '#16a34a' }};">{{ $sheq['risks']['high'] }}</td></tr>
+                        <tr><td style="font-weight:600;">Overdue Risk Reviews</td><td style="font-weight:700;">{{ $sheq['risks']['overdue'] }}</td></tr>
+                        <tr><td style="font-weight:600;">Toolbox Talk Attendees</td><td style="font-weight:700;">{{ $sheq['toolbox']['attendees'] }}</td></tr>
+                    </tbody>
+                </table>
             </div>
         </div>
     @endif

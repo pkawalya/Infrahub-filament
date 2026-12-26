@@ -4,12 +4,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Receipt — {{ $payment->invoice->invoice_number ?? 'Payment' }}</title>
-    @php $brandColor = $company->primary_color ?? '#059669'; @endphp
+    <title>Receipt — {{ $payment->invoice?->invoice_number ?? 'Payment' }}</title>
+    @php
+        $brandColor = $company?->primary_color ?: '#1d4ed8';
+        $companyName = $company?->name ?: config('app.name');
+        $logoUrl = $company?->getLogoUrl();
+        $fmt = fn ($val) => \App\Support\CurrencyHelper::format($val !== null && $val !== '' ? (float) $val : null);
+        $companyMeta = implode(' · ', array_filter([$company?->address, $company?->phone, $company?->email]));
+    @endphp
     <style>
         @page {
-            size: auto;
-            margin: 0;
+            size: A4;
+            margin: 12mm;
         }
 
         * {
@@ -18,61 +24,112 @@
             box-sizing: border-box;
         }
 
+        html,
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Tahoma, Geneva, Verdana, sans-serif;
             color: #1f2937;
             font-size: 13px;
-            line-height: 1.6;
-            background: #fff;
+            line-height: 1.55;
+            background: #f1f5f9;
+        }
+
+        /* ── Toolbar ── */
+        .no-print {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            background: #ffffff;
+            padding: 12px 24px;
+            border-bottom: 1px solid #e2e8f0;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .no-print .toolbar-title {
+            font-size: 13px;
+            color: #475569;
+        }
+
+        .no-print .toolbar-actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .btn {
+            border: 0;
+            padding: 8px 18px;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 13px;
+            line-height: 1.2;
+        }
+
+        .btn-primary {
+            background: {{ $brandColor }};
+            color: #ffffff;
+        }
+
+        .btn-secondary {
+            background: #e2e8f0;
+            color: #1e293b;
         }
 
         .receipt-container {
-            max-width: 600px;
-            margin: 0 auto;
-            padding: 40px;
+            max-width: 640px;
+            margin: 24px auto;
+            padding: 36px;
+            background: #ffffff;
+            border-radius: 10px;
+            box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
         }
 
-        .receipt-header {
+        header.receipt-header {
             text-align: center;
-            margin-bottom: 32px;
-            border-bottom: 3px solid
-                {{ $brandColor }}
-            ;
-            padding-bottom: 24px;
+            margin-bottom: 28px;
+            border-bottom: 3px solid {{ $brandColor }};
+            padding-bottom: 20px;
         }
 
-        .receipt-header h1 {
-            font-size: 28px;
-            color:
-                {{ $brandColor }}
-            ;
+        header.receipt-header h1 {
+            font-size: 26px;
+            color: {{ $brandColor }};
             letter-spacing: 3px;
             text-transform: uppercase;
             font-weight: 800;
         }
 
-        .receipt-header .company-name {
-            font-size: 18px;
+        header.receipt-header .company-name {
+            font-size: 17px;
             color: #374151;
             margin-top: 4px;
             font-weight: 600;
         }
 
-        .receipt-header .rec-meta {
+        header.receipt-header .rec-meta {
             font-size: 12px;
             color: #6b7280;
-            margin-top: 8px;
+            margin-top: 6px;
         }
 
         .receipt-body {
-            padding: 20px 0;
+            padding: 12px 0;
         }
 
         .detail-row {
             display: flex;
             justify-content: space-between;
-            padding: 10px 0;
-            border-bottom: 1px solid #f3f4f6;
+            gap: 16px;
+            padding: 9px 0;
+            border-bottom: 1px solid #f1f5f9;
         }
 
         .detail-row .label {
@@ -81,11 +138,14 @@
             text-transform: uppercase;
             letter-spacing: 0.5px;
             font-weight: 600;
+            flex-shrink: 0;
         }
 
         .detail-row .value {
             font-weight: 600;
             color: #111827;
+            text-align: right;
+            word-break: break-word;
         }
 
         .detail-row.amount {
@@ -94,6 +154,12 @@
             padding: 14px 16px;
             border: none;
             margin-top: 16px;
+            align-items: center;
+        }
+
+        .detail-row.amount .label {
+            font-size: 13px;
+            color: #059669;
         }
 
         .detail-row.amount .value {
@@ -102,84 +168,152 @@
             color: #059669;
         }
 
+        .summary-box {
+            margin-top: 22px;
+            padding: 16px;
+            background: #f9fafb;
+            border-radius: 8px;
+            border: 1px solid #e5e7eb;
+        }
+
+        .summary-box h2 {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #6b7280;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
         .receipt-stamp {
             text-align: center;
-            margin: 32px 0;
+            margin: 28px 0;
         }
 
         .receipt-stamp .stamp {
             display: inline-block;
-            border: 3px solid
-                {{ $brandColor }}
-            ;
-            border-radius: 12px;
+            border: 3px solid #059669;
+            border-radius: 10px;
             padding: 8px 32px;
-            color:
-                {{ $brandColor }}
-            ;
-            font-size: 20px;
+            color: #059669;
+            font-size: 18px;
             font-weight: 800;
             text-transform: uppercase;
             letter-spacing: 3px;
-            transform: rotate(-5deg);
+            transform: rotate(-4deg);
+        }
+
+        .notes-box {
+            background: #f9fafb;
+            border-radius: 8px;
+            padding: 14px 16px;
+            margin-bottom: 20px;
+            border: 1px solid #e5e7eb;
+        }
+
+        .notes-box h2 {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #6b7280;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+
+        .notes-box p {
+            color: #374151;
+            font-size: 12px;
+            white-space: pre-line;
+            word-break: break-word;
         }
 
         .receipt-footer {
             border-top: 1px solid #e5e7eb;
             padding-top: 16px;
             text-align: center;
-            color: #9ca3af;
+            color: #6b7280;
             font-size: 11px;
         }
 
-        @media print {
-            .no-print {
-                display: none !important;
-            }
+        .receipt-footer p {
+            margin-bottom: 4px;
+        }
 
+        /* ── Pagination Hygiene ── */
+        thead {
+            display: table-header-group;
+        }
+
+        tfoot {
+            display: table-footer-group;
+        }
+
+        tr,
+        .kpi,
+        .summary-box,
+        .totals,
+        .signature-block,
+        header,
+        .detail-row,
+        .receipt-stamp,
+        .notes-box,
+        .receipt-footer {
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        h2 {
+            break-after: avoid;
+            page-break-after: avoid;
+        }
+
+        @media print {
             body {
+                background: #ffffff;
+                font-size: 12px;
                 -webkit-print-color-adjust: exact !important;
                 print-color-adjust: exact !important;
             }
 
-            .receipt-container {
-                padding: 15mm 12mm 20mm 12mm;
-                max-width: 100%;
+            .no-print {
+                display: none !important;
             }
 
-            .receipt-stamp .stamp {
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
+            .receipt-container {
+                width: 100%;
+                max-width: none;
+                padding: 0;
+                margin: 0;
+                box-shadow: none;
+                border-radius: 0;
             }
         }
     </style>
 </head>
 
 <body>
-    <div class="no-print"
-        style="background: #f3f4f6; padding: 12px; text-align: center; border-bottom: 1px solid #e5e7eb;">
-        <button onclick="window.print()"
-            style="background: {{ $brandColor }}; color: white; border: none; padding: 10px 28px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 14px; margin-right: 8px;">🖨️
-            Print Receipt</button>
-        <button onclick="window.history.back()"
-            style="background: #6b7280; color: white; border: none; padding: 10px 28px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 14px;">←
-            Back</button>
+    <div class="no-print">
+        <div class="toolbar-title">
+            <strong>Payment Receipt</strong>{{ $payment->invoice?->invoice_number ? ' — Invoice #' . $payment->invoice->invoice_number : '' }} — ready to print or save as PDF.
+        </div>
+        <div class="toolbar-actions">
+            <button type="button" class="btn btn-primary" onclick="window.print()">Print / Save as PDF</button>
+            <button type="button" class="btn btn-secondary" onclick="window.close(); if (!window.closed) { window.history.back(); }">Close</button>
+        </div>
     </div>
 
     <div class="receipt-container">
-        <div class="receipt-header">
-            @if($company->getLogoUrl())
-                <img src="{{ $company->getLogoUrl() }}" alt="{{ $company->name }}"
-                    style="max-height:48px;max-width:200px;margin-bottom:12px;">
+        <header class="receipt-header">
+            @if($logoUrl)
+                <img src="{{ $logoUrl }}" alt="{{ $companyName }}"
+                    style="max-height:48px;max-width:200px;margin:0 auto 12px;display:block;">
             @endif
-            <h1 style="color: {{ $brandColor }};">Payment Receipt</h1>
-            <div class="company-name">{{ $company->name ?? config('app.name') }}</div>
-            <div class="rec-meta">
-                @if($company->address ?? false){{ $company->address }} · @endif
-                @if($company->phone ?? false){{ $company->phone }} · @endif
-                @if($company->email ?? false){{ $company->email }}@endif
-            </div>
-        </div>
+            <h1>Payment Receipt</h1>
+            <div class="company-name">{{ $companyName }}</div>
+            @if($companyMeta)
+                <div class="rec-meta">{{ $companyMeta }}</div>
+            @endif
+        </header>
 
         <div class="receipt-body">
             <div class="detail-row">
@@ -188,15 +322,15 @@
             </div>
             <div class="detail-row">
                 <span class="label">Invoice #</span>
-                <span class="value">{{ $payment->invoice->invoice_number ?? '—' }}</span>
+                <span class="value">{{ $payment->invoice?->invoice_number ?? '—' }}</span>
             </div>
             <div class="detail-row">
                 <span class="label">Client</span>
-                <span class="value">{{ $payment->invoice->client->name ?? '—' }}</span>
+                <span class="value">{{ $payment->invoice?->client?->name ?? '—' }}</span>
             </div>
             <div class="detail-row">
                 <span class="label">Payment Method</span>
-                <span class="value">{{ ucwords(str_replace('_', ' ', $payment->payment_method ?? '—')) }}</span>
+                <span class="value">{{ ucwords(str_replace('_', ' ', (string) ($payment->payment_method ?: '—'))) }}</span>
             </div>
             @if($payment->reference)
                 <div class="detail-row">
@@ -206,33 +340,28 @@
             @endif
             <div class="detail-row">
                 <span class="label">Recorded By</span>
-                <span class="value">{{ $payment->recorder->name ?? '—' }}</span>
+                <span class="value">{{ $payment->recorder?->name ?? '—' }}</span>
             </div>
-            <div class="detail-row amount">
-                <span class="label" style="font-size: 14px; color: #059669;">Amount Paid</span>
-                <span class="value">{{ \App\Support\CurrencyHelper::format($payment->amount) }}</span>
+            <div class="detail-row amount totals">
+                <span class="label">Amount Paid</span>
+                <span class="value">{{ $fmt($payment->amount) }}</span>
             </div>
 
             @if($payment->invoice)
-                <div
-                    style="margin-top: 24px; padding: 16px; background: #f9fafb; border-radius: 8px; border: 1px solid #e5e7eb;">
-                    <div
-                        style="font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: #6b7280; font-weight: 700; margin-bottom: 8px;">
-                        Invoice Summary</div>
+                <div class="summary-box totals">
+                    <h2>Invoice Summary</h2>
                     <div class="detail-row" style="border-bottom: 1px solid #e5e7eb;">
                         <span class="label">Invoice Total</span>
-                        <span
-                            class="value">{{ \App\Support\CurrencyHelper::format($payment->invoice->total_amount) }}</span>
+                        <span class="value">{{ $fmt($payment->invoice->total_amount) }}</span>
                     </div>
                     <div class="detail-row" style="border-bottom: 1px solid #e5e7eb;">
                         <span class="label">Total Paid</span>
-                        <span class="value"
-                            style="color: #059669;">{{ \App\Support\CurrencyHelper::format($payment->invoice->amount_paid) }}</span>
+                        <span class="value" style="color: #059669;">{{ $fmt($payment->invoice->amount_paid) }}</span>
                     </div>
                     <div class="detail-row" style="border-bottom: none;">
                         <span class="label">Balance Due</span>
                         <span class="value"
-                            style="color: {{ $payment->invoice->balance_due > 0 ? '#dc2626' : '#059669' }};">{{ \App\Support\CurrencyHelper::format($payment->invoice->balance_due) }}</span>
+                            style="color: {{ (float) ($payment->invoice->balance_due ?? 0) > 0 ? '#dc2626' : '#059669' }};">{{ $fmt($payment->invoice->balance_due) }}</span>
                     </div>
                 </div>
             @endif
@@ -243,18 +372,15 @@
         </div>
 
         @if($payment->notes)
-            <div
-                style="background: #f9fafb; border-radius: 8px; padding: 16px; margin-bottom: 20px; border: 1px solid #e5e7eb;">
-                <div
-                    style="font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: #6b7280; font-weight: 700; margin-bottom: 6px;">
-                    Notes</div>
-                <p style="color: #374151; font-size: 12px;">{{ $payment->notes }}</p>
+            <div class="notes-box">
+                <h2>Notes</h2>
+                <p>{{ $payment->notes }}</p>
             </div>
         @endif
 
         <div class="receipt-footer">
             <p><strong>Thank you for your payment!</strong></p>
-            <p>{{ $company->name ?? config('app.name') }}</p>
+            <p>{{ $companyName }}</p>
         </div>
     </div>
 </body>
