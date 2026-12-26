@@ -360,4 +360,27 @@ class DrawingPinTest extends TestCase
             ->call('startPinAt', 50, 50)
             ->assertForbidden();
     }
+
+    public function test_print_design_sheet_renders_for_authorized_user_and_blocks_other_company(): void
+    {
+        $this->actingAs($this->adminA);
+        DrawingPin::create([
+            'drawing_id' => $this->drawingA->id,
+            'x_percent' => 42.5,
+            'y_percent' => 63.0,
+            'pin_type' => 'rfi',
+            'title' => 'Verify footing depth',
+        ]);
+
+        $this->get(route('drawings.print', ['drawing' => $this->drawingA, 'paper' => 'a3-landscape']))
+            ->assertOk()
+            ->assertSee($this->drawingA->drawing_number)
+            ->assertSee($this->drawingA->title)
+            ->assertSee('Verify footing depth')
+            ->assertSee('A3 landscape');
+
+        $this->actingAs($this->adminB);
+        $status = $this->get(route('drawings.print', $this->drawingA))->status();
+        $this->assertContains($status, [403, 404]);
+    }
 }

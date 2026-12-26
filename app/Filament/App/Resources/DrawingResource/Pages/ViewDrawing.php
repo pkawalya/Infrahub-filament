@@ -434,6 +434,13 @@ class ViewDrawing extends ViewRecord
                     Notification::make()->title('New revision created')->success()->send();
                 }),
 
+            Actions\Action::make('printDesign')
+                ->label('Print Design')
+                ->icon('heroicon-o-printer')
+                ->color('gray')
+                ->url(fn () => route('drawings.print', $this->record))
+                ->openUrlInNewTab(),
+
             Actions\EditAction::make(),
         ];
     }
