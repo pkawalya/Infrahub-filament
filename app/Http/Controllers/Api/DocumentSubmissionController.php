@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\CdeProject;
 use App\Models\DocumentSubmission;
+use App\Services\Documents\DocumentReview;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -142,10 +143,8 @@ class DocumentSubmissionController extends BaseApiController
             'reviewed_by' => $request->user()->id,
         ]);
 
-        // Auto-approve the linked document if under review
-        if ($submission->cde_document_id && $submission->document && $submission->document->status === 'under_review') {
-            $submission->document->transitionTo('approved');
-        }
+        // The linked document too, if it is this person's to approve
+        app(DocumentReview::class)->settleLinked($submission->document, $request->user());
 
         return $this->success($submission->fresh(), 'Document submission approved');
     }
@@ -171,10 +170,7 @@ class DocumentSubmissionController extends BaseApiController
             'rejection_reason' => $data['rejection_reason'],
         ]);
 
-        // Set linked document back to revision if under review
-        if ($submission->cde_document_id && $submission->document && $submission->document->status === 'under_review') {
-            $submission->document->transitionTo('revision');
-        }
+        app(DocumentReview::class)->settleLinked($submission->document, $request->user(), $data['rejection_reason']);
 
         return $this->success($submission->fresh(), 'Document submission rejected');
     }

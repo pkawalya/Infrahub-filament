@@ -41,6 +41,7 @@ trait HasWorkflow
                 'workflow_template_id' => $template->id,
                 'current_step_sequence' => 1,
                 'status' => 'pending',
+                'steps' => WorkflowInstance::snapshot($template),
                 'audit_log' => [],
             ]);
 

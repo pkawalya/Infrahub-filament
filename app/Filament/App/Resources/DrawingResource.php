@@ -52,7 +52,12 @@ class DrawingResource extends Resource
     {
         $ability = $status === 'for_review' && $record->status !== 'approved' ? 'update' : 'review';
 
-        return $record->canTransitionTo($status) && auth()->user()->can($ability, $record);
+        // At review, the step decides who may approve or return it.
+        if ($record->status === 'for_review' && $status !== 'for_review') {
+            return $record->canTransitionTo($status) && app(\App\Services\Documents\DocumentReview::class)->canAct($record, auth()->user());
+        }
+
+        return $record->status !== $status && $record->canTransitionTo($status) && auth()->user()->can($ability, $record);
     }
 
     public static function form(Schema $schema): Schema
@@ -122,6 +127,9 @@ class DrawingResource extends Resource
                 Infolists\Components\TextEntry::make('current_revision')->badge()->color('warning'),
                 Infolists\Components\TextEntry::make('sheet_size')->placeholder('—'),
             ])->columns(2),
+
+            \App\Filament\App\Support\WorkflowUiHelper::getWorkflowTimelineInfolistSection()
+                ->visible(fn (Drawing $record) => $record->reviews()->exists()),
 
             Section::make('Workflow Status')
                 ->description(Drawing::workflowLabel())
@@ -223,8 +231,7 @@ class DrawingResource extends Resource
                     ->icon('heroicon-o-paper-airplane')
                     ->color('warning')
                     ->action(function (Drawing $record) {
-                        $record->transitionTo('for_review');
-                        Notification::make()->title('Drawing submitted for review')->success()->send();
+                        \App\Filament\App\Support\ReviewActions::submit($record);
                     })
                     ->visible(fn (Drawing $record) => static::mayMoveTo($record, 'for_review')),
 
@@ -233,9 +240,9 @@ class DrawingResource extends Resource
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->action(function (Drawing $record) {
-                        $record->transitionTo('approved');
-                        Notification::make()->title('Drawing approved')->success()->send();
+                    ->form([Forms\Components\Textarea::make('note')->label('Note (optional)')->maxLength(2000)])
+                    ->action(function (Drawing $record, array $data) {
+                        \App\Filament\App\Support\ReviewActions::approve($record, $data['note'] ?? null);
                     })
                     ->visible(fn (Drawing $record) => static::mayMoveTo($record, 'approved')),
 
@@ -284,8 +291,7 @@ class DrawingResource extends Resource
                         Forms\Components\Textarea::make('reason')->label('Reason for Returning')->required(),
                     ])
                     ->action(function (Drawing $record, array $data) {
-                        $record->transitionTo('wip');
-                        Notification::make()->title('Drawing returned to WIP')->warning()->send();
+                        \App\Filament\App\Support\ReviewActions::sendBack($record, $data['reason']);
                     })
                     ->visible(fn (Drawing $record) => static::mayMoveTo($record, 'wip')),
 

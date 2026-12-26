@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 class Drawing extends Model
 {
-    use BelongsToCompany, HasHashedRouteKey, LogsActivity, SoftDeletes;
+    use BelongsToCompany, Concerns\ReviewedInSteps, HasHashedRouteKey, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -158,6 +158,7 @@ class Drawing extends Model
                 'revised_by' => auth()->id(),
             ]);
 
+            app(\App\Services\Documents\DocumentReview::class)->cancel($this, auth()->user(), 'New revision '.$data['revision_code']);
             $from = $this->status;
             $this->update(['current_revision' => $data['revision_code'], 'status' => 'wip',
                 'checked_by' => null, 'checked_date' => null, 'approved_by' => null, 'approved_date' => null]);

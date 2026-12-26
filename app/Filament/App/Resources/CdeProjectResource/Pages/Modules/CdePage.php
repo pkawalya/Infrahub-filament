@@ -5,6 +5,7 @@ namespace App\Filament\App\Resources\CdeProjectResource\Pages\Modules;
 use App\Filament\App\Concerns\ExportsTableCsv;
 use App\Filament\App\Resources\CdeProjectResource\Pages\BaseModulePage;
 use App\Filament\App\Support\GovernanceUiHelper;
+use App\Filament\App\Support\ReviewActions;
 use App\Models\CdeActivityLog;
 use App\Models\CdeDocument;
 use App\Models\CdeDocumentComment;
@@ -344,9 +345,10 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
                     $single = count($files) === 1;
 
                     \Illuminate\Support\Facades\DB::transaction(function () use ($data, $files, $single): void {
+                        $status = app(\App\Services\Documents\DocumentReview::class)->startingStatus($this->record, $data['discipline'] ?? 'other', $data['status'] ?? 'wip', auth()->user());
                         foreach ($files as $path) {
                             $name = pathinfo((string) ($data['file_names'][$path] ?? ''), PATHINFO_FILENAME);
-                            CdeDocument::create([
+                            $doc = CdeDocument::create([
                                 'company_id' => $this->record->company_id,
                                 'cde_project_id' => $this->record->id,
                                 'cde_folder_id' => $data['cde_folder_id'] ?? $this->currentFolderId,
@@ -354,7 +356,7 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
                                 'document_number' => ($single ? trim((string) ($data['document_number'] ?? '')) : '') ?: $this->nextDocumentNumber(),
                                 'discipline' => $data['discipline'] ?? 'other',
                                 'revision' => $data['revision'] ?? 'P01',
-                                'status' => $data['status'] ?? 'wip',
+                                'status' => $status === 'under_review' ? 'draft' : $status,
                                 'due_date' => $data['due_date'] ?? null,
                                 'description' => $data['description'] ?? null,
                                 'file_path' => $path,
@@ -362,6 +364,9 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
                                 'file_type' => strtolower(pathinfo($path, PATHINFO_EXTENSION)),
                                 'uploaded_by' => auth()->id(),
                             ]);
+                            if ($status === 'under_review') {
+                                app(\App\Services\Documents\DocumentReview::class)->submit($doc, auth()->user());
+                            }
                         }
                     });
 
@@ -776,6 +781,27 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
             return;
         }
 
+        // Reviews have one process, whoever starts them and wherever from (see DocumentReview).
+        $review = app(\App\Services\Documents\DocumentReview::class);
+        $from = CdeDocument::normalizeStatus($oldStatus);
+        if ($newStatus === 'under_review' && in_array($from, ['wip', 'draft', 'revision'], true)) {
+            ReviewActions::submit($doc);
+
+            return;
+        }
+        if ($newStatus === 'approved' && $from === 'under_review') {
+            ReviewActions::approve($doc);
+
+            return;
+        }
+        if ($doc->openReview()->exists() || (in_array($newStatus, ['approved', 'published', 'revision'], true)
+            && ! in_array($from, ['approved', 'published', 'archived'], true) && $review->workflowFor($doc))) {
+            Notification::make()->warning()->title('This document follows an approval workflow')
+                ->body('Submit it for review; each step is approved or returned from the document itself.')->send();
+
+            return;
+        }
+
         // Approving, publishing and returning are for reviewers; uploading is not enough.
         if ($this->denied(CdeDocument::needsReviewer($oldStatus, $newStatus) ? 'approve_document' : 'upload_document')) {
             return;
@@ -871,7 +897,7 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
             ->modalHeading(fn (array $arguments) => 'New version of '.$document($arguments)?->document_number)
             ->modalDescription(fn (array $arguments) => $document($arguments)?->isLocked()
                 ? 'This document is approved. The new version has to be reviewed and approved again; the approved version is kept.'
-                : 'The present file is kept under Versions.')
+                : 'The present file is kept under Versions.'.($document($arguments)?->status === 'under_review' ? ' The review going on stops, and starts again when you submit the new version.' : ''))
             ->modalSubmitActionLabel('Save new version')
             ->visible(fn () => $this->canOnProject('upload_document'))
             ->schema(fn (array $arguments) => [
@@ -886,6 +912,54 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
             ->action(function (array $data, array $arguments): void {
                 $this->saveRevision((int) ($arguments['doc'] ?? 0), $data['revision'], $data['notes'], $this->justUploaded($data['file']));
             });
+    }
+
+    // ─── Review: submit, approve, return ─────────────────────────
+
+    private function reviewAction(string $name, \Closure $do): Action
+    {
+        $document = fn (array $arguments) => $this->projectDocumentQuery()->find((int) ($arguments['doc'] ?? 0));
+
+        return Action::make($name)
+            ->modalHeading(fn (array $arguments) => $document($arguments)?->document_number)
+            ->action(function (array $data, array $arguments) use ($document, $do): void {
+                // The process itself checks who may do this, at the moment it is done.
+                $doc = $document($arguments);
+                $doc && $do($doc, $data);
+            });
+    }
+
+    public function submitReviewAction(): Action
+    {
+        return $this->reviewAction('submitReview', fn ($doc, $data) => ReviewActions::submit($doc, $data['note'] ?? null))
+            ->modalDescription(function (array $arguments): string {
+                $doc = $this->projectDocumentQuery()->find((int) ($arguments['doc'] ?? 0));
+                $workflow = $doc ? app(\App\Services\Documents\DocumentReview::class)->workflowFor($doc) : null;
+
+                return $workflow ? "{$workflow->name}: ".$workflow->steps->pluck('name')->join(' → ').'.' : 'One approval by a document reviewer on this project.';
+            })
+            ->schema([Forms\Components\Textarea::make('note')->label('Note for the reviewer (optional)')->rows(2)->maxLength(1000)])
+            ->modalSubmitActionLabel('Submit for review');
+    }
+
+    public function approveReviewAction(): Action
+    {
+        return $this->reviewAction('approveReview', fn ($doc, $data) => ReviewActions::approve($doc, $data['note'] ?? null))
+            ->schema([Forms\Components\Textarea::make('note')->label('Note (optional)')->rows(2)->maxLength(2000)])
+            ->modalSubmitActionLabel('Approve');
+    }
+
+    public function returnReviewAction(): Action
+    {
+        return $this->reviewAction('returnReview', fn ($doc, $data) => ReviewActions::sendBack($doc, $data['reason']))
+            ->schema([Forms\Components\Textarea::make('reason')->label('What has to change?')->required()->rows(3)->maxLength(2000)])
+            ->color('danger')->modalSubmitActionLabel('Return for changes');
+    }
+
+    public function withdrawReview(int $docId): void
+    {
+        $doc = $this->projectDocumentQuery()->find($docId);
+        $doc && ReviewActions::withdraw($doc);
     }
 
     private function nextRevision(string $revision): string
@@ -956,6 +1030,12 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
             $doc->approved_at = $doc->approved_by = null;
         }
 
+        if (CdeDocument::normalizeStatus($doc->status) === 'under_review') {
+            // Nobody should approve something other than what was submitted.
+            app(\App\Services\Documents\DocumentReview::class)->cancel($doc, auth()->user(), "Replaced by revision {$newRevision}");
+            $doc->status = 'draft';
+        }
+
         if ($file) {
             $doc->file_path = $file;
             $doc->file_size = DocumentStorage::size($file) ?? 0;
@@ -976,7 +1056,7 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
         Notification::make()
             ->title('New revision registered')
-            ->body("{$doc->document_number} updated to Rev {$newRevision}")
+            ->body("{$doc->document_number} updated to Rev {$newRevision}. Submit it for review when it is ready.")
             ->success()
             ->send();
     }
@@ -1517,7 +1597,7 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
     public function getDocuments()
     {
         return $this->filteredDocumentsQuery()
-            ->with(['uploadedBy', 'folder', 'comments'])
+            ->with(['uploadedBy', 'folder', 'comments', 'openReview'])
             ->paginate($this->perPage, ['*'], 'page', $this->currentPage);
     }
 

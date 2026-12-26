@@ -21,8 +21,7 @@ class ViewDrawing extends ViewRecord
                 ->color('warning')
                 ->visible(fn () => DrawingResource::mayMoveTo($this->record, 'for_review'))
                 ->action(function () {
-                    $this->record->transitionTo('for_review');
-                    Notification::make()->title('Drawing submitted for review')->success()->send();
+                    \App\Filament\App\Support\ReviewActions::submit($this->record);
                 }),
 
             Actions\Action::make('approve')
@@ -30,10 +29,10 @@ class ViewDrawing extends ViewRecord
                 ->icon('heroicon-o-check-circle')
                 ->color('success')
                 ->requiresConfirmation()
+                ->form([Forms\Components\Textarea::make('note')->label('Note (optional)')->maxLength(2000)])
                 ->visible(fn () => DrawingResource::mayMoveTo($this->record, 'approved'))
-                ->action(function () {
-                    $this->record->transitionTo('approved');
-                    Notification::make()->title('Drawing approved')->success()->send();
+                ->action(function (array $data) {
+                    \App\Filament\App\Support\ReviewActions::approve($this->record, $data['note'] ?? null);
                 }),
 
             Actions\Action::make('issueForConstruction')
@@ -82,8 +81,7 @@ class ViewDrawing extends ViewRecord
                     Forms\Components\Textarea::make('reason')->label('Reason for Returning')->required(),
                 ])
                 ->action(function (array $data) {
-                    $this->record->transitionTo('wip');
-                    Notification::make()->title('Drawing returned to WIP')->warning()->send();
+                    \App\Filament\App\Support\ReviewActions::sendBack($this->record, $data['reason']);
                 }),
 
             Actions\Action::make('newRevision')

@@ -14,7 +14,7 @@ class ListWorkflowTemplates extends ListRecords
     {
         return [
             Actions\CreateAction::make()
-                ->label('New Workflow Template')
+                ->label('New approval workflow')
                 ->icon('heroicon-o-plus-circle'),
         ];
     }

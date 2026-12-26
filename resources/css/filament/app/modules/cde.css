@@ -1159,3 +1159,17 @@ button.cde-doc-link:focus-visible,
 .cde-match:hover { color: var(--cde-text); text-decoration: underline; }
 .cde-preview { width: 100%; height: calc(100vh - 170px); min-height: 420px; border: 1px solid var(--cde-border); border-radius: 6px; background: #fff; }
 .cde-empty { padding: 24px; text-align: center; font-size: 13px; color: var(--cde-text-muted); background: var(--cde-surface); border-radius: 6px; }
+
+/* ── Approval steps of a document ── */
+.cde-review { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--cde-border); }
+.cde-review h4 { margin-bottom: 10px; font-size: 14px; font-weight: 700; }
+.cde-review-steps li { position: relative; display: flex; gap: 12px; padding-bottom: 14px; }
+.cde-review-steps li:not(:last-child)::before { content: ''; position: absolute; left: 11px; top: 24px; bottom: 0; width: 2px; background: var(--cde-border); }
+.cde-review-mark { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #e2e8f0; color: #334155; font-size: 12px; font-weight: 700; }
+.is-approved .cde-review-mark { background: #15803d; color: #fff; }
+.is-active .cde-review-mark { background: #b45309; color: #fff; }
+.is-returned .cde-review-mark, .is-rejected .cde-review-mark { background: #b91c1c; color: #fff; }
+.cde-review-name { font-size: 13px; font-weight: 600; line-height: 24px; }
+.cde-review-info { font-size: 12px; color: var(--cde-text-muted); }
+.cde-review-note { margin-top: 4px; font-size: 13px; line-height: 1.5; }
+.cde-review-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }

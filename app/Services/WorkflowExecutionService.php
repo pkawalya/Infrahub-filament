@@ -73,7 +73,7 @@ class WorkflowExecutionService
 
         return DB::transaction(function () use ($instance, $user, $comment) {
             $currentStep = $this->getCurrentStep($instance);
-            $totalSteps = $instance->template?->steps()->count() ?? 1;
+            $totalSteps = $instance->allSteps()->count() ?: 1;
 
             $auditData = $instance->audit_log ?? [];
             $auditData[] = [
@@ -159,11 +159,7 @@ class WorkflowExecutionService
      */
     public function getStepTimeline(WorkflowInstance $instance): array
     {
-        if (! $instance->template) {
-            return [];
-        }
-
-        $steps = $instance->template->steps()->orderBy('step_sequence')->get();
+        $steps = $instance->allSteps();
         $auditLogs = collect($instance->audit_log ?? []);
 
         return $steps->map(function (WorkflowStep $step) use ($instance, $auditLogs) {
@@ -175,13 +171,13 @@ class WorkflowExecutionService
             } elseif ($step->step_sequence < $instance->current_step_sequence) {
                 $status = 'approved';
             } elseif ($step->step_sequence === $instance->current_step_sequence) {
-                $status = $instance->status === 'rejected' ? 'rejected' : 'active';
+                $status = $instance->status === 'pending' ? 'active' : $instance->status;
             }
 
             return [
                 'sequence' => $step->step_sequence,
                 'name' => $step->name,
-                'approver' => $step->assignedUser?->name ?? ($step->approver_group ? 'Group: '.$step->approver_group : ($step->approver_role ? ucfirst($step->approver_role) : 'Manager')),
+                'approver' => $step->approverLabel(),
                 'status' => $status,
                 'actor_name' => $log['actor_name'] ?? null,
                 'comment' => $log['comment'] ?? null,
@@ -195,7 +191,7 @@ class WorkflowExecutionService
      */
     protected function notifyNextApprovers(WorkflowInstance $instance, int $nextSequence): void
     {
-        $nextStep = $instance->template?->steps()->where('step_sequence', $nextSequence)->first();
+        $nextStep = $instance->allSteps()->firstWhere('step_sequence', $nextSequence);
         if (! $nextStep) {
             return;
         }

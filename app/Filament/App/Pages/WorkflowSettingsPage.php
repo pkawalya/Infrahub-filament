@@ -20,7 +20,7 @@ use Filament\Schemas\Schema;
  *    ball. Drives ball-in-court, the hand-off inbox and escalations.
  *  - Responsibility matrix: what each party role may do on a project, as the
  *    company default. Projects can still adjust it on their Data health page.
- *  - Approval chains stay in Workflow templates (linked from here).
+ *  - Approval workflows, documents included, have their own page (linked from here).
  */
 class WorkflowSettingsPage extends Page
 {
@@ -58,9 +58,9 @@ class WorkflowSettingsPage extends Page
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('approvalChains')->label('Approval chains')->icon('heroicon-o-queue-list')->color('gray')
+            Action::make('approvalChains')->label('Approval workflows')->icon('heroicon-o-queue-list')->color('gray')
                 ->url(fn () => WorkflowTemplateResource::getUrl('index'))
-                ->tooltip('Multi-step sign-off sequences (Workflow templates)'),
+                ->tooltip('Who approves documents, drawings and other records, step by step'),
             Action::make('reset')->label('Restore defaults')->icon('heroicon-o-arrow-uturn-left')->color('gray')
                 ->requiresConfirmation()
                 ->modalDescription('Put routing, the responsibility matrix and distribution rules back to the built-in defaults. Projects with their own settings keep them.')

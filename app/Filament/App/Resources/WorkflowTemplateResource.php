@@ -3,12 +3,16 @@
 namespace App\Filament\App\Resources;
 
 use App\Filament\App\Resources\WorkflowTemplateResource\Pages;
+use App\Models\CdeProject;
 use App\Models\User;
 use App\Models\WorkflowTemplate;
+use App\Services\Documents\DocumentReview;
+use App\Services\ProjectStandards;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -26,11 +30,12 @@ class WorkflowTemplateResource extends Resource
 
     protected static ?int $navigationSort = 5;
 
-    protected static ?string $navigationLabel = 'Workflow Templates';
+    protected static ?string $navigationLabel = 'Approval workflows';
 
-    protected static ?string $modelLabel = 'Workflow Template';
+    protected static ?string $modelLabel = 'approval workflow';
 
     public static array $moduleTypes = [
+        'Document' => 'Documents & drawings',
         'MaterialRequisition' => 'Material Requisitions',
         'PaymentCertificate' => 'Payment Certificates',
         'Invoice' => 'Invoices & Billing',
@@ -50,47 +55,67 @@ class WorkflowTemplateResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->schema([
-            Section::make('Template Details')->schema([
+            Section::make('Workflow')->schema([
                 Forms\Components\TextInput::make('name')
-                    ->label('Template Name')
-                    ->placeholder('e.g. Standard 2-Step Payment Approval')
+                    ->placeholder('e.g. Design documents: check, then client approval')
                     ->required()
                     ->maxLength(255),
 
                 Forms\Components\Select::make('module_type')
-                    ->label('Module Type')
+                    ->label('Used for')
                     ->options(self::$moduleTypes)
+                    ->default(DocumentReview::MODULE)
                     ->required()
-                    ->native(false)
-                    ->helperText('Select which company module this approval workflow applies to.'),
+                    ->live()
+                    ->native(false)->selectablePlaceholder(false),
 
                 Forms\Components\Toggle::make('is_active')
-                    ->label('Active Template')
+                    ->label('In use')
                     ->default(true)
-                    ->helperText('Only one active template is permitted per module type.'),
-            ])->columns(3),
+                    ->inline(false)
+                    ->helperText(fn (Get $get) => $get('module_type') === DocumentReview::MODULE
+                        ? 'Reviews already going on keep the steps they started with.'
+                        : 'Only one workflow of this kind can be in use. Switching this on switches the other off.'),
+            ])->columns(3)->columnSpanFull(),
 
-            Section::make('Workflow Approval Steps')
-                ->description('Define ordered approval stages. Submissions will progress through these steps sequentially.')
+            Section::make('Which documents')
+                ->description('Leave a field empty for all. If several workflows fit a document, one that names the project comes first, then one that names the discipline.')
+                ->visible(fn (Get $get) => $get('module_type') === DocumentReview::MODULE)
+                ->schema([
+                    Forms\Components\CheckboxList::make('settings.registers')->label('Kind')->options(DocumentReview::REGISTERS),
+                    Forms\Components\Select::make('settings.projects')->label('Projects')->multiple()->searchable()->placeholder('All projects')
+                        ->options(fn () => CdeProject::where('company_id', auth()->user()?->company_id)->orderBy('name')->pluck('name', 'id')),
+                    Forms\Components\Select::make('settings.disciplines')->label('Disciplines')->multiple()->placeholder('All disciplines')->options(DocumentReview::DISCIPLINES),
+                    Forms\Components\Toggle::make('settings.self_approval')->label('People may approve their own documents')
+                        ->helperText('Off: someone other than the person who uploaded or submitted it has to approve each step.')->columnSpanFull(),
+                ])->columns(3)->columnSpanFull(),
+
+            Section::make('Steps')
+                ->description(fn (Get $get) => 'Each step starts when the one before it is approved. One person\'s approval is enough for a step.'
+                    .($get('module_type') === DocumentReview::MODULE ? ' Company admins and the project manager can act at any step, so a review never gets stuck.' : ''))
                 ->schema([
                     Forms\Components\Repeater::make('steps')
+                        ->hiddenLabel()
                         ->relationship('steps')
                         ->schema([
-                            Forms\Components\TextInput::make('step_sequence')
-                                ->label('Seq #')
-                                ->numeric()
-                                ->default(1)
-                                ->required()
-                                ->columnSpan(1),
+                            Forms\Components\TextInput::make('name')->label('Step')->placeholder('e.g. Technical check')->required()->maxLength(255)->columnSpan(3),
 
-                            Forms\Components\TextInput::make('name')
-                                ->label('Step Name')
-                                ->placeholder('e.g. Technical Manager Review')
-                                ->required()
-                                ->columnSpan(2),
+                            Forms\Components\Select::make('approver_type')->label('Who approves')
+                                ->options(fn (Get $get) => ($get('../../module_type') === DocumentReview::MODULE ? ['party' => 'A party on the project'] : [])
+                                    + ['user' => 'One person', 'group' => 'A project group', 'role' => 'A role in our company'])
+                                ->required()->live()->native(false)->selectablePlaceholder(false)->columnSpan(3),
 
-                            Forms\Components\Select::make('approver_role')
-                                ->label('Required Role')
+                            Forms\Components\Select::make('approver_party')->label('Party')
+                                ->options(fn () => collect(app(ProjectStandards::class)->roleOptions(auth()->user()?->company))->except('auditor')->all())
+                                ->visible(fn (Get $get) => $get('approver_type') === 'party')->required()->native(false)->selectablePlaceholder(false)->columnSpan(3),
+                            Forms\Components\Select::make('assigned_user_id')->label('Person')
+                                ->options(fn () => User::memberOf(auth()->user()?->company_id)->where('is_active', true)->orderBy('name')->pluck('name', 'id'))
+                                ->visible(fn (Get $get) => $get('approver_type') === 'user')->required()->searchable()->columnSpan(3),
+                            Forms\Components\TextInput::make('approver_group')->label('Group')->placeholder('e.g. QA team')->maxLength(80)
+                                ->datalist(fn () => \App\Models\ProjectGroup::namesInCompany(auth()->user()?->company_id))
+                                ->helperText('The group with this name on the record\'s project.')
+                                ->visible(fn (Get $get) => $get('approver_type') === 'group')->required()->columnSpan(3),
+                            Forms\Components\Select::make('approver_role')->label('Role')
                                 ->options([
                                     'company_admin' => 'Company Admin',
                                     'manager' => 'Project Manager / Lead',
@@ -98,33 +123,22 @@ class WorkflowTemplateResource extends Resource
                                     'finance' => 'Finance / Accountant',
                                     'safety_officer' => 'Safety Officer',
                                 ])
-                                ->nullable()
-                                ->native(false)
-                                ->columnSpan(2),
+                                ->visible(fn (Get $get) => $get('approver_type') === 'role')->required()->native(false)->selectablePlaceholder(false)->columnSpan(3),
 
-                            Forms\Components\TextInput::make('approver_group')
-                                ->label('Project group (optional)')
-                                ->placeholder('e.g. QA team')
-                                ->datalist(fn () => \App\Models\ProjectGroup::namesInCompany(auth()->user()?->company_id))
-                                ->maxLength(80)
-                                ->helperText('Members of the group with this name on the record\'s project approve this step.')
-                                ->columnSpan(2),
-
-                            Forms\Components\Select::make('assigned_user_id')
-                                ->label('Specific Approver (Optional)')
-                                ->options(fn () => User::memberOf(auth()->user()?->company_id)
-                                    ->where('is_active', true)
-                                    ->pluck('name', 'id'))
-                                ->searchable()
-                                ->nullable()
-                                ->columnSpan(2),
+                            Forms\Components\TextInput::make('days')->label('Days to answer')->numeric()->integer()->minValue(1)->maxValue(365)->placeholder('No limit')
+                                ->visible(fn (Get $get) => $get('../../module_type') === DocumentReview::MODULE)->columnSpan(3),
                         ])
-                        ->columns(9)
+                        ->columns(12)
                         ->orderColumn('step_sequence')
-                        ->defaultItems(1)
-                        ->addActionLabel('+ Add Step')
+                        ->reorderableWithButtons()
+                        ->minItems(1)
+                        ->default([
+                            ['name' => 'Technical check', 'approver_type' => 'party', 'approver_party' => 'consultant', 'days' => 5],
+                            ['name' => 'Client approval', 'approver_type' => 'party', 'approver_party' => 'client', 'days' => 5],
+                        ])
+                        ->addActionLabel('Add step')
                         ->columnSpanFull(),
-                ]),
+                ])->columnSpanFull(),
 
             Forms\Components\Hidden::make('company_id')
                 ->default(fn () => auth()->user()?->company_id),
@@ -142,7 +156,7 @@ class WorkflowTemplateResource extends Resource
                     ->color('primary'),
 
                 Tables\Columns\TextColumn::make('module_type')
-                    ->label('Module')
+                    ->label('Used for')
                     ->badge()
                     ->formatStateUsing(fn (string $state) => self::$moduleTypes[$state] ?? $state)
                     ->color('info'),
@@ -154,7 +168,7 @@ class WorkflowTemplateResource extends Resource
                     ->color('gray'),
 
                 Tables\Columns\IconColumn::make('is_active')
-                    ->label('Active')
+                    ->label('In use')
                     ->boolean(),
 
                 Tables\Columns\TextColumn::make('updated_at')

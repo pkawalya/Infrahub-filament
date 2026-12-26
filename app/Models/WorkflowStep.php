@@ -23,6 +23,8 @@ class WorkflowStep extends Model
         'approver_id',
         'approver_role',
         'approver_group',
+        'approver_party',
+        'days',
         'assigned_user_id',
         'approval_status',
         'rejection_status',
@@ -33,15 +35,36 @@ class WorkflowStep extends Model
         // approver_type / approver_id are required by the table but the form only sets the
         // specific fields; derive it so steps always save.
         static::saving(function (self $step) {
+            // The form says which kind of approver is meant; what an earlier choice left behind goes.
+            $fields = ['user' => 'assigned_user_id', 'group' => 'approver_group', 'party' => 'approver_party', 'role' => 'approver_role'];
+            if (($field = $fields[$step->approver_type] ?? null) && filled($step->{$field})) {
+                foreach (array_diff($fields, [$field]) as $other) {
+                    $step->{$other} = null;
+                }
+            }
+
             [$type, $id] = match (true) {
                 (bool) $step->assigned_user_id => ['user', $step->assigned_user_id],
                 filled($step->approver_group) => ['group', $step->approver_group],
+                filled($step->approver_party) => ['party', $step->approver_party],
                 filled($step->approver_role) => ['role', $step->approver_role],
                 default => [$step->approver_type ?: 'manager', $step->approver_id ?? ''], // older type/id style: keep
             };
             $step->approver_type = $type;
             $step->approver_id = (string) $id;
         });
+    }
+
+    /** Who approves, in words. */
+    public function approverLabel(): string
+    {
+        return match (true) {
+            (bool) $this->assigned_user_id => $this->assignedUser?->name ?? 'A person who has left',
+            filled($this->approver_party) => ProjectParty::ROLES[$this->approver_party] ?? ucfirst($this->approver_party),
+            filled($this->approver_group) => 'Group: '.$this->approver_group,
+            filled($this->approver_role) => ucfirst($this->approver_role),
+            default => 'Manager',
+        };
     }
 
     public function template(): BelongsTo

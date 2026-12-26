@@ -16,16 +16,19 @@ class WorkflowTemplate extends Model
         'module_type',
         'name',
         'is_active',
+        'settings',
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
+        'settings' => 'array',
     ];
 
     protected static function booted()
     {
         static::saving(function ($template) {
-            if ($template->is_active) {
+            // Documents may have several workflows, each for its own projects or disciplines.
+            if ($template->is_active && $template->module_type !== \App\Services\Documents\DocumentReview::MODULE) {
                 $query = static::where('company_id', $template->company_id)
                     ->where('module_type', $template->module_type);
 

@@ -17,12 +17,12 @@ class DocumentObserver
             return;
         }
 
-        $this->notifications->notifyProjectTeam('document-created', $project->id, [
+        $this->tellTeam($document, 'document-created', [
             'document_number' => $document->document_number ?? '',
             'document_title' => $document->title ?? '',
             'project_name' => $project->name ?? '',
             'uploaded_by' => auth()->user()?->name ?? 'System',
-        ], \App\Support\RecordUrl::for($document), auth()->id());
+        ], \App\Support\RecordUrl::for($document));
     }
 
     /** A new or replaced file is read in the background, so its text can be searched. */
@@ -65,7 +65,10 @@ class DocumentObserver
         // Notify project team on key transitions
         $notifySlug = "document-{$newStatus}";
         if ($project) {
-            $this->notifications->notifyProjectTeam($notifySlug, $project->id, $vars, $url, auth()->id());
+            // In a workflow, the people whose step it is are told; the rest of the team is not.
+            if (! $document->openReview()->exists()) {
+                $this->tellTeam($document, $notifySlug, $vars, $url);
+            }
 
             // Notify linked RFI submitters
             $linkedRfis = $document->rfis()->whereNotNull('assigned_to')->get();
@@ -85,11 +88,6 @@ class DocumentObserver
                 }
             }
         }
-
-        // ── Revision lifecycle: auto-create new draft ──
-        if ($newStatus === 'revision') {
-            $this->createRevisionDraft($document, $fromStatus);
-        }
     }
 
     public function deleted(CdeDocument $document): void
@@ -99,54 +97,23 @@ class DocumentObserver
             return;
         }
 
-        $this->notifications->notifyProjectTeam('document-deleted', $project->id, [
+        $this->tellTeam($document, 'document-deleted', [
             'document_number' => $document->document_number ?? '',
             'document_title' => $document->title ?? '',
             'project_name' => $project->name ?? '',
-        ], null, auth()->id());
+        ], null);
     }
 
-    /**
-     * When a document transitions to 'revision', create a new draft
-     * as the next version linked to this parent.
-     */
-    protected function createRevisionDraft(CdeDocument $document, string $fromStatus): void
+    /** The project team, without those who may not open the document. */
+    private function tellTeam(CdeDocument $document, string $slug, array $vars, ?string $url): void
     {
-        $nextRevision = $this->bumpRevision($document->revision);
+        $project = $document->project;
+        $matrix = app(\App\Services\ProjectResponsibilityMatrix::class);
+        $issued = in_array($document->status, CdeDocument::ISSUED, true);
+        $people = $project->members()->where('is_active', true)->get()->filter(fn ($user) => (int) $user->id !== (int) auth()->id()
+            && ((int) $document->uploaded_by === (int) $user->id || $matrix->allows($user, $project, 'see_documents')
+                || ($issued && $matrix->allows($user, $project, 'see_issued_documents'))));
 
-        $draft = CdeDocument::create([
-            'company_id' => $document->company_id,
-            'cde_project_id' => $document->cde_project_id,
-            'cde_folder_id' => $document->cde_folder_id,
-            'document_number' => $document->document_number,
-            'title' => $document->title,
-            'description' => $document->description,
-            'discipline' => $document->discipline,
-            'type' => $document->type,
-            'status' => 'wip',
-            'revision' => $nextRevision,
-            'previous_version_id' => $document->id,
-            'version_notes' => "Auto-created from revision request (was: {$fromStatus})",
-            'uploaded_by' => auth()->id(),
-        ]);
-
-        CdeActivityLog::record(
-            $draft,
-            'created',
-            "Auto-created revision {$nextRevision} of document '{$document->document_number}' from '{$fromStatus}' transition",
-        );
-    }
-
-    protected function bumpRevision(?string $revision): string
-    {
-        if (! $revision || ! preg_match('/^([A-Za-z]*)(\d+)$/', $revision, $m)) {
-            // If no revision or non-standard format, start at P01
-            return 'P01';
-        }
-
-        $prefix = $m[1];
-        $number = (int) $m[2] + 1;
-
-        return $prefix.str_pad((string) $number, 2, '0', STR_PAD_LEFT);
+        $this->notifications->notify($slug, $people->all(), $vars + ['project_code' => $project->project_code], $url, $project->company_id);
     }
 }

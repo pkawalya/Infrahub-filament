@@ -492,7 +492,7 @@
                                     {{-- Next step --}}
                                     <td>
                                         @if(in_array($doc->status, ['S3', 'under_review']))
-                                            <span style="color:#d97706;font-weight:600;">For Review</span>
+                                            <span style="color:#b45309;font-weight:600;">{{ $doc->openReview?->currentStep()?->name ?? 'Review' }}</span>
                                         @elseif(in_array($doc->status, ['S4', 'approved']))
                                             <span style="color:#16a34a;font-weight:600;">Approved</span>
                                         @elseif($doc->status === 'revision')
@@ -504,13 +504,14 @@
 
                                     {{-- Due --}}
                                     <td>
-                                        @if($doc->due_date)
-                                            @if($doc->due_date->isPast())
+                                        @php $due = $doc->openReview?->due_date ?? $doc->due_date; @endphp
+                                        @if($due)
+                                            @if($due->endOfDay()->isPast())
                                                 <span style="color:#dc2626;font-weight:600;">Overdue</span>
-                                            @elseif($doc->due_date->isToday())
+                                            @elseif($due->isToday())
                                                 <span style="color:#ea580c;font-weight:600;">Due Today</span>
                                             @else
-                                                <span style="color:var(--cde-text-muted);">{{ $doc->due_date->diffForHumans(['parts' => 1]) }}</span>
+                                                <span style="color:var(--cde-text-muted);">{{ $due->diffForHumans(['parts' => 1]) }}</span>
                                             @endif
                                         @else
                                             <span style="color:var(--cde-text-subtle);">—</span>
@@ -1147,14 +1148,6 @@
                                 <span class="cde-meta-label">Status:</span>
                                 <span class="cde-meta-val" style="display:flex;align-items:center;gap:8px;">
                                     <span class="cde-badge cde-badge-status">{{ \App\Models\CdeDocument::statusLabel($selectedDoc->status) }}</span>
-                                    @php $normStatus = \App\Models\CdeDocument::normalizeStatus($selectedDoc->status); @endphp
-                                    <select wire:change="updateDocumentStatus({{ $selectedDoc->id }}, $event.target.value)"
-                                            style="font-size:11px;padding:2px 6px;border-radius:4px;border:1px solid var(--cde-border);background:var(--cde-surface);color:var(--cde-text);cursor:pointer;">
-                                        <option value="" disabled>Change status...</option>
-                                        @foreach($this->documentStatusChoices($selectedDoc->status) as $stKey => $stLabel)
-                                            <option value="{{ $stKey }}" {{ $normStatus === $stKey ? 'selected' : '' }}>{{ $stLabel }}</option>
-                                        @endforeach
-                                    </select>
                                 </span>
 
                                 <span class="cde-meta-label">Discipline:</span>
@@ -1178,6 +1171,8 @@
                                 <span class="cde-meta-label">Task Due Date:</span>
                                 <span class="cde-meta-val">{{ $selectedDoc->due_date ? $selectedDoc->due_date->format('d-M-Y') : 'None' }}</span>
                             </div>
+
+                            @include('filament.app.components.document-review', ['doc' => $selectedDoc])
 
                             @if($selectedDoc->description)
                                 <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--cde-border);">

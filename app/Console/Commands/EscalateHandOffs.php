@@ -17,6 +17,8 @@ class EscalateHandOffs extends Command
 
         $this->info("Hand-offs checked: {$result['warned']} claim deadline warning(s), {$result['escalated']} overdue escalation(s).");
 
+        $this->info('Overdue document reviews reminded: '.app(\App\Services\Documents\DocumentReview::class)->remindOverdue().'.');
+
         return self::SUCCESS;
     }
 }

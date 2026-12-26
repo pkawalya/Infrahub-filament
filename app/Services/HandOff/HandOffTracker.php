@@ -271,6 +271,20 @@ class HandOffTracker
             $this->partyItems($project, $for ? $partyIds : null)->each(fn ($i) => $items->push($i));
         }
 
+        foreach (app(\App\Services\Documents\DocumentReview::class)->waiting($project, $for) as $row) {
+            [$record, $due] = [$row['record'], $row['review']->due_date];
+            $days = $due ? (int) now()->startOfDay()->diffInDays($due, false) : null;
+            $items->push([
+                'id' => (int) $record->getKey(), 'type' => 'document_review', 'type_label' => $record instanceof \App\Models\Drawing ? 'Drawing review' : 'Document review',
+                'reference' => $record->document_number ?? $record->drawing_number, 'title' => (string) $record->title, 'status' => $row['step']->name,
+                'party_id' => null, 'party_name' => $row['step']->approverLabel(), 'group_id' => null, 'user_name' => null, 'due_date' => $due,
+                'days_remaining' => $days, 'is_overdue' => $days !== null && $days < 0,
+                'badge_label' => $row['step']->name.($days === null ? '' : ($days < 0 ? ' · '.abs($days).'d overdue' : " · {$days}d left")),
+                'badge_color' => $days !== null && $days < 0 ? 'danger' : ($days !== null && $days <= 2 ? 'warning' : 'info'),
+                'escalation_level' => 0, 'user_id' => null, 'url' => \App\Services\Documents\DocumentReview::url($record),
+            ]);
+        }
+
         return $items->sortBy(fn ($i) => $i['days_remaining'] ?? 9999)->values();
     }
 

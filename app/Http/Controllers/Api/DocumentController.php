@@ -2,14 +2,16 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Models\CdeActivityLog;
 use App\Models\CdeDocument;
 use App\Models\CdeProject;
+use App\Services\Documents\DocumentReview;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class DocumentController extends BaseApiController
 {
+    public function __construct(private DocumentReview $review) {}
+
     /**
      * GET /api/v1/projects/{project}/documents
      */
@@ -110,13 +112,17 @@ class DocumentController extends BaseApiController
             $this->requireOnProject($request, $project, 'approve_document');
         }
 
+        $status = $this->review->startingStatus($project, $data['discipline'] ?? null, $data['status'] ?? 'wip', $request->user());
         $doc = CdeDocument::create([
             ...$data,
             'company_id' => $request->user()->company_id,
             'cde_project_id' => $project->id,
             'uploaded_by' => $request->user()->id,
-            'status' => $data['status'] ?? 'wip',
+            'status' => $status === 'under_review' ? 'draft' : $status,
         ]);
+        if ($status === 'under_review') {
+            $this->review->submit($doc, $request->user());
+        }
 
         return $this->success($doc, 'Document created', 201);
     }
@@ -187,28 +193,13 @@ class DocumentController extends BaseApiController
         $this->authorizeProject($request, $project);
         $this->requireOnProject($request, $project, 'upload_document');
         $this->authorizeDocument($project, $document);
+        $data = $request->validate(['reviewer_notes' => 'nullable|string|max:1000']);
 
         $allowedFrom = ['wip', 'draft', 'revision'];
-        if (! in_array($document->status, $allowedFrom)) {
-            return $this->error(
-                "Cannot submit document with status '{$document->status}'. Allowed statuses: ".implode(', ', $allowedFrom),
-                422
-            );
+        if (! in_array(CdeDocument::normalizeStatus($document->status), $allowedFrom, true)) {
+            return $this->error("Cannot submit document with status '{$document->status}'. Allowed statuses: ".implode(', ', $allowedFrom), 422);
         }
-
-        $request->validate([
-            'reviewer_notes' => 'nullable|string|max:1000',
-        ]);
-
-        $oldStatus = $document->status;
-        $document->update(['status' => 'under_review']);
-
-        CdeActivityLog::record(
-            $document,
-            'submitted',
-            "Document {$document->document_number} submitted for review",
-            ['status' => ['from' => $oldStatus, 'to' => 'under_review']],
-        );
+        $this->review->submit($document, $request->user(), $data['reviewer_notes'] ?? null);
 
         return $this->success($document->fresh(), 'Document submitted for review');
     }
@@ -222,27 +213,14 @@ class DocumentController extends BaseApiController
     {
         $this->authorizeProject($request, $project);
         $this->authorizeDocument($project, $document);
-        $this->requireOnProject($request, $project, 'approve_document');
-
-        if ($document->status !== 'under_review') {
-            return $this->error(
-                "Only documents under review can be approved. Current status: '{$document->status}'",
-                422
-            );
+        $data = $request->validate(['comments' => 'nullable|string|max:2000']);
+        if ($refused = $this->mayDecide($request, $document, 'approved')) {
+            return $refused;
         }
 
-        $request->validate([
-            'comments' => 'nullable|string|max:2000',
-        ]);
-
-        $document->update(['status' => 'approved']);
-
-        CdeActivityLog::record(
-            $document,
-            'approved',
-            "Document {$document->document_number} approved".($request->comments ? ": {$request->comments}" : ''),
-            ['status' => ['from' => 'under_review', 'to' => 'approved']],
-        );
+        if ($next = $this->review->approve($document, $request->user(), $data['comments'] ?? null)) {
+            return $this->success($document->fresh(), "Step approved. Next: {$next}");
+        }
 
         return $this->success($document->fresh(), 'Document approved');
     }
@@ -256,29 +234,24 @@ class DocumentController extends BaseApiController
     {
         $this->authorizeProject($request, $project);
         $this->authorizeDocument($project, $document);
-        $this->requireOnProject($request, $project, 'approve_document');
-
-        if ($document->status !== 'under_review') {
-            return $this->error(
-                "Only documents under review can be rejected. Current status: '{$document->status}'",
-                422
-            );
+        $data = $request->validate(['reason' => 'required|string|max:2000']);
+        if ($refused = $this->mayDecide($request, $document, 'rejected')) {
+            return $refused;
         }
-
-        $request->validate([
-            'reason' => 'required|string|max:2000',
-        ]);
-
-        $document->update(['status' => 'revision']);
-
-        CdeActivityLog::record(
-            $document,
-            'rejected',
-            "Document {$document->document_number} rejected: {$request->reason}",
-            ['status' => ['from' => 'under_review', 'to' => 'revision'], 'reason' => $request->reason],
-        );
+        $this->review->sendBack($document, $request->user(), $data['reason']);
 
         return $this->success($document->fresh(), 'Document rejected and sent back for revision');
+    }
+
+    /** Who decides depends on the step the document is at (see DocumentReview). */
+    private function mayDecide(Request $request, CdeDocument $document, string $what): ?JsonResponse
+    {
+        if (! $this->review->inReview($document)) {
+            return $this->error("Only documents under review can be {$what}. Current status: '{$document->status}'", 422);
+        }
+        abort_unless($this->review->canAct($document, $request->user()), 403, 'You cannot approve or return this document at its present step.');
+
+        return null;
     }
 
     /* ─── Authorization helpers ─────────────────────────────── */
