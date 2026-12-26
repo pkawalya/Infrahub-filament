@@ -10,7 +10,7 @@ class OfflineForms extends Page
 
     protected string $view = 'filament.app.pages.offline-forms';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Dashboard';
+    protected static string|\UnitEnum|null $navigationGroup = 'Site';
 
     protected static ?string $navigationLabel = 'Offline Forms';
 
@@ -20,11 +20,14 @@ class OfflineForms extends Page
 
     protected static ?string $slug = 'offline-forms';
 
-    protected static bool $navigationHidden = true;
+    public static function canAccess(): bool
+    {
+        return (bool) auth()->user()?->company_id;
+    }
 
     public static function shouldRegisterNavigation(): bool
     {
-        return false;
+        return static::canAccess();
     }
 
     public function getSubheading(): ?string

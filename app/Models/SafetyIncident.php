@@ -4,14 +4,13 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Concerns\HasHashedRouteKey;
-use App\Models\Concerns\HasWorkflow;
 use App\Models\Concerns\LogsActivity;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class SafetyIncident extends Model
 {
-    use BelongsToCompany, Concerns\VisibleToParty, HasHashedRouteKey, HasWorkflow, LogsActivity, SoftDeletes;
+    use BelongsToCompany, Concerns\SignedOffInSteps, Concerns\VisibleToParty, HasHashedRouteKey, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -135,6 +134,8 @@ class SafetyIncident extends Model
 
     public static function whereTheirs($query, array $who): void
     {
-        $query->whereIn('reported_by', $who['users']);
+        $query->whereIn('reported_by', $who['users'])
+            // Waiting for them in a sign-off, or acted on by them in it.
+            ->orWhereIn($query->qualifyColumn('id'), app(\App\Services\Sheq\SheqSignOff::class)->idsAsked(self::class, $who['user'], $who['project']));
     }
 }

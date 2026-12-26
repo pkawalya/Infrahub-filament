@@ -8,7 +8,9 @@ use Filament\Forms\Components\Select;
 use Filament\Pages\BasePage as Page;
 use Filament\Resources\Resource;
 use Filament\Widgets\Widget;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
@@ -32,6 +34,16 @@ class AppServiceProvider extends ServiceProvider
         if (app()->isProduction() && config('app.debug')) {
             abort(500, 'APP_DEBUG must be false in production. Set APP_DEBUG=false in your .env file.');
         }
+
+        // ── Non-production lazy-loading visibility (log warnings so tests don't crash while N+1s surface in dev logs) ──
+        Model::preventLazyLoading(! app()->isProduction());
+        Model::handleLazyLoadingViolationUsing(function (Model $model, string $relation): void {
+            Log::warning(sprintf(
+                'Attempted to lazy load [%s] on model [%s].',
+                $relation,
+                $model::class,
+            ));
+        });
 
         // ── Custom SMTP transport that bypasses Laravel's broken scheme detection ──
         // Register the 'infrahub' mailer in config so Laravel knows about it

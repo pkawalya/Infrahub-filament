@@ -6,6 +6,7 @@ use App\Filament\App\Resources\CdeProjectResource;
 use App\Models\AiConversation;
 use App\Services\Ai\AiUnavailable;
 use App\Services\Ai\ProjectAssistant;
+use App\Services\Ai\ProjectReportGenerator;
 use App\Services\AiAssistantService;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -103,6 +104,26 @@ class AiAssistant extends Page
 
     public bool $diaryLoading = false;
 
+    // ── Progress Report Generator ──
+    public ?int $reportProjectId = null;
+
+    public string $reportPeriod = 'weekly';
+
+    public string $reportAudience = 'client';
+
+    public string $reportNotes = '';
+
+    public string $reportResult = '';
+
+    public ?string $reportError = null;
+
+    // ── High-Level Project Analysis ──
+    public ?int $analysisProjectId = null;
+
+    public string $analysisResult = '';
+
+    public ?string $analysisError = null;
+
     // ── History ──
     public array $history = [];
 
@@ -116,6 +137,61 @@ class AiAssistant extends Page
     }
 
     // ── Conversation ──
+
+    public function generateReport(): void
+    {
+        $this->reportError = null;
+        $this->reportResult = '';
+        $user = auth()->user();
+        $project = $this->reportProjectId ? CdeProjectResource::getEloquentQuery()->find($this->reportProjectId) : null;
+
+        try {
+            $result = app(ProjectReportGenerator::class)->generateProgressReport(
+                $user,
+                $project,
+                $this->reportPeriod,
+                $this->reportAudience,
+                trim(mb_substr($this->reportNotes, 0, 2000)),
+            );
+            $this->reportResult = $result['text'];
+            $periodLabel = ProjectReportGenerator::PERIODS[$this->reportPeriod] ?? $this->reportPeriod;
+            $title = 'Progress Report: '.($project?->name ?? 'Portfolio')." ({$periodLabel})";
+            $this->saveOutput($user, $project, $title, "Generate a {$periodLabel} progress report.".($this->reportNotes ? " Focus: {$this->reportNotes}" : ''), $result['text'], $result['tokens']);
+            $this->history[] = ['tool' => 'Progress Report', 'question' => $title, 'time' => now()->format('H:i')];
+        } catch (AiUnavailable $e) {
+            $this->reportError = $e->getMessage();
+        }
+    }
+
+    public function runProjectAnalysis(): void
+    {
+        $this->analysisError = null;
+        $this->analysisResult = '';
+        $user = auth()->user();
+        $project = $this->analysisProjectId ? CdeProjectResource::getEloquentQuery()->find($this->analysisProjectId) : null;
+
+        try {
+            $result = app(ProjectReportGenerator::class)->analyseProject($user, $project);
+            $this->analysisResult = $result['text'];
+            $title = 'Analysis: '.($project?->name ?? 'Portfolio Health');
+            $this->saveOutput($user, $project, $title, 'Run a high-level project/portfolio health analysis.', $result['text'], $result['tokens']);
+            $this->history[] = ['tool' => 'Project Analysis', 'question' => $title, 'time' => now()->format('H:i')];
+        } catch (AiUnavailable $e) {
+            $this->analysisError = $e->getMessage();
+        }
+    }
+
+    private function saveOutput($user, $project, string $title, string $prompt, string $reply, int $tokens): void
+    {
+        $conversation = AiConversation::create([
+            'company_id' => $user->company_id,
+            'user_id' => $user->id,
+            'cde_project_id' => $project?->id,
+            'title' => Str::limit($title, 80),
+        ]);
+        $conversation->messages()->create(['company_id' => $user->company_id, 'role' => 'user', 'content' => $prompt]);
+        $conversation->messages()->create(['company_id' => $user->company_id, 'role' => 'assistant', 'content' => $reply, 'tokens' => $tokens]);
+    }
 
     public function askChat(?string $question = null): void
     {

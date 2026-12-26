@@ -311,7 +311,7 @@ class TeamInvitations
                 'project_name' => $projectNames ? implode(', ', $projectNames) : $company->name,
                 'inviter_name' => $inviter->name,
                 'company_name' => $company->name,
-                'role' => CompanyMembership::LEVELS[$level][0] ?? 'Member',
+                'role' => CompanyMembership::levelLabel($level, $company),
                 'accept_url' => $invitation->acceptUrl(),
                 'expires_at' => $invitation->expires_at->format('M d, Y'),
             ], $company->id);

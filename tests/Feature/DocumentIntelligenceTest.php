@@ -414,7 +414,7 @@ class DocumentIntelligenceTest extends TestCase
         $this->answers([['text' => json_encode(['summary' => ['<b>Completion</b> date'], 'dates' => [['date' => '1 June', 'what' => 'Completion', 'page' => 1], 'junk'], 'extra' => 'x'])]], [['text' => "It is 5000 [D{$doc->id} p.1]."]]);
 
         $page = $this->page()->call('openDrawer', $doc->id, 'ai')->call('summariseDocument')->assertSee('1 June:')->assertSee('<b>Completion</b> date')->assertDontSeeHtml('<b>Completion</b>');
-        $this->assertSame(['summary', 'dates', 'obligations', 'watch', 'read_to_page'], array_keys(CdeDocumentIndex::where('cde_document_id', $doc->id)->first()->insight));
+        $this->assertSame(['summary', 'clauses', 'dates', 'obligations', 'watch', 'read_to_page'], array_keys(CdeDocumentIndex::where('cde_document_id', $doc->id)->first()->insight));
         $page->set('documentQuestion', 'How much are damages?')->call('askDocument')->assertSee('It is 5000');
         foreach (['preview', 'attributes', 'versions', 'comments', 'audit'] as $tab) {
             $page->set('drawerTab', $tab)->assertOk();

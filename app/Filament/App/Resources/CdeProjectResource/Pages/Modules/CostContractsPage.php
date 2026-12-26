@@ -55,13 +55,24 @@ class CostContractsPage extends BaseModulePage implements HasForms, HasTable
     public function getStats(): array
     {
         $pid = $this->pid();
-        $base = Contract::whereHas('projects', fn ($q) => $q->where('cde_projects.id', $pid));
-        $total = (clone $base)->count();
-        $active = (clone $base)->where('status', 'active')->count();
-        $origVal = (clone $base)->sum('original_value');
-        $revisedVal = (clone $base)->sum('revised_value');
-        $paid = (clone $base)->sum('amount_paid');
-        $retainageHeld = (clone $base)->sum('retainage_held');
+        $agg = Contract::whereHas('projects', fn ($q) => $q->where('cde_projects.id', $pid))
+            ->toBase()
+            ->selectRaw("
+                COUNT(*) AS total_count,
+                SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active_count,
+                COALESCE(SUM(original_value), 0) AS orig_val,
+                COALESCE(SUM(revised_value), 0) AS revised_val,
+                COALESCE(SUM(amount_paid), 0) AS paid_val,
+                COALESCE(SUM(retainage_held), 0) AS retainage_val
+            ")
+            ->first();
+
+        $total = (int) ($agg->total_count ?? 0);
+        $active = (int) ($agg->active_count ?? 0);
+        $origVal = (float) ($agg->orig_val ?? 0);
+        $revisedVal = (float) ($agg->revised_val ?? 0);
+        $paid = (float) ($agg->paid_val ?? 0);
+        $retainageHeld = (float) ($agg->retainage_val ?? 0);
 
         return [
             [

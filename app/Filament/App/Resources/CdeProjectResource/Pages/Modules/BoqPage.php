@@ -392,10 +392,14 @@ class BoqPage extends BaseModulePage implements HasForms, HasTable
                 ->label('Sync Variance')->icon('heroicon-o-arrow-path')->color('warning')
                 ->requiresConfirmation()
                 ->modalHeading('Sync BOQ Variance')
-                ->modalDescription('This will queue a background job to recalculate all BOQ item usage from stores, requisitions, and issuances. Alerts will be generated for items exceeding budget thresholds.')
+                ->modalDescription('Recalculate all BOQ item usage from stores, requisitions, and manual entries right now.')
                 ->action(function (): void {
-                    \App\Jobs\SyncBoqVarianceProjectJob::dispatch($this->pid());
-                    Notification::make()->title('Variance Sync Queued')->body('BOQ variance recalculation has been dispatched. Alerts will update shortly.')->success()->send();
+                    $stats = app(\App\Services\BoqVarianceService::class)->syncProject($this->pid());
+                    Notification::make()
+                        ->title('Variance Synced')
+                        ->body("{$stats['items_synced']} item(s) recalculated · {$stats['alerts_created']} new alert(s) · {$stats['alerts_resolved']} resolved.")
+                        ->success()
+                        ->send();
                 }),
 
             Action::make('viewAlerts')
@@ -405,6 +409,42 @@ class BoqPage extends BaseModulePage implements HasForms, HasTable
                 ->modalWidth('5xl')
                 ->modalHeading('BOQ Variance Alerts')
                 ->modalSubmitAction(false)->modalCancelActionLabel('Close')
+                ->extraModalFooterActions([
+                    Action::make('explainAlertsAi')
+                        ->label('Explain with AI')
+                        ->icon('heroicon-o-sparkles')
+                        ->color('info')
+                        ->visible(fn () => \App\Models\BoqVarianceAlert::forProject($this->pid())->unacknowledged()->exists())
+                        ->action(function (): void {
+                            $alerts = \App\Models\BoqVarianceAlert::forProject($this->pid())
+                                ->unacknowledged()
+                                ->orderByRaw("FIELD(severity, 'critical', 'high', 'medium', 'low')")
+                                ->limit(20)
+                                ->get();
+                            try {
+                                $summary = app(\App\Services\Ai\AiModuleHelpers::class)->explainBoqVariance(auth()->user(), $alerts);
+                                Notification::make()->title('AI Variance Summary')->body($summary)->info()->persistent()->send();
+                            } catch (\App\Services\Ai\AiUnavailable $e) {
+                                Notification::make()->title('AI unavailable')->body($e->getMessage())->warning()->send();
+                            }
+                        }),
+                    Action::make('acknowledgeAllAlerts')
+                        ->label('Acknowledge All')
+                        ->icon('heroicon-o-check-badge')
+                        ->color('success')
+                        ->visible(fn () => \App\Models\BoqVarianceAlert::forProject($this->pid())->unacknowledged()->exists())
+                        ->requiresConfirmation()
+                        ->action(function (): void {
+                            $count = \App\Models\BoqVarianceAlert::forProject($this->pid())
+                                ->unacknowledged()
+                                ->update([
+                                    'is_acknowledged' => true,
+                                    'acknowledged_by' => auth()->id(),
+                                    'acknowledged_at' => now(),
+                                ]);
+                            Notification::make()->title("{$count} alert(s) acknowledged")->success()->send();
+                        }),
+                ])
                 ->schema(function () {
                     $alerts = \App\Models\BoqVarianceAlert::forProject($this->pid())
                         ->unacknowledged()

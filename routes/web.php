@@ -180,6 +180,10 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/app/company-backups/{backup}/download', [\App\Http\Controllers\CompanyBackupController::class, 'download'])
         ->middleware('throttle:10,1')
         ->name('company-backups.download');
+
+    // Printable A4 SHEQ Safety & Quality Pack (use browser Print -> Save as PDF)
+    Route::get('/app/projects/{project}/sheq-report', \App\Http\Controllers\SheqReportController::class)
+        ->name('projects.sheq-report');
 });
 
 // ── Mobile PWA ─────────────────────────────────────────────

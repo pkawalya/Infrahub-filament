@@ -171,7 +171,7 @@ class ModuleNotificationService
             str_contains($slug, 'change-order') => 'heroicon-o-document-plus',
             str_contains($slug, 'drawing') => 'heroicon-o-map',
             str_contains($slug, 'payment') || str_contains($slug, 'invoice') => 'heroicon-o-banknotes',
-            str_contains($slug, 'safety') => 'heroicon-o-shield-check',
+            str_contains($slug, 'safety') || str_contains($slug, 'sheq') => 'heroicon-o-shield-check',
             str_contains($slug, 'diary') || str_contains($slug, 'field') => 'heroicon-o-book-open',
             str_contains($slug, 'equipment') => 'heroicon-o-truck',
             str_contains($slug, 'attendance') || str_contains($slug, 'crew') => 'heroicon-o-user-group',

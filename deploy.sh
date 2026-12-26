@@ -64,12 +64,12 @@ esac
 exec 9>/var/lock/infrahub-deploy.lock
 flock -n 9 || fail "Another deploy is already running."
 
+mkdir -p "$(dirname "$LOG_FILE")" "$BACKUP_DIR"
+
 hr
 log "🚀 Deployment started"
 hr
 
-mkdir -p "$LOG_FILE" "$BACKUP_DIR" || true || :
-mkdir -p "$(dirname "$LOG_FILE")" "$BACKUP_DIR"
 cd "$APP_DIR"
 
 # ── 0. Remember the code state we are leaving ─────────────────────────

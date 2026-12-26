@@ -27,8 +27,8 @@ class WorkflowTemplate extends Model
     protected static function booted()
     {
         static::saving(function ($template) {
-            // Documents may have several workflows, each for its own projects or disciplines.
-            if ($template->is_active && $template->module_type !== \App\Services\Documents\DocumentReview::MODULE) {
+            // Documents and SHEQ records may have several workflows, each for its own projects or kind of record.
+            if ($template->is_active && ! in_array($template->module_type, [\App\Services\Documents\DocumentReview::MODULE, \App\Services\Sheq\SheqSignOff::MODULE], true)) {
                 $query = static::where('company_id', $template->company_id)
                     ->where('module_type', $template->module_type);
 

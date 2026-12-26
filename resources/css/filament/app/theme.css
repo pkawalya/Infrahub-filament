@@ -4,6 +4,8 @@
 @import './modules/rfi-submittals.css';
 @import './modules/records.css';
 @import './modules/ui.css';
+@import './modules/ai.css';
+@import './modules/sheq.css';
 
 @source '../../../../app/Filament/**/*';
 @source '../../../../resources/views/filament/**/*';

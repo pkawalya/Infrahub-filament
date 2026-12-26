@@ -21,7 +21,7 @@
                     <button type="submit" @disabled($company->id === $user->company_id)
                         class="flex w-full flex-col items-start gap-0.5 rounded-lg px-3 py-2 text-left text-sm hover:bg-gray-50 disabled:cursor-default dark:hover:bg-gray-800">
                         <span class="{{ $company->id === $user->company_id ? 'font-semibold text-primary-600' : 'text-gray-800 dark:text-gray-100' }}">{{ $company->name }}@if ($company->id === $user->company_id) <span class="text-xs font-normal text-gray-400">· current</span>@endif</span>
-                        <span class="text-xs text-gray-400">{{ \App\Services\CompanyMembership::LEVELS[$company->membership_level][0] ?? '' }}</span>
+                        <span class="text-xs text-gray-400">{{ \App\Services\CompanyMembership::levelLabel($company->membership_level, $company) }}</span>
                     </button>
                 </form>
             @endforeach

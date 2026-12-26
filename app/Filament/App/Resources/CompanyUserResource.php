@@ -108,8 +108,8 @@ class CompanyUserResource extends Resource
             Schemas\Components\Section::make('Access in this company')->schema([
                 Forms\Components\Radio::make('company_level')
                     ->label('Access level')
-                    ->options(array_map(fn ($l) => $l[0], CompanyMembership::LEVELS))
-                    ->descriptions(array_map(fn ($l) => $l[1], CompanyMembership::LEVELS))
+                    ->options(fn () => CompanyMembership::levelOptions(auth()->user()?->company))
+                    ->descriptions(fn () => CompanyMembership::levelDescriptions(auth()->user()?->company))
                     ->required()
                     ->disabled(fn (?User $record) => $record?->id === auth()->id())
                     ->helperText(fn (?User $record) => $record?->id === auth()->id() ? 'You cannot change your own access level.' : null),
@@ -130,7 +130,7 @@ class CompanyUserResource extends Resource
                 Infolists\Components\TextEntry::make('name')->icon('heroicon-o-user'),
                 Infolists\Components\TextEntry::make('email')->icon('heroicon-o-envelope')->copyable(),
                 Infolists\Components\TextEntry::make('company_level')->label('Access level here')->badge()
-                    ->formatStateUsing(fn (?string $state) => CompanyMembership::LEVELS[$state][0] ?? $state)
+                    ->formatStateUsing(fn (?string $state) => $state ? CompanyMembership::levelLabel($state, auth()->user()?->company) : $state)
                     ->color(fn (?string $state): string => UIStandards::userTypeColor((string) $state)),
                 Infolists\Components\TextEntry::make('other_companies')->label('Other companies')
                     ->formatStateUsing(fn ($state) => $state ? "Also works in {$state} other ".str('company')->plural((int) $state) : 'Only this company'),
@@ -146,7 +146,7 @@ class CompanyUserResource extends Resource
 
     public static function table(Table $table): Table
     {
-        $levels = array_map(fn ($l) => $l[0], CompanyMembership::LEVELS);
+        $levels = CompanyMembership::levelOptions(auth()->user()?->company);
 
         return $table
             ->columns([
@@ -200,7 +200,7 @@ class CompanyUserResource extends Resource
                         ->label('Change access level')->icon('heroicon-o-shield-check')
                         ->schema([
                             Forms\Components\Radio::make('level')->options($levels)
-                                ->descriptions(array_map(fn ($l) => $l[1], CompanyMembership::LEVELS))->required(),
+                                ->descriptions(fn () => CompanyMembership::levelDescriptions(auth()->user()?->company))->required(),
                         ])
                         ->action(fn (Collection $records, array $data) => static::setLevel($records, $data['level']))
                         ->deselectRecordsAfterCompletion(),

@@ -38,6 +38,7 @@ class DocumentInsight
         $data = $this->client->json(<<<PROMPT
         Read this construction project document and return only JSON:
         {"summary": ["3 to 6 short plain sentences: what it is, what it decides or requires"],
+         "clauses": [{"topic": "retention | defects liability | payment terms | liquidated damages | warranty | insurance | variation | termination | other", "value": "exact term or figure as written", "page": 1}],
          "dates": [{"date": "as written", "what": "what happens then", "page": 1}],
          "obligations": [{"who": "party", "what": "must do what", "page": 1}],
          "watch": [{"what": "a risk, limit, penalty, gap or contradiction worth checking", "page": 1}]}
@@ -46,7 +47,7 @@ class DocumentInsight
 
         Title: {$document->title}
         Text:{$text}
-        PROMPT, 'You are a careful document controller on a construction project.', 4096);
+        PROMPT, 'You are a careful document controller and quantity surveyor on a construction project.', 4096);
 
         // Keep the expected shape only; it is shown as text.
         $line = fn ($v) => is_scalar($v) ? mb_substr(trim((string) $v), 0, 600) : '';
@@ -54,6 +55,7 @@ class DocumentInsight
             ->map(fn ($r) => array_map(fn ($f) => $line($r[$f] ?? ''), array_combine($fields, $fields)) + ['page' => (int) ($r['page'] ?? 0)])->values()->all();
         $insight = [
             'summary' => collect($data['summary'] ?? [])->map($line)->filter()->take(6)->values()->all(),
+            'clauses' => $rows('clauses', ['topic', 'value']),
             'dates' => $rows('dates', ['date', 'what']),
             'obligations' => $rows('obligations', ['who', 'what']),
             'watch' => $rows('watch', ['what']),

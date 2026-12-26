@@ -927,23 +927,42 @@ class InventoryPage extends BaseModulePage implements HasForms, HasTable
 
     public function getAllStoresStockSummary(): array
     {
-        $warehouses = Warehouse::where('company_id', $this->cid())
-            ->where('is_active', true)
-            ->with(['stockLevels.product'])
-            ->get();
+        $companyId = $this->cid();
 
-        return $warehouses->map(fn ($wh) => [
-            'id' => $wh->id,
-            'name' => $wh->name,
-            'code' => $wh->code,
-            'total_products' => $wh->stockLevels->count(),
-            'total_quantity' => $wh->stockLevels->sum('quantity_on_hand'),
-            'total_value' => $wh->stockLevels->sum(fn ($sl) => $sl->quantity_on_hand * ($sl->product->cost_price ?? 0)),
-            'low_stock' => $wh->stockLevels->filter(
-                fn ($sl) => $sl->product && $sl->product->reorder_level > 0 && $sl->quantity_on_hand <= $sl->product->reorder_level
-            )->count(),
-            'out_of_stock' => $wh->stockLevels->filter(fn ($sl) => $sl->quantity_on_hand <= 0)->count(),
-        ])->toArray();
+        return Warehouse::where('warehouses.company_id', $companyId)
+            ->where('warehouses.is_active', true)
+            ->leftJoin('stock_levels', 'stock_levels.warehouse_id', '=', 'warehouses.id')
+            ->leftJoin('products', function ($join) use ($companyId) {
+                $join->on('products.id', '=', 'stock_levels.product_id')
+                    ->where('products.company_id', '=', $companyId)
+                    ->whereNull('products.deleted_at');
+            })
+            ->groupBy('warehouses.id', 'warehouses.name', 'warehouses.code')
+            ->toBase()
+            ->select([
+                'warehouses.id',
+                'warehouses.name',
+                'warehouses.code',
+            ])
+            ->selectRaw('
+                COUNT(stock_levels.id) AS total_products,
+                COALESCE(SUM(stock_levels.quantity_on_hand), 0) AS total_quantity,
+                COALESCE(SUM(stock_levels.quantity_on_hand * COALESCE(products.cost_price, 0)), 0) AS total_value,
+                SUM(CASE WHEN stock_levels.id IS NOT NULL AND products.id IS NOT NULL AND products.reorder_level > 0 AND stock_levels.quantity_on_hand <= products.reorder_level THEN 1 ELSE 0 END) AS low_stock,
+                SUM(CASE WHEN stock_levels.id IS NOT NULL AND stock_levels.quantity_on_hand <= 0 THEN 1 ELSE 0 END) AS out_of_stock
+            ')
+            ->get()
+            ->map(fn ($row) => [
+                'id' => (int) $row->id,
+                'name' => $row->name,
+                'code' => $row->code,
+                'total_products' => (int) $row->total_products,
+                'total_quantity' => (float) $row->total_quantity,
+                'total_value' => (float) $row->total_value,
+                'low_stock' => (int) $row->low_stock,
+                'out_of_stock' => (int) $row->out_of_stock,
+            ])
+            ->toArray();
     }
 
     // ─── Product Tracking (lifecycle timeline) ──────────────

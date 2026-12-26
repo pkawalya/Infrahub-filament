@@ -3,8 +3,19 @@
 
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#020617">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" id="m-theme-color" content="#020617">
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem('m_theme') === 'light') {
+                    document.documentElement.setAttribute('data-theme', 'light');
+                    var meta = document.getElementById('m-theme-color');
+                    if (meta) meta.setAttribute('content', '#f1f5f9');
+                }
+            } catch (e) {}
+        })();
+    </script>
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <link rel="manifest" href="/manifest.json?v=4">
     <link rel="icon" href="/favicon.png?v=4" type="image/png">

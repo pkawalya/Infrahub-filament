@@ -180,3 +180,12 @@ Schedule::command('documents:index')
     ->hourly()
     ->withoutOverlapping()
     ->runInBackground();
+
+// ── Weekly AI executive progress brief (Mondays 7:15 AM, only when GEMINI_API_KEY is set) ──
+if (filled(config('services.gemini.key'))) {
+    Schedule::command('ai:weekly-brief')
+        ->weeklyOn(1, '07:15')
+        ->withoutOverlapping()
+        ->onOneServer()
+        ->appendOutputTo(storage_path('logs/ai-weekly-brief.log'));
+}

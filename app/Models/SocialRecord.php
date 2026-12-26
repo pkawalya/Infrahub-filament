@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class SocialRecord extends Model
 {
-    use BelongsToCompany, Concerns\VisibleToParty, LogsActivity, SoftDeletes;
+    use BelongsToCompany, Concerns\SignedOffInSteps, Concerns\VisibleToParty, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -83,6 +83,8 @@ class SocialRecord extends Model
     public static function whereTheirs($query, array $who): void
     {
         $query->whereIn('reported_by', $who['users'])
-            ->orWhereIn('assigned_to', $who['users']);
+            ->orWhereIn('assigned_to', $who['users'])
+            // Waiting for them in a sign-off, or acted on by them in it.
+            ->orWhereIn($query->qualifyColumn('id'), app(\App\Services\Sheq\SheqSignOff::class)->idsAsked(self::class, $who['user'], $who['project']));
     }
 }

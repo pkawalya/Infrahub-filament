@@ -1,383 +1,6 @@
 <x-filament-panels::page>
     @include('filament.app.pages.modules.partials.stat-cards', ['stats' => $this->getStats()])
 
-    @push('styles')
-        <style>
-            /* ─── SHEQ Safety Dashboard ─── */
-            .sheq-dashboard {
-                display: grid;
-                grid-template-columns: 1fr 1fr;
-                gap: 12px;
-                margin-bottom: 16px;
-            }
-
-            @media(max-width:768px) {
-                .sheq-dashboard {
-                    grid-template-columns: 1fr;
-                }
-            }
-
-            .sheq-card {
-                background: white;
-                border: 1px solid #e2e8f0;
-                border-radius: 10px;
-                padding: 16px;
-                position: relative;
-                overflow: hidden;
-            }
-
-            .dark .sheq-card {
-                background: rgba(30, 41, 59, 0.5);
-                border-color: rgba(255, 255, 255, 0.08);
-            }
-
-            .sheq-card-title {
-                font-size: 10px;
-                font-weight: 700;
-                text-transform: uppercase;
-                letter-spacing: 0.06em;
-                color: #64748b;
-                display: flex;
-                align-items: center;
-                gap: 5px;
-                margin-bottom: 10px;
-            }
-
-            .dark .sheq-card-title {
-                color: #94a3b8;
-            }
-
-            .sheq-card-title svg {
-                width: 13px;
-                height: 13px;
-            }
-
-            /* KPI Hero Strip */
-            .sheq-kpi-strip {
-                display: grid;
-                grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-                gap: 6px;
-                margin-bottom: 16px;
-            }
-
-            .sheq-kpi {
-                padding: 14px 12px;
-                border-radius: 10px;
-                text-align: center;
-                border: 1px solid #e2e8f0;
-                background: white;
-                position: relative;
-            }
-
-            .dark .sheq-kpi {
-                background: rgba(30, 41, 59, 0.5);
-                border-color: rgba(255, 255, 255, 0.08);
-            }
-
-            .sheq-kpi-num {
-                font-size: 26px;
-                font-weight: 800;
-                line-height: 1.1;
-                letter-spacing: -0.02em;
-            }
-
-            .sheq-kpi-label {
-                font-size: 9px;
-                font-weight: 700;
-                text-transform: uppercase;
-                letter-spacing: 0.06em;
-                color: #64748b;
-                margin-top: 3px;
-            }
-
-            .dark .sheq-kpi-label {
-                color: #94a3b8;
-            }
-
-            .sheq-kpi-sub {
-                font-size: 9px;
-                color: #94a3b8;
-                margin-top: 1px;
-            }
-
-            /* Severity Heatmap */
-            .sev-bar-row {
-                display: flex;
-                align-items: center;
-                gap: 8px;
-                margin-bottom: 5px;
-            }
-
-            .sev-bar-label {
-                width: 65px;
-                font-size: 11px;
-                font-weight: 600;
-                color: #475569;
-                text-align: right;
-            }
-
-            .dark .sev-bar-label {
-                color: #94a3b8;
-            }
-
-            .sev-bar-track {
-                flex: 1;
-                height: 20px;
-                background: #f1f5f9;
-                border-radius: 4px;
-                overflow: hidden;
-                position: relative;
-            }
-
-            .dark .sev-bar-track {
-                background: rgba(255, 255, 255, 0.05);
-            }
-
-            .sev-bar-fill {
-                height: 100%;
-                border-radius: 4px;
-                display: flex;
-                align-items: center;
-                justify-content: flex-end;
-                padding-right: 6px;
-                font-size: 10px;
-                font-weight: 700;
-                color: white;
-                transition: width .4s ease;
-                min-width: 0;
-            }
-
-            .sev-bar-count {
-                width: 28px;
-                font-size: 12px;
-                font-weight: 700;
-                color: #334155;
-                text-align: center;
-            }
-
-            .dark .sev-bar-count {
-                color: #e2e8f0;
-            }
-
-            /* Trend Chart */
-            .trend-chart {
-                display: flex;
-                align-items: flex-end;
-                gap: 3px;
-                height: 80px;
-            }
-
-            .trend-bar-wrap {
-                flex: 1;
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-            }
-
-            .trend-bar-group {
-                display: flex;
-                gap: 1px;
-                align-items: flex-end;
-                height: 60px;
-                width: 100%;
-            }
-
-            .trend-bar {
-                flex: 1;
-                border-radius: 2px 2px 0 0;
-                transition: height .3s;
-                min-height: 2px;
-            }
-
-            .trend-label {
-                font-size: 8px;
-                font-weight: 600;
-                color: #94a3b8;
-                margin-top: 2px;
-            }
-
-            .trend-legend {
-                display: flex;
-                gap: 12px;
-                font-size: 9px;
-                color: #64748b;
-                margin-top: 6px;
-            }
-
-            .trend-legend span::before {
-                content: '';
-                display: inline-block;
-                width: 8px;
-                height: 8px;
-                border-radius: 2px;
-                margin-right: 4px;
-                vertical-align: middle;
-            }
-
-            .trend-legend .all::before {
-                background: #6366f1;
-            }
-
-            .trend-legend .crit::before {
-                background: #ef4444;
-            }
-
-            /* Alert Strips */
-            .sheq-alert {
-                display: flex;
-                align-items: flex-start;
-                gap: 8px;
-                padding: 10px 14px;
-                border-radius: 8px;
-                margin-bottom: 10px;
-                font-size: 12px;
-                line-height: 1.4;
-            }
-
-            .sheq-alert svg {
-                width: 16px;
-                height: 16px;
-                flex-shrink: 0;
-                margin-top: 1px;
-            }
-
-            .sheq-alert.danger {
-                background: #fef2f2;
-                border: 1px solid #fecaca;
-                color: #991b1b;
-            }
-
-            .dark .sheq-alert.danger {
-                background: rgba(220, 38, 38, 0.08);
-                border-color: rgba(220, 38, 38, 0.15);
-                color: #f87171;
-            }
-
-            .sheq-alert.warning {
-                background: #fffbeb;
-                border: 1px solid #fde68a;
-                color: #92400e;
-            }
-
-            .dark .sheq-alert.warning {
-                background: rgba(217, 119, 6, 0.08);
-                border-color: rgba(217, 119, 6, 0.15);
-                color: #fbbf24;
-            }
-
-            .sheq-alert.info {
-                background: #eff6ff;
-                border: 1px solid #bfdbfe;
-                color: #1e40af;
-            }
-
-            .dark .sheq-alert.info {
-                background: rgba(37, 99, 235, 0.08);
-                border-color: rgba(37, 99, 235, 0.15);
-                color: #60a5fa;
-            }
-
-            /* Upcoming Inspections */
-            .insp-row {
-                display: flex;
-                align-items: center;
-                gap: 10px;
-                padding: 8px 0;
-                border-bottom: 1px solid #f1f5f9;
-                font-size: 12px;
-            }
-
-            .dark .insp-row {
-                border-bottom-color: rgba(255, 255, 255, 0.04);
-            }
-
-            .insp-row:last-child {
-                border-bottom: none;
-            }
-
-            .insp-dot {
-                width: 8px;
-                height: 8px;
-                border-radius: 50%;
-                flex-shrink: 0;
-            }
-
-            .insp-title {
-                flex: 1;
-                font-weight: 600;
-                color: #334155;
-                min-width: 0;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                white-space: nowrap;
-            }
-
-            .dark .insp-title {
-                color: #e2e8f0;
-            }
-
-            .insp-meta {
-                font-size: 11px;
-                color: #64748b;
-                white-space: nowrap;
-            }
-
-            .dark .insp-meta {
-                color: #94a3b8;
-            }
-
-            /* Snag/Social Summary */
-            .sheq-snag-summary {
-                display: grid;
-                grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-                gap: 10px;
-                margin-bottom: 1rem;
-            }
-
-            @media(max-width:640px) {
-                .sheq-snag-summary {
-                    grid-template-columns: repeat(2, 1fr);
-                }
-            }
-
-            .sheq-snag-stat {
-                padding: 14px;
-                border-radius: 10px;
-                text-align: center;
-            }
-
-            .sheq-snag-stat.default {
-                background: #f9fafb;
-                border: 1px solid #e5e7eb;
-            }
-
-            .dark .sheq-snag-stat.default {
-                background: rgba(255, 255, 255, 0.02);
-                border-color: rgba(255, 255, 255, 0.06);
-            }
-
-            .sheq-snag-stat .stat-num {
-                font-size: 22px;
-                font-weight: 800;
-            }
-
-            .sheq-snag-stat .stat-label {
-                font-size: 10px;
-                text-transform: uppercase;
-                letter-spacing: 0.5px;
-                font-weight: 600;
-            }
-
-            .sheq-muted {
-                color: #6b7280;
-            }
-
-            .dark .sheq-muted {
-                color: #9ca3af;
-            }
-        </style>
-    @endpush
-
     {{-- ═══ SAFETY DASHBOARD ═══ --}}
     @php
         $kpi = $this->getSafetyKPIs();
@@ -508,6 +131,47 @@
                 <span class="badge badge-danger">{{ $ncrCount }}</span>
             @endif
         </button>
+
+        {{-- Permits to Work (PTW) --}}
+        <button wire:click="$set('activeTab', 'permits')"
+            class="mod-tab {{ $this->activeTab === 'permits' ? 'active' : '' }}">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
+                stroke="currentColor" class="tab-icon">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" />
+            </svg>
+            Permits (PTW)
+            @php $ptwActive = \App\Models\SafetyIncident::where('cde_project_id', $this->record->id)->where('is_ptw', true)->whereIn('ptw_status', ['active', 'extended'])->count(); @endphp
+            @if($ptwActive > 0)
+                <span class="badge badge-warning">{{ $ptwActive }}</span>
+            @endif
+        </button>
+
+        {{-- Risk Register & JSA --}}
+        <button wire:click="$set('activeTab', 'risks')"
+            class="mod-tab {{ $this->activeTab === 'risks' ? 'active' : '' }}">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
+                stroke="currentColor" class="tab-icon">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+            </svg>
+            Risk &amp; JSA
+            @php $riskCount = \Illuminate\Support\Facades\Schema::hasTable('sheq_risk_assessments') ? \App\Models\SheqRiskAssessment::where('cde_project_id', $this->record->id)->where('status', '!=', 'closed')->whereIn('residual_level', ['critical', 'high'])->count() : 0; @endphp
+            @if($riskCount > 0)
+                <span class="badge badge-danger">{{ $riskCount }}</span>
+            @endif
+        </button>
+
+        {{-- Toolbox Talks --}}
+        <button wire:click="$set('activeTab', 'toolbox')"
+            class="mod-tab {{ $this->activeTab === 'toolbox' ? 'active' : '' }}">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
+                stroke="currentColor" class="tab-icon">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M10.34 15.84c-.688-.06-1.386-.09-2.09-.09H7.5a4.5 4.5 0 110-9h.75c.704 0 1.402-.03 2.09-.09m0 9.18c.253.962.584 1.892.985 2.783.247.55.06 1.21-.463 1.511l-.657.38c-.551.318-1.26.117-1.527-.461a20.845 20.845 0 01-1.44-4.282m3.102.069a18.03 18.03 0 01-.59-4.59c0-1.586.205-3.124.59-4.59m0 9.18a23.848 23.848 0 018.835 2.535M10.34 6.66a23.847 23.847 0 008.835-2.535m0 0A23.74 23.74 0 0018.795 3m.38 1.125a23.91 23.91 0 011.014 5.395m-1.014 8.855c-.118.38-.245.754-.38 1.125m.38-1.125a23.91 23.91 0 001.014-5.395m0-3.46c.495.413.811 1.035.811 1.73 0 .695-.316 1.317-.811 1.73m0-3.46a24.347 24.347 0 010 3.46" />
+            </svg>
+            Toolbox Talks
+        </button>
     </div>
 
     @if($this->activeTab === 'incidents')
@@ -535,9 +199,9 @@
                 <div class="stat-num" style="color:#3b82f6;">{{ $scheduledInsp }}</div>
                 <div class="stat-label" style="color:#3b82f6;">Scheduled</div>
             </div>
-            <div class="sheq-snag-stat" style="background:rgba(99,102,241,0.05);border:1px solid rgba(99,102,241,0.1);">
-                <div class="stat-num" style="color:#6366f1;">{{ $avgScoreVal ? round($avgScoreVal) . '/100' : '—' }}</div>
-                <div class="stat-label" style="color:#6366f1;">Avg Score</div>
+            <div class="sheq-snag-stat" style="background:rgba(29,78,216,0.05);border:1px solid rgba(29,78,216,0.1);">
+                <div class="stat-num" style="color:var(--fi-accent, #1d4ed8);">{{ $avgScoreVal ? round($avgScoreVal) . '/100' : '—' }}</div>
+                <div class="stat-label" style="color:var(--fi-accent, #1d4ed8);">Avg Score</div>
             </div>
         </div>
         {{ $this->table }}
@@ -637,11 +301,96 @@
         </div>
 
         {{ $this->table }}
+
+    @elseif(in_array($this->activeTab, ['permits', 'risks', 'toolbox'], true))
+        @php $iso = $this->getIsoMetrics(); @endphp
+        @if($this->activeTab === 'permits')
+            <div class="sheq-snag-summary">
+                <div class="sheq-snag-stat" style="background:rgba(16,185,129,0.05);border:1px solid rgba(16,185,129,0.1);">
+                    <div class="stat-num" style="color:#10b981;">{{ $iso['ptw_active'] }}</div>
+                    <div class="stat-label" style="color:#10b981;">Active Permits</div>
+                </div>
+                <div class="sheq-snag-stat" style="background:rgba(245,158,11,0.05);border:1px solid rgba(245,158,11,0.1);">
+                    <div class="stat-num" style="color:#f59e0b;">{{ $iso['ptw_expiring'] }}</div>
+                    <div class="stat-label" style="color:#f59e0b;">Expiring &lt;24h</div>
+                </div>
+                <div class="sheq-snag-stat" style="background:{{ $iso['ptw_expired'] > 0 ? 'rgba(239,68,68,0.08)' : 'rgba(16,185,129,0.05)' }};border:1px solid {{ $iso['ptw_expired'] > 0 ? 'rgba(239,68,68,0.2)' : 'rgba(16,185,129,0.1)' }};">
+                    <div class="stat-num" style="color:{{ $iso['ptw_expired'] > 0 ? '#dc2626' : '#10b981' }};">{{ $iso['ptw_expired'] }}</div>
+                    <div class="stat-label" style="color:{{ $iso['ptw_expired'] > 0 ? '#dc2626' : '#10b981' }};">Expired</div>
+                </div>
+            </div>
+        @elseif($this->activeTab === 'risks')
+            <div class="sheq-snag-summary">
+                <div class="sheq-snag-stat default">
+                    <div class="stat-num">{{ $iso['risks']['total'] }}</div>
+                    <div class="stat-label sheq-muted">Open Risks</div>
+                </div>
+                <div class="sheq-snag-stat" style="background:rgba(239,68,68,0.05);border:1px solid rgba(239,68,68,0.1);">
+                    <div class="stat-num" style="color:#ef4444;">{{ $iso['risks']['critical'] }}</div>
+                    <div class="stat-label" style="color:#ef4444;">Critical</div>
+                </div>
+                <div class="sheq-snag-stat" style="background:rgba(245,158,11,0.05);border:1px solid rgba(245,158,11,0.1);">
+                    <div class="stat-num" style="color:#f59e0b;">{{ $iso['risks']['high'] }}</div>
+                    <div class="stat-label" style="color:#f59e0b;">High</div>
+                </div>
+                <div class="sheq-snag-stat" style="background:rgba(29,78,216,0.05);border:1px solid rgba(29,78,216,0.1);">
+                    <div class="stat-num" style="color:var(--fi-accent, #1d4ed8);">{{ $iso['risks']['overdue'] }}</div>
+                    <div class="stat-label" style="color:var(--fi-accent, #1d4ed8);">Review Overdue</div>
+                </div>
+            </div>
+        @elseif($this->activeTab === 'toolbox')
+            <div class="sheq-snag-summary">
+                <div class="sheq-snag-stat default">
+                    <div class="stat-num">{{ $iso['toolbox']['total'] }}</div>
+                    <div class="stat-label sheq-muted">Total Talks</div>
+                </div>
+                <div class="sheq-snag-stat" style="background:rgba(59,130,246,0.05);border:1px solid rgba(59,130,246,0.1);">
+                    <div class="stat-num" style="color:#3b82f6;">{{ $iso['toolbox']['this_month'] }}</div>
+                    <div class="stat-label" style="color:#3b82f6;">This Month</div>
+                </div>
+                <div class="sheq-snag-stat" style="background:rgba(16,185,129,0.05);border:1px solid rgba(16,185,129,0.1);">
+                    <div class="stat-num" style="color:#10b981;">{{ $iso['toolbox']['attendees'] }}</div>
+                    <div class="stat-label" style="color:#10b981;">Total Attendees</div>
+                </div>
+            </div>
+        @endif
+
+        {{ $this->table }}
     @endif
 
+    @php $iso = $iso ?? $this->getIsoMetrics(); @endphp
     <x-filament::section collapsible compact>
-        <x-slot name="heading">Safety analysis</x-slot>
-        <x-slot name="description">Trends, severity and upcoming inspections</x-slot>
+        <x-slot name="heading">Safety analysis &amp; ISO 45001 metrics</x-slot>
+        <x-slot name="description">TRIR, LTIFR, man-hours, trends, severity and upcoming inspections</x-slot>
+
+    {{-- ISO Safety Metrics Strip --}}
+    <div class="sheq-kpi-strip" style="margin-bottom:10px;">
+        <div class="sheq-kpi">
+            <div class="sheq-kpi-num" style="color:#0f172a;">{{ number_format($iso['man_hours']) }}</div>
+            <div class="sheq-kpi-label">Man-Hours</div>
+            <div class="sheq-kpi-sub">from crew attendance</div>
+        </div>
+        <div class="sheq-kpi">
+            <div class="sheq-kpi-num" style="color:#4f46e5;">{{ $iso['trir'] ?? '—' }}</div>
+            <div class="sheq-kpi-label">TRIR</div>
+            <div class="sheq-kpi-sub">per 200k hrs</div>
+        </div>
+        <div class="sheq-kpi">
+            <div class="sheq-kpi-num" style="color:{{ ($iso['ltifr'] ?? 0) > 0 ? '#dc2626' : '#10b981' }};">{{ $iso['ltifr'] ?? '—' }}</div>
+            <div class="sheq-kpi-label">LTIFR</div>
+            <div class="sheq-kpi-sub">per 1M hrs</div>
+        </div>
+        <div class="sheq-kpi">
+            <div class="sheq-kpi-num" style="color:#0891b2;">{{ $iso['near_miss_ratio'] !== null ? $iso['near_miss_ratio'].':1' : '—' }}</div>
+            <div class="sheq-kpi-label">Near-Miss Ratio</div>
+            <div class="sheq-kpi-sub">{{ $iso['near_miss'] }} near misses</div>
+        </div>
+        <div class="sheq-kpi">
+            <div class="sheq-kpi-num" style="color:{{ $iso['overdue_capas'] > 0 ? '#dc2626' : '#10b981' }};">{{ $iso['overdue_capas'] }}</div>
+            <div class="sheq-kpi-label">Overdue CAPAs</div>
+            <div class="sheq-kpi-sub">{{ $iso['overdue_ncrs'] }} NCR · {{ $iso['overdue_snags'] }} snag</div>
+        </div>
+    </div>
 
     {{-- KPI Hero Strip --}}
     <div class="sheq-kpi-strip">
@@ -670,7 +419,7 @@
         </div>
 
         <div class="sheq-kpi">
-            <div class="sheq-kpi-num" style="color:#6366f1;">
+            <div class="sheq-kpi-num" style="color:var(--fi-accent, #1d4ed8);">
                 {{ $kpi['avg_resolution_days'] ?? '—' }}
             </div>
             <div class="sheq-kpi-label">Avg Resolution</div>
@@ -772,7 +521,7 @@
                     <div class="trend-bar-wrap">
                         <div class="trend-bar-group">
                             <div class="trend-bar"
-                                style="background:#6366f1;height:{{ max(2, ($t['count'] / $maxTrend) * 55) }}px;"
+                                style="background:var(--fi-accent, #1d4ed8);height:{{ max(2, ($t['count'] / $maxTrend) * 55) }}px;"
                                 title="All: {{ $t['count'] }}"></div>
                             @if($t['critical'] > 0)
                                 <div class="trend-bar"

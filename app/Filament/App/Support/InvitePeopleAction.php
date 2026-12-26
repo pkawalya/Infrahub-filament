@@ -163,7 +163,7 @@ class InvitePeopleAction
     /** Company admins can grant any level; others can't hand out admin/manager. */
     public static function grantableLevels(): array
     {
-        $levels = CompanyMembership::LEVELS;
+        $levels = CompanyMembership::levelsFor(auth()->user()?->company);
         if (! auth()->user()?->canManageCompany()) {
             unset($levels['company_admin'], $levels['manager']);
         }

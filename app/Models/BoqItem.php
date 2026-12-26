@@ -123,6 +123,10 @@ class BoqItem extends Model
      */
     public function getVarianceStatusAttribute(): string
     {
+        if ((float) $this->actual_quantity <= 0 && (float) $this->actual_cost <= 0) {
+            return 'not_started';
+        }
+
         $pct = (float) $this->variance_percent;
         if (abs($pct) < 5) {
             return 'on_budget';
@@ -139,6 +143,10 @@ class BoqItem extends Model
      */
     public function getVarianceColorAttribute(): string
     {
+        if ((float) $this->actual_quantity <= 0 && (float) $this->actual_cost <= 0) {
+            return 'gray';
+        }
+
         $pct = abs((float) $this->variance_percent);
         if ($pct < 5) {
             return 'success';

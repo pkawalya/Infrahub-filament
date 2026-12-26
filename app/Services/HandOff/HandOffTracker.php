@@ -214,6 +214,8 @@ class HandOffTracker
             $records = $class::withoutGlobalScopes()
                 ->with(['ballInCourtParty', 'ballInCourtUser', 'ballInCourtGroup'])
                 ->where('cde_project_id', $project->id)
+                // In sign-off the steps say whose turn it is; it is listed below.
+                ->when($class === Ncr::class, fn ($q) => $q->whereDoesntHave('openReview'))
                 ->where(function ($q) use ($for, $partyIds, $groupIds) {
                     if ($for) {
                         // Mine: assigned to me, my party's turn, or one of my groups'.
@@ -271,17 +273,21 @@ class HandOffTracker
             $this->partyItems($project, $for ? $partyIds : null)->each(fn ($i) => $items->push($i));
         }
 
-        foreach (app(\App\Services\Documents\DocumentReview::class)->waiting($project, $for) as $row) {
-            [$record, $due] = [$row['record'], $row['review']->due_date];
+        $reviews = collect([\App\Services\Documents\DocumentReview::class, \App\Services\Sheq\SheqSignOff::class])
+            ->flatMap(fn ($process) => app($process)->waiting($project, $for)->map(fn ($row) => $row + ['process' => app($process)]));
+        foreach ($reviews as $row) {
+            [$record, $due, $process] = [$row['record'], $row['review']->due_date, $row['process']];
+            $sheq = $process instanceof \App\Services\Sheq\SheqSignOff;
             $days = $due ? (int) now()->startOfDay()->diffInDays($due, false) : null;
             $items->push([
-                'id' => (int) $record->getKey(), 'type' => 'document_review', 'type_label' => $record instanceof \App\Models\Drawing ? 'Drawing review' : 'Document review',
-                'reference' => $record->document_number ?? $record->drawing_number, 'title' => (string) $record->title, 'status' => $row['step']->name,
+                'id' => (int) $record->getKey(), 'type' => $sheq ? 'sheq_sign_off' : 'document_review',
+                'type_label' => $sheq ? 'SHEQ sign-off' : ($record instanceof \App\Models\Drawing ? 'Drawing review' : 'Document review'),
+                'reference' => $process->numberOf($record), 'title' => (string) $record->title, 'status' => $row['step']->name,
                 'party_id' => null, 'party_name' => $row['step']->approverLabel(), 'group_id' => null, 'user_name' => null, 'due_date' => $due,
                 'days_remaining' => $days, 'is_overdue' => $days !== null && $days < 0,
                 'badge_label' => $row['step']->name.($days === null ? '' : ($days < 0 ? ' · '.abs($days).'d overdue' : " · {$days}d left")),
                 'badge_color' => $days !== null && $days < 0 ? 'danger' : ($days !== null && $days <= 2 ? 'warning' : 'info'),
-                'escalation_level' => 0, 'user_id' => null, 'url' => \App\Services\Documents\DocumentReview::url($record),
+                'escalation_level' => 0, 'user_id' => null, 'url' => $process::url($record),
             ]);
         }
 
@@ -386,6 +392,7 @@ class HandOffTracker
         foreach (self::HANDOFF_MODELS as $type => $class) {
             $records = $class::withoutGlobalScopes()
                 ->with(['ballInCourtParty.lead', 'ballInCourtUser'])
+                ->when($class === Ncr::class, fn ($q) => $q->whereDoesntHave('openReview')) // reminded by its steps
                 ->where(function ($q) {
                     $q->whereNotNull('ball_in_court_party_id')
                         ->orWhereNotNull('ball_in_court_user_id');

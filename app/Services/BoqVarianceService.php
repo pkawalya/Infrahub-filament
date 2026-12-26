@@ -48,15 +48,55 @@ class BoqVarianceService
     }
 
     /**
-     * Sync a single BOQ against actual consumption.
+     * Sync a single BOQ against actual consumption (batched queries to avoid N+1).
      */
     public function syncBoq(Boq $boq): array
     {
         $stats = ['items_synced' => 0, 'alerts_created' => 0, 'alerts_resolved' => 0];
         $projectId = $boq->cde_project_id;
+        $boq->loadMissing('items');
+
+        $productIds = $boq->items->pluck('product_id')->filter()->unique()->values()->all();
+        $itemIds = $boq->items->pluck('id')->filter()->values()->all();
+
+        $reqIssued = [];
+        $directIssued = [];
+        if ($projectId && $productIds !== []) {
+            $reqIssued = MaterialRequisitionItem::whereHas('requisition', function ($q) use ($projectId) {
+                $q->where('cde_project_id', $projectId)
+                    ->whereIn('status', ['approved', 'partially_issued', 'issued']);
+            })
+                ->whereIn('product_id', $productIds)
+                ->selectRaw('product_id, COALESCE(SUM(quantity_issued), 0) as total')
+                ->groupBy('product_id')
+                ->pluck('total', 'product_id')
+                ->all();
+
+            $directIssued = \App\Models\MaterialIssuanceItem::whereHas('issuance', function ($q) use ($projectId) {
+                $q->where('cde_project_id', $projectId)
+                    ->where('status', 'issued')
+                    ->whereNull('material_requisition_id');
+            })
+                ->whereIn('product_id', $productIds)
+                ->selectRaw('product_id, COALESCE(SUM(quantity_issued), 0) as total')
+                ->groupBy('product_id')
+                ->pluck('total', 'product_id')
+                ->all();
+        }
+
+        $manualByItem = $itemIds !== []
+            ? \App\Models\BoqMaterialUsage::whereIn('boq_item_id', $itemIds)
+                ->selectRaw('boq_item_id, COALESCE(SUM(quantity_used), 0) as total')
+                ->groupBy('boq_item_id')
+                ->pluck('total', 'boq_item_id')
+                ->all()
+            : [];
 
         foreach ($boq->items as $item) {
-            $this->syncItem($item, $projectId, $boq);
+            $actualQty = ($item->product_id ? (float) ($reqIssued[$item->product_id] ?? 0) + (float) ($directIssued[$item->product_id] ?? 0) : 0)
+                + (float) ($manualByItem[$item->id] ?? 0);
+
+            $this->applyActuals($item, $actualQty);
             $stats['items_synced']++;
         }
 
@@ -111,18 +151,21 @@ class BoqVarianceService
         $manualQty = (float) $item->usages()->sum('quantity_used');
         $actualQty += $manualQty;
 
-        // ── Calculate costs ──
+        $this->applyActuals($item, $actualQty);
+    }
+
+    private function applyActuals(BoqItem $item, float $actualQty): void
+    {
         $unitRate = (float) $item->unit_rate;
         $actualCost = $actualQty * $unitRate;
         $budgetedCost = (float) $item->quantity * $unitRate;
 
-        // ── Update item ──
         $item->actual_quantity = $actualQty;
         $item->actual_cost = $actualCost;
         $item->variance_amount = $actualCost - $budgetedCost;
         $item->variance_percent = $budgetedCost > 0
             ? round((($actualCost - $budgetedCost) / $budgetedCost) * 100, 2)
-            : 0;
+            : ($actualQty > 0 ? 100 : 0);
         $item->last_synced_at = now();
         $item->save();
     }
@@ -138,10 +181,11 @@ class BoqVarianceService
         foreach ($boq->items as $item) {
             $pct = (float) $item->variance_percent;
             $absPct = abs($pct);
+            $hasActivity = (float) $item->actual_quantity > 0 || (float) $item->actual_cost > 0;
 
-            // Only alert if variance ≥ 5%
-            if ($absPct < 5) {
-                // Auto-resolve any existing alerts for this item if variance has come back
+            // No false "-100% critical underrun" alerts on items that have not started yet,
+            // and auto-resolve when variance returns within ±5%.
+            if (! $hasActivity || $absPct < 5) {
                 $resolvedCount = BoqVarianceAlert::where('boq_item_id', $item->id)
                     ->where('is_acknowledged', false)
                     ->update([
@@ -164,20 +208,32 @@ class BoqVarianceService
                 }
             }
 
-            // Check if an unacknowledged alert already exists for this severity
-            $existing = BoqVarianceAlert::where('boq_item_id', $item->id)
-                ->where('severity', $severity)
+            // One active unacknowledged alert per item: update severity/numbers in place
+            // instead of leaving stale lower-severity duplicates behind.
+            $openAlerts = BoqVarianceAlert::where('boq_item_id', $item->id)
                 ->where('is_acknowledged', false)
-                ->first();
+                ->orderByDesc('id')
+                ->get();
 
-            if ($existing) {
-                // Update the existing alert with the latest numbers
-                $existing->update([
+            if ($openAlerts->isNotEmpty()) {
+                $primary = $openAlerts->first();
+                $primary->update([
+                    'severity' => $severity,
+                    'alert_type' => $alertType,
+                    'title' => $this->buildAlertTitle($item, $severity, $alertType),
                     'budgeted_value' => $item->budgeted_amount,
                     'actual_value' => (float) $item->actual_cost,
                     'variance_percent' => $pct,
                     'message' => $this->buildAlertMessage($item, $pct, $alertType),
                 ]);
+
+                $duplicateIds = $openAlerts->slice(1)->pluck('id')->all();
+                if ($duplicateIds !== []) {
+                    $resolved += BoqVarianceAlert::whereIn('id', $duplicateIds)->update([
+                        'is_acknowledged' => true,
+                        'acknowledged_at' => now(),
+                    ]);
+                }
 
                 continue;
             }

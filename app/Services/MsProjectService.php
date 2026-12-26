@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Milestone;
 use App\Models\Task;
 use App\Models\TaskDependency;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use SimpleXMLElement;
@@ -226,7 +227,7 @@ class MsProjectService
     {
         /** @var \Illuminate\Database\Eloquent\Collection<int, Task> $tasks */
         $tasks = Task::where('cde_project_id', $projectId)
-            ->with(['predecessorLinks'])
+            ->with(['predecessorLinks', 'assignee:id,name,email'])
             ->orderBy('sort_order')
             ->orderBy('wbs_code')
             ->orderBy('id')
@@ -290,11 +291,43 @@ class MsProjectService
             $this->buildTaskXml($dom, $tasksEl, $task, $uid, $idToUid, $taskDeps);
         }
 
-        // ── Resources (placeholder) ───────────────────────────────────
-        $project->appendChild($dom->createElement('Resources'));
+        // ── Resources ────────────────────────────────────────────────
+        $resourcesEl = $dom->createElement('Resources');
+        $project->appendChild($resourcesEl);
 
-        // ── Assignments (placeholder) ─────────────────────────────────
-        $project->appendChild($dom->createElement('Assignments'));
+        $userIdToResourceUid = [];
+        $resourceUid = 1;
+        foreach ($tasks as $task) {
+            $assignee = $task->assignee;
+            if (! $assignee || isset($userIdToResourceUid[$assignee->id])) {
+                continue;
+            }
+
+            $userIdToResourceUid[$assignee->id] = $resourceUid;
+            $this->buildResourceXml($dom, $resourcesEl, $assignee, $resourceUid);
+            $resourceUid++;
+        }
+
+        // ── Assignments ──────────────────────────────────────────────
+        $assignmentsEl = $dom->createElement('Assignments');
+        $project->appendChild($assignmentsEl);
+
+        $assignmentUid = 1;
+        foreach ($tasks as $task) {
+            if (! $task->assigned_to || ! isset($userIdToResourceUid[$task->assigned_to])) {
+                continue;
+            }
+
+            $this->buildAssignmentXml(
+                $dom,
+                $assignmentsEl,
+                $assignmentUid,
+                $idToUid[$task->id],
+                $userIdToResourceUid[$task->assigned_to],
+                $task
+            );
+            $assignmentUid++;
+        }
 
         return $dom->saveXML();
     }
@@ -655,8 +688,9 @@ class MsProjectService
         }
 
         // Resource names
-        if ($task->resource_names) {
-            $this->addTextNode($dom, $taskEl, 'ResourceNames', e($task->resource_names));
+        $resourceNames = $task->resource_names ?: $task->assignee?->name;
+        if ($resourceNames) {
+            $this->addTextNode($dom, $taskEl, 'ResourceNames', e($resourceNames));
         }
 
         // Predecessor links
@@ -675,6 +709,68 @@ class MsProjectService
             // MSP stores lag in minutes (480min = 1 day in standard 8h/day)
             $this->addTextNode($dom, $linkEl, 'LinkLag', (string) ($lagDays * 480));
             $this->addTextNode($dom, $linkEl, 'LagFormat', '7'); // 7 = days
+        }
+    }
+
+    private function buildResourceXml(\DOMDocument $dom, \DOMElement $parent, User $user, int $uid): void
+    {
+        $resourceEl = $dom->createElement('Resource');
+        $parent->appendChild($resourceEl);
+
+        $initials = collect(preg_split('/\s+/', trim((string) $user->name)) ?: [])
+            ->filter()
+            ->map(fn (string $part) => strtoupper(mb_substr($part, 0, 1)))
+            ->implode('');
+
+        $this->addTextNode($dom, $resourceEl, 'UID', (string) $uid);
+        $this->addTextNode($dom, $resourceEl, 'ID', (string) $uid);
+        $this->addTextNode($dom, $resourceEl, 'Name', (string) $user->name);
+        $this->addTextNode($dom, $resourceEl, 'Type', '1');
+        $this->addTextNode($dom, $resourceEl, 'IsNull', '0');
+        if ($initials !== '') {
+            $this->addTextNode($dom, $resourceEl, 'Initials', $initials);
+        }
+        if ($user->email) {
+            $this->addTextNode($dom, $resourceEl, 'EmailAddress', (string) $user->email);
+        }
+        $this->addTextNode($dom, $resourceEl, 'MaxUnits', '1.00');
+        $this->addTextNode($dom, $resourceEl, 'StandardRate', '0');
+        $this->addTextNode($dom, $resourceEl, 'OvertimeRate', '0');
+    }
+
+    private function buildAssignmentXml(
+        \DOMDocument $dom,
+        \DOMElement $parent,
+        int $assignmentUid,
+        int $taskUid,
+        int $resourceUid,
+        Task $task
+    ): void {
+        $assignmentEl = $dom->createElement('Assignment');
+        $parent->appendChild($assignmentEl);
+
+        $start = $task->start_date ? $task->start_date->format('Y-m-d\TH:i:s') : now()->format('Y-m-d\TH:i:s');
+        $finish = $task->due_date ? $task->due_date->format('Y-m-d\TH:i:s') : $start;
+
+        $durationDays = $task->duration_days ?? max(1, $task->start_date && $task->due_date
+            ? $task->start_date->diffInDays($task->due_date)
+            : 1);
+
+        $workISO = $task->estimated_hours
+            ? $this->hoursToDurationISO((float) $task->estimated_hours)
+            : $this->daysToDurationISO((float) $durationDays);
+
+        $this->addTextNode($dom, $assignmentEl, 'UID', (string) $assignmentUid);
+        $this->addTextNode($dom, $assignmentEl, 'TaskUID', (string) $taskUid);
+        $this->addTextNode($dom, $assignmentEl, 'ResourceUID', (string) $resourceUid);
+        $this->addTextNode($dom, $assignmentEl, 'PercentWorkComplete', (string) ($task->progress_percent ?? 0));
+        $this->addTextNode($dom, $assignmentEl, 'Units', '1');
+        $this->addTextNode($dom, $assignmentEl, 'Start', $start);
+        $this->addTextNode($dom, $assignmentEl, 'Finish', $finish);
+        $this->addTextNode($dom, $assignmentEl, 'Work', $workISO);
+
+        if ($task->actual_hours) {
+            $this->addTextNode($dom, $assignmentEl, 'ActualWork', $this->hoursToDurationISO((float) $task->actual_hours));
         }
     }
 

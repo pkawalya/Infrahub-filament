@@ -14,6 +14,7 @@ use App\Support\RecordNumber;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
@@ -71,6 +72,62 @@ class OfflineSyncController extends Controller
         'safety-incidents' => 'safety',
         'snag-items' => 'quality',
     ];
+
+    private const IDEMPOTENCY_TTL_HOURS = 24;
+
+    private function extractIdempotencyKey(Request $request): ?string
+    {
+        $key = $request->header('X-Idempotency-Key')
+            ?? $request->input('idempotency_key')
+            ?? $request->input('client_id')
+            ?? data_get($request->input('data'), 'idempotency_key')
+            ?? data_get($request->input('data'), 'client_id');
+
+        if (! is_string($key) && ! is_int($key)) {
+            return null;
+        }
+
+        $key = trim((string) $key);
+
+        return $key !== '' ? mb_substr($key, 0, 128) : null;
+    }
+
+    private function idempotencyCacheKey(int $userId, string $resource, string $idempotencyKey): string
+    {
+        return sprintf('offline_sync:idempotency:%d:%s:%s', $userId, $resource, hash('sha256', $idempotencyKey));
+    }
+
+    /**
+     * Deduplicate flaky field retries using a 24h cache-backed idempotency key
+     * scoped per authenticated user and resource.
+     */
+    private function withIdempotency(Request $request, User $user, string $resource, callable $callback): JsonResponse
+    {
+        $idempotencyKey = $this->extractIdempotencyKey($request);
+        if ($idempotencyKey === null) {
+            return $callback();
+        }
+
+        $cacheKey = $this->idempotencyCacheKey((int) $user->id, $resource, $idempotencyKey);
+        $cached = Cache::get($cacheKey);
+        if (is_array($cached) && array_key_exists('body', $cached) && isset($cached['status'])) {
+            return response()
+                ->json($cached['body'], (int) $cached['status'])
+                ->header('X-Idempotency-Replayed', 'true');
+        }
+
+        /** @var JsonResponse $response */
+        $response = $callback();
+
+        if ($response->getStatusCode() >= 200 && $response->getStatusCode() < 300) {
+            Cache::put($cacheKey, [
+                'status' => $response->getStatusCode(),
+                'body' => json_decode($response->getContent(), true),
+            ], now()->addHours(self::IDEMPOTENCY_TTL_HOURS));
+        }
+
+        return $response;
+    }
 
     /**
      * The only fields each resource accepts from an offline device. Anything
@@ -225,137 +282,141 @@ class OfflineSyncController extends Controller
             ], 422);
         }
 
-        // Enforce module-level authorization for the requested action
-        $module = self::RESOURCE_MODULES[$resource];
-        $permissionAction = $action === 'update' ? 'update' : 'create';
-        if (! $user->canModule($module, $permissionAction)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'You do not have permission to sync this resource.',
-            ], 403);
-        }
-
-        $validator = Validator::make(
-            array_filter($data, fn ($value) => $value !== null && $value !== ''),
-            $this->genericRules($resource, (int) $user->company_id, $action !== 'update'),
-        );
-        if ($validator->fails()) {
-            return response()->json(['success' => false, 'message' => $validator->errors()->first(), 'errors' => $validator->errors()], 422);
-        }
-        $cleanData = $validator->validated();
-        if ($action === 'update' && ! $recordId) {
-            return response()->json(['success' => false, 'message' => 'Which record should be updated?'], 422);
-        }
-
-        if ($refused = $this->refuse($user, $module, $permissionAction, $cleanData['cde_project_id'] ?? null)) {
-            return $refused;
-        }
-
-        $modelClass = self::RESOURCE_MAP[$resource];
-
-        try {
-            // Get fillable fields from the model to filter out junk
-            $model = new $modelClass;
-            $fillable = $model->getFillable();
-
-            // Auto-inject company_id if the model has it
-            if (in_array('company_id', $fillable)) {
-                $cleanData['company_id'] = $user->company_id;
+        return $this->withIdempotency($request, $user, $resource, function () use ($user, $resource, $action, $recordId, $data): JsonResponse {
+            // Enforce module-level authorization for the requested action
+            $module = self::RESOURCE_MODULES[$resource];
+            $permissionAction = $action === 'update' ? 'update' : 'create';
+            if (! $user->canModule($module, $permissionAction)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You do not have permission to sync this resource.',
+                ], 403);
             }
 
-            // Auto-inject user references based on common patterns
-            $userFieldMap = [
-                'created_by' => $user->id,
-                'reported_by' => $user->id,
-                'prepared_by' => $user->id,
-                'assigned_to' => null, // Don't override
-            ];
-            foreach ($userFieldMap as $field => $value) {
-                if ($action !== 'update' && $value && in_array($field, $fillable) && ! isset($cleanData[$field])) {
-                    $cleanData[$field] = $value;
-                }
+            $validator = Validator::make(
+                array_filter($data, fn ($value) => $value !== null && $value !== ''),
+                $this->genericRules($resource, (int) $user->company_id, $action !== 'update'),
+            );
+            if ($validator->fails()) {
+                return response()->json(['success' => false, 'message' => $validator->errors()->first(), 'errors' => $validator->errors()], 422);
+            }
+            $cleanData = $validator->validated();
+            if ($action === 'update' && ! $recordId) {
+                return response()->json(['success' => false, 'message' => 'Which record should be updated?'], 422);
             }
 
-            if ($action === 'update' && $recordId) {
-                // Update existing record (scoped to company)
-                $record = $modelClass::where('id', $recordId);
+            if ($refused = $this->refuse($user, $module, $permissionAction, $cleanData['cde_project_id'] ?? null)) {
+                return $refused;
+            }
 
-                // Scope to company if applicable
+            $modelClass = self::RESOURCE_MAP[$resource];
+
+            try {
+                // Get fillable fields from the model to filter out junk
+                $model = new $modelClass;
+                $fillable = $model->getFillable();
+
+                // Auto-inject company_id if the model has it
                 if (in_array('company_id', $fillable)) {
-                    $record->where('company_id', $user->company_id);
+                    $cleanData['company_id'] = $user->company_id;
                 }
 
-                $record = $record->first();
+                // Auto-inject user references based on common patterns
+                $userFieldMap = [
+                    'created_by' => $user->id,
+                    'reported_by' => $user->id,
+                    'prepared_by' => $user->id,
+                    'assigned_to' => null, // Don't override
+                ];
+                foreach ($userFieldMap as $field => $value) {
+                    if ($action !== 'update' && $value && in_array($field, $fillable) && ! isset($cleanData[$field])) {
+                        $cleanData[$field] = $value;
+                    }
+                }
 
-                if (! $record) {
+                if ($action === 'update' && $recordId) {
+                    // Update existing record (scoped to company)
+                    $record = $modelClass::where('id', $recordId);
+
+                    // Scope to company if applicable
+                    if (in_array('company_id', $fillable)) {
+                        $record->where('company_id', $user->company_id);
+                    }
+
+                    $record = $record->first();
+
+                    if (! $record) {
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'Record not found or access denied',
+                        ], 404);
+                    }
+
+                    if ($refused = $this->refuse($user, $module, 'update', $record->cde_project_id)) {
+                        return $refused;
+                    }
+                    if ($refused = $this->wrongAssignee($resource, $cleanData, (int) $user->company_id, $record)) {
+                        return $refused;
+                    }
+
+                    $record->update($cleanData);
+
+                    Log::info("Offline sync: {$resource} updated", [
+                        'id' => $record->id,
+                        'user' => $user->id,
+                    ]);
+
                     return response()->json([
-                        'success' => false,
-                        'message' => 'Record not found or access denied',
-                    ], 404);
-                }
+                        'success' => true,
+                        'message' => ucfirst(str_replace('-', ' ', $resource)).' updated',
+                        'id' => $record->id,
+                    ]);
+                } else {
+                    if ($refused = $this->wrongAssignee($resource, $cleanData, (int) $user->company_id)) {
+                        return $refused;
+                    }
 
-                if ($refused = $this->refuse($user, $module, 'update', $record->cde_project_id)) {
-                    return $refused;
-                }
-                if ($refused = $this->wrongAssignee($resource, $cleanData, (int) $user->company_id, $record)) {
-                    return $refused;
-                }
+                    // Create new record
+                    $record = DB::transaction(function () use ($modelClass, $resource, $cleanData, $user) {
+                        // [column, prefix]: these records cannot be saved without a number.
+                        [$column, $prefix] = self::NUMBERED[$resource] ?? [null, null];
+                        if ($column) {
+                            $cleanData[$column] = RecordNumber::next($modelClass, $column, $prefix, (int) $user->company_id, pad: 4);
+                        }
 
-                $record->update($cleanData);
+                        if ($resource === 'safety-incidents') {
+                            $cleanData['incident_date'] ??= now();
+                        }
 
-                Log::info("Offline sync: {$resource} updated", [
-                    'id' => $record->id,
+                        return $modelClass::create($cleanData);
+                    });
+
+                    Log::info("Offline sync: {$resource} created", [
+                        'id' => $record->id,
+                        'user' => $user->id,
+                    ]);
+
+                    return response()->json([
+                        'success' => true,
+                        'message' => ucfirst(str_replace('-', ' ', $resource)).' created',
+                        'id' => $record->id,
+                    ], 201);
+                }
+            } catch (\DomainException $e) {
+                return response()->json(['success' => false, 'message' => $e->getMessage()], 422); // sending it again would not help
+            } catch (\Throwable $e) {
+                Log::error("Offline sync failed: {$resource}", [
+                    'error' => $e->getMessage(),
                     'user' => $user->id,
+                    'data' => $cleanData ?? [],
                 ]);
 
                 return response()->json([
-                    'success' => true,
-                    'message' => ucfirst(str_replace('-', ' ', $resource)).' updated',
-                    'id' => $record->id,
-                ]);
-            } else {
-                if ($refused = $this->wrongAssignee($resource, $cleanData, (int) $user->company_id)) {
-                    return $refused;
-                }
-
-                // Create new record
-                $record = DB::transaction(function () use ($modelClass, $resource, $cleanData, $user) {
-                    // [column, prefix]: these records cannot be saved without a number.
-                    [$column, $prefix] = self::NUMBERED[$resource] ?? [null, null];
-                    if ($column) {
-                        $cleanData[$column] = RecordNumber::next($modelClass, $column, $prefix, (int) $user->company_id, pad: 4);
-                    }
-
-                    if ($resource === 'safety-incidents') {
-                        $cleanData['incident_date'] ??= now();
-                    }
-
-                    return $modelClass::create($cleanData);
-                });
-
-                Log::info("Offline sync: {$resource} created", [
-                    'id' => $record->id,
-                    'user' => $user->id,
-                ]);
-
-                return response()->json([
-                    'success' => true,
-                    'message' => ucfirst(str_replace('-', ' ', $resource)).' created',
-                    'id' => $record->id,
-                ], 201);
+                    'success' => false,
+                    'message' => 'Sync failed. Please try again.',
+                ], 500);
             }
-        } catch (\Throwable $e) {
-            Log::error("Offline sync failed: {$resource}", [
-                'error' => $e->getMessage(),
-                'user' => $user->id,
-                'data' => $cleanData ?? [],
-            ]);
-
-            return response()->json([
-                'success' => false,
-                'message' => 'Sync failed. Please try again.',
-            ], 500);
-        }
+        });
     }
 
     /**
@@ -368,79 +429,81 @@ class OfflineSyncController extends Controller
             return response()->json(['success' => false, 'message' => 'Unauthenticated'], 401);
         }
 
-        $validator = Validator::make($request->all(), [
-            'cde_project_id' => ['required', 'integer', Rule::exists('cde_projects', 'id')->where('company_id', $user->company_id)],
-            'diary_date' => 'required|date',
-            'weather' => 'nullable|string|max:50',
-            'temperature' => 'nullable|numeric',
-            'workers_on_site' => 'nullable|integer|min:0',
-            'subcontractor_workers' => 'nullable|integer|min:0',
-            'equipment_on_site' => 'nullable|integer|min:0',
-            'work_performed' => 'nullable|string',
-            'work_planned_tomorrow' => 'nullable|string',
-            'delays' => 'nullable|string',
-            'safety_observations' => 'nullable|string',
-            'quality_observations' => 'nullable|string',
-        ]);
+        return $this->withIdempotency($request, $user, 'site-diaries', function () use ($request, $user): JsonResponse {
+            $validator = Validator::make($request->all(), [
+                'cde_project_id' => ['required', 'integer', Rule::exists('cde_projects', 'id')->where('company_id', $user->company_id)],
+                'diary_date' => 'required|date',
+                'weather' => 'nullable|string|max:50',
+                'temperature' => 'nullable|numeric',
+                'workers_on_site' => 'nullable|integer|min:0',
+                'subcontractor_workers' => 'nullable|integer|min:0',
+                'equipment_on_site' => 'nullable|integer|min:0',
+                'work_performed' => 'nullable|string',
+                'work_planned_tomorrow' => 'nullable|string',
+                'delays' => 'nullable|string',
+                'safety_observations' => 'nullable|string',
+                'quality_observations' => 'nullable|string',
+            ]);
 
-        if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Validation failed',
-                'errors' => $validator->errors(),
-            ], 422);
-        }
-
-        try {
-            $data = $validator->validated();
-            if ($refused = $this->refuse($user, 'field_logs', 'create', $data['cde_project_id'] ?? null)) {
-                return $refused;
+            if ($validator->fails()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Validation failed',
+                    'errors' => $validator->errors(),
+                ], 422);
             }
-            $data['company_id'] = $user->company_id;
-            $data['prepared_by'] = $user->id;
 
-            // Prevent duplicate: check if same project + date + preparer exists
-            $existing = DailySiteDiary::where('company_id', $user->company_id)
-                ->where('cde_project_id', $data['cde_project_id'])
-                ->where('diary_date', $data['diary_date'])
-                ->where('prepared_by', $user->id)
-                ->first();
+            try {
+                $data = $validator->validated();
+                if ($refused = $this->refuse($user, 'field_logs', 'create', $data['cde_project_id'] ?? null)) {
+                    return $refused;
+                }
+                $data['company_id'] = $user->company_id;
+                $data['prepared_by'] = $user->id;
 
-            if ($existing) {
-                // Update instead of duplicate
-                $existing->update($data);
+                // Prevent duplicate: check if same project + date + preparer exists
+                $existing = DailySiteDiary::where('company_id', $user->company_id)
+                    ->where('cde_project_id', $data['cde_project_id'])
+                    ->where('diary_date', $data['diary_date'])
+                    ->where('prepared_by', $user->id)
+                    ->first();
+
+                if ($existing) {
+                    // Update instead of duplicate
+                    $existing->update($data);
+
+                    return response()->json([
+                        'success' => true,
+                        'message' => 'Site diary updated (merged with existing)',
+                        'id' => $existing->id,
+                    ]);
+                }
+
+                $record = DailySiteDiary::create($data);
+
+                Log::info('Offline sync: Site diary created', [
+                    'id' => $record->id,
+                    'user' => $user->id,
+                    'project' => $data['cde_project_id'],
+                ]);
 
                 return response()->json([
                     'success' => true,
-                    'message' => 'Site diary updated (merged with existing)',
-                    'id' => $existing->id,
+                    'message' => 'Site diary synced successfully',
+                    'id' => $record->id,
+                ], 201);
+            } catch (\Throwable $e) {
+                Log::error('Offline sync failed: site diary', [
+                    'error' => $e->getMessage(),
+                    'user' => $user->id,
                 ]);
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Sync failed. Please try again.',
+                ], 500);
             }
-
-            $record = DailySiteDiary::create($data);
-
-            Log::info('Offline sync: Site diary created', [
-                'id' => $record->id,
-                'user' => $user->id,
-                'project' => $data['cde_project_id'],
-            ]);
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Site diary synced successfully',
-                'id' => $record->id,
-            ], 201);
-        } catch (\Throwable $e) {
-            Log::error('Offline sync failed: site diary', [
-                'error' => $e->getMessage(),
-                'user' => $user->id,
-            ]);
-
-            return response()->json([
-                'success' => false,
-                'message' => 'Sync failed. Please try again.',
-            ], 500);
-        }
+        });
     }
 
     /**
@@ -453,77 +516,79 @@ class OfflineSyncController extends Controller
             return response()->json(['success' => false, 'message' => 'Unauthenticated'], 401);
         }
 
-        $validator = Validator::make($request->all(), [
-            'user_id' => ['required', 'integer', $this->companyMember((int) $user->company_id)],
-            'cde_project_id' => ['nullable', 'integer', Rule::exists('cde_projects', 'id')->where('company_id', $user->company_id)],
-            'attendance_date' => 'required|date',
-            'clock_in' => 'nullable|date_format:H:i',
-            'clock_out' => 'nullable|date_format:H:i',
-            'hours_worked' => 'nullable|numeric|min:0',
-            'overtime_hours' => 'nullable|numeric|min:0',
-            'status' => 'required|string|max:20',
-            'site_location' => 'nullable|string|max:255',
-            'notes' => 'nullable|string',
-        ]);
+        return $this->withIdempotency($request, $user, 'attendance', function () use ($request, $user): JsonResponse {
+            $validator = Validator::make($request->all(), [
+                'user_id' => ['required', 'integer', $this->companyMember((int) $user->company_id)],
+                'cde_project_id' => ['nullable', 'integer', Rule::exists('cde_projects', 'id')->where('company_id', $user->company_id)],
+                'attendance_date' => 'required|date',
+                'clock_in' => 'nullable|date_format:H:i',
+                'clock_out' => 'nullable|date_format:H:i',
+                'hours_worked' => 'nullable|numeric|min:0',
+                'overtime_hours' => 'nullable|numeric|min:0',
+                'status' => 'required|string|max:20',
+                'site_location' => 'nullable|string|max:255',
+                'notes' => 'nullable|string',
+            ]);
 
-        if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Validation failed',
-                'errors' => $validator->errors(),
-            ], 422);
-        }
-
-        try {
-            $data = $validator->validated();
-            if ($refused = $this->refuse($user, 'crew', 'create', $data['cde_project_id'] ?? null)) {
-                return $refused;
+            if ($validator->fails()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Validation failed',
+                    'errors' => $validator->errors(),
+                ], 422);
             }
-            $data['company_id'] = $user->company_id;
 
-            // Prevent duplicate: same worker + date
-            $existing = CrewAttendance::where('company_id', $user->company_id)
-                ->where('user_id', $data['user_id'])
-                ->where('attendance_date', $data['attendance_date'])
-                ->first();
-
-            if ($existing) {
-                if ($refused = $this->refuse($user, 'crew', 'update', $existing->cde_project_id)) {
+            try {
+                $data = $validator->validated();
+                if ($refused = $this->refuse($user, 'crew', 'create', $data['cde_project_id'] ?? null)) {
                     return $refused;
                 }
-                $existing->update($data);
+                $data['company_id'] = $user->company_id;
+
+                // Prevent duplicate: same worker + date
+                $existing = CrewAttendance::where('company_id', $user->company_id)
+                    ->where('user_id', $data['user_id'])
+                    ->where('attendance_date', $data['attendance_date'])
+                    ->first();
+
+                if ($existing) {
+                    if ($refused = $this->refuse($user, 'crew', 'update', $existing->cde_project_id)) {
+                        return $refused;
+                    }
+                    $existing->update($data);
+
+                    return response()->json([
+                        'success' => true,
+                        'message' => 'Attendance updated (merged with existing)',
+                        'id' => $existing->id,
+                    ]);
+                }
+
+                $record = CrewAttendance::create($data);
+
+                Log::info('Offline sync: Attendance created', [
+                    'id' => $record->id,
+                    'user' => $user->id,
+                    'worker' => $data['user_id'],
+                ]);
 
                 return response()->json([
                     'success' => true,
-                    'message' => 'Attendance updated (merged with existing)',
-                    'id' => $existing->id,
+                    'message' => 'Attendance synced successfully',
+                    'id' => $record->id,
+                ], 201);
+            } catch (\Throwable $e) {
+                Log::error('Offline sync failed: attendance', [
+                    'error' => $e->getMessage(),
+                    'user' => $user->id,
                 ]);
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Sync failed. Please try again.',
+                ], 500);
             }
-
-            $record = CrewAttendance::create($data);
-
-            Log::info('Offline sync: Attendance created', [
-                'id' => $record->id,
-                'user' => $user->id,
-                'worker' => $data['user_id'],
-            ]);
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Attendance synced successfully',
-                'id' => $record->id,
-            ], 201);
-        } catch (\Throwable $e) {
-            Log::error('Offline sync failed: attendance', [
-                'error' => $e->getMessage(),
-                'user' => $user->id,
-            ]);
-
-            return response()->json([
-                'success' => false,
-                'message' => 'Sync failed. Please try again.',
-            ], 500);
-        }
+        });
     }
 
     /**
@@ -536,64 +601,66 @@ class OfflineSyncController extends Controller
             return response()->json(['success' => false, 'message' => 'Unauthenticated'], 401);
         }
 
-        $validator = Validator::make($request->all(), [
-            'cde_project_id' => ['nullable', 'integer', Rule::exists('cde_projects', 'id')->where('company_id', $user->company_id)],
-            'title' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'type' => 'nullable|string|max:50',
-            'severity' => 'nullable|string|max:20',
-            'status' => 'nullable|in:reported,investigating',
-            'location' => 'nullable|string|max:255',
-            'incident_date' => 'nullable|date',
-        ]);
+        return $this->withIdempotency($request, $user, 'safety-incidents', function () use ($request, $user): JsonResponse {
+            $validator = Validator::make($request->all(), [
+                'cde_project_id' => ['nullable', 'integer', Rule::exists('cde_projects', 'id')->where('company_id', $user->company_id)],
+                'title' => 'required|string|max:255',
+                'description' => 'nullable|string',
+                'type' => 'nullable|string|max:50',
+                'severity' => 'nullable|string|max:20',
+                'status' => 'nullable|in:reported,investigating',
+                'location' => 'nullable|string|max:255',
+                'incident_date' => 'nullable|date',
+            ]);
 
-        if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Validation failed',
-                'errors' => $validator->errors(),
-            ], 422);
-        }
-
-        try {
-            $data = $validator->validated();
-            if ($refused = $this->refuse($user, 'safety', 'create', $data['cde_project_id'] ?? null)) {
-                return $refused;
+            if ($validator->fails()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Validation failed',
+                    'errors' => $validator->errors(),
+                ], 422);
             }
-            $data['company_id'] = $user->company_id;
-            $data['reported_by'] = $user->id;
-            $data['status'] = $data['status'] ?? 'reported';
 
-            $record = DB::transaction(function () use (&$data, $user) {
-                $data['incident_number'] = RecordNumber::next(SafetyIncident::class, 'incident_number', 'INC-', (int) $user->company_id, pad: 4);
+            try {
+                $data = $validator->validated();
+                if ($refused = $this->refuse($user, 'safety', 'create', $data['cde_project_id'] ?? null)) {
+                    return $refused;
+                }
+                $data['company_id'] = $user->company_id;
+                $data['reported_by'] = $user->id;
+                $data['status'] = $data['status'] ?? 'reported';
 
-                $data['incident_date'] ??= now();
+                $record = DB::transaction(function () use (&$data, $user) {
+                    $data['incident_number'] = RecordNumber::next(SafetyIncident::class, 'incident_number', 'INC-', (int) $user->company_id, pad: 4);
 
-                return SafetyIncident::create($data);
-            });
+                    $data['incident_date'] ??= now();
 
-            Log::info('Offline sync: Safety incident created', [
-                'id' => $record->id,
-                'user' => $user->id,
-                'incident' => $data['incident_number'],
-            ]);
+                    return SafetyIncident::create($data);
+                });
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Safety incident synced successfully',
-                'id' => $record->id,
-            ], 201);
-        } catch (\Throwable $e) {
-            Log::error('Offline sync failed: safety incident', [
-                'error' => $e->getMessage(),
-                'user' => $user->id,
-            ]);
+                Log::info('Offline sync: Safety incident created', [
+                    'id' => $record->id,
+                    'user' => $user->id,
+                    'incident' => $data['incident_number'],
+                ]);
 
-            return response()->json([
-                'success' => false,
-                'message' => 'Sync failed. Please try again.',
-            ], 500);
-        }
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Safety incident synced successfully',
+                    'id' => $record->id,
+                ], 201);
+            } catch (\Throwable $e) {
+                Log::error('Offline sync failed: safety incident', [
+                    'error' => $e->getMessage(),
+                    'user' => $user->id,
+                ]);
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Sync failed. Please try again.',
+                ], 500);
+            }
+        });
     }
 
     /**
@@ -638,14 +705,17 @@ class OfflineSyncController extends Controller
             try {
                 if ($resource === 'site-diaries' && $action === 'create') {
                     $subReq = Request::create('/api/v1/offline-sync/site-diaries', 'POST', $data);
+                    $subReq->headers->set('X-Idempotency-Key', $clientUuid);
                     $subReq->setUserResolver(fn () => $user);
                     $res = $this->syncSiteDiary($subReq);
                 } elseif ($resource === 'attendance' && $action === 'create') {
                     $subReq = Request::create('/api/v1/offline-sync/attendance', 'POST', $data);
+                    $subReq->headers->set('X-Idempotency-Key', $clientUuid);
                     $subReq->setUserResolver(fn () => $user);
                     $res = $this->syncAttendance($subReq);
                 } elseif ($resource === 'safety-incidents' && $action === 'create') {
                     $subReq = Request::create('/api/v1/offline-sync/safety-incidents', 'POST', $data);
+                    $subReq->headers->set('X-Idempotency-Key', $clientUuid);
                     $subReq->setUserResolver(fn () => $user);
                     $res = $this->syncSafetyIncident($subReq);
                 } else {
@@ -655,6 +725,7 @@ class OfflineSyncController extends Controller
                         'record_id' => $recordId,
                         'data' => $data,
                     ]);
+                    $subReq->headers->set('X-Idempotency-Key', $clientUuid);
                     $subReq->setUserResolver(fn () => $user);
                     $res = $this->syncGeneric($subReq);
                 }

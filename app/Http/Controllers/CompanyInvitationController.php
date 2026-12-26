@@ -29,10 +29,12 @@ class CompanyInvitationController extends Controller
     {
         $invitation = $this->find($token);
 
+        $company = \App\Models\Company::find($invitation->company_id);
+
         return view('invitations.company-accept', [
             'invitation' => $invitation,
-            'company' => \App\Models\Company::find($invitation->company_id),
-            'level' => CompanyMembership::LEVELS[$invitation->level][0] ?? 'Member',
+            'company' => $company,
+            'level' => CompanyMembership::levelLabel($invitation->level, $company),
             'projects' => CdeProject::withoutGlobalScopes()->whereIn('id', array_keys($invitation->projects ?? []))->pluck('name')->all(),
         ]);
     }

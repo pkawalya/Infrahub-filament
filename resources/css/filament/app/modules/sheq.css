@@ -1,0 +1,372 @@
+/* ─── SHEQ Safety Dashboard ─── */
+.sheq-dashboard {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+@media (max-width: 768px) {
+    .sheq-dashboard {
+        grid-template-columns: 1fr;
+    }
+}
+
+.sheq-card {
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 16px;
+    position: relative;
+    overflow: hidden;
+}
+
+.dark .sheq-card {
+    background: rgba(30, 41, 59, 0.5);
+    border-color: rgba(255, 255, 255, 0.08);
+}
+
+.sheq-card-title {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #64748b;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-bottom: 10px;
+}
+
+.dark .sheq-card-title {
+    color: #94a3b8;
+}
+
+.sheq-card-title svg {
+    width: 13px;
+    height: 13px;
+}
+
+/* KPI Hero Strip */
+.sheq-kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 6px;
+    margin-bottom: 16px;
+}
+
+.sheq-kpi {
+    padding: 14px 12px;
+    border-radius: 10px;
+    text-align: center;
+    border: 1px solid #e2e8f0;
+    background: white;
+    position: relative;
+}
+
+.dark .sheq-kpi {
+    background: rgba(30, 41, 59, 0.5);
+    border-color: rgba(255, 255, 255, 0.08);
+}
+
+.sheq-kpi-num {
+    font-size: 26px;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+}
+
+.sheq-kpi-label {
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #64748b;
+    margin-top: 3px;
+}
+
+.dark .sheq-kpi-label {
+    color: #94a3b8;
+}
+
+.sheq-kpi-sub {
+    font-size: 9px;
+    color: #94a3b8;
+    margin-top: 1px;
+}
+
+/* Severity Heatmap */
+.sev-bar-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 5px;
+}
+
+.sev-bar-label {
+    width: 65px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #475569;
+    text-align: right;
+}
+
+.dark .sev-bar-label {
+    color: #94a3b8;
+}
+
+.sev-bar-track {
+    flex: 1;
+    height: 20px;
+    background: #f1f5f9;
+    border-radius: 4px;
+    overflow: hidden;
+    position: relative;
+}
+
+.dark .sev-bar-track {
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.sev-bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding-right: 6px;
+    font-size: 10px;
+    font-weight: 700;
+    color: white;
+    transition: width .4s ease;
+    min-width: 0;
+}
+
+.sev-bar-count {
+    width: 28px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #334155;
+    text-align: center;
+}
+
+.dark .sev-bar-count {
+    color: #e2e8f0;
+}
+
+/* Trend Chart */
+.trend-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 80px;
+}
+
+.trend-bar-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.trend-bar-group {
+    display: flex;
+    gap: 1px;
+    align-items: flex-end;
+    height: 60px;
+    width: 100%;
+}
+
+.trend-bar {
+    flex: 1;
+    border-radius: 2px 2px 0 0;
+    transition: height .3s;
+    min-height: 2px;
+}
+
+.trend-label {
+    font-size: 8px;
+    font-weight: 600;
+    color: #94a3b8;
+    margin-top: 2px;
+}
+
+.trend-legend {
+    display: flex;
+    gap: 12px;
+    font-size: 9px;
+    color: #64748b;
+    margin-top: 6px;
+}
+
+.trend-legend span::before {
+    content: '';
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    margin-right: 4px;
+    vertical-align: middle;
+}
+
+.trend-legend .all::before {
+    background: var(--fi-accent, #1d4ed8);
+}
+
+.trend-legend .crit::before {
+    background: #ef4444;
+}
+
+/* Alert Strips */
+.sheq-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    margin-bottom: 10px;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.sheq-alert svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+
+.sheq-alert.danger {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+}
+
+.dark .sheq-alert.danger {
+    background: rgba(220, 38, 38, 0.08);
+    border-color: rgba(220, 38, 38, 0.15);
+    color: #f87171;
+}
+
+.sheq-alert.warning {
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    color: #92400e;
+}
+
+.dark .sheq-alert.warning {
+    background: rgba(217, 119, 6, 0.08);
+    border-color: rgba(217, 119, 6, 0.15);
+    color: #fbbf24;
+}
+
+.sheq-alert.info {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1e40af;
+}
+
+.dark .sheq-alert.info {
+    background: rgba(37, 99, 235, 0.08);
+    border-color: rgba(37, 99, 235, 0.15);
+    color: #60a5fa;
+}
+
+/* Upcoming Inspections */
+.insp-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 12px;
+}
+
+.dark .insp-row {
+    border-bottom-color: rgba(255, 255, 255, 0.04);
+}
+
+.insp-row:last-child {
+    border-bottom: none;
+}
+
+.insp-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.insp-title {
+    flex: 1;
+    font-weight: 600;
+    color: #334155;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dark .insp-title {
+    color: #e2e8f0;
+}
+
+.insp-meta {
+    font-size: 11px;
+    color: #64748b;
+    white-space: nowrap;
+}
+
+.dark .insp-meta {
+    color: #94a3b8;
+}
+
+/* Snag/Social Summary */
+.sheq-snag-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin-bottom: 1rem;
+}
+
+@media (max-width: 640px) {
+    .sheq-snag-summary {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+.sheq-snag-stat {
+    padding: 14px;
+    border-radius: 10px;
+    text-align: center;
+}
+
+.sheq-snag-stat.default {
+    background: #f9fafb;
+    border: 1px solid #e5e7eb;
+}
+
+.dark .sheq-snag-stat.default {
+    background: rgba(255, 255, 255, 0.02);
+    border-color: rgba(255, 255, 255, 0.06);
+}
+
+.sheq-snag-stat .stat-num {
+    font-size: 22px;
+    font-weight: 800;
+}
+
+.sheq-snag-stat .stat-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    font-weight: 600;
+}
+
+.sheq-muted {
+    color: #6b7280;
+}
+
+.dark .sheq-muted {
+    color: #9ca3af;
+}

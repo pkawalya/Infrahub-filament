@@ -217,7 +217,8 @@ class ProjectNavigation
             }
         }
 
-        return false;
+        // Someone a sign-off step names has to be able to open it.
+        return $key === 'sheq' && app(\App\Services\Sheq\SheqSignOff::class)->asks($user, $project);
     }
 
     /**

@@ -5,15 +5,20 @@ namespace App\Filament\App\Resources\CdeProjectResource\Pages\Modules;
 use App\Filament\App\Concerns\ExportsTableCsv;
 use App\Filament\App\Concerns\TableForEachTab;
 use App\Filament\App\Resources\CdeProjectResource\Pages\BaseModulePage;
+use App\Filament\App\Resources\CdeProjectResource\Pages\Modules\Concerns\SheqAdvancedTabs;
 use App\Filament\App\Support\GovernanceUiHelper;
+use App\Filament\App\Support\SignOffActions;
 use App\Models\CdeDocument;
 use App\Models\InspectionTemplate;
 use App\Models\Ncr;
 use App\Models\SafetyIncident;
 use App\Models\SafetyInspection;
+use App\Models\SheqRiskAssessment;
 use App\Models\SnagItem;
 use App\Models\SocialRecord;
+use App\Models\ToolboxTalk;
 use App\Services\AiAssistantService;
+use App\Services\Sheq\SheqSignOff;
 use Filament\Actions\Action;
 use Filament\Forms;
 use Filament\Forms\Concerns\InteractsWithForms;
@@ -26,7 +31,7 @@ use Filament\Tables\Table;
 
 class SheqPage extends BaseModulePage implements HasForms, HasTable
 {
-    use ExportsTableCsv, InteractsWithForms, TableForEachTab;
+    use ExportsTableCsv, InteractsWithForms, SheqAdvancedTabs, TableForEachTab;
 
     protected static string $moduleCode = 'sheq';
 
@@ -85,8 +90,8 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
         $pid = $this->pid();
         $now = now();
 
-        // Single aggregate query instead of 5 separate queries
-        $stats = SafetyIncident::where('cde_project_id', $pid)->toBase()->selectRaw("
+        // Single aggregate query instead of 5 separate queries (exclude Permits to Work)
+        $stats = SafetyIncident::where('cde_project_id', $pid)->where('is_ptw', false)->toBase()->selectRaw("
                 COUNT(*) as total,
                 SUM(CASE WHEN status IN ('reported','investigating') THEN 1 ELSE 0 END) as open_count,
                 SUM(CASE WHEN severity IN ('critical','fatal') AND status NOT IN ('closed','resolved') THEN 1 ELSE 0 END) as critical,
@@ -288,7 +293,9 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                 Forms\Components\TextInput::make('title')->required()->maxLength(255)->columnSpanFull(),
                 Forms\Components\Select::make('type')->options(self::$types)->required()->searchable(),
                 Forms\Components\Select::make('severity')->options(self::$severities)->required()->default('minor'),
-                Forms\Components\Select::make('status')->options(SafetyIncident::$statuses)->required()->default($isCreate ? 'reported' : null),
+                Forms\Components\Select::make('status')
+                    ->options(fn ($record) => $record instanceof SafetyIncident ? app(SheqSignOff::class)->choices(SafetyIncident::$statuses, $record) : SafetyIncident::$statuses)
+                    ->required()->default($isCreate ? 'reported' : null),
                 Forms\Components\DateTimePicker::make('incident_date')->required()->default(now()),
                 Forms\Components\TextInput::make('location')->maxLength(255)->columnSpanFull(),
                 Forms\Components\Select::make('reported_by')->label('Reported By')
@@ -312,10 +319,13 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
     protected function mainHeaderAction(): ?string
     {
         return match ($this->activeTab) {
+            'permits' => 'issuePermit',
             'inspections' => 'scheduleInspection',
             'snags' => 'reportSnag',
             'social' => 'logSocial',
             'ncrs' => 'reportNcr',
+            'risks' => 'logRisk',
+            'toolbox' => 'logToolbox',
             default => 'reportIncident',
         };
     }
@@ -323,6 +333,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
     protected function capabilityFor(string $action, ?\Illuminate\Database\Eloquent\Model $record): ?string
     {
         return match ($action) {
+            'viewSignOff', 'signOffApprove', 'signOffReturn', 'signOffSubmit', 'signOffWithdraw', 'signOffReopen' => null,
             'reportNcr' => 'report_ncr',
             'investigateNcr', 'proposeCorrectiveAction', 'editNcr' => 'action_ncr',
             'verifyNcr', 'closeNcr', 'reopenNcr', 'bulkCloseNcr', 'bulkDeleteNcr', 'deleteNcr' => 'verify_ncr',
@@ -466,6 +477,8 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                     Ncr::create($data);
                     Notification::make()->title('NCR reported')->success()->send();
                 }),
+
+            ...$this->advancedHeaderActions(),
         ];
     }
 
@@ -476,29 +489,44 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
 
     private function moduleTable(Table $table): Table
     {
+        if ($this->activeTab === 'permits') {
+            return $this->ptwTable($table->query(
+                SafetyIncident::query()->where('cde_project_id', $this->pid())->where('is_ptw', true)->with(['ptwIssuer', 'ptwReceiver', 'openReview'])
+            ));
+        }
+        if ($this->activeTab === 'risks') {
+            return $this->riskTable($table->query(
+                SheqRiskAssessment::query()->where('cde_project_id', $this->pid())->with(['owner', 'document'])
+            ));
+        }
+        if ($this->activeTab === 'toolbox') {
+            return $this->toolboxTable($table->query(
+                ToolboxTalk::query()->where('cde_project_id', $this->pid())->with(['presenter'])
+            ));
+        }
         if ($this->activeTab === 'inspections') {
             return $this->inspectionTable($table->query(
-                SafetyInspection::query()->where('cde_project_id', $this->pid())->with(['inspector', 'template', 'document'])
+                SafetyInspection::query()->where('cde_project_id', $this->pid())->with(['inspector', 'template.checklistItems', 'document', 'openReview'])
             ));
         }
         if ($this->activeTab === 'snags') {
             return $this->snagTable($table->query(
-                SnagItem::query()->where('cde_project_id', $this->pid())->with(['reporter', 'assignee', 'document'])
+                SnagItem::query()->where('cde_project_id', $this->pid())->with(['reporter', 'assignee', 'document', 'openReview'])
             ));
         }
         if ($this->activeTab === 'social') {
             return $this->socialTable($table->query(
-                SocialRecord::query()->where('cde_project_id', $this->pid())->with(['reporter', 'assignee', 'document'])
+                SocialRecord::query()->where('cde_project_id', $this->pid())->with(['reporter', 'assignee', 'document', 'openReview'])
             ));
         }
         if ($this->activeTab === 'ncrs') {
             return $this->ncrTable($table->query(
-                Ncr::query()->where('cde_project_id', $this->pid())->with(['reporter', 'assignee', 'document'])
+                Ncr::query()->where('cde_project_id', $this->pid())->with(['reporter', 'assignee', 'document', 'openReview'])
             ));
         }
 
         return $this->incidentTable($table->query(
-            SafetyIncident::query()->where('cde_project_id', $this->pid())->with(['reporter', 'investigator', 'document'])
+            SafetyIncident::query()->where('cde_project_id', $this->pid())->where('is_ptw', false)->with(['reporter', 'investigator', 'document', 'openReview'])
         ));
     }
 
@@ -519,6 +547,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                     ->color(fn (string $state) => match ($state) {
                         'closed' => 'gray', 'resolved' => 'success', 'investigating' => 'warning', 'reported' => 'info', default => 'gray'
                     })->sortable(),
+                SignOffActions::column(),
                 Tables\Columns\TextColumn::make('incident_date')->dateTime('M d, Y H:i')->sortable()->toggleable(),
                 Tables\Columns\TextColumn::make('location')->placeholder('—')->toggleable(),
                 Tables\Columns\TextColumn::make('reporter.name')->label('Reported By')->toggleable(),
@@ -594,11 +623,14 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
 
                     \Filament\Actions\Action::make('close')
                         ->label('Close')->icon('heroicon-o-lock-closed')->color('gray')
-                        ->visible(fn (SafetyIncident $record) => $record->status === 'resolved')
+                        ->visible(fn (SafetyIncident $record) => $record->status === 'resolved' && ! app(SheqSignOff::class)->followsWorkflow($record))
                         ->requiresConfirmation()->modalDescription('Mark as closed.')
                         ->action(function (SafetyIncident $record): void {
-                            $record->update(['status' => 'closed']);
-                            Notification::make()->title('Incident closed')->success()->send();
+                            SignOffActions::run(function () use ($record) {
+                                $record->update(['status' => 'closed']);
+
+                                return ['Incident closed', null];
+                            });
                         }),
 
                     \Filament\Actions\Action::make('preventiveAction')
@@ -614,13 +646,19 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                             Notification::make()->title('Preventive actions recorded')->success()->send();
                         }),
 
+                    SignOffActions::viewAction(),
+
                     \Filament\Actions\Action::make('edit')
                         ->icon('heroicon-o-pencil')->modalWidth('4xl')
+                        ->visible(fn (SafetyIncident $record) => ! app(SheqSignOff::class)->inReview($record) && ! app(SheqSignOff::class)->isSignedOff($record))
                         ->schema($this->incidentFormSchema())
                         ->fillForm(fn (SafetyIncident $record) => $record->toArray())
                         ->action(function (array $data, SafetyIncident $record): void {
-                            $record->update($data);
-                            Notification::make()->title('Incident updated')->success()->send();
+                            SignOffActions::run(function () use ($data, $record) {
+                                $record->update($data);
+
+                                return ['Incident updated', null];
+                            });
                         }),
 
                     \Filament\Actions\Action::make('aiAnalyse')
@@ -734,6 +772,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                     ->color(fn (string $state) => match ($state) {
                         'completed' => 'success', 'in_progress' => 'warning', default => 'info'
                     })->sortable(),
+                SignOffActions::column(),
                 Tables\Columns\TextColumn::make('score')->label('Score')->placeholder('—')->sortable()->toggleable()
                     ->color(fn ($state) => $state >= 80 ? 'success' : ($state >= 50 ? 'warning' : 'danger')),
                 Tables\Columns\TextColumn::make('scheduled_date')->dateTime('M d, Y')->sortable()->toggleable(),
@@ -748,6 +787,8 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
             ])
             ->recordActions([
                 \Filament\Actions\ActionGroup::make([
+                    $this->runChecklistAction(),
+
                     \Filament\Actions\Action::make('complete')
                         ->label('Complete')->icon('heroicon-o-check-circle')->color('success')
                         ->visible(fn (SafetyInspection $r) => $r->status !== 'completed')
@@ -761,8 +802,11 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                             Notification::make()->title('Inspection completed — Score: '.$data['score'])->success()->send();
                         }),
 
+                    SignOffActions::viewAction(),
+
                     \Filament\Actions\Action::make('editInspection')
                         ->label('Edit')->icon('heroicon-o-pencil')->modalWidth('3xl')
+                        ->visible(fn (SafetyInspection $r) => ! app(SheqSignOff::class)->inReview($r) && ! app(SheqSignOff::class)->isSignedOff($r))
                         ->schema([
                             Section::make('Inspection Details')->schema([
                                 Forms\Components\TextInput::make('inspection_number')->label('#')->required(),
@@ -827,6 +871,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                     ->color(fn (string $state) => match ($state) {
                         'open' => 'danger', 'in_progress' => 'info', 'resolved' => 'success', 'verified' => 'success', 'closed' => 'gray', default => 'gray'
                     })->sortable(),
+                SignOffActions::column(),
                 Tables\Columns\TextColumn::make('assignee.name')->label('Assigned To')->placeholder('—')->toggleable(),
                 GovernanceUiHelper::handOffColumn()->toggleable(),
                 GovernanceUiHelper::lockBadgeColumn()->toggleable(),
@@ -858,15 +903,21 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
 
                     \Filament\Actions\Action::make('verifySnag')
                         ->label('Verify')->icon('heroicon-o-check-badge')->color('success')
-                        ->visible(fn (SnagItem $r) => $r->status === 'resolved')
+                        ->visible(fn (SnagItem $r) => $r->status === 'resolved' && ! app(SheqSignOff::class)->followsWorkflow($r))
                         ->requiresConfirmation()
                         ->action(function (SnagItem $record): void {
-                            $record->update(['status' => 'verified']);
-                            Notification::make()->title('Snag verified')->success()->send();
+                            SignOffActions::run(function () use ($record) {
+                                $record->update(['status' => 'verified']);
+
+                                return ['Snag verified', null];
+                            });
                         }),
+
+                    SignOffActions::viewAction(),
 
                     \Filament\Actions\Action::make('editSnag')
                         ->label('Edit')->icon('heroicon-o-pencil')->modalWidth('3xl')
+                        ->visible(fn (SnagItem $r) => ! app(SheqSignOff::class)->inReview($r) && ! app(SheqSignOff::class)->isSignedOff($r))
                         ->schema([
                             Section::make('Snag / Defect Details')->schema([
                                 Forms\Components\TextInput::make('snag_number')->label('Snag #')->required(),
@@ -943,6 +994,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                     ->color(fn (string $state) => match ($state) {
                         'open' => 'danger', 'in_progress' => 'warning', 'resolved' => 'success', 'closed' => 'gray', default => 'gray'
                     })->sortable(),
+                SignOffActions::column(),
                 Tables\Columns\TextColumn::make('affected_party')->label('Affected Party')->placeholder('—')->toggleable(),
                 Tables\Columns\TextColumn::make('record_date')->date('M d, Y')->sortable()->toggleable(),
                 Tables\Columns\TextColumn::make('assignee.name')->label('Assigned To')->placeholder('—')->toggleable(),
@@ -1001,8 +1053,11 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                             Notification::make()->title('Social record resolved')->success()->send();
                         }),
 
+                    SignOffActions::viewAction(),
+
                     \Filament\Actions\Action::make('editSocial')
                         ->label('Edit')->icon('heroicon-o-pencil')->modalWidth('3xl')
+                        ->visible(fn (SocialRecord $r) => ! app(SheqSignOff::class)->inReview($r) && ! app(SheqSignOff::class)->isSignedOff($r))
                         ->schema([
                             Section::make('Social Record Details')->schema([
                                 Forms\Components\TextInput::make('record_number')->label('#')->required(),
@@ -1086,6 +1141,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                         'closed' => 'gray',
                         default => 'gray'
                     })->sortable(),
+                SignOffActions::column(),
                 Tables\Columns\TextColumn::make('document.document_number')->label('Document')->placeholder('—')->toggleable()
                     ->formatStateUsing(fn (Ncr $r) => $r->document ? "{$r->document->document_number} — {$r->document->title}" : '—'),
                 Tables\Columns\TextColumn::make('due_date')->date('M d, Y')->sortable()->toggleable(),
@@ -1168,32 +1224,38 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
 
                     \Filament\Actions\Action::make('verifyNcr')
                         ->label('Verify')->icon('heroicon-o-check-badge')->color('success')
-                        ->visible(fn (Ncr $r) => ! $r->isLocked() && $r->status === 'corrective_action' && GovernanceUiHelper::canOnProject($this->record, 'verify_ncr'))
+                        ->visible(fn (Ncr $r) => ! $r->isLocked() && $r->status === 'corrective_action' && ! app(SheqSignOff::class)->followsWorkflow($r) && GovernanceUiHelper::canOnProject($this->record, 'verify_ncr'))
                         ->schema([
                             Forms\Components\Textarea::make('verification_notes')->label('Verification Notes')->rows(3)->required(),
                         ])
                         ->action(function (array $data, Ncr $record): void {
-                            $record->update(array_merge($data, ['status' => 'verified', 'verified_by' => auth()->id(), 'verified_at' => now()]));
-                            Notification::make()->title('NCR verified')->success()->send();
+                            SignOffActions::run(function () use ($data, $record) {
+                                $record->update(array_merge($data, ['status' => 'verified', 'verified_by' => auth()->id(), 'verified_at' => now()]));
+
+                                return ['NCR verified', null];
+                            });
                         }),
 
                     \Filament\Actions\Action::make('closeNcr')
                         ->label('Close')->icon('heroicon-o-lock-closed')->color('gray')
-                        ->visible(fn (Ncr $r) => ! $r->isLocked() && $r->status === 'verified' && GovernanceUiHelper::canOnProject($this->record, 'verify_ncr'))
+                        ->visible(fn (Ncr $r) => ! $r->isLocked() && $r->status === 'verified' && ! app(SheqSignOff::class)->followsWorkflow($r) && GovernanceUiHelper::canOnProject($this->record, 'verify_ncr'))
                         ->schema([
                             Forms\Components\Textarea::make('closure_notes')->label('Closure Notes')->rows(3)->required(),
                         ])
                         ->action(function (array $data, Ncr $record): void {
-                            \Illuminate\Support\Facades\DB::transaction(function () use ($data, $record): void {
-                                $record->update(array_merge($data, ['status' => 'closed', 'closed_at' => now()]));
-                                $record->approveLinkedDocument(auth()->user());
+                            SignOffActions::run(function () use ($data, $record) {
+                                \Illuminate\Support\Facades\DB::transaction(function () use ($data, $record): void {
+                                    $record->update(array_merge($data, ['status' => 'closed', 'closed_at' => now()]));
+                                    $record->approveLinkedDocument(auth()->user());
+                                });
+
+                                return ['NCR closed', null];
                             });
-                            Notification::make()->title('NCR closed')->success()->send();
                         }),
 
                     \Filament\Actions\Action::make('reopenNcr')
                         ->label('Reopen')->icon('heroicon-o-arrow-uturn-left')->color('danger')
-                        ->visible(fn (Ncr $r) => ! $r->isLocked() && $r->status === 'verified' && GovernanceUiHelper::canOnProject($this->record, 'verify_ncr'))
+                        ->visible(fn (Ncr $r) => ! $r->isLocked() && $r->status === 'verified' && ! app(SheqSignOff::class)->followsWorkflow($r) && GovernanceUiHelper::canOnProject($this->record, 'verify_ncr'))
                         ->requiresConfirmation()
                         ->action(function (Ncr $record): void {
                             $record->transitionTo('corrective_action');
@@ -1201,13 +1263,15 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                             Notification::make()->title('NCR reopened')->success()->send();
                         }),
 
+                    SignOffActions::viewAction(),
+
                     GovernanceUiHelper::reviseAction($this->record),
                     GovernanceUiHelper::revisionHistoryAction(),
 
                     \Filament\Actions\Action::make('editNcr')
                         ->label('Edit')->icon('heroicon-o-pencil')->modalWidth('3xl')
                         // Verified means checked as it stands: reopen it to change it.
-                        ->visible(fn (Ncr $r) => ! $r->isLocked() && ! in_array($r->status, ['verified', 'closed']) && GovernanceUiHelper::canOnProject($this->record, 'action_ncr'))
+                        ->visible(fn (Ncr $r) => ! $r->isLocked() && ! app(SheqSignOff::class)->inReview($r) && ! in_array($r->status, ['verified', 'closed']) && GovernanceUiHelper::canOnProject($this->record, 'action_ncr'))
                         ->schema([
                             Section::make('NCR Details')->schema([
                                 Forms\Components\TextInput::make('ncr_number')->label('#')->required(),

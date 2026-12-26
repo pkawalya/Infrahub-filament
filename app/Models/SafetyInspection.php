@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class SafetyInspection extends Model
 {
-    use BelongsToCompany, Concerns\VisibleToParty, LogsActivity, SoftDeletes;
+    use BelongsToCompany, Concerns\SignedOffInSteps, Concerns\VisibleToParty, LogsActivity, SoftDeletes;
 
     protected $fillable = [
         'company_id',
@@ -68,6 +68,8 @@ class SafetyInspection extends Model
 
     public static function whereTheirs($query, array $who): void
     {
-        $query->whereIn('inspector_id', $who['users']);
+        $query->whereIn('inspector_id', $who['users'])
+            // Waiting for them in a sign-off, or acted on by them in it.
+            ->orWhereIn($query->qualifyColumn('id'), app(\App\Services\Sheq\SheqSignOff::class)->idsAsked(self::class, $who['user'], $who['project']));
     }
 }

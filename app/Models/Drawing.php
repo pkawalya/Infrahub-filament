@@ -208,4 +208,9 @@ class Drawing extends Model
     {
         return $this->hasOne(DrawingRevision::class)->where('status', 'current');
     }
+
+    public function pins()
+    {
+        return $this->hasMany(DrawingPin::class)->orderBy('id');
+    }
 }

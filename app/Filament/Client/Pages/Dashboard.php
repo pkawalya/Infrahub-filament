@@ -14,6 +14,8 @@ class Dashboard extends BaseDashboard
     {
         return [
             \App\Filament\Client\Widgets\ClientOverview::class,
+            \App\Filament\Client\Widgets\ClientProjectsWidget::class,
+            \App\Filament\Client\Widgets\ClientRecentInvoicesWidget::class,
         ];
     }
 

@@ -262,7 +262,7 @@ class CdeDocument extends Model
             ->when(app(\App\Services\ProjectResponsibilityMatrix::class)->allows($who['user'], $who['project'], 'see_issued_documents'),
                 fn ($q) => $q->orWhereIn('status', self::ISSUED))
             // Waiting for them in a review, or acted on by them in it.
-            ->orWhereIn($query->qualifyColumn('id'), app(\App\Services\Documents\DocumentReview::class)->documentIdsAsked($who['user'], $who['project']))
+            ->orWhereIn($query->qualifyColumn('id'), app(\App\Services\Documents\DocumentReview::class)->idsAsked(self::class, $who['user'], $who['project']))
             // Sent to their organisation, or shared with one of them.
             ->orWhereIn($query->qualifyColumn('id'), \DB::table('transmittal_items')->join('transmittals', 'transmittals.id', '=', 'transmittal_items.transmittal_id')
                 ->whereIn('transmittals.project_party_id', $who['parties'])->where('transmittals.status', '!=', 'draft')

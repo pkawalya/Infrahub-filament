@@ -4,7 +4,9 @@ namespace App\Filament\App\Resources\CdeProjectResource\Pages\Modules;
 
 use App\Filament\App\Concerns\ExportsTableCsv;
 use App\Filament\App\Resources\CdeProjectResource\Pages\BaseModulePage;
+use App\Filament\App\Support\GovernanceUiHelper;
 use App\Models\Milestone;
+use App\Services\Scheduling\EvmService;
 use Filament\Actions\Action;
 use Filament\Forms;
 use Filament\Forms\Concerns\InteractsWithForms;
@@ -94,6 +96,29 @@ class PlanningProgressPage extends BaseModulePage implements HasForms, HasTable
                 'icon_bg' => '#eff6ff',
             ],
         ];
+    }
+
+    public function getEvmSummary(): array
+    {
+        $evm = app(EvmService::class)->calculate($this->record);
+        $showCosts = GovernanceUiHelper::canOnProject($this->record, 'see_costs');
+
+        return array_merge($evm, [
+            'show_costs' => $showCosts,
+            'formatted' => [
+                'bac' => $this->record->formatCurrency($evm['bac']),
+                'pv' => $this->record->formatCurrency($evm['pv']),
+                'ev' => $this->record->formatCurrency($evm['ev']),
+                'ac' => $this->record->formatCurrency($evm['ac']),
+                'sv' => ($evm['sv'] >= 0 ? '+' : '').$this->record->formatCurrency($evm['sv']),
+                'cv' => ($evm['cv'] >= 0 ? '+' : '').$this->record->formatCurrency($evm['cv']),
+                'eac' => $this->record->formatCurrency($evm['eac']),
+                'etc' => $this->record->formatCurrency($evm['etc']),
+                'vac' => $evm['vac'] !== null
+                    ? (($evm['vac'] >= 0 ? '+' : '').$this->record->formatCurrency($evm['vac']))
+                    : '—',
+            ],
+        ]);
     }
 
     private function milestoneFormSchema(bool $isCreate = false): array

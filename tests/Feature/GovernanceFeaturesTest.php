@@ -29,7 +29,7 @@ class GovernanceFeaturesTest extends TestCase
     {
         $company = Company::create([
             'name' => 'Apex Builders',
-            'slug' => 'apex-' . uniqid(),
+            'slug' => 'apex-'.uniqid(),
             'is_active' => true,
         ]);
 
@@ -40,7 +40,7 @@ class GovernanceFeaturesTest extends TestCase
         $project = CdeProject::create([
             'company_id' => $company->id,
             'name' => 'Highway Upgrade',
-            'code' => 'HW-' . rand(100, 999),
+            'code' => 'HW-'.rand(100, 999),
             'status' => 'active',
             'standards' => [
                 'contract_form' => 'fidic_red_2017',

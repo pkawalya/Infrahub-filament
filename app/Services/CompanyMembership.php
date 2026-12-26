@@ -33,6 +33,114 @@ class CompanyMembership
         'external' => ['External', 'Clients, consultants, subcontractors and authorities: only the projects you invite them to, nothing about the company.'],
     ];
 
+    /**
+     * Access levels as configured by a company (custom label, description, default roles),
+     * falling back to the built-in defaults. The 5 internal keys never change.
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function levelsFor(?Company $company = null): array
+    {
+        $overrides = $company?->settings['access_levels'] ?? [];
+        $levels = [];
+
+        foreach (self::LEVELS as $key => [$defaultLabel, $defaultDesc]) {
+            $custom = is_array($overrides[$key] ?? null) ? $overrides[$key] : [];
+            $label = trim((string) ($custom['label'] ?? ''));
+            $desc = trim((string) ($custom['description'] ?? ''));
+            $levels[$key] = [
+                $label !== '' ? $label : $defaultLabel,
+                $desc !== '' ? $desc : $defaultDesc,
+            ];
+        }
+
+        return $levels;
+    }
+
+    public static function levelLabel(string $level, ?Company $company = null): string
+    {
+        return self::levelsFor($company)[$level][0] ?? $level;
+    }
+
+    /** @return array<string, string> */
+    public static function levelOptions(?Company $company = null): array
+    {
+        return array_map(fn ($l) => $l[0], self::levelsFor($company));
+    }
+
+    /** @return array<string, string> */
+    public static function levelDescriptions(?Company $company = null): array
+    {
+        return array_map(fn ($l) => $l[1], self::levelsFor($company));
+    }
+
+    /** @return list<int> company-specific custom roles attached by default to a base level */
+    public function defaultRoleIdsFor(string $level, ?Company $company = null): array
+    {
+        if (! $company) {
+            return [];
+        }
+
+        $raw = $company->settings['access_levels'][$level]['role_ids'] ?? [];
+        if (! is_array($raw) || $raw === []) {
+            return [];
+        }
+
+        return Role::whereIn('id', array_map('intval', $raw))
+            ->where('company_id', $company->id)
+            ->whereNotIn('name', self::PLATFORM_ROLES)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    /**
+     * Save a company's access level overrides (label, description, default custom role IDs).
+     * Passing an empty array restores all defaults.
+     */
+    public function saveLevels(Company $company, array $config): void
+    {
+        $clean = [];
+        foreach (array_keys(self::LEVELS) as $key) {
+            $entry = is_array($config[$key] ?? null) ? $config[$key] : [];
+            $label = trim((string) ($entry['label'] ?? ''));
+            $desc = trim((string) ($entry['description'] ?? ''));
+            $roleIds = is_array($entry['role_ids'] ?? null)
+                ? Role::whereIn('id', array_map('intval', $entry['role_ids']))
+                    ->where('company_id', $company->id)
+                    ->whereNotIn('name', self::PLATFORM_ROLES)
+                    ->pluck('id')
+                    ->map(fn ($id) => (int) $id)
+                    ->values()
+                    ->all()
+                : [];
+
+            // Only store values that differ from defaults or include custom roles.
+            $default = self::LEVELS[$key];
+            $item = [];
+            if ($label !== '' && $label !== $default[0]) {
+                $item['label'] = $label;
+            }
+            if ($desc !== '' && $desc !== $default[1]) {
+                $item['description'] = $desc;
+            }
+            if ($roleIds !== []) {
+                $item['role_ids'] = $roleIds;
+            }
+            if ($item !== []) {
+                $clean[$key] = $item;
+            }
+        }
+
+        $settings = $company->settings ?? [];
+        if ($clean === []) {
+            unset($settings['access_levels']);
+        } else {
+            $settings['access_levels'] = $clean;
+        }
+        $company->forceFill(['settings' => $settings])->save();
+    }
+
     /** Roles that are never stored per company. */
     protected const PLATFORM_ROLES = ['super_admin', 'panel_user'];
 
@@ -231,11 +339,12 @@ class CompanyMembership
         ]);
     }
 
-    /** The role matching an access level, plus any company-specific roles to keep. */
+    /** The role matching an access level, plus configured default company roles and any company-specific roles to keep. */
     public function rolesForLevel(string $level, int $companyId, array $keep): array
     {
         $levelRole = Role::whereNull('company_id')->where('name', $level)->value('id');
-        $custom = Role::whereIn('id', $keep)->where('company_id', $companyId)->pluck('id')->all();
+        $defaults = $this->defaultRoleIdsFor($level, Company::find($companyId));
+        $custom = Role::whereIn('id', array_merge($defaults, $keep))->where('company_id', $companyId)->pluck('id')->all();
 
         return array_values(array_filter(array_unique([$levelRole, ...$custom])));
     }

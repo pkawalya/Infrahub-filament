@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\WorkflowTemplate;
 use App\Services\Documents\DocumentReview;
 use App\Services\ProjectStandards;
+use App\Services\Sheq\SheqSignOff;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Resources\Resource;
@@ -36,15 +37,20 @@ class WorkflowTemplateResource extends Resource
 
     public static array $moduleTypes = [
         'Document' => 'Documents & drawings',
+        'Sheq' => 'SHEQ (safety, health, environment & quality)',
         'MaterialRequisition' => 'Material Requisitions',
         'PaymentCertificate' => 'Payment Certificates',
         'Invoice' => 'Invoices & Billing',
         'ChangeOrder' => 'Change Orders',
         'Rfi' => 'RFIs (Request for Information)',
-        'SafetyIncident' => 'Safety Incident Reports',
         'WorkOrder' => 'Work Orders',
         'Tender' => 'Tenders & Bidding',
     ];
+
+    private static function inSteps(?string $module): bool
+    {
+        return in_array($module, [DocumentReview::MODULE, SheqSignOff::MODULE], true);
+    }
 
     public static function getEloquentQuery(): Builder
     {
@@ -73,8 +79,8 @@ class WorkflowTemplateResource extends Resource
                     ->label('In use')
                     ->default(true)
                     ->inline(false)
-                    ->helperText(fn (Get $get) => $get('module_type') === DocumentReview::MODULE
-                        ? 'Reviews already going on keep the steps they started with.'
+                    ->helperText(fn (Get $get) => self::inSteps($get('module_type'))
+                        ? ($get('module_type') === SheqSignOff::MODULE ? 'Sign-offs already going on keep the steps they started with.' : 'Reviews already going on keep the steps they started with.')
                         : 'Only one workflow of this kind can be in use. Switching this on switches the other off.'),
             ])->columns(3)->columnSpanFull(),
 
@@ -90,9 +96,21 @@ class WorkflowTemplateResource extends Resource
                         ->helperText('Off: someone other than the person who uploaded or submitted it has to approve each step.')->columnSpanFull(),
                 ])->columns(3)->columnSpanFull(),
 
+            Section::make('Which SHEQ records')
+                ->description('Sign-off starts by itself when the work is reported done; the last step closes the record. Leave a field empty for all. If several workflows fit, one that names the project comes first, then one that names the seriousness.')
+                ->visible(fn (Get $get) => $get('module_type') === SheqSignOff::MODULE)
+                ->schema([
+                    Forms\Components\CheckboxList::make('settings.registers')->label('Kind')->options(SheqSignOff::REGISTERS),
+                    Forms\Components\Select::make('settings.projects')->label('Projects')->multiple()->searchable()->placeholder('All projects')
+                        ->options(fn () => CdeProject::where('company_id', auth()->user()?->company_id)->orderBy('name')->pluck('name', 'id')),
+                    Forms\Components\Select::make('settings.level')->label('How serious')->placeholder('Any severity / priority')->options(SheqSignOff::LEVELS),
+                    Forms\Components\Toggle::make('settings.self_approval')->label('People may sign off their own records')
+                        ->helperText('Off: someone other than the person who did the work or submitted it has to sign off each step.')->columnSpanFull(),
+                ])->columns(3)->columnSpanFull(),
+
             Section::make('Steps')
                 ->description(fn (Get $get) => 'Each step starts when the one before it is approved. One person\'s approval is enough for a step.'
-                    .($get('module_type') === DocumentReview::MODULE ? ' Company admins and the project manager can act at any step, so a review never gets stuck.' : ''))
+                    .(self::inSteps($get('module_type')) ? ' Company admins and the project manager can act at any step, so it never gets stuck.' : ''))
                 ->schema([
                     Forms\Components\Repeater::make('steps')
                         ->hiddenLabel()
@@ -101,7 +119,7 @@ class WorkflowTemplateResource extends Resource
                             Forms\Components\TextInput::make('name')->label('Step')->placeholder('e.g. Technical check')->required()->maxLength(255)->columnSpan(3),
 
                             Forms\Components\Select::make('approver_type')->label('Who approves')
-                                ->options(fn (Get $get) => ($get('../../module_type') === DocumentReview::MODULE ? ['party' => 'A party on the project'] : [])
+                                ->options(fn (Get $get) => (self::inSteps($get('../../module_type')) ? ['party' => 'A party on the project'] : [])
                                     + ['user' => 'One person', 'group' => 'A project group', 'role' => 'A role in our company'])
                                 ->required()->live()->native(false)->selectablePlaceholder(false)->columnSpan(3),
 
@@ -126,7 +144,7 @@ class WorkflowTemplateResource extends Resource
                                 ->visible(fn (Get $get) => $get('approver_type') === 'role')->required()->native(false)->selectablePlaceholder(false)->columnSpan(3),
 
                             Forms\Components\TextInput::make('days')->label('Days to answer')->numeric()->integer()->minValue(1)->maxValue(365)->placeholder('No limit')
-                                ->visible(fn (Get $get) => $get('../../module_type') === DocumentReview::MODULE)->columnSpan(3),
+                                ->visible(fn (Get $get) => self::inSteps($get('../../module_type')))->columnSpan(3),
                         ])
                         ->columns(12)
                         ->orderColumn('step_sequence')

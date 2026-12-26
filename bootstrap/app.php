@@ -54,6 +54,10 @@ return Application::configure(basePath: dirname(__DIR__))
             }
         });
 
+        // A refusal with a message for the person (a locked record, an approval step that is not theirs).
+        $exceptions->renderable(fn (\DomainException $e, $request) => $request->is('api/*')
+            ? response()->json(['success' => false, 'message' => $e->getMessage()], 422) : null);
+
         // Convert raw SQL constraint violations into user-friendly messages
         $exceptions->renderable(function (\Illuminate\Database\QueryException $e, $request) {
             if ($e->getCode() === '23000') {

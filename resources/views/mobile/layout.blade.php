@@ -3,8 +3,19 @@
 
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#030712">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" id="m-theme-color" content="#030712">
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem('m_theme') === 'light') {
+                    document.documentElement.setAttribute('data-theme', 'light');
+                    var meta = document.getElementById('m-theme-color');
+                    if (meta) meta.setAttribute('content', '#f1f5f9');
+                }
+            } catch (e) {}
+        })();
+    </script>
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="csrf-token" content="{{ csrf_token() }}">
@@ -28,7 +39,7 @@
     <header class="m-header">
         <div style="display:flex;align-items:center;gap:0.6rem;">
             <a href="/mobile" class="m-header-brand">
-                <img src="/logo/infrahub-logo-dark.png" alt="InfraHub" class="logo">
+                <img src="/logo/infrahub-logo-dark.png" alt="InfraHub" class="logo" id="m-header-logo">
             </a>
             <div class="m-company-badge" onclick="openSheet('sheet-company-switcher')" title="Switch active company context">
                 <span class="m-company-dot"></span>
@@ -37,6 +48,14 @@
             </div>
         </div>
         <div class="m-header-actions">
+            <button onclick="toggleMobileTheme()" type="button" class="m-header-icon" id="m-theme-toggle" title="Toggle outdoor light mode" aria-label="Toggle outdoor light mode" aria-pressed="false">
+                <svg class="m-theme-icon-sun" width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" />
+                </svg>
+                <svg class="m-theme-icon-moon" width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true" style="display:none;">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z" />
+                </svg>
+            </button>
             <button onclick="toggleModulesMenu()" type="button" class="m-header-icon" title="All Modules">
                 <x-mobile.icon name="cde" size="20" stroke="2" />
             </button>
@@ -51,13 +70,13 @@
     </header>
 
     {{-- Searchable Modules Launcher Overlay Modal --}}
-    <div id="m-modules-modal" style="display:none;position:fixed;inset:0;z-index:9990;background:rgba(3,7,18,0.94);backdrop-filter:blur(24px);padding:1.25rem;overflow-y:auto;">
+    <div id="m-modules-modal" style="display:none;position:fixed;inset:0;z-index:9990;background:var(--bg-overlay, rgba(3,7,18,0.94));backdrop-filter:blur(24px);padding:1.25rem;overflow-y:auto;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
             <div>
                 <h3 style="margin:0;font-size:1.25rem;font-weight:800;color:var(--text);">Enterprise Launcher</h3>
                 <p style="margin:0.2rem 0 0;font-size:0.78rem;color:var(--text-dim);">18 Field Management Suite</p>
             </div>
-            <button onclick="toggleModulesMenu()" style="background:rgba(30,41,59,0.6);border:1px solid var(--border);color:var(--text-dim);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;">✕</button>
+            <button onclick="toggleModulesMenu()" style="background:var(--bg-surface-elevated, rgba(30,41,59,0.6));border:1px solid var(--border);color:var(--text-dim);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;">✕</button>
         </div>
 
         {{-- Live Search Input --}}
@@ -360,7 +379,51 @@
     <script src="/js/offline-ui.js"></script>
 
     <script>
+        function syncMobileThemeUI() {
+            const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+            const btn = document.getElementById('m-theme-toggle');
+            const logo = document.getElementById('m-header-logo');
+            const meta = document.getElementById('m-theme-color');
+
+            if (btn) {
+                btn.setAttribute('aria-pressed', isLight ? 'true' : 'false');
+                btn.setAttribute('title', isLight ? 'Switch to dark mode' : 'Switch to outdoor light mode');
+                btn.setAttribute('aria-label', isLight ? 'Switch to dark mode' : 'Switch to outdoor light mode');
+                const sun = btn.querySelector('.m-theme-icon-sun');
+                const moon = btn.querySelector('.m-theme-icon-moon');
+                if (sun) sun.style.display = isLight ? 'none' : 'block';
+                if (moon) moon.style.display = isLight ? 'block' : 'none';
+            }
+
+            if (logo) {
+                logo.src = isLight ? '/logo/infrahub-logo-light.png' : '/logo/infrahub-logo-dark.png';
+            }
+
+            if (meta) {
+                meta.setAttribute('content', isLight ? '#f1f5f9' : '#030712');
+            }
+        }
+
+        function toggleMobileTheme() {
+            const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+            const nextTheme = isLight ? 'dark' : 'light';
+
+            if (nextTheme === 'light') {
+                document.documentElement.setAttribute('data-theme', 'light');
+            } else {
+                document.documentElement.removeAttribute('data-theme');
+            }
+
+            try {
+                localStorage.setItem('m_theme', nextTheme);
+            } catch (e) {}
+
+            syncMobileThemeUI();
+        }
+
         document.addEventListener('DOMContentLoaded', async () => {
+            syncMobileThemeUI();
+
             const populateProjects = (projects) => {
                 const selects = ['sheet-clockin-projects', 'sheet-diary-projects', 'sheet-safety-projects'];
                 selects.forEach(id => {

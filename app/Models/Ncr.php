@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Ncr extends Model
 {
-    use BelongsToCompany, Concerns\VisibleToParty, LockableAndRevisable, LogsActivity, SoftDeletes, TracksHandOff;
+    use BelongsToCompany, Concerns\SignedOffInSteps, Concerns\VisibleToParty, LockableAndRevisable, LogsActivity, SoftDeletes, TracksHandOff;
 
     protected $fillable = [
         'company_id',
@@ -209,6 +209,8 @@ class Ncr extends Model
         $query->whereIn('reported_by', $who['users'])
             ->orWhereIn('assigned_to', $who['users'])
             ->orWhereIn('ball_in_court_user_id', $who['users'])
-            ->orWhereIn('ball_in_court_party_id', $who['parties']);
+            ->orWhereIn('ball_in_court_party_id', $who['parties'])
+            // Waiting for them in a sign-off, or acted on by them in it.
+            ->orWhereIn($query->qualifyColumn('id'), app(\App\Services\Sheq\SheqSignOff::class)->idsAsked(self::class, $who['user'], $who['project']));
     }
 }
