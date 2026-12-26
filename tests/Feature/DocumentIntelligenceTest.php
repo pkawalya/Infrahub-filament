@@ -202,6 +202,43 @@ class DocumentIntelligenceTest extends TestCase
         $this->assertSame('First issue', $this->get(route('cde-files.show', [$doc->id, $version->id]))->assertOk()->streamedContent());
     }
 
+    public function test_a_document_approved_before_locking_existed_still_needs_a_new_approval(): void
+    {
+        $doc = $this->document('First issue');
+        DB::table('cde_documents')->where('id', $doc->id)->update(['status' => 'S4', 'locked_at' => null, 'approved_by' => $this->admin->id]);
+
+        $this->page()->callAction('uploadVersion', ['file' => UploadedFile::fake()->createWithContent('b.txt', 'Second issue'), 'revision' => 'P02', 'notes' => 'Changed'], ['doc' => $doc->id]);
+        $this->assertSame(['P02', 'revision', null], [$doc->fresh()->revision, $doc->fresh()->status, $doc->fresh()->approved_by]);
+    }
+
+    public function test_staff_placed_in_a_party_follow_its_right_to_earlier_versions(): void
+    {
+        $doc = $this->document('Issued', ['status' => 'approved']);
+        $party = fn (string $role) => \App\Models\ProjectParty::withoutGlobalScopes()->create(['cde_project_id' => $this->project->id, 'company_id' => $this->company->id, 'role' => $role, 'name' => $role])->id;
+        $sees = fn (User $user) => \App\Http\Controllers\CdeFileController::seesVersions($user, $doc);
+
+        $this->assertFalse($sees($this->staff('member', $party('subcontractor'))));
+        $this->assertTrue($sees($this->staff('member', $party('consultant'))));
+        $this->assertTrue($sees($this->staff()));
+        $this->assertTrue($sees($this->admin));
+    }
+
+    public function test_a_file_that_unpacks_to_too_much_is_refused_and_not_tried_again(): void
+    {
+        $path = StoragePath::documents($this->project).'/big.xlsx';
+        Storage::disk(DocumentStorage::DISK)->put($path, '');
+        $zip = new \ZipArchive;
+        $zip->open(DocumentStorage::absolutePath($path), \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
+        $zip->addFromString('xl/worksheets/sheet1.xml', str_repeat(' ', 41_000_000));
+        $zip->close();
+        $this->assertLessThan(100_000, filesize(DocumentStorage::absolutePath($path)));
+
+        $doc = $this->document('x');
+        $doc->update(['file_path' => $path, 'file_type' => 'xlsx']);
+        $this->assertSame('failed', app(DocumentIndexer::class)->index($doc)->status);
+        $this->assertFalse(DocumentIndexer::waiting()->whereKey($doc->id)->exists());
+    }
+
     public function test_a_form_cannot_take_over_a_file_that_is_already_stored(): void
     {
         $theirs = $this->document('Tower secrets', [], $this->closed);

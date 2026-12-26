@@ -16,7 +16,16 @@ class DocumentIndexer
 
     public function index(CdeDocument $document): CdeDocumentIndex
     {
+        // Noted as failed first: a file that crashes the reader is then not tried again every hour,
+        // and the text of an earlier file cannot stay behind.
+        $this->store($document, 'failed', []);
         [$status, $pages] = $this->read($document);
+
+        return $this->store($document, $status, $pages);
+    }
+
+    private function store(CdeDocument $document, string $status, array $pages): CdeDocumentIndex
+    {
 
         return DB::transaction(function () use ($document, $status, $pages) {
             CdeDocumentPage::withoutGlobalScopes()->where('cde_document_id', $document->id)->delete();

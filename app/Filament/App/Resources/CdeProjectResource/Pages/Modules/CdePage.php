@@ -925,7 +925,8 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
         $oldRevision = $doc->revision;
 
         // Check everything before writing anything.
-        $locked = $doc->isLocked();
+        // Older records may be approved (also as S4, S6 or S7) without having been locked.
+        $locked = $doc->isLocked() || in_array(CdeDocument::normalizeStatus($doc->status), ['approved', 'published', 'archived'], true);
         if ($locked) {
             if (! $this->canChangeLocked()) {
                 return;

@@ -47,10 +47,10 @@ class CdeFileController extends Controller
         return $response;
     }
 
-    /** Earlier versions may never have been issued: outside people need the right to see all documents, or to have uploaded it. */
+    /** Earlier versions may never have been issued: people placed in a party need the right to see all documents, or to have uploaded it. */
     public static function seesVersions($user, CdeDocument $document): bool
     {
-        return ! $user->isExternal() || (int) $document->uploaded_by === (int) $user->id
+        return (int) $document->uploaded_by === (int) $user->id
             || app(ProjectResponsibilityMatrix::class)->allows($user, $document->project, 'see_documents');
     }
 }
