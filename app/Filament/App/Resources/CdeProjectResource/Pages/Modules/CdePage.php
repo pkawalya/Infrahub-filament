@@ -1042,9 +1042,10 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
             $doc->file_path = $file;
             $doc->file_size = DocumentStorage::size($file) ?? 0;
             $doc->file_type = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+            // May not approve it either. Only with a new file: a new number alone does not make it someone else's work.
+            $doc->revised_by = auth()->id();
         }
 
-        $doc->revised_by = auth()->id(); // may not approve it either; uploaded_by stays the owner
         $doc->revision = $newRevision;
         if ($changeDescription) {
             $doc->version_notes = $changeDescription;

@@ -357,7 +357,9 @@ class DocumentWorkflowTest extends TestCase
         $doc = $this->document();
         $this->as('admin');
         $page = Livewire::test(CdePage::class, ['record' => $this->project->getRouteKey()]);
-        (new \ReflectionMethod($page->instance(), 'saveRevision'))->invoke($page->instance(), $doc->id, 'P02', 'New levels');
+        (new \ReflectionMethod($page->instance(), 'saveRevision'))->invoke($page->instance(), $doc->id, 'P02', 'New levels', 'documents/new-levels.pdf');
+        $this->as('main_contractor');
+        (new \ReflectionMethod($page->instance(), 'saveRevision'))->invoke($page->instance(), $doc->id, 'P03', 'Number only');
         $this->assertSame($this->people['admin']->id, (int) $doc->fresh()->revised_by);
         $doc = $doc->fresh();
         $this->review()->submit($doc, $this->as('main_contractor'));
