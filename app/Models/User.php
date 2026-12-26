@@ -226,6 +226,19 @@ class User extends Authenticatable implements FilamentUser, HasEmailAuthenticati
      * Access level IN a given company (from the membership), not the level
      * of whichever company the person is working in right now.
      */
+    /** Has this person been in: signed in, or chosen a password (older sign-ins were not recorded)? */
+    public function hasJoined(): bool
+    {
+        return $this->last_login_at !== null || $this->password_changed_at !== null;
+    }
+
+    public function scopeJoined($query, bool $joined = true)
+    {
+        return $joined
+            ? $query->where(fn ($q) => $q->whereNotNull('users.last_login_at')->orWhereNotNull('users.password_changed_at'))
+            : $query->whereNull('users.last_login_at')->whereNull('users.password_changed_at');
+    }
+
     public function scopeHasLevelIn($query, ?int $companyId, array $levels)
     {
         return $query->whereExists(fn ($q) => $q->from('company_user')

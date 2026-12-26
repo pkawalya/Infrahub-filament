@@ -2,10 +2,10 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Auth\RememberedEmailAuthentication;
 use App\Filament\Concerns\PanelStandards;
 use App\Http\Middleware\ForcePasswordChange;
 use App\Http\Middleware\SessionSecurity;
-use Filament\Auth\MultiFactor\Email\EmailAuthentication;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -33,7 +33,7 @@ class ClientPanelProvider extends PanelProvider
             ->emailVerification()
             ->profile()
             ->multiFactorAuthentication(
-                EmailAuthentication::make()
+                RememberedEmailAuthentication::make()
                     ->codeExpiryMinutes(10)
                     ->codeNotification(\App\Notifications\VerifyEmailAuthenticationNotification::class),
             )

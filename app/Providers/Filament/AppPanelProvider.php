@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\App\Pages\Dashboard;
+use App\Filament\Auth\RememberedEmailAuthentication;
 use App\Filament\Concerns\PanelStandards;
 use App\Http\Middleware\CheckSubscription;
 use App\Http\Middleware\FilamentUserSettings;
@@ -10,7 +11,6 @@ use App\Http\Middleware\ForcePasswordChange;
 use App\Http\Middleware\SessionSecurity;
 use App\Http\Middleware\ShareSaasLimits;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
-use Filament\Auth\MultiFactor\Email\EmailAuthentication;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -40,7 +40,7 @@ class AppPanelProvider extends PanelProvider
             ->emailVerification()
             ->profile(\App\Filament\App\Pages\Auth\EditProfile::class)
             ->multiFactorAuthentication(
-                EmailAuthentication::make()
+                RememberedEmailAuthentication::make()
                     ->codeExpiryMinutes(10)
                     ->codeNotification(\App\Notifications\VerifyEmailAuthenticationNotification::class),
             )

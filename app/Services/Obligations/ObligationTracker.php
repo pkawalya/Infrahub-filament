@@ -221,8 +221,8 @@ class ObligationTracker
         foreach ($recipients as $user) {
             try {
                 Notification::make()
-                    ->title("Missing {$type['label']} — {$project?->name}")
-                    ->body(($party ? "{$party}: " : '')."nothing recorded for {$periods}.")
+                    ->title(e("Missing {$type['label']} — {$project?->name}"))
+                    ->body(e(($party ? "{$party}: " : '')."nothing recorded for {$periods}."))
                     ->icon('heroicon-o-exclamation-triangle')->iconColor('danger')
                     ->actions([\Filament\Actions\Action::make('add')->label('Add it')->url(RecordTypes::addUrl($o->record_type, $project))])
                     ->sendToDatabase($user);

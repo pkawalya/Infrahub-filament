@@ -24,6 +24,11 @@ class EventServiceProvider extends ServiceProvider
         ],
     ];
 
+    /** Sign-ins, failed sign-ins and sign-outs. */
+    protected $subscribe = [
+        \App\Listeners\AuthSecurityListener::class,
+    ];
+
     /**
      * Register any events for your application.
      */

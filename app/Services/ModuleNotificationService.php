@@ -116,8 +116,9 @@ class ModuleNotificationService
             // ── In-app notification (Filament database) ────
             try {
                 $notification = Notification::make()
-                    ->title($title)
-                    ->body($body)
+                    // Filament prints these as HTML; people typed parts of them.
+                    ->title(e($title))
+                    ->body(e($body))
                     ->icon($this->iconForSlug($slug))
                     ->iconColor($this->colorForSlug($slug))
                     ->viewData(array_filter(['slug' => $slug, 'key' => $key]));
@@ -187,7 +188,7 @@ class ModuleNotificationService
     }
 
     /**
-     * Notify people named on a record (assignee, author…): those of them who may open its project.
+     * Notify people named on a record (assignee, author…): those of them who may open its project and see it.
      *
      * @param  array<int|string|null>  $userIds
      */
@@ -200,7 +201,8 @@ class ModuleNotificationService
 
         $projectId = $record->getAttribute('cde_project_id');
         $people = app(ProjectVisibility::class)->assignable((int) $record->company_id, $projectId ? (int) $projectId : null)
-            ->whereIn('users.id', $ids)->get();
+            ->whereIn('users.id', $ids)->get()
+            ->filter(fn (User $user) => app(ProjectVisibility::class)->mayRead($user, $record));
 
         $this->notify($slug, $people, $variables, RecordUrl::for($link ?? $record), (int) $record->company_id);
     }

@@ -207,9 +207,9 @@ class PlanningProgressPage extends BaseModulePage implements HasForms, HasTable
                 Tables\Filters\SelectFilter::make('status')->options(Milestone::$statuses)->multiple(),
                 Tables\Filters\SelectFilter::make('priority')->options(Milestone::$priorities)->multiple(),
                 Tables\Filters\Filter::make('overdue')->label('Overdue Only')
-                    ->query(fn ($q) => $q->whereNotIn('status', ['completed', 'cancelled'])->whereNotNull('target_date')->where('target_date', '<', now()))->toggle(),
+                    ->query(fn ($query) => $query->whereNotIn('status', ['completed', 'cancelled'])->whereNotNull('target_date')->where('target_date', '<', now()))->toggle(),
                 Tables\Filters\Filter::make('upcoming_30')->label('Next 30 Days')
-                    ->query(fn ($q) => $q->whereNotIn('status', ['completed', 'cancelled'])->whereBetween('target_date', [now(), now()->addDays(30)]))->toggle(),
+                    ->query(fn ($query) => $query->whereNotIn('status', ['completed', 'cancelled'])->whereBetween('target_date', [now(), now()->addDays(30)]))->toggle(),
             ])
             ->recordActions([
                 \Filament\Actions\ActionGroup::make([

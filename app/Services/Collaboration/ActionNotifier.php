@@ -112,8 +112,8 @@ class ActionNotifier
                 $title = self::describe($record);
 
                 Notification::make()
-                    ->title('Waiting on you: '.$title['reference'])
-                    ->body($title['title'].($due ? ' · due '.\Carbon\Carbon::parse($due)->format('d M') : ''))
+                    ->title('Waiting on you: '.e($title['reference']))
+                    ->body(e($title['title']).($due ? ' · due '.\Carbon\Carbon::parse($due)->format('d M') : ''))
                     ->actions([\Filament\Actions\Action::make('open')->label('Open')->url($openUrl)])
                     ->sendToDatabase($user);
 

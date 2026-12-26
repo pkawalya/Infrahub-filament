@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\RecordNotificationMail;
 use App\Models\Company;
 use App\Models\Subscription;
 use App\Models\User;
@@ -99,12 +100,21 @@ class OnboardingController extends Controller
 
         // Notify the team
         try {
-            Mail::raw($this->buildNotificationEmail($validated, $plan, $company), function ($message) use ($validated) {
-                $message->to('info@infrahub.click')
-                    ->cc('appcellon@gmail.com')
+            Mail::to('info@infrahub.click')->cc('appcellon@gmail.com')->send(
+                (new RecordNotificationMail('New company signup: '.$validated['company_name'], ['Approve this company in the admin panel.'], null, config('app.url').'/admin/companies'))
+                    ->details([
+                        'Company' => $validated['company_name'],
+                        'Industry' => $validated['industry'],
+                        'Team size' => $validated['team_size'],
+                        'Country' => $validated['company_country'],
+                        'Plan' => $plan->name,
+                        'Admin' => $validated['name'],
+                        'Email' => $validated['email'],
+                        'Phone' => $validated['phone'] ?? null,
+                        'Title' => $validated['job_title'] ?? null,
+                    ], 'Open companies', '')
                     ->replyTo($validated['email'], $validated['name'])
-                    ->subject('🏗️ New Company Signup — '.$validated['company_name']);
-            });
+            );
         } catch (\Throwable $e) {
             Log::error('Failed to send onboarding notification: '.$e->getMessage());
         }
@@ -133,31 +143,5 @@ class OnboardingController extends Controller
     public function success()
     {
         return view('onboarding-success');
-    }
-
-    /**
-     * Build a notification email for the team about a new signup.
-     */
-    private function buildNotificationEmail(array $data, Subscription $plan, Company $company): string
-    {
-        return implode("\n", [
-            '🏗️ NEW COMPANY SIGNUP',
-            str_repeat('─', 40),
-            '',
-            'Company: '.$data['company_name'],
-            'Industry: '.$data['industry'],
-            'Team Size: '.$data['team_size'],
-            'Country: '.$data['company_country'],
-            'Plan: '.$plan->name,
-            '',
-            'Admin: '.$data['name'],
-            'Email: '.$data['email'],
-            'Phone: '.($data['phone'] ?? 'N/A'),
-            'Title: '.($data['job_title'] ?? 'N/A'),
-            '',
-            str_repeat('─', 40),
-            'Action Required: Approve this company in the admin panel.',
-            config('app.url').'/admin/companies',
-        ]);
     }
 }

@@ -99,19 +99,26 @@
         <div class="brand">
             <img src="{{ asset('logo/infrahub-logo-light.png') }}" alt="{{ config('app.name') }}">
         </div>
-        <h1>Invalid or Expired Invitation</h1>
-        <p>
-            This invitation link is no longer valid. It may have already been accepted, expired, or been revoked.
-        </p>
-        <p>
-            If you need a new invitation, please contact your administrator.
-        </p>
-        <a href="{{ url('/app/login') }}" class="btn-login">
-            Go to Login →
-        </a>
-        <p class="help-text">
-            Already have an account? You can log in directly.
-        </p>
+        @if(session('renewed'))
+            <h1>Check your inbox</h1>
+            <p>If your invitation is still open, a new link is on its way to your email address. Look in the spam folder too.</p>
+        @elseif($joined ?? false)
+            <h1>You have already joined</h1>
+            <p>This link has done its job. Sign in with your email and password.</p>
+            <a href="{{ url('/app/login') }}" class="btn-login">Sign in</a>
+            <p class="help-text"><a href="{{ url('/app/password-reset/request') }}">Forgot your password?</a></p>
+        @elseif($canRenew ?? false)
+            <h1>This link has expired</h1>
+            <p>We can email you a new one right away.</p>
+            <form method="POST" action="{{ route('invitation.renew', $token) }}">
+                @csrf
+                <button type="submit" class="btn-login">Send me a new link</button>
+            </form>
+        @else
+            <h1>This invitation no longer works</h1>
+            <p>It may have been used already, or been withdrawn. Ask the person who invited you for a new one.</p>
+            <a href="{{ url('/app/login') }}" class="btn-login">Go to sign in</a>
+        @endif
     </div>
 </body>
 

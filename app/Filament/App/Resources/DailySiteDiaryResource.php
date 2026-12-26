@@ -378,7 +378,7 @@ class DailySiteDiaryResource extends Resource
                     ->relationship('project', 'name', fn ($query) => app(ProjectVisibility::class)->openProjects($query, auth()->user())),
                 Tables\Filters\Filter::make('unapproved')
                     ->label('Pending Approval')
-                    ->query(fn ($q) => $q->whereNull('approved_by'))
+                    ->query(fn ($query) => $query->whereNull('approved_by'))
                     ->toggle(),
             ])
             ->actions([

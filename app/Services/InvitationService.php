@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Mail\RecordNotificationMail;
 use App\Models\User;
 use App\Models\UserInvitation;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 
 /**
  * Service for creating and sending user invitations.
@@ -21,6 +23,8 @@ use Illuminate\Support\Facades\Log;
  */
 class InvitationService
 {
+    public const EXPIRY_DAYS = 30;
+
     public function __construct(
         protected EmailService $emailService,
     ) {}
@@ -32,7 +36,7 @@ class InvitationService
         User $user,
         ?string $plainPassword = null,
         ?int $invitedBy = null,
-        int $expiryDays = 7
+        int $expiryDays = self::EXPIRY_DAYS
     ): ?UserInvitation {
         try {
             // Create the invitation record
@@ -68,13 +72,7 @@ class InvitationService
             );
 
             if (! $sent) {
-                \Illuminate\Support\Facades\Mail::html(
-                    '<p>Hi '.e($user->name).',</p>'
-                    .'<p><strong>'.e($variables['inviter_name']).'</strong> invited you to join <strong>'.e($variables['company_name']).'</strong> on InfraHub.</p>'
-                    .'<p><a href="'.e($variables['invitation_url']).'" style="display:inline-block;padding:10px 18px;background:#1d4ed8;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:600;">Set Your Password &amp; Join</a></p>'
-                    .'<p>This invitation expires on '.e($variables['expiry_date']).'.</p>',
-                    fn ($m) => $m->to($user->email)->subject("You're invited to {$variables['company_name']} on InfraHub")
-                );
+                $this->sendPlain($invitation, "You're invited to {$variables['company_name']} on InfraHub");
             }
 
             Log::info("InvitationService: Sent invitation to {$user->email}", [
@@ -92,6 +90,31 @@ class InvitationService
 
             return null;
         }
+    }
+
+    /** The same link once more, to someone who has not used it yet. */
+    public function remind(UserInvitation $invitation): bool
+    {
+        try {
+            $this->sendPlain($invitation, 'Reminder: join '.($invitation->company?->name ?? config('app.name')).' on InfraHub');
+            $invitation->increment('reminders_sent');
+
+            return true;
+        } catch (\Throwable $e) {
+            Log::warning("InvitationService: reminder #{$invitation->id} failed: {$e->getMessage()}");
+
+            return false;
+        }
+    }
+
+    protected function sendPlain(UserInvitation $invitation, string $subject): void
+    {
+        $from = $invitation->inviter?->name ?? 'An administrator';
+        $company = $invitation->company?->name ?? config('app.name');
+        Mail::to($invitation->user->email)->send(
+            (new RecordNotificationMail($subject, ["{$from} invited you to join {$company}. Choose a password and you are in."], $invitation->user->name, $invitation->getAcceptUrl()))
+                ->details(['Email' => $invitation->user->email, 'Valid until' => $invitation->expires_at->format('d M Y')], 'Choose a password', 'If you did not expect this, ignore this email.')
+        );
     }
 
     /**

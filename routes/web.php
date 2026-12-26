@@ -71,6 +71,7 @@ Route::post('/respond/{kind}/{id}/{user}', [\App\Http\Controllers\ActionLinkCont
 
 Route::get('/invitation/accept/{token}', [InvitationController::class, 'accept'])->middleware('throttle:30,1')->name('invitation.accept');
 Route::post('/invitation/accept/{token}', [InvitationController::class, 'confirm'])->middleware('throttle:5,1')->name('invitation.confirm');
+Route::post('/invitation/renew/{token}', [InvitationController::class, 'renew'])->middleware('throttle:3,10')->name('invitation.renew');
 
 // Project Invitation Acceptance
 Route::get('/project-invite/{token}', [ProjectInvitationController::class, 'accept'])->middleware('throttle:30,1')->name('project-invitation.accept');

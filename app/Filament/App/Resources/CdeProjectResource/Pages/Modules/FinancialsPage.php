@@ -643,7 +643,7 @@ class FinancialsPage extends BaseModulePage implements HasForms, HasTable
             ->filters([
                 Tables\Filters\SelectFilter::make('status')->options(Invoice::$statuses)->multiple(),
                 Tables\Filters\Filter::make('overdue')->label('Overdue Only')
-                    ->query(fn ($q) => $q->where('due_date', '<', now())->whereNotIn('status', ['paid', 'cancelled']))->toggle(),
+                    ->query(fn ($query) => $query->where('due_date', '<', now())->whereNotIn('status', ['paid', 'cancelled']))->toggle(),
             ])
             ->recordAction('viewDetail')
             ->recordActions([

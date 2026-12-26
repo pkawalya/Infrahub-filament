@@ -234,6 +234,26 @@ class ProjectVisibility
         return $record->newQuery()->whereKey($record->getKey())->exists();
     }
 
+    /**
+     * May this person, who can open the project, read this record on it? For messages: unlike the
+     * scope it does not depend on who is signed in or which company the person works in now.
+     */
+    public function mayRead(User $user, Model $record): bool
+    {
+        $project = $record->getAttribute('cde_project_id') ? CdeProject::withoutGlobalScopes()->find($record->getAttribute('cde_project_id')) : null;
+        if (! $project || ! method_exists($record, 'visibilityPermission')
+            || app(ProjectResponsibilityMatrix::class)->can($user, $project, $record::visibilityPermission())) {
+            return true;
+        }
+
+        $party = (int) DB::table('cde_project_members')->where('cde_project_id', $project->id)->where('user_id', $user->id)->value('project_party_id');
+        $colleagues = $party ? DB::table('cde_project_members')->where('cde_project_id', $project->id)->where('project_party_id', $party)
+            ->pluck('user_id')->map(fn ($id) => (int) $id)->all() : [];
+        $who = ['user' => $user, 'project' => $project, 'parties' => $party ? [$party] : [], 'users' => array_values(array_unique([$user->id, ...$colleagues]))];
+
+        return $record->newQueryWithoutScopes()->whereKey($record->getKey())->where(fn ($q) => $record::whereTheirs($q, $who))->exists();
+    }
+
     // ─── Memory, for one request ────────────────────────────────────
 
     private function remember(string $key, callable $fn): mixed

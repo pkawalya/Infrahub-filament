@@ -199,31 +199,19 @@ class CompanyRegistration extends BaseRegister
 
         // Notify the InfraHub team about the new signup
         try {
-            \Illuminate\Support\Facades\Mail::raw(
-                implode("\n", [
-                    '🏗️ NEW COMPANY SIGNUP (Self-Registration)',
-                    str_repeat('─', 40),
-                    '',
-                    'Company: '.$data['company_name'],
-                    'Industry: '.$data['industry'],
-                    'Team Size: '.($data['team_size'] ?? 'N/A'),
-                    'Country: '.$data['company_country'],
-                    '',
-                    'Admin: '.$data['name'],
-                    'Email: '.$data['email'],
-                    'Phone: '.($data['phone'] ?? 'N/A'),
-                    'Title: '.($data['job_title'] ?? 'N/A'),
-                    '',
-                    str_repeat('─', 40),
-                    'Trial started: 14 days',
-                    config('app.url').'/admin/companies',
-                ]),
-                function ($message) use ($data) {
-                    $message->to('info@infrahub.click')
-                        ->cc('appcellon@gmail.com')
-                        ->replyTo($data['email'], $data['name'])
-                        ->subject('🏗️ New Company Signup — '.$data['company_name']);
-                }
+            \Illuminate\Support\Facades\Mail::to('info@infrahub.click')->cc('appcellon@gmail.com')->send(
+                (new \App\Mail\RecordNotificationMail('New company signup: '.$data['company_name'], ['A company registered itself. Its 14-day trial has started.'], null, config('app.url').'/admin/companies'))
+                    ->details([
+                        'Company' => $data['company_name'],
+                        'Industry' => $data['industry'],
+                        'Team size' => $data['team_size'] ?? null,
+                        'Country' => $data['company_country'],
+                        'Admin' => $data['name'],
+                        'Email' => $data['email'],
+                        'Phone' => $data['phone'] ?? null,
+                        'Title' => $data['job_title'] ?? null,
+                    ], 'Open companies', '')
+                    ->replyTo($data['email'], $data['name'])
             );
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::error('Failed to send signup notification: '.$e->getMessage());

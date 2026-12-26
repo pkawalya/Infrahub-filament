@@ -142,6 +142,12 @@ Schedule::command('sheq:escalate-overdue')
     ->onOneServer()
     ->appendOutputTo(storage_path('logs/sheq-escalation.log'));
 
+// ── Invited people who have not joined: a reminder after 3 and after 10 days (daily 9 AM) ──
+Schedule::command('invitations:remind')
+    ->dailyAt('09:00')
+    ->withoutOverlapping()
+    ->onOneServer();
+
 // ── Notification cleanup: delete read notifications older than 90 days (1st of month 6 AM) ──
 Schedule::command('app:cleanup-read-notifications')
     ->monthlyOn(1, '06:00')

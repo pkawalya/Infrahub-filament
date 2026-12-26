@@ -445,12 +445,16 @@ class HandOffTracker
                     $record->ballInCourtParty?->lead,
                     $project?->manager_id ? User::find($project->manager_id) : null,
                 ])->filter()->unique('id');
+                // Only those who are still in the company and on the project.
+                $recipients = app(\App\Services\ProjectVisibility::class)
+                    ->assignable((int) $record->company_id, $record->cde_project_id ? (int) $record->cde_project_id : null)
+                    ->whereIn('users.id', $recipients->pluck('id'))->get();
 
                 foreach ($recipients as $user) {
                     try {
                         Notification::make()
-                            ->title($title)
-                            ->body($body)
+                            ->title(e($title))
+                            ->body(e($body))
                             ->icon('heroicon-o-clock')
                             ->iconColor($isOverdue ? 'danger' : 'warning')
                             ->actions([\Filament\Actions\Action::make('open')->label('Open')->url(\App\Support\RecordUrl::for($record))->markAsRead()])

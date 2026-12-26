@@ -414,8 +414,8 @@ class InventoryNotificationService
     ): void {
         try {
             $notif = Notification::make()
-                ->title($title)
-                ->body($body)
+                ->title(e($title))
+                ->body(e($body))
                 ->icon($icon)
                 ->iconColor($color);
 

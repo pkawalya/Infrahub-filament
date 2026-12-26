@@ -63,20 +63,8 @@ class DeactivateDormantUsers extends Command
         try {
             $admins = User::where('user_type', 'super_admin')->where('is_active', true)->pluck('email')->toArray();
             if (! empty($admins)) {
-                $from = config('mail.from.address', 'noreply@infrahub.click');
-                $name = config('mail.from.name', 'InfraHub System');
-                Mail::send([], [], function ($mail) use ($admins, $count, $days, $from, $name) {
-                    $mail->to($admins)->from($from, $name)
-                        ->subject("🔒 {$count} Dormant User(s) Deactivated")
-                        ->html(
-                            '<div style="font-family:sans-serif;padding:24px;max-width:600px;margin:auto;">'
-                            .'<h2 style="color:#1f2937;">Dormant Account Deactivation Report</h2>'
-                            ."<p style=\"color:#4b5563;\">The scheduled job deactivated <strong>{$count}</strong> user account(s) that had been inactive for more than <strong>{$days} days</strong>.</p>"
-                            .'<p style="color:#6b7280;font-size:13px;">These accounts can be re-activated from the Admin Users panel if needed.</p>'
-                            .'<p style="color:#9ca3af;font-size:12px;">Timestamp: '.now()->toDateTimeString().'</p>'
-                            .'</div>'
-                        );
-                });
+                Mail::to($admins)->send((new \App\Mail\RecordNotificationMail("{$count} dormant user(s) deactivated", ["They had not signed in for more than {$days} days. You can activate them again from the admin Users page."], null, url('/admin/users')))
+                    ->details([], 'Open users', ''));
             }
         } catch (\Throwable $e) {
             Log::error('Failed to send dormant-user alert: '.$e->getMessage());

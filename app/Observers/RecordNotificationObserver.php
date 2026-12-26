@@ -24,7 +24,6 @@ use App\Models\TenderBid;
 use App\Models\Transmittal;
 use App\Models\User;
 use App\Services\ModuleNotificationService;
-use App\Services\ProjectResponsibilityMatrix;
 use App\Support\RecordUrl;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -89,18 +88,13 @@ class RecordNotificationObserver
     protected function cdeDocumentCommentCreated(CdeDocumentComment $comment): void
     {
         $document = $comment->document;
-        $project = $document?->project;
-        if (! $project) {
+        if (! $document?->project) {
             return;
         }
 
-        $matrix = app(ProjectResponsibilityMatrix::class);
         $earlier = CdeDocumentComment::withoutGlobalScopes()->where('cde_document_id', $document->id)->pluck('user_id')->all();
-        $allowed = User::withoutGlobalScopes()->whereIn('id', array_filter([$document->uploaded_by, ...$earlier]))->get()
-            ->filter(fn (User $user) => (int) $user->id === (int) $document->uploaded_by || $matrix->can($user, $project, 'see_documents')
-                || (in_array($document->status, \App\Models\CdeDocument::ISSUED, true) && $matrix->can($user, $project, 'see_issued_documents')));
 
-        $this->notifications->notifyAbout($document, 'document-comment', $allowed->pluck('id')->reject(fn ($id) => (int) $id === (int) $comment->user_id)->all(), [
+        $this->notifications->notifyAbout($document, 'document-comment', array_diff([$document->uploaded_by, ...$earlier], [$comment->user_id]), [
             'author' => $comment->user?->name ?? 'Someone',
             'reference' => $document->document_number ?: $document->title,
             'message' => $this->excerpt($comment->comment),
@@ -320,8 +314,8 @@ class RecordNotificationObserver
 
     protected function managerAssigned(CdeProject $project): void
     {
-        $manager = $project->manager_id ? User::withoutGlobalScopes()->find($project->manager_id) : null;
-        $this->notifications->notify('project-manager-assigned', [$manager], [
+        $manager = app(\App\Services\ProjectVisibility::class)->assignable((int) $project->company_id, (int) $project->id)->whereKey($project->manager_id)->get();
+        $this->notifications->notify('project-manager-assigned', $manager, [
             'project_name' => $project->name, 'actioned_by' => $this->actor(),
         ], RecordUrl::for($project), $project->company_id);
     }

@@ -260,7 +260,7 @@
                 </div>
 
                 <button type="submit" class="btn-accept">
-                    Activate Account
+                    Join {{ $company?->name ?? config('app.name') }}
                 </button>
             </form>
         </div>

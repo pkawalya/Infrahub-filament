@@ -3,6 +3,7 @@
 namespace App\Filament\Concerns;
 
 use App\Models\User;
+use App\Support\TrustedDevice;
 use Filament\Auth\Http\Responses\Contracts\LoginResponse;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
@@ -63,6 +64,10 @@ trait SecureLogin
 
             // Success — clear rate limiters
             RateLimiter::clear($emailKey);
+
+            if ($response && $user && ($this->data['multiFactor']['email_code']['remember_device'] ?? false)) {
+                TrustedDevice::remember($user->fresh());
+            }
 
             // ── Password Expiry Check ─────────────────────
             // If password is older than max_age_days, force a change

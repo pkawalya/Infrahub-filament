@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class UserInvitation extends Model
@@ -62,10 +63,10 @@ class UserInvitation extends Model
     /**
      * Create a new invitation for a user.
      */
-    public static function createForUser(User $user, ?int $invitedBy = null, int $expiryDays = 7): self
+    public static function createForUser(User $user, ?int $invitedBy = null, int $expiryDays = 30): self
     {
         // Revoke any existing pending invitations for this user
-        static::where('user_id', $user->id)
+        static::withoutGlobalScope('company')->where('user_id', $user->id)
             ->where('status', 'pending')
             ->update(['status' => 'revoked']);
 
@@ -90,6 +91,20 @@ class UserInvitation extends Model
         return static::withoutGlobalScope('company')->where('token', $token)
             ->valid()
             ->first();
+    }
+
+    /** Is it still worth something: the person is active in the company and has not joined yet? */
+    public function stillWanted(): bool
+    {
+        return $this->status !== 'accepted' && $this->user?->is_active && ! $this->user->hasJoined()
+            && DB::table('company_user')->where('company_id', $this->company_id)->where('user_id', $this->user_id)->where('is_active', true)->exists();
+    }
+
+    /** They got in, by whatever way: nothing is pending any more. */
+    public static function settle(User $user): void
+    {
+        static::withoutGlobalScope('company')->where('user_id', $user->id)->where('status', 'pending')
+            ->update(['status' => 'accepted', 'accepted_at' => now()]);
     }
 
     /**

@@ -42,6 +42,17 @@ class ListCompanyUsers extends ListRecords
             ];
         }
 
-        return [\App\Filament\App\Support\InvitePeopleAction::make()];
+        $waiting = fn () => CompanyUserResource::getEloquentQuery()->joined(false);
+
+        return [
+            Action::make('resendAll')
+                ->label(fn () => 'Resend to '.$waiting()->count().' not joined')
+                ->icon('heroicon-o-envelope')->color('gray')
+                ->visible(fn () => $waiting()->exists())
+                ->requiresConfirmation()
+                ->modalDescription('Everyone who has not joined yet gets a new link by email.')
+                ->action(fn () => CompanyUserResource::resendInvitations($waiting()->limit(50)->get())),
+            \App\Filament\App\Support\InvitePeopleAction::make(),
+        ];
     }
 }

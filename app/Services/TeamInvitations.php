@@ -109,7 +109,7 @@ class TeamInvitations
                 $this->addToProjects($user, $projects, $inviter);
 
                 // If the member has never signed in yet, resend their onboarding invitation
-                if ($user->last_login_at === null && $user->user_type !== 'client' && ! $user->isSuperAdmin()) {
+                if (! $user->hasJoined() && $user->user_type !== 'client' && ! $user->isSuperAdmin()) {
                     $this->invitations->sendInvitation($user, null, $inviter->id);
                     $result['sent'][] = $email;
                 } else {
@@ -296,7 +296,7 @@ class TeamInvitations
             'projects' => $projects,
             'token' => CompanyInvitation::newToken(),
             'invited_by' => $inviter->id,
-            'expires_at' => now()->addDays(14),
+            'expires_at' => now()->addDays(InvitationService::EXPIRY_DAYS),
         ]);
 
         $projectNames = CdeProject::withoutGlobalScopes()->whereIn('id', array_keys($projects))->pluck('name')->all();
@@ -304,8 +304,8 @@ class TeamInvitations
 
         try {
             Notification::make()
-                ->title("{$inviter->name} invited you to {$company->name}")
-                ->body('Accept to get access to '.$what.'. Your other companies are not affected.')
+                ->title(e("{$inviter->name} invited you to {$company->name}"))
+                ->body('Accept to get access to '.e($what).'. Your other companies are not affected.')
                 ->icon('heroicon-o-user-plus')
                 ->actions([\Filament\Actions\Action::make('accept')->label('View invitation')->url($invitation->acceptUrl())])
                 ->sendToDatabase($user);
@@ -322,12 +322,9 @@ class TeamInvitations
 
             if (! $sent) {
                 $acceptUrl = $invitation->acceptUrl();
-                \Illuminate\Support\Facades\Mail::html(
-                    '<p>Hi '.e($user->name).',</p>'
-                    .'<p><strong>'.e($inviter->name).'</strong> invited you to join <strong>'.e($what).'</strong> on InfraHub.</p>'
-                    .'<p><a href="'.e($acceptUrl).'" style="display:inline-block;padding:10px 18px;background:#1d4ed8;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:600;">Accept Invitation</a></p>'
-                    .'<p>This invitation expires on '.e($invitation->expires_at->format('M d, Y')).'.</p>',
-                    fn ($m) => $m->to($user->email)->subject("{$inviter->name} invited you to {$company->name} on InfraHub")
+                \Illuminate\Support\Facades\Mail::to($user->email)->send(
+                    (new \App\Mail\RecordNotificationMail("{$inviter->name} invited you to {$company->name} on InfraHub", ["You are invited to join {$what}. The invitation is valid until {$invitation->expires_at->format('M d, Y')}."], $user->name, $acceptUrl))
+                        ->details([], 'View invitation', 'If you did not expect this, ignore this email.')
                 );
             }
 

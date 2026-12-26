@@ -301,6 +301,36 @@ class NotificationsTest extends TestCase
         $this->assertTold('admin', 'Webhook stopped working: ERP');
     }
 
+    // ── People who left, or work somewhere else ──
+
+    public function test_people_no_longer_on_the_project_hear_nothing_about_it(): void
+    {
+        $rfi = Rfi::create($this->on(['rfi_number' => 'RFI-9', 'subject' => 'Rebar', 'question' => 'Which?', 'status' => 'open', 'raised_by' => $this->p['engineer']->id]));
+        $message = fn (string $who, string $text) => RecordMessage::create($this->on(['messageable_type' => $rfi->getMorphClass(), 'messageable_id' => $rfi->id, 'user_id' => $this->p[$who]->id, 'kind' => 'comment', 'body' => $text]));
+        $message('outsider', 'I once had access');
+        $this->as('foreman');
+        $message('foreman', 'Internal price');
+        $this->assertTold('outsider', 'Internal price', 0);
+        $this->assertTold('engineer', 'Internal price');
+
+        foreach ([today()->subDay(), today()->addDays(2)] as $due) {
+            Task::withoutEvents(fn () => Task::create($this->on(['title' => 'Secret works', 'status' => 'to_do', 'assigned_to' => $this->p['stranger']->id, 'due_date' => $due])));
+        }
+        auth()->logout();
+        $this->artisan('sheq:escalate-overdue')->assertSuccessful();
+        $this->artisan('infrahub:deadline-reminders')->assertSuccessful();
+        $this->assertSame([], $this->told('stranger'));
+        $this->assertTold('manager', 'Bridge: 1 item overdue');
+    }
+
+    public function test_an_admin_of_another_company_is_not_an_admin_here(): void
+    {
+        $other = Company::create(['name' => 'Other', 'slug' => uniqid('other-'), 'is_active' => true, 'billing_cycle' => 'unlimited']);
+        $this->p['outsider']->forceFill(['company_id' => $other->id, 'user_type' => 'company_admin'])->saveQuietly();
+        ProjectResponsibilityMatrix::forget();
+        $this->assertFalse(app(ProjectResponsibilityMatrix::class)->can($this->p['outsider']->fresh(), $this->project, 'approve_commercial'));
+    }
+
     // ── Schedules ──
 
     public function test_overdue_work_is_one_message_per_person_and_not_repeated_daily(): void

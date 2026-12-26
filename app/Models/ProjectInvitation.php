@@ -90,7 +90,7 @@ class ProjectInvitation extends Model
             'invited_by' => $invitedBy,
             'token' => Str::random(64),
             'status' => 'pending',
-            'expires_at' => now()->addDays(14),
+            'expires_at' => now()->addDays(\App\Services\InvitationService::EXPIRY_DAYS),
         ]);
     }
 

@@ -366,7 +366,7 @@ class FieldManagementPage extends BaseModulePage implements HasForms, HasTable
                     'stormy' => 'Stormy',
                 ]),
                 Tables\Filters\Filter::make('this_week')->label('This Week Only')
-                    ->query(fn ($q) => $q->whereBetween('log_date', [now()->startOfWeek(), now()->endOfWeek()]))->toggle(),
+                    ->query(fn ($query) => $query->whereBetween('log_date', [now()->startOfWeek(), now()->endOfWeek()]))->toggle(),
             ])
             ->recordActions([
                 \Filament\Actions\ActionGroup::make([

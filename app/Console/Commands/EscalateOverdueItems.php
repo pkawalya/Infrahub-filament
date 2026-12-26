@@ -45,17 +45,17 @@ class EscalateOverdueItems extends Command
             }
         }
 
-        $people = User::withoutGlobalScopes()->whereIn('id', $items->pluck('user_id')->filter()->unique())->where('is_active', true)->get()->keyBy('id');
         foreach ($items->whereNotNull('user_id')->groupBy(fn ($i) => $i['user_id'].'-'.$i['record']->company_id) as $mine) {
-            $user = $people->get($mine->first()['user_id']);
+            $user = $mine->first()['user'];
             if ($user && $this->isTime($mine)) {
                 $this->send($notifications, 'overdue-mine', $user, $mine, 'You have '.$this->count($mine).' overdue');
             }
         }
 
-        $projects = CdeProject::withoutGlobalScopes()->with('manager')->whereIn('id', $items->pluck('project_id')->filter()->unique())->get()->keyBy('id');
+        $projects = CdeProject::withoutGlobalScopes()->whereIn('id', $items->pluck('project_id')->filter()->unique())->get()->keyBy('id');
         foreach ($items->whereNotNull('project_id')->groupBy('project_id') as $projectId => $late) {
-            $manager = $projects->get($projectId)?->manager;
+            $project = $projects->get($projectId);
+            $manager = $this->reachable($project?->manager_id, $project?->company_id, $projectId);
             $others = $late->where('user_id', '!=', $manager?->id); // their own are in the message above
             if ($manager && $others->isNotEmpty() && $this->isTime($others)) {
                 $this->send($notifications, 'overdue-project', $manager, $others, "{$projects[$projectId]->name}: ".$this->count($others).' overdue', $projects[$projectId]);
@@ -86,7 +86,7 @@ class EscalateOverdueItems extends Command
         return $items->count().' '.($items->count() === 1 ? 'item' : 'items');
     }
 
-    /** @return Collection<int, array{record: Model, label: string, due: \Carbon\Carbon, user_id: ?int, project_id: ?int, new: bool}> */
+    /** @return Collection<int, array{record: Model, label: string, due: \Carbon\Carbon, user: ?User, user_id: ?int, project_id: ?int, new: bool}> */
     protected function overdue(): Collection
     {
         $late = fn (string $class, string $due) => $this->every($class)
@@ -115,7 +115,8 @@ class EscalateOverdueItems extends Command
             'record' => $record,
             'label' => trim($set[3]($record)),
             'due' => \Carbon\Carbon::parse($record->{$set[1]}),
-            'user_id' => $record->{$set[2]} ? (int) $record->{$set[2]} : null,
+            'user' => $user = $this->reachable((int) $record->{$set[2]}, (int) $record->company_id, (int) $record->cde_project_id ?: null),
+            'user_id' => $user?->id, // someone who left: only the project manager hears of it
             'project_id' => $record->cde_project_id ? (int) $record->cde_project_id : null,
             'new' => \Carbon\Carbon::parse($record->{$set[1]})->isYesterday(),
         ]));

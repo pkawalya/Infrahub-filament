@@ -3,6 +3,7 @@
 namespace App\Mail;
 
 use App\Models\EmailTemplate;
+use App\Support\EmailBody;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Envelope;
@@ -38,7 +39,10 @@ class TemplatedMail extends Mailable
             'current_year' => now()->format('Y'),
         ], $this->variables);
 
-        $this->renderedSubject = $this->template->renderSubject($this->variables);
+        // What is not known stays a placeholder here, and is left out with its label below.
+        $this->variables = array_filter($this->variables, fn ($value) => $value !== null && $value !== '');
+
+        $this->renderedSubject = trim(EmailBody::withoutBlanks($this->template->renderSubject($this->variables)), ' —-:');
         // The body is HTML; what people typed into a record is not.
         $this->renderedBody = $this->template->render(array_map(fn ($value) => is_scalar($value) || $value === null ? e((string) $value) : $value, $this->variables));
     }
@@ -63,20 +67,27 @@ class TemplatedMail extends Mailable
 
         $branding = $company ? $company->getBranding() : [];
 
+        $simple = EmailBody::simplify($this->renderedBody);
+
         return new \Illuminate\Mail\Mailables\Content(
             view: 'emails.templated',
             with: [
-                'body' => $this->renderedBody,
+                'body' => $simple['html'],
+                'heading' => $simple['heading'],
+                // The template's own button, or the record's page when that has no address.
+                'actionUrl' => $simple['url'] ?? $this->variables['action_url'] ?? null,
+                'actionLabel' => $simple['label'],
                 'templateName' => $this->template->name,
-                // The record's own page, unless the template already links to it.
-                'actionUrl' => str_contains($this->template->body, '{{action_url}}') ? null : ($this->variables['action_url'] ?? null),
-                'companyName' => $branding['name'] ?? $this->variables['company_name'] ?? config('app.name'),
-                'companyLogoUrl' => $branding['logo_url'] ?? null,
-                'companyPrimaryColor' => $branding['primary_color'] ?? '#4f46e5',
-                'companyEmail' => $branding['email'] ?? null,
-                'companyWebsite' => $branding['website'] ?? null,
+                'logoUrl' => static::usableLogo($branding['logo_url'] ?? null),
+                'logoAlt' => $branding['name'] ?? null,
             ],
         );
+    }
+
+    /** Mail programs do not show SVG or WebP pictures: InfraHub's logo is used then. */
+    protected static function usableLogo(?string $url): ?string
+    {
+        return $url && preg_match('/\.(png|jpe?g|gif)$/i', (string) parse_url($url, PHP_URL_PATH)) ? $url : null;
     }
 
     public function attachments(): array

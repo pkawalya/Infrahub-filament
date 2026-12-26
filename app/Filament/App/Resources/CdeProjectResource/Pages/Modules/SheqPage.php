@@ -561,9 +561,9 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                 Tables\Filters\SelectFilter::make('severity')->options(self::$severities)->multiple(),
                 Tables\Filters\SelectFilter::make('type')->options(self::$types)->multiple(),
                 Tables\Filters\Filter::make('critical_only')->label('Critical/Fatal Only')
-                    ->query(fn ($q) => $q->whereIn('severity', ['critical', 'fatal']))->toggle(),
+                    ->query(fn ($query) => $query->whereIn('severity', ['critical', 'fatal']))->toggle(),
                 Tables\Filters\Filter::make('open_only')->label('Open Only')
-                    ->query(fn ($q) => $q->whereIn('status', ['reported', 'investigating']))->toggle(),
+                    ->query(fn ($query) => $query->whereIn('status', ['reported', 'investigating']))->toggle(),
             ])
             ->recordActions([
                 \Filament\Actions\ActionGroup::make([
@@ -1010,7 +1010,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                 Tables\Filters\SelectFilter::make('status')->options(SocialRecord::$statuses)->multiple(),
                 Tables\Filters\SelectFilter::make('priority')->options(SocialRecord::$priorities),
                 Tables\Filters\Filter::make('open_only')->label('Open Only')
-                    ->query(fn ($q) => $q->whereIn('status', ['open', 'in_progress']))->toggle(),
+                    ->query(fn ($query) => $query->whereIn('status', ['open', 'in_progress']))->toggle(),
             ])
             ->recordActions([
                 \Filament\Actions\ActionGroup::make([
@@ -1156,7 +1156,7 @@ class SheqPage extends BaseModulePage implements HasForms, HasTable
                 Tables\Filters\SelectFilter::make('severity')->options(Ncr::$severities)->multiple(),
                 Tables\Filters\SelectFilter::make('status')->options(Ncr::$statuses)->multiple(),
                 Tables\Filters\Filter::make('open_only')->label('Active Only')
-                    ->query(fn ($q) => $q->whereIn('status', ['open', 'investigating', 'corrective_action']))->toggle(),
+                    ->query(fn ($query) => $query->whereIn('status', ['open', 'investigating', 'corrective_action']))->toggle(),
             ])
             ->recordActions([
                 \Filament\Actions\ActionGroup::make([

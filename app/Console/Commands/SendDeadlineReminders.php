@@ -6,7 +6,6 @@ use App\Console\Commands\Concerns\ReadsEveryCompany;
 use App\Models\Company;
 use App\Models\SnagItem;
 use App\Models\Task;
-use App\Models\User;
 use App\Models\WorkOrder;
 use App\Services\ModuleNotificationService;
 use App\Support\RecordUrl;
@@ -34,15 +33,13 @@ class SendDeadlineReminders extends Command
             ->concat($due(WorkOrder::class, ['completed', 'cancelled'])->map(fn ($r) => ['record' => $r, 'label' => "Work order {$r->wo_number} {$r->title}"]))
             ->concat($due(SnagItem::class, ['resolved', 'verified', 'closed'])->map(fn ($r) => ['record' => $r, 'label' => "Snag {$r->snag_number} {$r->title}"]));
 
-        $people = User::withoutGlobalScopes()->whereIn('id', $items->pluck('record.assigned_to')->unique())->where('is_active', true)->get()->keyBy('id');
+        // Not to people who have left the company or the project since.
+        $items = $items->filter(fn ($i) => $this->reachable((int) $i['record']->assigned_to, (int) $i['record']->company_id, (int) $i['record']->cde_project_id ?: null));
         $sent = 0;
 
         foreach ($items->groupBy(fn ($i) => $i['record']->assigned_to.'-'.$i['record']->company_id) as $mine) {
             $first = $mine->sortBy(fn ($i) => (string) $i['record']->due_date)->first()['record'];
-            $user = $people->get($first->assigned_to);
-            if (! $user) {
-                continue;
-            }
+            $user = $this->reachable((int) $first->assigned_to, (int) $first->company_id, (int) $first->cde_project_id ?: null);
             $lines = $mine->sortBy(fn ($i) => (string) $i['record']->due_date)
                 ->map(fn ($i) => $i['label'].(\Carbon\Carbon::parse($i['record']->due_date)->isToday() ? ' is due today' : ' is due in 2 days'))->values()->all();
 

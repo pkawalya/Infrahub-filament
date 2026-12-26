@@ -253,6 +253,17 @@ class ProjectResponsibilityMatrix
         return DB::table('company_user')->where('company_id', $project->company_id)->where('user_id', $user->id)->value('user_type') === 'external';
     }
 
+    /** Admin of the project's company; being one in another company counts for nothing here. */
+    private function managesCompany(User $user, CdeProject $project): bool
+    {
+        if ((int) $user->company_id === (int) $project->company_id) {
+            return $user->canManageCompany();
+        }
+
+        return DB::table('company_user')->where('company_id', $project->company_id)->where('user_id', $user->id)
+            ->where('is_active', true)->value('user_type') === 'company_admin';
+    }
+
     /** One of our own people who represents no organisation on the project. */
     private function isUnlinkedStaff(User $user, CdeProject $project): bool
     {
@@ -316,7 +327,7 @@ class ProjectResponsibilityMatrix
     {
         $partyRole = $role();
         $external = $this->isExternal($user, $project);
-        $runsProject = $user->isSuperAdmin() || $user->canManageCompany()
+        $runsProject = $user->isSuperAdmin() || $this->managesCompany($user, $project)
             || (! $external && (int) $project->manager_id === (int) $user->id);
 
         // Even an admin explicitly assigned as an Auditor on a project is read-only there.

@@ -189,6 +189,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
                 SUM(CASE WHEN status = 'blocked' THEN 1 ELSE 0 END) as blocked,
                 SUM(CASE WHEN status NOT IN ('done','cancelled') AND due_date IS NOT NULL AND due_date < NOW() THEN 1 ELSE 0 END) as overdue,
                 ROUND(COALESCE(AVG(progress_percent), 0)) as avg_progress,
+                SUM(CASE WHEN assigned_to IS NULL AND COALESCE(is_summary, 0) = 0 AND status NOT IN ('done','cancelled') THEN 1 ELSE 0 END) as unassigned,
                 SUM(CASE WHEN is_milestone = 1 THEN 1 ELSE 0 END) as milestones,
                 COALESCE(SUM(estimated_hours), 0) as total_est_hours,
                 COALESCE(SUM(actual_hours), 0) as total_act_hours
@@ -208,8 +209,8 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
             [
                 'label' => 'Total Tasks',
                 'value' => $total,
-                'sub' => $done.' completed · '.(int) $stats->milestones.' milestones',
-                'sub_type' => 'success',
+                'sub' => $done.' completed · '.((int) $stats->unassigned ? (int) $stats->unassigned.' without a person' : (int) $stats->milestones.' milestones'),
+                'sub_type' => (int) $stats->unassigned ? 'warning' : 'success',
                 'primary' => true,
                 'icon_svg' => '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:1.125rem;height:1.125rem;color:white;"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25z" /></svg>',
             ],
@@ -512,6 +513,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
             $body = "✅ {$result['tasks_created']} tasks imported"
                 .($result['dependencies_created'] > 0 ? " · {$result['dependencies_created']} links" : '')
+                .($result['tasks_assigned'] > 0 ? " · {$result['tasks_assigned']} assigned to people on the project" : '')
                 .($result['milestones_created'] > 0 ? " · {$result['milestones_created']} milestones" : '');
 
             Notification::make()->title('MS Project Import Complete')->body($body)->success()->persistent()->send();
@@ -596,6 +598,15 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
 
     // ─── End Import Modal Methods ─────────────────────────────────
 
+    /** A new task is usually your own, unless you run the project: then you choose. */
+    private function defaultAssignee(): ?int
+    {
+        $me = auth()->user();
+        $manages = $me->canManageCompany() || (int) $this->record->manager_id === (int) $me->id;
+
+        return ! $manages && isset($this->teamOptions()[$me->id]) ? (int) $me->id : null;
+    }
+
     public function openTaskModal(): void
     {
         if ($this->denied()) {
@@ -611,7 +622,7 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
             'start_date' => now()->format('Y-m-d'),
             'duration_days' => 1,
             'due_date' => now()->addDay()->format('Y-m-d'),
-            'assigned_to' => null,
+            'assigned_to' => $this->defaultAssignee(),
             'resource_names' => '',
             'description' => '',
         ];
@@ -1050,14 +1061,17 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
             ->filters([
                 Tables\Filters\SelectFilter::make('status')->options(Task::$statuses)->multiple(),
                 Tables\Filters\SelectFilter::make('priority')->options(Task::$priorities)->multiple(),
+                Tables\Filters\Filter::make('unassigned')->label('Without a person')
+                    ->query(fn ($query) => $query->whereNull('assigned_to')->where(fn ($w) => $w->whereNull('is_summary')->orWhere('is_summary', false))->whereNotIn('status', ['done', 'cancelled']))->toggle(),
+                Tables\Filters\SelectFilter::make('assigned_to')->label('Person')->options(fn () => $this->teamOptions())->multiple()->searchable(),
                 Tables\Filters\Filter::make('milestones')->label('Milestones')
-                    ->query(fn ($q) => $q->where('is_milestone', true))->toggle(),
+                    ->query(fn ($query) => $query->where('is_milestone', true))->toggle(),
                 Tables\Filters\Filter::make('summary')->label('Summary Tasks')
-                    ->query(fn ($q) => $q->where('is_summary', true))->toggle(),
+                    ->query(fn ($query) => $query->where('is_summary', true))->toggle(),
                 Tables\Filters\Filter::make('overdue')->label('Overdue')
-                    ->query(fn ($q) => $q->whereNotIn('status', ['done', 'cancelled'])->whereNotNull('due_date')->where('due_date', '<', now()))->toggle(),
+                    ->query(fn ($query) => $query->whereNotIn('status', ['done', 'cancelled'])->whereNotNull('due_date')->where('due_date', '<', now()))->toggle(),
                 Tables\Filters\Filter::make('has_baseline')->label('Has Baseline')
-                    ->query(fn ($q) => $q->whereNotNull('baseline_start'))->toggle(),
+                    ->query(fn ($query) => $query->whereNotNull('baseline_start'))->toggle(),
             ])
             ->recordActions([
                 \Filament\Actions\ActionGroup::make([
@@ -1320,6 +1334,24 @@ class TaskWorkflowPage extends BaseModulePage implements HasForms, HasTable
                     'created_at' => 'Created',
                 ]),
                 \Filament\Actions\BulkActionGroup::make([
+                    \Filament\Actions\BulkAction::make('bulkAssign')->label('Assign to…')->icon('heroicon-o-user-plus')
+                        ->schema([
+                            Forms\Components\Select::make('assigned_to')->label('Person')
+                                ->options(fn () => $this->teamOptions())->searchable()->required()
+                                ->helperText('People on this project. Is someone missing? Add them to the project team first.'),
+                        ])
+                        ->modalDescription('They get one message with all the tasks. Summary tasks are skipped.')
+                        ->action(function (array $data, $records): void {
+                            $person = app(\App\Services\ProjectVisibility::class)->assignable($this->cid(), $this->pid())->find($data['assigned_to']);
+                            if (! $person) {
+                                Notification::make()->title('This person is not on the project')->danger()->send();
+
+                                return;
+                            }
+                            $count = app(\App\Services\TaskAssignment::class)->assign($records, $person);
+                            Notification::make()->title($count.' '.str('task')->plural($count).' assigned to '.e($person->name))->success()->send();
+                            $this->dispatch('gantt-refresh');
+                        })->deselectRecordsAfterCompletion(),
                     \Filament\Actions\BulkAction::make('bulkStatus')->label('Update Status')->icon('heroicon-o-arrow-path')
                         ->schema([Forms\Components\Select::make('status')->options(Task::$statuses)->required()])
                         ->action(function (array $data, $records): void {

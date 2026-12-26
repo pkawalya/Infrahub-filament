@@ -1,29 +1,32 @@
 @extends('emails.layouts.brand')
 
 @section('title', $heading)
+@section('heading', $heading)
+@if($actionUrl)
+    @section('button_url', $actionUrl)
+    @section('button_label', $actionLabel)
+@endif
 
 @section('content')
-    <h1 style="margin:0 0 16px; font-size:20px; font-weight:700; color:#0f172a; line-height:1.35;">{{ $heading }}</h1>
-
     @if($recipientName)
-        <p style="margin:0 0 12px; font-size:15px; color:#334155;">Hello {{ $recipientName }},</p>
+        <p style="margin:0 16px 8px; text-align:center;">Hello {{ $recipientName }},</p>
     @endif
 
-    @if(count($lines) > 1)
-        <ul style="margin:0 0 16px; padding-left:20px; font-size:15px; color:#334155; line-height:1.7;">
-            @foreach($lines as $line)
-                <li>{{ $line }}</li>
-            @endforeach
-        </ul>
-    @else
-        <p style="margin:0 0 16px; font-size:15px; color:#334155; line-height:1.7;">{{ $lines[0] ?? '' }}</p>
+    @if(count($lines) === 1)
+        <p style="margin:0 16px 18px; text-align:center;">{{ $lines[0] }}</p>
+    @elseif($lines)
+        @include('emails.partials.card-open')
+        @foreach($lines as $line)
+            <p style="margin:0; padding:8px 0; color:#172033; {{ $loop->last ? '' : 'border-bottom:1px solid #eef1f5;' }}">{{ $line }}</p>
+        @endforeach
+        @include('emails.partials.card-close')
     @endif
 
-    @if($actionUrl)
-        <p style="text-align:center; margin:24px 0;">
-            <a href="{{ $actionUrl }}" style="display:inline-block; padding:11px 24px; font-size:14px; font-weight:600; color:#ffffff; background:#152d4a; border-radius:8px; text-decoration:none;">Open in InfraHub</a>
-        </p>
+    @if($rows)
+        @include('emails.partials.card-open')
+        @include('emails.partials.rows')
+        @include('emails.partials.card-close')
     @endif
-
-    <p style="margin:16px 0 0; font-size:12px; color:#64748b;">Choose which emails you get in your profile, under Notifications.</p>
 @endsection
+
+@section('footer', $footer)

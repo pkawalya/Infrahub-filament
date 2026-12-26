@@ -21,6 +21,7 @@ return [
     'events' => [
         // ── Tasks & work orders ──
         'task-assigned' => $action('Task assigned to you: {{task_title}}', '{{project_name}} · {{task_priority}} priority · due {{task_due_date}} · from {{assigned_by}}'),
+        'tasks-assigned' => $action('Tasks assigned to you', ''),
         'task-completed' => $update('Task done: {{task_title}}', '{{project_name}} · completed by {{completed_by}}'),
         'task-review' => $action('Task ready for your review: {{task_title}}', '{{project_name}} · {{actioned_by}} asks you to check it'),
         'task-blocked' => $action('Task blocked: {{task_title}}', '{{project_name}} · {{actioned_by}} cannot go on with this task'),

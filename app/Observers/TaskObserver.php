@@ -4,31 +4,44 @@ namespace App\Observers;
 
 use App\Models\CdeActivityLog;
 use App\Models\Task;
-use App\Models\User;
 use App\Services\ModuleNotificationService;
 
 class TaskObserver
 {
     public function __construct(protected ModuleNotificationService $notifications) {}
 
-    public function created(Task $task): void
+    private static bool $noNotice = false;
+
+    /** For work that sends one message about many tasks (TaskAssignment). */
+    public static function withoutAssignmentNotice(callable $work): void
     {
-        if (! $task->assigned_to) {
-            return;
+        $before = self::$noNotice;
+        self::$noNotice = true;
+        try {
+            $work();
+        } finally {
+            self::$noNotice = $before;
         }
+    }
 
-        $assignee = User::find($task->assigned_to);
-        if (! $assignee) {
-            return;
-        }
-
-        $this->notifications->notifyUser('task-assigned', $assignee, [
+    public static function tellAssignee(ModuleNotificationService $notifications, Task $task): void
+    {
+        $notifications->notifyAbout($task, 'task-assigned', [$task->assigned_to], [
             'task_title' => $task->title,
-            'task_priority' => $task->priority ?? 'Normal',
+            'task_description' => \Illuminate\Support\Str::limit(trim(strip_tags((string) $task->description)), 300),
+            'task_status' => Task::$statuses[$task->status] ?? '',
+            'task_priority' => ucfirst($task->priority ?? 'Normal'),
             'task_due_date' => $task->due_date?->format('M d, Y') ?? 'No deadline',
             'project_name' => $task->project?->name ?? '',
             'assigned_by' => auth()->user()?->name ?? 'System',
-        ], \App\Support\RecordUrl::for($task));
+        ]);
+    }
+
+    public function created(Task $task): void
+    {
+        if ($task->assigned_to && ! self::$noNotice) {
+            self::tellAssignee($this->notifications, $task);
+        }
     }
 
     public function updated(Task $task): void
@@ -55,17 +68,8 @@ class TaskObserver
         }
 
         // Notify on reassignment
-        if ($task->isDirty('assigned_to') && $task->assigned_to) {
-            $newAssignee = User::find($task->assigned_to);
-            if ($newAssignee && $newAssignee->id !== auth()->id()) {
-                $this->notifications->notifyUser('task-assigned', $newAssignee, [
-                    'task_title' => $task->title,
-                    'task_priority' => $task->priority ?? 'Normal',
-                    'task_due_date' => $task->due_date?->format('M d, Y') ?? 'No deadline',
-                    'project_name' => $task->project?->name ?? '',
-                    'assigned_by' => auth()->user()?->name ?? 'System',
-                ], \App\Support\RecordUrl::for($task));
-            }
+        if ($task->isDirty('assigned_to') && $task->assigned_to && ! self::$noNotice) {
+            self::tellAssignee($this->notifications, $task);
         }
     }
 }

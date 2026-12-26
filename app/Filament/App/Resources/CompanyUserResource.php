@@ -81,6 +81,8 @@ class CompanyUserResource extends Resource
                     ->whereColumn('user_id', 'users.id')->where('company_id', $companyId)->limit(1),
                 'other_companies' => DB::table('company_user')->selectRaw('count(*)')
                     ->whereColumn('user_id', 'users.id')->where('company_id', '!=', $companyId)->where('is_active', true),
+                'invited_until' => DB::table('user_invitations')->selectRaw('max(expires_at)')
+                    ->whereColumn('user_id', 'users.id')->where('status', 'pending'),
                 'project_count' => DB::table('cde_project_members')->selectRaw('count(*)')
                     ->join('cde_projects', 'cde_projects.id', '=', 'cde_project_members.cde_project_id')
                     ->whereColumn('cde_project_members.user_id', 'users.id')
@@ -165,17 +167,26 @@ class CompanyUserResource extends Resource
                     }),
                 Tables\Columns\TextColumn::make('project_count')->label('Projects')->numeric()->sortable()
                     ->badge()->color('gray'),
+                Tables\Columns\TextColumn::make('joined')->label('Status')->badge()
+                    ->state(fn (User $record) => match (true) {
+                        $record->hasJoined() => 'Joined',
+                        $record->invited_until && now()->lt($record->invited_until) => 'Invited',
+                        default => 'Link expired',
+                    })
+                    ->color(fn (string $state) => ['Joined' => 'success', 'Invited' => 'info'][$state] ?? 'warning')
+                    ->description(fn (User $record) => ! $record->hasJoined() && $record->invited_until && now()->lt($record->invited_until)
+                        ? 'until '.\Carbon\Carbon::parse($record->invited_until)->format('j M') : null),
                 Tables\Columns\TextColumn::make('last_login_at')->label('Last sign-in')
-                    ->dateTime(UIStandards::DATETIME_FORMAT)->sortable()->placeholder('Never'),
+                    ->dateTime(UIStandards::DATETIME_FORMAT)->sortable()->placeholder('Not recorded'),
             ])
             ->defaultSort('name')
             ->filters([
                 Tables\Filters\SelectFilter::make('company_level')->label('Access level')->options($levels)
                     ->query(fn (Builder $query, array $data) => filled($data['value'])
                         ? $query->hasLevelIn(static::companyId(), [$data['value']]) : $query),
-                Tables\Filters\TernaryFilter::make('never_signed_in')->label('Signed in')
-                    ->trueLabel('Has signed in')->falseLabel('Not yet (pending invite)')
-                    ->queries(true: fn ($q) => $q->whereNotNull('last_login_at'), false: fn ($q) => $q->whereNull('last_login_at')),
+                Tables\Filters\TernaryFilter::make('joined')->label('Joined')
+                    ->trueLabel('Has joined')->falseLabel('Not yet')
+                    ->queries(true: fn ($query) => $query->joined(), false: fn ($query) => $query->joined(false)),
             ])
             ->recordActions([
                 static::projectAccessAction(),
@@ -184,7 +195,7 @@ class CompanyUserResource extends Resource
                     Actions\ViewAction::make(),
                     Actions\Action::make('resendInvitation')
                         ->label('Resend invitation')->icon('heroicon-o-envelope')
-                        ->visible(fn (User $record) => $record->last_login_at === null)
+                        ->visible(fn (User $record) => ! $record->hasJoined())
                         ->requiresConfirmation()
                         ->action(function (User $record) {
                             $ok = app(InvitationService::class)->resendInvitation($record);
@@ -216,6 +227,12 @@ class CompanyUserResource extends Resource
                             Notification::make()->success()
                                 ->title($records->count().' '.str('person')->plural($records->count()).' added to '.count($data['project_ids']).' '.str('project')->plural(count($data['project_ids'])))->send();
                         })
+                        ->deselectRecordsAfterCompletion(),
+                    Actions\BulkAction::make('resendInvitations')
+                        ->label('Resend invitations')->icon('heroicon-o-envelope')
+                        ->requiresConfirmation()
+                        ->modalDescription('Everyone selected who has not joined yet gets a new link.')
+                        ->action(fn (Collection $records) => static::resendInvitations($records))
                         ->deselectRecordsAfterCompletion(),
                     Actions\BulkAction::make('removeFromCompany')
                         ->label('Remove from company')->icon('heroicon-o-user-minus')->color('danger')
@@ -301,6 +318,20 @@ class CompanyUserResource extends Resource
             ->requiresConfirmation()
             ->modalDescription(fn (User $record) => "{$record->name} loses access to this company and its projects. Their account and any other companies are not affected.")
             ->action(fn (User $record) => app(CompanyMembership::class)->revoke($record, static::companyId()));
+    }
+
+    /** A new link for those who have not joined; not twice within ten minutes. */
+    public static function resendInvitations(\Illuminate\Support\Collection $users): void
+    {
+        $waiting = $users->reject(fn (User $user) => $user->hasJoined());
+        $justSent = \App\Models\UserInvitation::withoutGlobalScopes()->whereIn('user_id', $waiting->pluck('id'))
+            ->where('created_at', '>', now()->subMinutes(10))->pluck('user_id')->all();
+        $sent = $waiting->reject(fn (User $user) => in_array($user->id, $justSent))
+            ->filter(fn (User $user) => app(InvitationService::class)->resendInvitation($user))->count();
+
+        Notification::make()->{$sent ? 'success' : 'warning'}()
+            ->title($sent ? $sent.' '.str('invitation')->plural($sent).' sent' : 'Nothing was sent')
+            ->body($sent ? null : 'They have all joined, or got a link in the last ten minutes.')->send();
     }
 
     // ─── Writes (always through CompanyMembership) ──────────────────

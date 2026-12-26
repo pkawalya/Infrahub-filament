@@ -2,7 +2,9 @@
 
 namespace App\Listeners;
 
+use App\Mail\RecordNotificationMail;
 use App\Models\User;
+use App\Models\UserInvitation;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Auth\Events\Login;
@@ -49,6 +51,7 @@ class AuthSecurityListener
 
         // ── Update last_login_at ──────────────────────────
         $user->updateQuietly(['last_login_at' => now()]);
+        UserInvitation::settle($user);
 
         // ── Detect new IP for this user ───────────────────
         $knownIps = Cache::get("user_ips:{$user->id}", []);
@@ -60,18 +63,13 @@ class AuthSecurityListener
                     'new_ip' => $ip,
                     'known_ips' => $knownIps,
                 ]);
-                // ── Alert super admin about new IP login ──────
-                $this->alertSuperAdmins(
-                    '⚠️ New IP Login Detected',
-                    "User {$user->email} logged in from a new IP address: {$ip}. Previous known IPs: ".implode(', ', $knownIps)
-                );
             }
             $knownIps[] = $ip;
             Cache::put("user_ips:{$user->id}", array_slice($knownIps, -10), now()->addDays(90));
         }
 
         // Clear failed attempts on success
-        Cache::forget("login_fails:{$user->email}");
+        Cache::forget('login_fails:'.strtolower($user->email));
     }
 
     /**
@@ -79,7 +77,7 @@ class AuthSecurityListener
      */
     public function onFailed(Failed $event): void
     {
-        $email = $event->credentials['email'] ?? 'unknown';
+        $email = strtolower((string) ($event->credentials['email'] ?? 'unknown'));
         $ip = request()->ip();
         $agent = substr(request()->userAgent() ?? '', 0, 500);
 
@@ -115,34 +113,22 @@ class AuthSecurityListener
             'user_agent' => substr($agent, 0, 200),
         ]);
 
-        // Track consecutive failures
+        // Track failures in the last hour. The account itself is never locked: anyone who
+        // knows an email address could then shut its owner out. Guessing is slowed down
+        // on the sign-in page (SecureLogin) and stopped by the emailed code.
         $key = "login_fails:{$email}";
-        $fails = Cache::increment($key);
-        Cache::put($key, $fails, now()->addHours(1));
+        Cache::add($key, 0, now()->addHour());
+        $fails = (int) Cache::increment($key);
 
-        $maxAttempts = config('security.login.max_attempts', 5);
-        if ($fails >= $maxAttempts) {
-            Log::channel('security')->critical('BRUTE_FORCE_DETECTED', [
-                'email' => $email,
-                'ip' => $ip,
-                'attempts' => $fails,
-            ]);
+        if ($fails === (int) config('security.login.max_attempts', 5)) {
+            Log::channel('security')->critical('BRUTE_FORCE_DETECTED', ['email' => $email, 'ip' => $ip, 'attempts' => $fails]);
 
-            // ── Auto-lock the account if it exists ───────────
-            if ($user && $user->is_active) {
-                $user->updateQuietly(['is_active' => false]);
-                Log::channel('security')->critical('ACCOUNT_AUTO_LOCKED', [
-                    'user_id' => $user->id,
-                    'email' => $email,
-                    'ip' => $ip,
-                ]);
+            if ($user) {
+                $this->alertSuperAdmins(
+                    'Repeated failed sign-ins',
+                    "{$fails} failed sign-ins for {$email} within an hour, the last one from {$ip}. The account is not locked. The security log has the details."
+                );
             }
-
-            // ── Alert super admin ─────────────────────────────
-            $this->alertSuperAdmins(
-                '🚨 Brute-Force Attack Detected',
-                "Account {$email} has been locked after {$fails} consecutive failed login attempts from IP: {$ip}. Please review the security logs."
-            );
         }
     }
 
@@ -218,7 +204,7 @@ class AuthSecurityListener
     protected function alertSuperAdmins(string $subject, string $message): void
     {
         try {
-            $admins = User::where('user_type', 'super_admin')
+            $admins = User::withoutGlobalScopes()->whereNull('deleted_at')->where('user_type', 'super_admin')
                 ->where('is_active', true)
                 ->pluck('email')
                 ->toArray();
@@ -227,24 +213,8 @@ class AuthSecurityListener
                 return;
             }
 
-            $fromAddress = config('mail.from.address', 'noreply@infrahub.click');
-            $fromName = config('mail.from.name', 'InfraHub Security');
-
-            Mail::send([], [], function ($mail) use ($admins, $subject, $message, $fromAddress, $fromName) {
-                $mail->to($admins)
-                    ->from($fromAddress, $fromName)
-                    ->subject($subject)
-                    ->html(
-                        '<div style="font-family:sans-serif;max-width:600px;margin:auto;padding:24px;">'
-                        .'<div style="background:#dc2626;padding:16px 24px;border-radius:8px 8px 0 0;">'
-                        .'<h2 style="color:#fff;margin:0;">'.htmlspecialchars($subject).'</h2>'
-                        .'</div>'
-                        .'<div style="background:#f9fafb;padding:24px;border:1px solid #e5e7eb;border-radius:0 0 8px 8px;">'
-                        .'<p style="color:#374151;line-height:1.7;">'.nl2br(htmlspecialchars($message)).'</p>'
-                        .'<p style="color:#9ca3af;font-size:12px;margin-top:24px;">Timestamp: '.now()->toDateTimeString().'</p>'
-                        .'</div></div>'
-                    );
-            });
+            Mail::to($admins)->queue((new RecordNotificationMail($subject, [$message], null, url('/admin')))
+                ->details(['Time' => now()->toDateTimeString()], 'Open admin panel', ''));
         } catch (\Throwable $e) {
             Log::error('Failed to send security alert email: '.$e->getMessage());
         }

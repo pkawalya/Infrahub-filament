@@ -340,13 +340,13 @@ class TenderResource extends Resource
                     ->options(fn () => Company::options('tender_categories')),
                 Tables\Filters\Filter::make('overdue')
                     ->label('Overdue')
-                    ->query(fn ($q) => $q->whereNotIn('status', ['submitted', 'awarded', 'lost', 'withdrawn'])
+                    ->query(fn ($query) => $query->whereNotIn('status', ['submitted', 'awarded', 'lost', 'withdrawn'])
                         ->whereNotNull('submission_deadline')
                         ->where('submission_deadline', '<', now()))
                     ->toggle(),
                 Tables\Filters\Filter::make('has_bids')
                     ->label('Has Bids')
-                    ->query(fn ($q) => $q->has('bids'))
+                    ->query(fn ($query) => $query->has('bids'))
                     ->toggle(),
             ])
             ->actions([

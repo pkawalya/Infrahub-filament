@@ -379,6 +379,7 @@ InfraHub uses background jobs for heavy processing:
 | `infrahub:deadline-reminders` | Daily 7:30 AM | Work due today or in 2 days (one message per person); plan limit warnings (weekly) |
 | `alerts:compliance` | Daily 7:15 AM | Expiring certificates, insurance, permits and contracts; tender deadlines; equipment service |
 | `sheq:escalate-overdue` | Daily 8:00 AM | Overdue work, per person and per project manager: when it becomes late, then on Mondays |
+| `invitations:remind` | Daily 9:00 AM | Reminds invited people who have not joined, after 3 and after 10 days |
 | `app:cleanup-read-notifications` | Daily | Removes old read notifications |
 
 To run the scheduler in development:

@@ -109,6 +109,7 @@ class MsProjectService
             }
 
             $uidToLocalId = [];
+            $people = [];
             $tasksCreated = 0;
             $skipped = 0;
 
@@ -152,6 +153,9 @@ class MsProjectService
                 ]);
 
                 $uidToLocalId[$raw['uid']] = $task->id;
+                if ($raw['people'] ?? []) {
+                    $people[$task->id] = $raw['people'];
+                }
                 $tasksCreated++;
             }
 
@@ -197,10 +201,13 @@ class MsProjectService
                 $milestonesCreated++;
             }
 
+            $tasksAssigned = $people ? app(TaskAssignment::class)->matchImported($companyId, $projectId, $people) : 0;
+
             \DB::commit();
 
             return [
                 'tasks_created' => $tasksCreated,
+                'tasks_assigned' => $tasksAssigned,
                 'tasks_skipped' => $skipped,
                 'dependencies_created' => $depsCreated,
                 'milestones_created' => $milestonesCreated,
@@ -367,9 +374,35 @@ class MsProjectService
         }
     }
 
+    /**
+     * Who the file gives each task to: MS Project keeps this in Resources and Assignments.
+     *
+     * @return array<int, list<array{name: string, email: string}>> task UID => people
+     */
+    private function extractPeople(SimpleXMLElement $xml): array
+    {
+        $resources = [];
+        foreach ($xml->Resources->Resource ?? [] as $resource) {
+            $name = trim((string) $resource->Name);
+            if ($name !== '' && (string) ($resource->Type ?? '1') !== '0') { // 0 = material
+                $resources[(int) $resource->UID] = ['name' => $name, 'email' => trim((string) ($resource->EmailAddress ?? ''))];
+            }
+        }
+
+        $people = [];
+        foreach ($xml->Assignments->Assignment ?? [] as $assignment) {
+            if ($person = $resources[(int) $assignment->ResourceUID] ?? null) {
+                $people[(int) $assignment->TaskUID][] = $person;
+            }
+        }
+
+        return $people;
+    }
+
     private function extractTasks(SimpleXMLElement $xml): array
     {
         $tasks = [];
+        $assigned = $this->extractPeople($xml);
         foreach ($xml->Tasks->Task ?? [] as $task) {
             $uid = (int) ($task->UID ?? 0);
             $id = (int) ($task->ID ?? 0);
@@ -409,6 +442,10 @@ class MsProjectService
                 }
             }
 
+            // "Jane Doe[50%],Crane": names in the task itself, in files without assignments
+            $names = trim((string) ($task->ResourceNames ?? '')) ?: implode(', ', array_column($assigned[$uid] ?? [], 'name'));
+            $people = $assigned[$uid] ?? array_map(fn ($name) => ['name' => trim(preg_replace('/\[.*?\]/', '', $name)), 'email' => ''], array_filter(explode(',', $names)));
+
             // Constraint type mapping
             $constraintTypeRaw = (int) ($task->ConstraintType ?? 0);
             $constraintMap = [
@@ -441,7 +478,8 @@ class MsProjectService
                 'priority' => (int) ($task->Priority ?? 500),
                 'notes' => $this->cleanNotes((string) ($task->Notes ?? '')),
                 'fixed_cost' => (float) ($task->FixedCost ?? 0) ?: null,
-                'resource_names' => (string) ($task->ResourceNames ?? '') ?: null,
+                'resource_names' => $names ?: null,
+                'people' => $people,
                 'constraint_type' => $constraintMap[$constraintTypeRaw] ?? null,
                 'constraint_date' => $this->parseDate((string) ($task->ConstraintDate ?? '')),
                 'predecessors' => $predecessors,

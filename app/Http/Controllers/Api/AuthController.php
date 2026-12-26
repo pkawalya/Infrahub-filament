@@ -84,6 +84,7 @@ class AuthController extends BaseApiController
         $token = $user->createToken($deviceName, ['*'], now()->addHours($expiryHours))->plainTextToken;
 
         $user->update(['last_login_at' => now()]);
+        \App\Models\UserInvitation::settle($user);
 
         return $this->success([
             'token' => $token,
