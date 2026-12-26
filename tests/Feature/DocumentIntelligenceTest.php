@@ -239,6 +239,27 @@ class DocumentIntelligenceTest extends TestCase
         $this->assertFalse(DocumentIndexer::waiting()->whereKey($doc->id)->exists());
     }
 
+    public function test_only_real_spreadsheets_are_opened_as_spreadsheets(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'sheet');
+        $book = new \PhpOffice\PhpSpreadsheet\Spreadsheet;
+        $book->getActiveSheet()->setCellValue('A1', 'Old format');
+        \PhpOffice\PhpSpreadsheet\IOFactory::createWriter($book, 'Xls')->save($file);
+        $this->assertStringContainsString('Old format', app(TextExtractor::class)->pages($file, 'xls')[1]);
+
+        $gnumeric = '<?xml version="1.0"?><gnm:Workbook xmlns:gnm="http://www.gnumeric.org/v10.dtd"></gnm:Workbook>';
+        foreach ([gzencode($gnumeric), '<html><table><tr><td>x</td></tr></table></html>', ''] as $content) {
+            file_put_contents($file, $content);
+            try {
+                app(TextExtractor::class)->pages($file, 'xlsx');
+                $this->fail('opened something that is not a spreadsheet');
+            } catch (\RuntimeException $e) {
+                $this->assertSame('Not a readable spreadsheet.', $e->getMessage());
+            }
+        }
+        unlink($file);
+    }
+
     public function test_a_form_cannot_take_over_a_file_that_is_already_stored(): void
     {
         $theirs = $this->document('Tower secrets', [], $this->closed);

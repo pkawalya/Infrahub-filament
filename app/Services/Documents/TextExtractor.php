@@ -97,8 +97,10 @@ class TextExtractor
         if (filesize($path) > self::MAX_SHEET_BYTES) {
             throw new \RuntimeException('Spreadsheet too large to read.');
         }
+        // The reader follows from the content, never from guessing: other formats could unpack unchecked.
         $zip = new ZipArchive;
-        if ($zip->open($path, ZipArchive::RDONLY) === true) { // xlsx; the older xls is not a zip
+        if ($zip->open($path, ZipArchive::RDONLY) === true) {
+            $format = IOFactory::READER_XLSX;
             $bytes = 0;
             for ($i = 0; $i < $zip->numFiles; $i++) {
                 $bytes += $zip->statIndex($i)['size'] ?? 0;
@@ -107,8 +109,12 @@ class TextExtractor
             if ($bytes > self::MAX_SHEET_UNPACKED) {
                 throw new \RuntimeException('Spreadsheet too large to read.');
             }
+        } elseif (file_get_contents($path, length: 8) === "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1") {
+            $format = IOFactory::READER_XLS;
+        } else {
+            throw new \RuntimeException('Not a readable spreadsheet.');
         }
-        $reader = IOFactory::createReaderForFile($path);
+        $reader = IOFactory::createReader($format);
         $reader->setReadDataOnly(true);
         $reader->setReadEmptyCells(false);
         $text = '';
