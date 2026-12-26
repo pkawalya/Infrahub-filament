@@ -31,13 +31,6 @@ Schedule::command('boq:sync-variance --all')
     ->onOneServer()
     ->appendOutputTo(storage_path('logs/boq-variance.log'));
 
-// ── Loan Alerts Processing (daily at 7 AM) ──
-Schedule::command('loan:process-alerts')
-    ->dailyAt('07:00')
-    ->withoutOverlapping()
-    ->onOneServer()
-    ->appendOutputTo(storage_path('logs/loan-alerts.log'));
-
 // ── Prune old queue jobs (weekly Sunday 3 AM) ──
 Schedule::command('queue:prune-batches --hours=72')
     ->weeklyOn(0, '03:00');
@@ -71,11 +64,6 @@ Schedule::command('security:audit --clean')
     ->withoutOverlapping()
     ->onOneServer()
     ->appendOutputTo(storage_path('logs/security-cleanup.log'));
-
-// ── Session: prune expired sessions (daily 5 AM) ──
-Schedule::command('session:prune')
-    ->dailyAt('05:00')
-    ->withoutOverlapping();
 
 // ── Backup: daily DB + uploads backup (3 AM) ──
 Schedule::command('backup:run')
@@ -146,13 +134,6 @@ Schedule::command('sheq:escalate-overdue')
     ->withoutOverlapping()
     ->onOneServer()
     ->appendOutputTo(storage_path('logs/sheq-escalation.log'));
-
-// ── Activity log pruning: keep 180 days of audit history (1st of month 5 AM) ──
-Schedule::command('activitylog:clean --days=180')
-    ->monthlyOn(1, '05:00')
-    ->withoutOverlapping()
-    ->onOneServer()
-    ->appendOutputTo(storage_path('logs/activitylog-clean.log'));
 
 // ── Notification cleanup: delete read notifications older than 90 days (1st of month 6 AM) ──
 Schedule::command('app:cleanup-read-notifications')

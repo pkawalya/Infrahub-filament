@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Company;
 use App\Models\Task;
+use App\Models\User;
 use App\Models\WorkOrder;
 use App\Notifications\SubscriptionLimitWarningNotification;
 use App\Notifications\TaskDueSoonNotification;
@@ -66,9 +67,7 @@ class SendDeadlineReminders extends Command
         $this->line("  Work Orders: {$wosDue->count()} reminders queued.");
 
         // ── Subscription limit warnings ───────────────────────────────
-        $companies = Company::with(['users' => fn ($q) => $q->where('is_company_admin', true)])
-            ->where('is_active', true)
-            ->get();
+        $companies = Company::where('is_active', true)->get();
 
         foreach ($companies as $company) {
             try {
@@ -85,9 +84,9 @@ class SendDeadlineReminders extends Command
 
     private function checkAndWarnLimits(Company $company): void
     {
-        $admin = $company->users()
+        $admin = User::hasLevelIn($company->id, ['company_admin'])
             ->where('is_active', true)
-            ->where(fn ($q) => $q->where('is_company_admin', true)->orWhere('is_super_admin', true))
+            ->orderBy('id')
             ->first();
 
         if (! $admin) {

@@ -344,7 +344,6 @@ php artisan queue:prune-batches --hours=72        # Prune old batch records
 # ── Scheduled Jobs (Manual Trigger) ──
 php artisan boq:sync-variance --all               # Sync BOQ variance (all projects)
 php artisan boq:sync-variance --sync              # Run synchronously (for debugging)
-php artisan loan:process-alerts                   # Process loan alerts
 
 # ── Scheduler ──
 php artisan schedule:list                         # View scheduled jobs
@@ -368,7 +367,6 @@ InfraHub uses background jobs for heavy processing:
 | Job | Schedule | Description |
 |-----|----------|-------------|
 | `boq:sync-variance --all` | Daily 2:00 AM | Syncs BOQ variance across all projects |
-| `loan:process-alerts` | Daily 7:00 AM | Sends loan payment & overdue alerts |
 | `queue:prune-batches` | Sunday 3:00 AM | Cleans up old queue batch records |
 | `auth:clear-resets` | Daily | Removes expired password reset tokens |
 | `billing:generate --finalize` | Daily | Generates and finalizes billing invoices |
@@ -379,7 +377,6 @@ InfraHub uses background jobs for heavy processing:
 | `backup:monitor` | Daily | Monitors backup status and alerts on failures |
 | `users:deactivate-dormant --days=90` | Daily | Deactivates users inactive for 90 days |
 | `infrahub:deadline-reminders` | Daily | Sends project deadline reminders |
-| `activitylog:clean --days=180` | Daily | Cleans activity logs older than 180 days |
 | `app:cleanup-read-notifications` | Daily | Removes old read notifications |
 
 To run the scheduler in development:
