@@ -7,6 +7,8 @@ use App\Models\BoqItem;
 use App\Models\BoqVarianceAlert;
 use App\Models\MaterialIssuance;
 use App\Models\MaterialRequisitionItem;
+use App\Services\Webhooks\WebhookDispatcher;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -239,7 +241,7 @@ class BoqVarianceService
             }
 
             // Create new alert
-            BoqVarianceAlert::create([
+            $alert = BoqVarianceAlert::create([
                 'company_id' => $boq->company_id,
                 'boq_id' => $boq->id,
                 'boq_item_id' => $item->id,
@@ -259,6 +261,31 @@ class BoqVarianceService
                 'boq_item_id' => $item->id,
                 'project_id' => $boq->cde_project_id,
             ]);
+
+            if ($alert->company_id) {
+                $companyId = (int) $alert->company_id;
+                $payload = [
+                    'id' => $alert->id,
+                    'boq_id' => $alert->boq_id,
+                    'boq_item_id' => $alert->boq_item_id,
+                    'project_id' => $alert->cde_project_id,
+                    'severity' => $alert->severity,
+                    'alert_type' => $alert->alert_type,
+                    'variance_percent' => (float) $alert->variance_percent,
+                ];
+
+                DB::afterCommit(function () use ($companyId, $payload): void {
+                    try {
+                        app(WebhookDispatcher::class)->dispatch($companyId, 'boq.variance_alert', $payload);
+                    } catch (\Throwable $e) {
+                        Log::warning('Failed to dispatch boq.variance_alert webhook', [
+                            'company_id' => $companyId,
+                            'alert_id' => $payload['id'],
+                            'error' => $e->getMessage(),
+                        ]);
+                    }
+                });
+            }
         }
 
         return compact('created', 'resolved');

@@ -97,7 +97,7 @@ abstract class BaseApiController extends Controller
     protected function requireOnProject(Request $request, ?CdeProject $project, string $capability): void
     {
         abort_unless($project && app(ProjectResponsibilityMatrix::class)->can($request->user(), $project, $capability), 403,
-            'Your role on this project does not allow this: '.lcfirst(ProjectResponsibilityMatrix::CAPABILITIES[$capability]).'.');
+            'Your role on this project does not allow this: '.lcfirst(ProjectResponsibilityMatrix::ALL[$capability] ?? $capability).'.');
     }
 
     /** Validation rule: a document of this project that the person may see. $current is the value already saved. */

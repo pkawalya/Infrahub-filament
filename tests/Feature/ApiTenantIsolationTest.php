@@ -41,6 +41,9 @@ class ApiTenantIsolationTest extends TestCase
         'ncr' => 'ncrs',
         'incident' => 'safety_incidents',
         'submission' => 'document_submissions',
+        'boq' => 'boqs',
+        'changeOrder' => 'change_orders',
+        'paymentCertificate' => 'payment_certificates',
     ];
 
     /** Extra company-B data that only appears in list endpoints. */

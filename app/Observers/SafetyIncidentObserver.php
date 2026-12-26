@@ -5,6 +5,9 @@ namespace App\Observers;
 use App\Models\CdeActivityLog;
 use App\Models\SafetyIncident;
 use App\Services\ModuleNotificationService;
+use App\Services\Webhooks\WebhookDispatcher;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class SafetyIncidentObserver
 {
@@ -46,6 +49,30 @@ class SafetyIncidentObserver
                 $url,
                 auth()->id()
             );
+        }
+
+        if (! $incident->is_ptw && $incident->company_id) {
+            $companyId = (int) $incident->company_id;
+            $payload = [
+                'id' => $incident->id,
+                'incident_number' => $incident->incident_number,
+                'title' => $incident->title,
+                'severity' => $incident->severity,
+                'type' => $incident->type,
+                'project_id' => $incident->cde_project_id,
+            ];
+
+            DB::afterCommit(function () use ($companyId, $payload): void {
+                try {
+                    app(WebhookDispatcher::class)->dispatch($companyId, 'sheq.incident_reported', $payload);
+                } catch (\Throwable $e) {
+                    Log::warning('Failed to dispatch sheq.incident_reported webhook', [
+                        'company_id' => $companyId,
+                        'incident_id' => $payload['id'],
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            });
         }
     }
 

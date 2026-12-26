@@ -1,274 +1,5 @@
 <x-filament-panels::page>
 
-    @push('styles')
-        <style>
-            .rpt-toolbar {
-                display: flex;
-                align-items: center;
-                gap: 10px;
-                flex-wrap: wrap;
-                padding: 10px 16px;
-                background: white;
-                border: 1px solid #e5e7eb;
-                border-radius: 10px;
-                margin-bottom: 16px;
-            }
-
-            .dark .rpt-toolbar {
-                background: rgba(255, 255, 255, 0.04);
-                border-color: rgba(255, 255, 255, 0.08);
-            }
-
-            .rpt-toolbar label {
-                font-size: 11px;
-                font-weight: 700;
-                text-transform: uppercase;
-                letter-spacing: 0.04em;
-                color: #6b7280;
-            }
-
-            .rpt-toolbar input,
-            .rpt-toolbar select {
-                font-size: 12px;
-                padding: 5px 10px;
-                border: 1px solid #d1d5db;
-                border-radius: 6px;
-                background: white;
-                color: #111827;
-            }
-
-            .dark .rpt-toolbar input,
-            .dark .rpt-toolbar select {
-                background: rgba(255, 255, 255, 0.06);
-                border-color: rgba(255, 255, 255, 0.12);
-                color: #f3f4f6;
-            }
-
-            .rpt-export-btn {
-                display: inline-flex;
-                align-items: center;
-                gap: 4px;
-                padding: 5px 12px;
-                font-size: 11px;
-                font-weight: 700;
-                border: 1px solid #d1d5db;
-                border-radius: 6px;
-                background: #f9fafb;
-                color: #374151;
-                cursor: pointer;
-                transition: all .2s;
-            }
-
-            .rpt-export-btn:hover {
-                background: #6366f1;
-                color: white;
-                border-color: #6366f1;
-            }
-
-            .dark .rpt-export-btn {
-                background: rgba(255, 255, 255, 0.06);
-                border-color: rgba(255, 255, 255, 0.12);
-                color: #e5e7eb;
-            }
-
-            .rpt-tab {
-                padding: 6px 14px;
-                font-size: 11px;
-                font-weight: 600;
-                border: none;
-                cursor: pointer;
-                border-radius: 6px;
-                transition: all .2s;
-                background: transparent;
-                color: #6b7280;
-                white-space: nowrap;
-            }
-
-            .rpt-tab:hover {
-                background: #f3f4f6;
-                color: #374151;
-            }
-
-            .rpt-tab.active {
-                background: #6366f1;
-                color: white;
-            }
-
-            .dark .rpt-tab:hover {
-                background: rgba(255, 255, 255, 0.06);
-                color: #e5e7eb;
-            }
-
-            .rpt-card {
-                background: white;
-                border: 1px solid #e5e7eb;
-                border-radius: 10px;
-                padding: 1.25rem;
-                margin-bottom: 1rem;
-            }
-
-            .dark .rpt-card {
-                background: rgba(255, 255, 255, 0.04);
-                border-color: rgba(255, 255, 255, 0.08);
-            }
-
-            .rpt-card-title {
-                font-size: 11px;
-                font-weight: 700;
-                text-transform: uppercase;
-                letter-spacing: 0.06em;
-                color: #6b7280;
-                margin-bottom: 12px;
-                display: flex;
-                align-items: center;
-                gap: 6px;
-            }
-
-            .dark .rpt-card-title {
-                color: #9ca3af;
-            }
-
-            .rpt-card-title svg {
-                width: 14px;
-                height: 14px;
-            }
-
-            .rpt-grid-2 {
-                display: grid;
-                grid-template-columns: 1fr 1fr;
-                gap: 1rem;
-                margin-bottom: 1rem;
-            }
-
-            .rpt-grid-3 {
-                display: grid;
-                grid-template-columns: 1fr 1fr 1fr;
-                gap: 1rem;
-                margin-bottom: 1rem;
-            }
-
-            .rpt-grid-4 {
-                display: grid;
-                grid-template-columns: repeat(4, 1fr);
-                gap: 8px;
-                margin-bottom: 1rem;
-            }
-
-            @media (max-width:768px) {
-
-                .rpt-grid-2,
-                .rpt-grid-3,
-                .rpt-grid-4 {
-                    grid-template-columns: 1fr;
-                }
-            }
-
-            .rpt-bar-track {
-                height: 22px;
-                background: #f3f4f6;
-                border-radius: 4px;
-                overflow: hidden;
-            }
-
-            .dark .rpt-bar-track {
-                background: rgba(255, 255, 255, 0.05);
-            }
-
-            .rpt-bar-fill {
-                height: 100%;
-                border-radius: 4px;
-                display: flex;
-                align-items: center;
-                justify-content: flex-end;
-                padding-right: 6px;
-                font-size: 10px;
-                font-weight: 700;
-                color: white;
-                transition: width .5s;
-                min-width: 0;
-            }
-
-            .rpt-mini-table {
-                width: 100%;
-                border-collapse: collapse;
-                font-size: 12px;
-            }
-
-            .rpt-mini-table th {
-                text-align: left;
-                font-size: 10px;
-                text-transform: uppercase;
-                letter-spacing: 0.5px;
-                color: #9ca3af;
-                padding: 6px 10px;
-                border-bottom: 1px solid #e5e7eb;
-                font-weight: 700;
-            }
-
-            .dark .rpt-mini-table th {
-                border-bottom-color: rgba(255, 255, 255, 0.06);
-            }
-
-            .rpt-mini-table td {
-                padding: 6px 10px;
-                border-bottom: 1px solid #f3f4f6;
-                color: #374151;
-            }
-
-            .dark .rpt-mini-table td {
-                border-bottom-color: rgba(255, 255, 255, 0.04);
-                color: #e5e7eb;
-            }
-
-            .rpt-kpi {
-                text-align: center;
-                padding: 14px 12px;
-                border-radius: 8px;
-                border: 1px solid #e5e7eb;
-            }
-
-            .dark .rpt-kpi {
-                border-color: rgba(255, 255, 255, 0.08);
-            }
-
-            .rpt-kpi-value {
-                font-size: 1.25rem;
-                font-weight: 800;
-                color: #111827;
-            }
-
-            .dark .rpt-kpi-value {
-                color: #f3f4f6;
-            }
-
-            .rpt-kpi-label {
-                font-size: 10px;
-                font-weight: 600;
-                text-transform: uppercase;
-                letter-spacing: 0.04em;
-                color: #9ca3af;
-                margin-top: 2px;
-            }
-
-            .rpt-badge {
-                display: inline-block;
-                font-size: 10px;
-                font-weight: 700;
-                padding: 2px 8px;
-                border-radius: 99px;
-                text-transform: uppercase;
-                letter-spacing: 0.03em;
-            }
-
-            .rpt-rag-dot {
-                width: 10px;
-                height: 10px;
-                border-radius: 50%;
-                display: inline-block;
-            }
-        </style>
-    @endpush
-
     @include('filament.app.pages.modules.partials.stat-cards', ['stats' => $this->getStats()])
 
     {{-- ── Report Selector & Date Range Toolbar ── --}}
@@ -425,7 +156,7 @@
                 <div style="display:flex;align-items:flex-end;gap:4px;height:60px;">
                     @foreach($rpt['trend'] as $t)
                         <div style="flex:1;display:flex;flex-direction:column;align-items:center;">
-                            <div style="width:100%;background:#6366f1;border-radius:3px 3px 0 0;height:{{ max(2, ($t['tasks_completed'] / $maxT) * 50) }}px;"
+                            <div style="width:100%;background:var(--fi-accent, #1d4ed8);border-radius:3px 3px 0 0;height:{{ max(2, ($t['tasks_completed'] / $maxT) * 50) }}px;"
                                 title="{{ $t['tasks_completed'] }}"></div>
                             <div style="font-size:8px;color:#94a3b8;margin-top:2px;">{{ $t['label'] }}</div>
                         </div>
@@ -454,7 +185,7 @@
         @php $fin = $this->getFinancialReport(); @endphp
         <div class="rpt-grid-4">
             <div class="rpt-kpi">
-                <div class="rpt-kpi-value" style="color:#6366f1;">
+                <div class="rpt-kpi-value" style="color:var(--fi-accent, #1d4ed8);">
                     {{ \App\Support\CurrencyHelper::formatCompact($fin['invoiced']) }}</div>
                 <div class="rpt-kpi-label">Invoiced</div>
             </div>
@@ -482,7 +213,7 @@
             <div style="display:flex;gap:6px;align-items:flex-end;height:100px;">
                 @foreach($fin['cashFlow'] as $cf)
                     <div style="flex:1;display:flex;gap:2px;align-items:flex-end;">
-                        <div style="flex:1;background:#6366f1;border-radius:2px 2px 0 0;height:{{ max(2, ($cf['invoiced'] / $maxCF) * 80) }}px;"
+                        <div style="flex:1;background:var(--fi-accent, #1d4ed8);border-radius:2px 2px 0 0;height:{{ max(2, ($cf['invoiced'] / $maxCF) * 80) }}px;"
                             title="Invoiced: {{ \App\Support\CurrencyHelper::format($cf['invoiced'], 0) }}"></div>
                         <div style="flex:1;background:#10b981;border-radius:2px 2px 0 0;height:{{ max(2, ($cf['received'] / $maxCF) * 80) }}px;"
                             title="Received: {{ \App\Support\CurrencyHelper::format($cf['received'], 0) }}"></div>
@@ -495,7 +226,7 @@
             style="flex:1;text-align:center;font-size:9px;color:#94a3b8;">{{ $cf['label'] }}</div>@endforeach</div>
             <div style="display:flex;gap:16px;margin-top:8px;font-size:10px;">
                 <span style="display:flex;align-items:center;gap:4px;"><span
-                        style="width:8px;height:8px;border-radius:2px;background:#6366f1;"></span> Invoiced</span>
+                        style="width:8px;height:8px;border-radius:2px;background:var(--fi-accent, #1d4ed8);"></span> Invoiced</span>
                 <span style="display:flex;align-items:center;gap:4px;"><span
                         style="width:8px;height:8px;border-radius:2px;background:#10b981;"></span> Received</span>
                 <span style="display:flex;align-items:center;gap:4px;"><span
@@ -519,7 +250,7 @@
                         @foreach($fin['byStatus'] as $s)
                             <tr>
                                 <td><span class="rpt-badge"
-                                        style="background:#6366f115;color:#6366f1;">{{ $s['status'] }}</span></td>
+                                        style="background:rgba(29, 78, 216, 0.08);color:var(--fi-accent, #1d4ed8);">{{ $s['status'] }}</span></td>
                                 <td style="font-weight:700;">{{ $s['count'] }}</td>
                                 <td style="font-weight:600;">{{ \App\Support\CurrencyHelper::format($s['total'], 0) }}</td>
                             </tr>
@@ -688,7 +419,7 @@
                         <tr>
                             <td style="font-family:monospace;font-size:11px;">{{ $d['doc_number'] }}</td>
                             <td style="font-weight:600;">{{ Str::limit($d['title'], 35) }}</td>
-                            <td><span class="rpt-badge" style="background:#6366f115;color:#6366f1;">{{ $d['status'] }}</span>
+                            <td><span class="rpt-badge" style="background:rgba(29, 78, 216, 0.08);color:var(--fi-accent, #1d4ed8);">{{ $d['status'] }}</span>
                             </td>
                             <td>{{ $d['suitability'] ?? '—' }}</td>
                             <td>{{ $d['revision'] }}</td>
@@ -864,7 +595,7 @@
                         <tr>
                             <td style="font-family:monospace;font-size:11px;">{{ $rfi['number'] }}</td>
                             <td style="font-weight:600;">{{ Str::limit($rfi['subject'], 40) }}</td>
-                            <td><span class="rpt-badge" style="background:#6366f115;color:#6366f1;">{{ $rfi['status'] }}</span>
+                            <td><span class="rpt-badge" style="background:rgba(29, 78, 216, 0.08);color:var(--fi-accent, #1d4ed8);">{{ $rfi['status'] }}</span>
                             </td>
                             <td>{{ $rfi['assignee'] }}</td>
                             <td style="font-size:11px;">{{ $rfi['date'] }}</td>
@@ -879,26 +610,26 @@
 
     @if ($this->mayRead('ai'))
     {{-- ── AI Project Pulse ─────────────────────────────────────────────── --}}
-    <div style="background:linear-gradient(135deg,#0f172a 0%,#1e1b4b 50%,#0f172a 100%);border-radius:12px;padding:1.25rem;margin-bottom:1rem;border:1px solid rgba(99,102,241,0.3);position:relative;overflow:hidden;">
+    <div style="background:linear-gradient(135deg,#0f172a 0%,#1e1b4b 50%,#0f172a 100%);border-radius:12px;padding:1.25rem;margin-bottom:1rem;border:1px solid rgba(29, 78, 216, 0.3);position:relative;overflow:hidden;">
         {{-- Background glow --}}
-        <div style="position:absolute;top:-30px;right:-30px;width:120px;height:120px;background:radial-gradient(circle,rgba(99,102,241,0.4) 0%,transparent 70%);border-radius:50%;pointer-events:none;"></div>
+        <div style="position:absolute;top:-30px;right:-30px;width:120px;height:120px;background:radial-gradient(circle,rgba(29, 78, 216, 0.4) 0%,transparent 70%);border-radius:50%;pointer-events:none;"></div>
 
         {{-- Header row --}}
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;flex-wrap:wrap;gap:8px;">
             <div style="display:flex;align-items:center;gap:8px;">
-                <div style="width:32px;height:32px;background:rgba(99,102,241,0.2);border:1px solid rgba(99,102,241,0.4);border-radius:8px;display:flex;align-items:center;justify-content:center;">
+                <div style="width:32px;height:32px;background:rgba(29, 78, 216, 0.2);border:1px solid rgba(29, 78, 216, 0.4);border-radius:8px;display:flex;align-items:center;justify-content:center;">
                     <svg fill="none" viewBox="0 0 24 24" stroke="#a5b4fc" stroke-width="1.5" style="width:16px;height:16px;">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z" />
                     </svg>
                 </div>
                 <div>
                     <div style="font-size:13px;font-weight:700;color:#e2e8f0;letter-spacing:0.02em;">AI Project Pulse</div>
-                    <div style="font-size:11px;color:#6366f1;">Powered by Google Gemini · Live project intelligence</div>
+                    <div style="font-size:11px;color:var(--fi-accent, #1d4ed8);">Powered by Google Gemini · Live project intelligence</div>
                 </div>
             </div>
             <button wire:click="generateAiPulse"
                 wire:loading.attr="disabled"
-                style="display:inline-flex;align-items:center;gap:6px;padding:7px 16px;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:white;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;transition:opacity .2s;"
+                style="display:inline-flex;align-items:center;gap:6px;padding:7px 16px;background:linear-gradient(135deg,var(--fi-accent, #1d4ed8),#8b5cf6);color:white;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;transition:opacity .2s;"
                 wire:loading.class="opacity-50">
                 <svg wire:loading.remove wire:target="generateAiPulse" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" style="width:14px;height:14px;">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
@@ -914,9 +645,9 @@
 
         {{-- AI Pulse output --}}
         @if($this->aiPulse)
-            <div style="background:rgba(255,255,255,0.05);border:1px solid rgba(99,102,241,0.2);border-radius:8px;padding:1rem;margin-bottom:1rem;color:#e2e8f0;font-size:13px;line-height:1.7;"><div class="ai-answer ai-answer-dark">{{ \App\Services\Ai\AnswerFormatter::html($this->aiPulse) }}</div></div>
+            <div style="background:rgba(255,255,255,0.05);border:1px solid rgba(29, 78, 216, 0.2);border-radius:8px;padding:1rem;margin-bottom:1rem;color:#e2e8f0;font-size:13px;line-height:1.7;"><div class="ai-answer ai-answer-dark">{{ \App\Services\Ai\AnswerFormatter::html($this->aiPulse) }}</div></div>
         @elseif(!$this->aiPulseLoading)
-            <div style="background:rgba(255,255,255,0.03);border:1px dashed rgba(99,102,241,0.3);border-radius:8px;padding:1rem;text-align:center;margin-bottom:1rem;">
+            <div style="background:rgba(255,255,255,0.03);border:1px dashed rgba(29, 78, 216, 0.3);border-radius:8px;padding:1rem;text-align:center;margin-bottom:1rem;">
                 <div style="color:#6b7280;font-size:12px;">Click "Generate AI Pulse" to get a live, plain-English analysis of this project's current status across all modules.</div>
             </div>
         @endif
@@ -925,27 +656,27 @@
         <div style="height:1px;background:rgba(255,255,255,0.06);margin-bottom:1rem;"></div>
 
         {{-- Conversational Q&A --}}
-        <div style="font-size:11px;font-weight:700;color:#6366f1;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">Ask About This Project</div>
+        <div style="font-size:11px;font-weight:700;color:var(--fi-accent, #1d4ed8);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">Ask About This Project</div>
         <div style="display:flex;gap:8px;align-items:stretch;">
             <input
                 wire:model="aiQuestion"
                 wire:keydown.enter="askAi"
                 type="text"
                 placeholder="e.g. What are the biggest risks right now? How many tasks are overdue?"
-                style="flex:1;padding:8px 12px;background:rgba(255,255,255,0.07);border:1px solid rgba(99,102,241,0.3);border-radius:8px;color:#e2e8f0;font-size:12px;outline:none;"
+                style="flex:1;padding:8px 12px;background:rgba(255,255,255,0.07);border:1px solid rgba(29, 78, 216, 0.3);border-radius:8px;color:#e2e8f0;font-size:12px;outline:none;"
             >
             <button wire:click="askAi"
                 wire:loading.attr="disabled"
                 wire:loading.class="opacity-50"
-                style="padding:8px 16px;background:rgba(99,102,241,0.2);border:1px solid rgba(99,102,241,0.4);border-radius:8px;color:#a5b4fc;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;transition:all .2s;">
+                style="padding:8px 16px;background:rgba(29, 78, 216, 0.2);border:1px solid rgba(29, 78, 216, 0.4);border-radius:8px;color:#a5b4fc;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;transition:all .2s;">
                 <span wire:loading.remove wire:target="askAi">Ask AI</span>
                 <span wire:loading wire:target="askAi">…</span>
             </button>
         </div>
 
         @if($this->aiAnswer)
-            <div style="background:rgba(255,255,255,0.05);border:1px solid rgba(99,102,241,0.2);border-radius:8px;padding:0.875rem;margin-top:10px;color:#e2e8f0;font-size:13px;line-height:1.7;">
-                <div style="font-size:10px;font-weight:700;color:#6366f1;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;">AI Response</div>
+            <div style="background:rgba(255,255,255,0.05);border:1px solid rgba(29, 78, 216, 0.2);border-radius:8px;padding:0.875rem;margin-top:10px;color:#e2e8f0;font-size:13px;line-height:1.7;">
+                <div style="font-size:10px;font-weight:700;color:var(--fi-accent, #1d4ed8);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;">AI Response</div>
                 <div class="ai-answer ai-answer-dark">{{ \App\Services\Ai\AnswerFormatter::html($this->aiAnswer) }}</div>
             </div>
         @endif

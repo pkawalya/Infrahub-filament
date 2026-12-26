@@ -1,55 +1,6 @@
 <x-filament-panels::page>
     @include('filament.app.pages.modules.partials.stat-cards', ['stats' => $this->getStats()])
 
-    @push('styles')
-        <style>
-
-            /* ─── Summary Strip ─── */
-            .fin-summary-strip { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:1rem; }
-            @media(max-width:640px) { .fin-summary-strip { grid-template-columns:repeat(2,1fr); } }
-            .fin-summary-stat { padding:16px; border-radius:10px; text-align:center; }
-            .fin-summary-stat.default { background:#f9fafb; border:1px solid #e5e7eb; }
-            .dark .fin-summary-stat.default { background:rgba(255,255,255,.02); border-color:rgba(255,255,255,.06); }
-            .fin-summary-stat .stat-num { font-size:24px; font-weight:800; }
-            .fin-summary-stat .stat-label { font-size:11px; text-transform:uppercase; letter-spacing:0.5px; }
-            .fin-muted { color:#6b7280; }
-            .dark .fin-muted { color:#9ca3af; }
-
-            /* ─── Alert Strip ─── */
-            .fin-alert { display:flex; align-items:center; gap:8px; padding:8px 14px; border-radius:6px; margin-bottom:0.75rem; font-size:12px; }
-            .fin-alert.danger { background:#fef2f2; border:1px solid #fecaca; color:#991b1b; }
-            .dark .fin-alert.danger { background:rgba(220,38,38,.08); border-color:rgba(220,38,38,.15); color:#f87171; }
-
-            /* ─── Cash Flow Chart ─── */
-            .cashflow-chart { display:flex; align-items:flex-end; gap:3px; height:100px; padding:8px 0; }
-            .cashflow-bar { flex:1; border-radius:3px 3px 0 0; transition:height 0.3s; position:relative; min-width:0; }
-            .cashflow-bar:hover { opacity:0.85; }
-            .cashflow-label { font-size:8px; color:#9ca3af; text-align:center; margin-top:2px; line-height:1; }
-            .cashflow-legend { display:flex; gap:12px; font-size:10px; color:#6b7280; margin-top:4px; }
-            .cashflow-legend span::before { content:''; display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:4px; vertical-align:middle; }
-            .cashflow-legend .inv::before { background:#6366f1; }
-            .cashflow-legend .rec::before { background:#10b981; }
-            .cashflow-legend .exp::before { background:#ef4444; }
-
-            /* ─── Aging Buckets ─── */
-            .aging-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:0.5rem; margin-bottom:1rem; }
-            @media(max-width:640px) { .aging-grid { grid-template-columns:repeat(3,1fr); } }
-            .aging-bucket { text-align:center; padding:8px; border-radius:8px; border:1px solid #e5e7eb; background:#f9fafb; }
-            .dark .aging-bucket { background:rgba(255,255,255,.02); border-color:rgba(255,255,255,.06); }
-            .aging-bucket .bucket-label { font-size:9px; font-weight:700; text-transform:uppercase; color:#6b7280; margin-bottom:2px; }
-            .aging-bucket .bucket-value { font-size:0.9rem; font-weight:800; }
-            .aging-bucket .bucket-count { font-size:9px; color:#9ca3af; }
-
-            /* ─── Category Breakdown ─── */
-            .cat-breakdown { display:flex; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem; }
-            .cat-card { border-radius:0.5rem; padding:0.5rem 0.75rem; border:1px solid #e5e7eb; background:#f9fafb; min-width:120px; flex:1; max-width:180px; }
-            .dark .cat-card { background:rgba(255,255,255,.02); border-color:rgba(255,255,255,.06); }
-            .cat-card .cat-label { font-weight:600; font-size:0.6rem; text-transform:uppercase; letter-spacing:0.04em; color:#6b7280; }
-            .cat-card .cat-total { font-weight:700; font-size:0.85rem; color:#ef4444; }
-            .cat-card .cat-count { font-size:0.55rem; color:#9ca3af; }
-        </style>
-    @endpush
-
     {{-- Overdue Invoice Alert --}}
     @php
         $overdueInvoices = \App\Models\Invoice::where('cde_project_id', $this->record->id)
@@ -288,7 +239,7 @@
                     Budget vs Actuals · {{ $bva['budget_fmt'] }} Budget
                 </div>
                 @foreach([
-                    ['Invoiced', $bva['invoiced_pct'], $bva['invoiced_fmt'], '#6366f1'],
+                    ['Invoiced', $bva['invoiced_pct'], $bva['invoiced_fmt'], 'var(--fi-accent, #1d4ed8)'],
                     ['Received', $bva['received_pct'], $bva['received_fmt'], '#10b981'],
                     ['Expenses', $bva['expenses_pct'], $bva['expenses_fmt'], '#ef4444'],
                 ] as [$label, $pct, $fmt, $color])
@@ -349,7 +300,7 @@
                     @foreach($cashFlow as $m)
                         <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;">
                             <div style="display:flex;gap:1px;align-items:flex-end;height:80px;width:100%;">
-                                <div class="cashflow-bar" style="background:#6366f1;height:{{ $maxVal > 0 ? max(2, ($m['invoiced'] / $maxVal) * 80) : 2 }}px;" title="Invoiced: {{ \App\Support\CurrencyHelper::format($m['invoiced'], 0) }}"></div>
+                                <div class="cashflow-bar" style="background:var(--fi-accent, #1d4ed8);height:{{ $maxVal > 0 ? max(2, ($m['invoiced'] / $maxVal) * 80) : 2 }}px;" title="Invoiced: {{ \App\Support\CurrencyHelper::format($m['invoiced'], 0) }}"></div>
                                 <div class="cashflow-bar" style="background:#10b981;height:{{ $maxVal > 0 ? max(2, ($m['received'] / $maxVal) * 80) : 2 }}px;" title="Received: {{ \App\Support\CurrencyHelper::format($m['received'], 0) }}"></div>
                                 <div class="cashflow-bar" style="background:#ef4444;height:{{ $maxVal > 0 ? max(2, ($m['expenses'] / $maxVal) * 80) : 2 }}px;" title="Expenses: {{ \App\Support\CurrencyHelper::format($m['expenses'], 0) }}"></div>
                             </div>

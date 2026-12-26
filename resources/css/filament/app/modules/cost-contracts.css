@@ -1,0 +1,128 @@
+/* ─── Cost & Contracts Module ─── */
+.cc-waterfall {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 4px;
+    margin-bottom: 16px;
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 16px;
+}
+
+.dark .cc-waterfall {
+    background: rgba(30, 41, 59, 0.5);
+    border-color: rgba(255, 255, 255, 0.08);
+}
+
+.cc-wf-item {
+    text-align: center;
+    padding: 10px 6px;
+    position: relative;
+}
+
+.cc-wf-item + .cc-wf-item::before {
+    content: '→';
+    position: absolute;
+    left: -6px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    font-size: 14px;
+}
+
+.cc-wf-label {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #64748b;
+    margin-bottom: 4px;
+}
+
+.dark .cc-wf-label {
+    color: #94a3b8;
+}
+
+.cc-wf-val {
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+.cc-progress-wrap {
+    margin-bottom: 16px;
+    padding: 14px 18px;
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+
+.dark .cc-progress-wrap {
+    background: rgba(30, 41, 59, 0.5);
+    border-color: rgba(255, 255, 255, 0.08);
+}
+
+.cc-progress-bar {
+    height: 10px;
+    border-radius: 99px;
+    background: #e2e8f0;
+    overflow: hidden;
+}
+
+.dark .cc-progress-bar {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.cc-progress-fill {
+    height: 100%;
+    border-radius: 99px;
+    transition: width .4s ease;
+}
+
+.cc-progress-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    color: #64748b;
+    margin-top: 6px;
+}
+
+.dark .cc-progress-meta {
+    color: #94a3b8;
+}
+
+.cert-alert-strip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border-radius: 6px;
+    margin-bottom: 0.75rem;
+    font-size: 11px;
+}
+
+.cert-alert-strip.warn {
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    color: #92400e;
+}
+
+.cert-alert-strip.danger {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+}
+
+.dark .cert-alert-strip.warn {
+    background: rgba(217, 119, 6, .08);
+    border-color: rgba(217, 119, 6, .15);
+    color: #fbbf24;
+}
+
+.dark .cert-alert-strip.danger {
+    background: rgba(220, 38, 38, .08);
+    border-color: rgba(220, 38, 38, .15);
+    color: #f87171;
+}

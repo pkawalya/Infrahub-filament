@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\BoqController;
+use App\Http\Controllers\Api\ChangeOrderController;
 use App\Http\Controllers\Api\CrewAttendanceController;
 use App\Http\Controllers\Api\DailySiteDiaryController;
 use App\Http\Controllers\Api\DocumentController;
@@ -9,6 +11,7 @@ use App\Http\Controllers\Api\EquipmentController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\NcrController;
 use App\Http\Controllers\Api\OfflineSyncController;
+use App\Http\Controllers\Api\PaymentCertificateController;
 use App\Http\Controllers\Api\ProjectController;
 use App\Http\Controllers\Api\RfiController;
 use App\Http\Controllers\Api\SafetyController;
@@ -159,6 +162,18 @@ Route::prefix('v1')
                 Route::post('document-submissions/{submission}/reject', [DocumentSubmissionController::class, 'reject']);
             });
             Route::middleware('module:documents.delete')->delete('document-submissions/{submission}', [DocumentSubmissionController::class, 'destroy']);
+
+            // ─ Commercial (BOQs, Change Orders, Payment Certificates) ─
+            Route::middleware('module:boq.view')->group(function () {
+                Route::get('boqs', [BoqController::class, 'index']);
+                Route::get('boqs/{boq}', [BoqController::class, 'show']);
+            });
+            Route::middleware('module:financials.view')->group(function () {
+                Route::get('change-orders', [ChangeOrderController::class, 'index']);
+                Route::get('change-orders/{changeOrder}', [ChangeOrderController::class, 'show']);
+                Route::get('payment-certificates', [PaymentCertificateController::class, 'index']);
+                Route::get('payment-certificates/{paymentCertificate}', [PaymentCertificateController::class, 'show']);
+            });
         });
 
         // ─ Daily Site Diaries ─────────────────────────────

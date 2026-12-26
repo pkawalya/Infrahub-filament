@@ -9,11 +9,13 @@ use App\Models\Drawing;
 use App\Models\User;
 use App\Models\WorkflowInstance;
 use App\Services\Collaboration\DistributionService;
+use App\Services\Webhooks\WebhookDispatcher;
 use App\Services\Workflows\StepApproval;
 use App\Support\RecordUrl;
 use DomainException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * The one way a document or drawing is submitted, approved and returned: used by the pages, the API,
@@ -63,6 +65,29 @@ class DocumentReview extends StepApproval
     protected function finish(Model $record, User $user, string $text, ?string $note): void
     {
         $this->move($record, 'approved', $user, 'approved', $text);
+
+        if ($record->company_id) {
+            $companyId = (int) $record->company_id;
+            $payload = [
+                'id' => $record->id,
+                'number' => $this->numberOf($record),
+                'title' => $record->title,
+                'project_id' => $record->cde_project_id,
+                'approved_by' => $user->id,
+            ];
+
+            DB::afterCommit(function () use ($companyId, $payload): void {
+                try {
+                    app(WebhookDispatcher::class)->dispatch($companyId, 'document.approved', $payload);
+                } catch (\Throwable $e) {
+                    Log::warning('Failed to dispatch document.approved webhook', [
+                        'company_id' => $companyId,
+                        'document_id' => $payload['id'],
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            });
+        }
     }
 
     public function numberOf(Model $record): string
