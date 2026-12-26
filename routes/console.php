@@ -174,3 +174,9 @@ Schedule::command('obligations:weekly-summary')
     ->withoutOverlapping()
     ->onOneServer()
     ->appendOutputTo(storage_path('logs/weekly-party-summary.log'));
+
+// ── Text of documents: anything the upload itself did not get to read ──
+Schedule::command('documents:index')
+    ->hourly()
+    ->withoutOverlapping()
+    ->runInBackground();

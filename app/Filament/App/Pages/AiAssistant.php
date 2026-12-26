@@ -3,10 +3,15 @@
 namespace App\Filament\App\Pages;
 
 use App\Filament\App\Resources\CdeProjectResource;
-use App\Filament\App\Support\ProjectNavigation;
+use App\Models\AiConversation;
+use App\Services\Ai\AiUnavailable;
+use App\Services\Ai\ProjectAssistant;
 use App\Services\AiAssistantService;
-use App\Services\ProjectResponsibilityMatrix;
+use Filament\Actions\Action;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Illuminate\Support\Str;
+use Livewire\Attributes\Locked;
 
 class AiAssistant extends Page
 {
@@ -39,20 +44,13 @@ class AiAssistant extends Page
     // ── Freeform Chat ──
     public string $chatQuestion = '';
 
-    public string $chatAnswer = '';
+    #[Locked]
+    public ?int $conversationId = null;
 
-    public bool $chatLoading = false;
+    /** The project questions are about; null = all of them. */
+    public ?int $projectId = null;
 
-    // ── Document Summariser ──
-    public string $docTitle = '';
-
-    public string $docDescription = '';
-
-    public string $docDiscipline = '';
-
-    public string $docResult = '';
-
-    public bool $docLoading = false;
+    public ?string $chatError = null;
 
     // ── Safety Incident Analyser ──
     public string $incidentTitle = '';
@@ -117,245 +115,105 @@ class AiAssistant extends Page
         $this->activeTool = $tool;
     }
 
-    /**
-     * General-purpose chat with the AI — searches user's project data first.
-     */
-    public function askChat(): void
+    // ── Conversation ──
+
+    public function askChat(?string $question = null): void
     {
-        if (empty(trim($this->chatQuestion))) {
+        $question = trim(mb_substr($question ?? $this->chatQuestion, 0, 4000));
+        if ($question === '') {
             return;
         }
-
-        $this->chatLoading = true;
-        $this->chatAnswer = '';
-
-        $ai = app(AiAssistantService::class);
-
-        if (! $ai->isAvailable()) {
-            $this->chatAnswer = '⚠️ AI is not configured. Please add GEMINI_API_KEY to your .env file.';
-            $this->chatLoading = false;
-
-            return;
-        }
-
-        // ── Pull the user's real company data as context ──────────────────
-        $companyId = auth()->user()->company_id;
-        $dataContext = $this->gatherCompanyContext($companyId, $this->chatQuestion);
-
-        $context = 'You are InfraHub AI, an intelligent assistant embedded in a construction project management platform. '
-            .'You have access to the user\'s ACTUAL project data shown below. '
-            .'ALWAYS answer based on this real data first. Only use general knowledge if the data doesn\'t cover the question. '
-            .'When referencing data, cite specific project names, document titles, task names, or numbers. '
-            .'Be concise, professional, and actionable. Format responses with clear headings and bullet points where appropriate.'
-            ."\n\n═══ USER'S COMPANY DATA ═══\n".$dataContext;
-
-        $this->chatAnswer = $ai->ask($this->chatQuestion, $context, 2048, 0.3);
-
-        $this->history[] = [
-            'tool' => 'Chat',
-            'question' => $this->chatQuestion,
-            'time' => now()->format('H:i'),
-        ];
-
-        $this->chatLoading = false;
-    }
-
-    /**
-     * Gather relevant company data to inject as AI context.
-     * Queries projects, documents, tasks, tenders, BOQ, safety, and more — only what the person
-     * could open themselves: their projects, and on each the pages their role shows.
-     */
-    protected function gatherCompanyContext(int $companyId, string $question): string
-    {
-        $sections = [];
-        $q = strtolower($question);
-
-        // ── Always include: Projects overview ──
+        $this->chatError = null;
         $user = auth()->user();
-        $open = CdeProjectResource::getEloquentQuery()->latest()->get();
-        $projects = $open->take(20);
-        $seesCosts = fn ($project) => app(ProjectResponsibilityMatrix::class)->allows($user, $project, 'see_costs');
-        $idsFor = fn (string $page) => $open->filter(fn ($project) => ProjectNavigation::canOpen($project, $user, $page))->modelKeys();
-        // Records without a project are the company's own; outside people never get those.
-        $on = fn ($query, string $page) => $user->canManageCompany() ? $query
-            : $query->where(fn ($q) => $q->whereIn('cde_project_id', $idsFor($page))->when(! $user->isExternal(), fn ($q) => $q->orWhereNull('cde_project_id')));
-        $seesTenders = ! $user->isExternal() && $user->can('viewAny', \App\Models\Tender::class);
-
-        if ($projects->isNotEmpty()) {
-            $sections[] = "PROJECTS ({$projects->count()}):\n".$projects->map(fn ($p) => "• [{$p->id}] {$p->name} | Status: {$p->status} ".($seesCosts($p) ? '| Budget: '.number_format($p->budget ?? 0) : '').
-                ' | Start: '.($p->start_date ?? 'N/A').' | End: '.($p->end_date ?? 'N/A')
-            )->implode("\n");
+        $project = $this->projectId ? CdeProjectResource::getEloquentQuery()->find($this->projectId) : null;
+        $conversation = $this->conversation();
+        $history = $conversation?->messages()->reorder('id', 'desc')->limit(10)->get()->reverse()->map->only(['role', 'content'])->values()->all() ?? [];
+        // A conversation starts with the person's message.
+        while ($history && $history[0]['role'] !== 'user') {
+            array_shift($history);
         }
 
-        // ── Documents (if question relates to docs/files/documents) ──
-        if ($this->questionRelatesTo($q, ['document', 'file', 'drawing', 'report', 'upload', 'cde', 'revision', 'transmittal', 'rfi'])) {
-            $docs = $on(\App\Models\CdeDocument::where('company_id', $companyId), 'cde')
-                ->select('id', 'title', 'document_number', 'discipline', 'status', 'revision', 'file_type', 'created_at')
-                ->latest()
-                ->limit(30)
-                ->get();
-
-            if ($docs->isNotEmpty()) {
-                $sections[] = "DOCUMENTS ({$docs->count()} recent):\n".$docs->map(fn ($d) => "• [{$d->document_number}] {$d->title} | Discipline: {$d->discipline} | Status: {$d->status} | Rev: {$d->revision} | Type: {$d->file_type}"
-                )->implode("\n");
-            }
-        }
-
-        // ── Tasks ──
-        if ($this->questionRelatesTo($q, ['task', 'todo', 'progress', 'assign', 'deadline', 'workflow', 'milestone', 'schedule'])) {
-            $tasks = $on(\App\Models\Task::where('company_id', $companyId), 'schedule')
-                ->select('id', 'title', 'status', 'priority', 'due_date', 'cde_project_id')
-                ->latest()
-                ->limit(30)
-                ->get();
-
-            if ($tasks->isNotEmpty()) {
-                $sections[] = "TASKS ({$tasks->count()} recent):\n".$tasks->map(fn ($t) => "• {$t->title} | Status: {$t->status} | Priority: {$t->priority} | Due: ".($t->due_date ?? 'N/A')
-                )->implode("\n");
-            }
-        }
-
-        // ── Tenders ──
-        if ($seesTenders && $this->questionRelatesTo($q, ['tender', 'bid', 'procurement', 'rfp', 'rfq', 'quotation', 'award'])) {
-            $tenders = \App\Models\Tender::where('company_id', $companyId)
-                ->select('id', 'title', 'status', 'submission_deadline', 'estimated_value', 'created_at')
-                ->latest()
-                ->limit(20)
-                ->get();
-
-            if ($tenders->isNotEmpty()) {
-                $sections[] = "TENDERS ({$tenders->count()}):\n".$tenders->map(fn ($t) => "• {$t->title} | Status: {$t->status} | Deadline: ".($t->submission_deadline ?? 'N/A').
-                    ' | Est. Value: '.number_format($t->estimated_value ?? 0)
-                )->implode("\n");
-            }
-        }
-
-        // ── BOQ ──
-        if ($this->questionRelatesTo($q, ['boq', 'bill of quantities', 'cost', 'budget', 'expense', 'amount', 'payment', 'price'])) {
-            $boqs = \App\Models\Boq::whereIn('cde_project_id', $idsFor('boq'))
-                ->with('items:id,boq_id,description,quantity,unit,unit_rate')
-                ->latest()
-                ->limit(5)
-                ->get();
-
-            if ($boqs->isNotEmpty()) {
-                $boqData = $boqs->map(function ($boq) {
-                    $itemsSummary = $boq->items->take(10)->map(function ($i) {
-                        $rate = number_format($i->unit_rate ?? 0);
-                        $total = number_format(($i->quantity ?? 0) * ($i->unit_rate ?? 0));
-
-                        return "  - {$i->description} | Qty: {$i->quantity} {$i->unit} × {$rate} = {$total}";
-                    })->implode("\n");
-                    $projectName = $boq->project->name ?? 'N/A';
-
-                    return "• BOQ #{$boq->id} (Project: {$projectName}):\n{$itemsSummary}";
-                })->implode("\n");
-
-                $sections[] = "BILLS OF QUANTITIES:\n{$boqData}";
-            }
-        }
-
-        // ── Safety / SHEQ ──
-        if ($this->questionRelatesTo($q, ['safety', 'incident', 'hazard', 'risk', 'sheq', 'inspection', 'accident', 'injury'])) {
-            $incidents = $on(\App\Models\SafetyIncident::where('company_id', $companyId), 'sheq')
-                ->select('id', 'title', 'type', 'severity', 'status', 'location', 'created_at')
-                ->latest()
-                ->limit(20)
-                ->get();
-
-            if ($incidents->isNotEmpty()) {
-                $sections[] = "SAFETY INCIDENTS ({$incidents->count()}):\n".$incidents->map(fn ($i) => "• {$i->title} | Type: {$i->type} | Severity: {$i->severity} | Status: {$i->status} | Location: ".($i->location ?? 'N/A')
-                )->implode("\n");
-            }
-        }
-
-        // ── Contracts ──
-        if ($this->questionRelatesTo($q, ['contract', 'subcontract', 'agreement', 'vendor', 'supplier'])) {
-            $contracts = \App\Models\Contract::where('company_id', $companyId)
-                ->when(! $user->canManageCompany(), fn ($c) => $c->whereHas('projects', fn ($pq) => $pq->whereIn('cde_projects.id', $idsFor('contracts'))))
-                ->select('id', 'title', 'contract_number', 'type', 'original_value', 'status', 'start_date', 'end_date')
-                ->latest()
-                ->limit(15)
-                ->get();
-
-            if ($contracts->isNotEmpty()) {
-                $sections[] = "CONTRACTS ({$contracts->count()}):\n".$contracts->map(fn ($c) => "• [{$c->contract_number}] {$c->title} | Type: {$c->type}".
-                    ' | Value: '.number_format($c->original_value ?? 0)." | Status: {$c->status}"
-                )->implode("\n");
-            }
-        }
-
-        // ── Fallback: if no specific topic matched, include a broad summary ──
-        if (count($sections) <= 1) {
-            $docCount = $on(\App\Models\CdeDocument::where('company_id', $companyId), 'cde')->count();
-            $taskCount = $on(\App\Models\Task::where('company_id', $companyId), 'schedule')->count();
-            $tenderCount = $seesTenders ? \App\Models\Tender::where('company_id', $companyId)->count() : null;
-            $incidentCount = $on(\App\Models\SafetyIncident::where('company_id', $companyId), 'sheq')->count();
-
-            $sections[] = "SUMMARY STATS:\n"
-                ."• Total Projects: {$open->count()}\n"
-                ."• Total Documents: {$docCount}\n"
-                ."• Total Tasks: {$taskCount}\n"
-                .($seesTenders ? "• Total Tenders: {$tenderCount}\n" : '')
-                ."• Total Safety Incidents: {$incidentCount}";
-
-            // Include recent activity across all types
-            $recentDocs = $on(\App\Models\CdeDocument::where('company_id', $companyId), 'cde')
-                ->select('title', 'document_number', 'status', 'created_at')
-                ->latest()->limit(10)->get();
-
-            if ($recentDocs->isNotEmpty()) {
-                $sections[] = "RECENT DOCUMENTS:\n".$recentDocs->map(fn ($d) => "• [{$d->document_number}] {$d->title} | {$d->status} | {$d->created_at->diffForHumans()}"
-                )->implode("\n");
-            }
-        }
-
-        return implode("\n\n", $sections) ?: 'No project data found for this company.';
-    }
-
-    /**
-     * Check if the user's question relates to specific topics.
-     */
-    protected function questionRelatesTo(string $question, array $keywords): bool
-    {
-        foreach ($keywords as $keyword) {
-            if (str_contains($question, $keyword)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Summarise a document.
-     */
-    public function summariseDocument(): void
-    {
-        if (empty(trim($this->docTitle))) {
-            return;
-        }
-
-        $this->docLoading = true;
-        $this->docResult = '';
-
-        $ai = app(AiAssistantService::class);
-        if (! $ai->isAvailable()) {
-            $this->docResult = '⚠️ AI not configured.';
-            $this->docLoading = false;
+        try {
+            $answer = app(ProjectAssistant::class)->ask($user, $question, $history, $project);
+        } catch (AiUnavailable $e) {
+            $this->chatError = $e->getMessage();
+            $this->chatQuestion = $question; // kept, to try again
 
             return;
         }
 
-        $this->docResult = $ai->summariseDocument($this->docTitle, $this->docDescription, $this->docDiscipline);
+        $conversation ??= AiConversation::create(['company_id' => $user->company_id, 'user_id' => $user->id, 'cde_project_id' => $project?->id, 'title' => Str::limit($question, 80)]);
+        $conversation->messages()->create(['company_id' => $conversation->company_id, 'role' => 'user', 'content' => $question]);
+        $conversation->messages()->create(['company_id' => $conversation->company_id, 'role' => 'assistant', 'content' => $answer['text'], 'tokens' => $answer['tokens']]);
+        $conversation->touch();
+        $this->conversationId = $conversation->id;
+        $this->chatQuestion = '';
+    }
 
-        $this->history[] = [
-            'tool' => 'Document Summary',
-            'question' => $this->docTitle,
-            'time' => now()->format('H:i'),
+    public function newConversation(): void
+    {
+        $this->reset('conversationId', 'chatQuestion', 'chatError');
+    }
+
+    public function openConversation(int $id): void
+    {
+        $conversation = $this->myConversations()->findOrFail($id);
+        $this->conversationId = $conversation->id;
+        $this->projectId = $conversation->cde_project_id;
+        $this->chatError = null;
+    }
+
+    public function deleteConversation(int $id): void
+    {
+        $this->myConversations()->findOrFail($id)->delete();
+        if ($this->conversationId === $id) {
+            $this->newConversation();
+        }
+    }
+
+    private function myConversations()
+    {
+        return AiConversation::where('user_id', auth()->id())->where('company_id', auth()->user()->company_id);
+    }
+
+    public function conversation(): ?AiConversation
+    {
+        return $this->conversationId ? $this->myConversations()->find($this->conversationId) : null;
+    }
+
+    protected function getViewData(): array
+    {
+        return [
+            'messages' => $this->conversation()?->messages ?? collect(),
+            'conversations' => $this->myConversations()->latest('updated_at')->limit(30)->get(),
+            'projects' => CdeProjectResource::getEloquentQuery()->orderBy('name')->pluck('name', 'id'),
+            'readsDocuments' => (bool) auth()->user()->company?->ai_reads_documents,
         ];
+    }
 
-        $this->docLoading = false;
+    protected function getHeaderActions(): array
+    {
+        $company = auth()->user()->company;
+        $on = (bool) $company?->ai_reads_documents;
+
+        return [
+            Action::make('documentReading')
+                ->label($on ? 'AI reads documents: on' : 'Let AI read documents')
+                ->icon($on ? 'heroicon-o-check-circle' : 'heroicon-o-document-magnifying-glass')
+                ->color($on ? 'success' : 'primary')
+                ->visible(fn () => $company && auth()->user()->canManageCompany())
+                ->requiresConfirmation()
+                ->modalHeading($on ? 'Stop the AI from reading documents?' : 'Let the AI read your documents?')
+                ->modalDescription($on
+                    ? 'The assistant will only see titles and numbers again. Summaries already made stay.'
+                    : 'When someone asks about a document, parts of its text are sent to Google Gemini to write the answer. On Google\'s free plan Google may use that text to improve its products and people may review it, so use a paid Google plan for confidential documents. People still only get answers from documents they can open themselves.')
+                ->modalSubmitActionLabel($on ? 'Switch off' : 'Switch on')
+                ->action(function () use ($company, $on): void {
+                    abort_unless(auth()->user()->canManageCompany(), 403);
+                    $company->forceFill(['ai_reads_documents' => ! $on])->save();
+                    Notification::make()->success()->title($on ? 'The AI no longer reads documents' : 'The AI can now read documents')->send();
+                }),
+        ];
     }
 
     /**

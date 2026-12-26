@@ -2,10 +2,9 @@
     <div class="space-y-6">
 
         {{-- Tool Selector --}}
-        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2">
             @foreach ([
                 'chat'     => ['💬', 'Ask AI'],
-                'document' => ['📄', 'Documents'],
                 'safety'   => ['🛡️', 'Safety'],
                 'tasks'    => ['📋', 'Tasks'],
                 'boq'      => ['🧮', 'BOQ'],
@@ -28,54 +27,61 @@
 
             {{-- CHAT --}}
             @if ($activeTool === 'chat')
-            <div class="p-6 space-y-4">
-                <div>
-                    <h3 class="text-base font-semibold text-gray-950 dark:text-white">💬 Ask InfraHub AI</h3>
-                    <p class="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Ask anything about construction, safety, procurement, or project management.</p>
-                </div>
-                <div class="flex gap-3">
-                    <input type="text" wire:model="chatQuestion" wire:keydown.enter="askChat"
-                        placeholder="e.g. What are the key steps for concrete curing?"
-                        class="fi-input block w-full rounded-lg border-gray-300 shadow-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white sm:text-sm focus:border-primary-500 focus:ring-primary-500" />
-                    <button wire:click="askChat" wire:loading.attr="disabled" wire:target="askChat"
-                        class="fi-btn fi-btn-size-md inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold text-white bg-primary-600 hover:bg-primary-500 disabled:opacity-50 whitespace-nowrap">
-                        <span wire:loading.remove wire:target="askChat">Ask</span>
-                        <span wire:loading wire:target="askChat">Thinking…</span>
-                    </button>
-                </div>
-                @if ($chatAnswer)
-                <div class="p-4 rounded-lg bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-gray-700">
-                    <div class="prose dark:prose-invert prose-sm max-w-none">{!! \Illuminate\Support\Str::markdown($chatAnswer) !!}</div>
-                </div>
-                @endif
-            </div>
-            @endif
+            <div class="grid grid-cols-1 lg:grid-cols-[230px_1fr]">
+                <aside class="border-b lg:border-b-0 lg:border-r border-gray-200 dark:border-white/10 p-3 space-y-2">
+                    <button type="button" wire:click="newConversation"
+                        class="w-full rounded-lg border border-gray-300 dark:border-white/20 px-3 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/5">+ New conversation</button>
+                    <div class="max-h-40 lg:max-h-[55vh] overflow-y-auto space-y-0.5">
+                        @foreach ($conversations as $c)
+                            <div class="group flex items-center rounded-lg {{ $c->id === $conversationId ? 'bg-primary-50 dark:bg-primary-400/10' : 'hover:bg-gray-50 dark:hover:bg-white/5' }}">
+                                <button type="button" wire:click="openConversation({{ $c->id }})" class="flex-1 min-w-0 truncate px-3 py-2 text-left text-sm text-gray-700 dark:text-gray-300" title="{{ $c->title }}">{{ $c->title }}</button>
+                                <button type="button" wire:click="deleteConversation({{ $c->id }})" wire:confirm="Delete this conversation?" aria-label="Delete conversation" class="px-2 text-gray-400 hover:text-red-600">✕</button>
+                            </div>
+                        @endforeach
+                    </div>
+                </aside>
 
-            {{-- DOCUMENT --}}
-            @if ($activeTool === 'document')
-            <div class="p-6 space-y-4">
-                <div>
-                    <h3 class="text-base font-semibold text-gray-950 dark:text-white">📄 Document Intelligence</h3>
-                    <p class="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Summarise documents and auto-classify discipline & status.</p>
+                <div class="flex flex-col p-4 sm:p-6 gap-4 min-w-0">
+                    @if ($messages->isEmpty())
+                        <div>
+                            <h3 class="text-base font-semibold text-gray-950 dark:text-white">Ask about your projects</h3>
+                            <p class="text-sm text-gray-600 dark:text-gray-400 mt-0.5">
+                                The assistant looks things up in the projects you can open{{ $readsDocuments ? ', reads the documents, and shows the page each answer comes from.' : '.' }}
+                                @unless ($readsDocuments) It cannot read inside documents yet; a company administrator can allow that. @endunless
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            @foreach (array_filter(['What needs attention this week?', 'Which tasks are overdue, and on which projects?', 'Which RFIs are still waiting for an answer?', $readsDocuments ? 'What do our documents say about retention and payment terms?' : 'Which documents are waiting for review?']) as $example)
+                                <button type="button" wire:click="askChat(@js($example))" wire:loading.attr="disabled" class="rounded-full border border-gray-300 dark:border-white/20 px-3 py-1.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5">{{ $example }}</button>
+                            @endforeach
+                        </div>
+                    @endif
+
+                    <div class="space-y-4" aria-live="polite">
+                        @foreach ($messages as $message)
+                            @if ($message->role === 'user')
+                                <div class="flex justify-end"><div class="max-w-[85%] rounded-xl bg-primary-600 px-4 py-2 text-sm text-white whitespace-pre-line">{{ $message->content }}</div></div>
+                            @else
+                                <div class="ai-answer">{{ \App\Services\Ai\AnswerFormatter::html($message->content) }}</div>
+                            @endif
+                        @endforeach
+                        <p wire:loading wire:target="askChat" class="text-sm text-gray-500 dark:text-gray-400">Looking through your projects…</p>
+                        @if ($chatError)
+                            <p class="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-300">{{ $chatError }}</p>
+                        @endif
+                    </div>
+
+                    <form wire:submit="askChat" class="flex flex-wrap sm:flex-nowrap gap-2 items-end">
+                        <select wire:model="projectId" aria-label="Project" class="ai-field w-full sm:w-48">
+                            <option value="">All my projects</option>
+                            @foreach ($projects as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach
+                        </select>
+                        <input type="text" wire:model="chatQuestion" maxlength="4000" aria-label="Your question" placeholder="{{ $messages->isEmpty() ? 'Ask a question…' : 'Ask a follow-up…' }}"
+                            class="ai-field flex-1 min-w-0" />
+                        <button type="submit" wire:loading.attr="disabled" wire:target="askChat" class="rounded-lg px-4 py-2 text-sm font-semibold text-white bg-primary-600 hover:bg-primary-500 disabled:opacity-50">Ask</button>
+                    </form>
+                    <p class="text-xs text-gray-500 dark:text-gray-400">AI can be wrong. Check the source before you act on an answer.</p>
                 </div>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <input type="text" wire:model="docTitle" placeholder="Document title *"
-                        class="fi-input block w-full rounded-lg border-gray-300 shadow-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white sm:text-sm" />
-                    <input type="text" wire:model="docDiscipline" placeholder="Discipline (e.g. structural)"
-                        class="fi-input block w-full rounded-lg border-gray-300 shadow-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white sm:text-sm" />
-                </div>
-                <textarea wire:model="docDescription" rows="3" placeholder="Description or key contents…"
-                    class="fi-input block w-full rounded-lg border-gray-300 shadow-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white sm:text-sm"></textarea>
-                <button wire:click="summariseDocument" wire:loading.attr="disabled" wire:target="summariseDocument"
-                    class="fi-btn fi-btn-size-md inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold text-white bg-primary-600 hover:bg-primary-500 disabled:opacity-50">
-                    <span wire:loading.remove wire:target="summariseDocument">✨ Summarise</span>
-                    <span wire:loading wire:target="summariseDocument">Analysing…</span>
-                </button>
-                @if ($docResult)
-                <div class="p-4 rounded-lg bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-gray-700">
-                    <div class="prose dark:prose-invert prose-sm max-w-none">{!! \Illuminate\Support\Str::markdown($docResult) !!}</div>
-                </div>
-                @endif
             </div>
             @endif
 
@@ -197,7 +203,7 @@
                 </div>
                 @if ($boqResult)
                 <div class="p-4 rounded-lg bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-gray-700">
-                    <div class="prose dark:prose-invert prose-sm max-w-none">{!! \Illuminate\Support\Str::markdown($boqResult) !!}</div>
+                    <div class="prose dark:prose-invert prose-sm max-w-none">{{ \App\Services\Ai\AnswerFormatter::html($boqResult) }}</div>
                 </div>
                 @endif
             </div>
@@ -269,7 +275,7 @@
                 </button>
                 @if ($diaryResult)
                 <div class="p-4 rounded-lg bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-gray-700">
-                    <div class="prose dark:prose-invert prose-sm max-w-none">{!! \Illuminate\Support\Str::markdown($diaryResult) !!}</div>
+                    <div class="prose dark:prose-invert prose-sm max-w-none">{{ \App\Services\Ai\AnswerFormatter::html($diaryResult) }}</div>
                 </div>
                 @endif
             </div>

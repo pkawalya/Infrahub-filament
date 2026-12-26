@@ -149,7 +149,7 @@ class ReportingPage extends BaseModulePage
 
     /**
      * Called by the Blade template "Ask" button for conversational Q&A.
-     * The AI has access to the same live KPI context.
+     * The assistant looks things up in this project, as far as the person may see it.
      */
     public function askAi(): void
     {
@@ -159,51 +159,11 @@ class ReportingPage extends BaseModulePage
             return;
         }
 
-        $this->aiAnswerLoading = true;
-        $this->aiAnswer = '';
-
-        $r = $this->record;
-        $ai = app(AiAssistantService::class);
-
-        if (! $ai->isAvailable()) {
-            $this->aiAnswer = '⚠️ AI is not configured. Add your GEMINI_API_KEY to .env.';
-            $this->aiAnswerLoading = false;
-
-            return;
+        try {
+            $this->aiAnswer = app(\App\Services\Ai\ProjectAssistant::class)->ask(auth()->user(), mb_substr($this->aiQuestion, 0, 4000), [], $this->record)['text'];
+        } catch (\App\Services\Ai\AiUnavailable $e) {
+            $this->aiAnswer = $e->getMessage();
         }
-
-        // Build live context snapshot
-        $totalTasks = $r->tasks()->count();
-        $doneTasks = $r->tasks()->where('status', 'done')->count();
-        $overdueTasks = $r->tasks()->where('status', '!=', 'done')->whereNotNull('due_date')->where('due_date', '<', now())->count();
-        $openRfis = $r->rfis()->whereIn('status', ['open', 'under_review'])->count();
-        $openIncidents = $r->safetyIncidents()->whereNotIn('status', ['closed', 'resolved'])->count();
-        $critIncidents = $r->safetyIncidents()->whereIn('severity', ['critical', 'fatal'])->whereNotIn('status', ['closed', 'resolved'])->count();
-        $invoiced = (float) Invoice::where('cde_project_id', $r->id)->sum('total_amount');
-        $received = (float) InvoicePayment::where('company_id', $r->company_id)->where('cde_project_id', $r->id)->sum('amount');
-        $openSnags = $r->snagItems()->whereIn('status', ['open', 'in_progress'])->count();
-
-        $context = <<<CONTEXT
-You are the AI Project Intelligence assistant for Infrahub, a construction management platform.
-You have access to the following LIVE project data for "{$r->name}":
-
-PROJECT SNAPSHOT (as of today):
-- Name: {$r->name}
-- Status: {$r->status}
-- Tasks: {$doneTasks}/{$totalTasks} done, {$overdueTasks} overdue
-- Documents: {$r->documents()->count()} total
-- Open RFIs: {$openRfis}
-- Safety Incidents: {$openIncidents} open (including {$critIncidents} critical)
-- Total Invoiced: {$invoiced}
-- Total Received: {$received}
-- Open Snags/Defects: {$openSnags}
-
-Answer the user's question based on this data. Be concise, direct, and actionable.
-If the question is outside the scope of this project data, say so politely.
-CONTEXT;
-
-        $this->aiAnswer = $ai->ask($this->aiQuestion, $context, 800, 0.4);
-        $this->aiAnswerLoading = false;
     }
 
     private function from(): Carbon

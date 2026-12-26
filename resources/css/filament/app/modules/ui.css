@@ -154,3 +154,26 @@
     .ih-module .gantt-toolbar { flex-direction: row !important; justify-content: flex-start !important; align-items: center !important; }
     .ih-module .gantt-toolbar > div[style*="width:1px"], .ih-module .gantt-indent-controls { display: none !important; }
 }
+
+/* ── AI answers: plain readable text; citations look like small document tags ── */
+.ai-answer { font-size: 14px; line-height: 1.65; color: #1f2937; overflow-wrap: anywhere; }
+.dark .ai-answer, .ai-answer-dark { color: #e2e8f0; }
+.ai-answer > * + * { margin-top: 0.6em; }
+.ai-answer h1, .ai-answer h2, .ai-answer h3, .ai-answer h4 { font-weight: 700; font-size: 1.05em; }
+.ai-answer ul { list-style: disc; padding-left: 1.3em; }
+.ai-answer ol { list-style: decimal; padding-left: 1.5em; }
+.ai-answer li + li { margin-top: 0.25em; }
+.ai-answer table { display: block; overflow-x: auto; border-collapse: collapse; font-size: 13px; }
+.ai-answer th, .ai-answer td { border: 1px solid #cbd5e1; padding: 5px 9px; text-align: left; vertical-align: top; }
+.dark .ai-answer th, .dark .ai-answer td, .ai-answer-dark th, .ai-answer-dark td { border-color: #475569; }
+.ai-cite { display: inline-block; padding: 0 6px; border-radius: 4px; background: #dbeafe; color: #1e40af; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.ai-cite:hover { text-decoration: underline; }
+.dark .ai-cite, .ai-answer-dark .ai-cite { background: #1e3a8a; color: #dbeafe; }
+
+/* Forms and messages opened from a side panel must appear above it. */
+body:has(.cde-drawer-overlay, .ih-overlay) :is(.fi-modal-close-overlay, .fi-modal-window-ctn) { z-index: 10001; }
+body:has(.cde-drawer-overlay, .ih-overlay) .fi-no { z-index: 10002; }
+
+.ai-field { height: 40px; padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 8px; background-color: #fff; color: #111827; font-size: 14px; }
+select.ai-field { padding-right: 32px; text-overflow: ellipsis; }
+.dark .ai-field { border-color: #475569; background-color: #1f2937; color: #fff; }

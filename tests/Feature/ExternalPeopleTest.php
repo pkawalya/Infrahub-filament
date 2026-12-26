@@ -1028,12 +1028,20 @@ class ExternalPeopleTest extends TestCase
             $contract->projects()->attach($project->id);
         }
         \App\Models\Tender::withoutGlobalScopes()->create(['company_id' => $this->company->id, 'title' => 'Tender secret', 'reference' => uniqid(), 'status' => 'identified']);
-        $told = function ($user, string $question = 'document task tender boq safety contract'): string {
+        $told = function ($user): string {
             $this->actingAs($user->fresh());
             \App\Services\ProjectVisibility::forget();
+            $tools = new \App\Services\Ai\AssistantTools(auth()->user());
+            $said = [$tools->call('list_projects', []), $tools->call('list_tenders', []), $tools->call('find_documents', ['words' => 'file'])];
+            foreach (['task', 'incident'] as $kind) {
+                $said[] = $tools->call('list_records', ['kind' => $kind]);
+            }
+            foreach ([$this->project, $this->otherProject] as $project) {
+                $said[] = $tools->call('project_overview', ['project_id' => $project->id]);
+                $said[] = $tools->call('contracts_and_quantities', ['project_id' => $project->id]);
+            }
 
-            return (new \ReflectionMethod(\App\Filament\App\Pages\AiAssistant::class, 'gatherCompanyContext'))
-                ->invoke(new \App\Filament\App\Pages\AiAssistant, $this->company->id, $question);
+            return json_encode($said);
         };
         $everything = ['Task', 'Slip', 'File', 'Item', 'Deal'];
 
@@ -1049,10 +1057,98 @@ class ExternalPeopleTest extends TestCase
         $this->assertStringNotContainsString($this->otherProject->name, $staff);
 
         $subcontractor = $told($this->external('subcontractor'));
-        foreach (['Theirs', 'Item', 'Deal', 'Budget', 'Tender secret'] as $hidden) {
+        foreach (['Theirs', 'Item', 'Deal', 'budget', 'Tender secret'] as $hidden) {
             $this->assertStringNotContainsString($hidden, $subcontractor);
         }
-        $this->assertStringContainsString('Total Projects: 1', $told($this->external(null, 'member'), 'hello'));
+    }
+
+    public function test_a_drawing_approval_covers_only_what_the_reviewer_approved(): void
+    {
+        $as = function (string $role) {
+            $user = $this->external($role, 'member');
+            foreach (['view_any_drawing', 'view_drawing', 'create_drawing', 'update_drawing', 'delete_drawing'] as $permission) {
+                $user->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate($permission, 'web'));
+            }
+            $this->actingAs($user->fresh());
+            \App\Services\ProjectVisibility::forget();
+
+            return $user;
+        };
+        $drawing = $this->make(\App\Models\Drawing::class, ['drawing_number' => uniqid(), 'title' => 'Plan', 'discipline' => 'civil', 'drawing_type' => 'plan', 'status' => 'for_review']);
+        $key = ['record' => $drawing->getRouteKey()];
+
+        // The name on the approval cannot be typed in.
+        $uploader = $as('main_contractor');
+        Livewire::test(DrawingPages\EditDrawing::class, $key)->set('data.approved_by', $uploader->id)->set('data.approved_date', '2026-01-01')->call('save')->assertHasNoFormErrors();
+        $this->assertNull($drawing->fresh()->approved_by);
+        $this->assertNull($drawing->fresh()->approved_date);
+
+        $reviewer = $as('consultant');
+        Livewire::test(DrawingPages\ViewDrawing::class, $key)->callAction('approve');
+        $this->assertSame($reviewer->id, $drawing->fresh()->approved_by);
+        $this->assertNotNull($drawing->fresh()->approved_date);
+
+        // Approved: an uploader cannot change or delete it, only start a revision, which needs a new review.
+        foreach (['table', 'page'] as $i => $where) {
+            $drawing->fresh()->update(['status' => 'ifc', 'approved_by' => $reviewer->id]);
+            $as('main_contractor');
+            $this->assertFalse(auth()->user()->can('update', $drawing->fresh()));
+            $this->assertFalse(auth()->user()->can('delete', $drawing->fresh()));
+            $where === 'table'
+                ? Livewire::test(DrawingPages\ListDrawings::class)->assertTableActionHidden('edit', $drawing)->callTableAction('newRevision', $drawing, ['revision_code' => "R{$i}"])->assertHasNoTableActionErrors()
+                : Livewire::test(DrawingPages\ViewDrawing::class, $key)->callAction('newRevision', ['revision_code' => "R{$i}"])->assertHasNoActionErrors();
+            $now = $drawing->fresh();
+            $this->assertSame(['wip', "R{$i}", null], [$now->status, $now->current_revision, $now->approved_by]);
+            $this->assertSame(1, $now->revisions()->where('status', 'current')->count());
+        }
+
+        $drawing->fresh()->update(['status' => 'superseded']);
+        Livewire::test(DrawingPages\ViewDrawing::class, $key)->assertActionHidden('newRevision');
+    }
+
+    public function test_every_list_can_be_sorted_by_every_column_that_offers_it(): void
+    {
+        $this->actingAs($this->admin);
+        \Filament\Facades\Filament::setCurrentPanel('app');
+        $lists = [];
+        foreach (\Filament\Facades\Filament::getPanel('app')->getResources() as $resource) {
+            if (isset($resource::getPages()['index'])) {
+                $lists[] = [$resource::getPages()['index']->getPage(), [], [null]];
+            }
+        }
+        $lists[] = [\App\Filament\App\Pages\ActivityLogPage::class, [], [null]];
+        $tabs = [Modules\FinancialsPage::class => ['invoices', 'quotations', 'receipts', 'expenses'], Modules\SheqPage::class => ['incidents', 'inspections', 'snags', 'social', 'ncrs'],
+            Modules\RfiSubmittalPage::class => ['rfis', 'submittals'], Modules\BiddingPage::class => ['tenders', 'bids']];
+        foreach (glob(app_path('Filament/App/Resources/CdeProjectResource/Pages/Modules/*.php')) as $file) {
+            $page = 'App\\Filament\\App\\Resources\\CdeProjectResource\\Pages\\Modules\\'.basename($file, '.php');
+            if (is_subclass_of($page, \Filament\Tables\Contracts\HasTable::class)) {
+                $lists[] = [$page, ['record' => $this->project->getRouteKey()], $tabs[$page] ?? [null]];
+            }
+        }
+
+        $failed = [];
+        $sorted = 0;
+        foreach ($lists as [$page, $parameters, $pageTabs]) {
+            foreach ($pageTabs as $tab) {
+                $list = Livewire::test($page, $parameters);
+                $tab && $list->set('activeTab', $tab);
+                foreach ($list->instance()->getTable()->getColumns() as $name => $column) {
+                    if ($column->isSortable()) {
+                        $sorted++;
+                        $query = $list->instance()->getTable()->getQuery();
+                        try {
+                            $column->applyRelationshipAggregates($query);
+                            $column->applySort($query, 'desc');
+                            $query->limit(1)->get();
+                        } catch (\Throwable $e) {
+                            $failed[] = class_basename($page)." {$tab} {$name}: ".substr($e->getMessage(), 0, 150);
+                        }
+                    }
+                }
+            }
+        }
+        $this->assertSame([], $failed);
+        $this->assertGreaterThan(80, $sorted);
     }
 
     public function test_forms_that_fill_in_other_fields_open_and_react(): void

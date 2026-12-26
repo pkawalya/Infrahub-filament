@@ -914,7 +914,7 @@
 
         {{-- AI Pulse output --}}
         @if($this->aiPulse)
-            <div style="background:rgba(255,255,255,0.05);border:1px solid rgba(99,102,241,0.2);border-radius:8px;padding:1rem;margin-bottom:1rem;color:#e2e8f0;font-size:13px;line-height:1.7;white-space:pre-line;">{{ $this->aiPulse }}</div>
+            <div style="background:rgba(255,255,255,0.05);border:1px solid rgba(99,102,241,0.2);border-radius:8px;padding:1rem;margin-bottom:1rem;color:#e2e8f0;font-size:13px;line-height:1.7;"><div class="ai-answer ai-answer-dark">{{ \App\Services\Ai\AnswerFormatter::html($this->aiPulse) }}</div></div>
         @elseif(!$this->aiPulseLoading)
             <div style="background:rgba(255,255,255,0.03);border:1px dashed rgba(99,102,241,0.3);border-radius:8px;padding:1rem;text-align:center;margin-bottom:1rem;">
                 <div style="color:#6b7280;font-size:12px;">Click "Generate AI Pulse" to get a live, plain-English analysis of this project's current status across all modules.</div>
@@ -944,9 +944,9 @@
         </div>
 
         @if($this->aiAnswer)
-            <div style="background:rgba(255,255,255,0.05);border:1px solid rgba(99,102,241,0.2);border-radius:8px;padding:0.875rem;margin-top:10px;color:#e2e8f0;font-size:13px;line-height:1.7;white-space:pre-line;">
+            <div style="background:rgba(255,255,255,0.05);border:1px solid rgba(99,102,241,0.2);border-radius:8px;padding:0.875rem;margin-top:10px;color:#e2e8f0;font-size:13px;line-height:1.7;">
                 <div style="font-size:10px;font-weight:700;color:#6366f1;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;">AI Response</div>
-                {{ $this->aiAnswer }}
+                <div class="ai-answer ai-answer-dark">{{ \App\Services\Ai\AnswerFormatter::html($this->aiAnswer) }}</div>
             </div>
         @endif
     </div>

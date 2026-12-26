@@ -146,7 +146,7 @@
                             </svg>
                             <input type="text"
                                    wire:model.live.debounce.300ms="searchDoc"
-                                   placeholder="Search" />
+                                   placeholder="Search titles and inside files" aria-label="Search documents" />
                         </div>
 
                         {{-- Filters Dropdown --}}
@@ -255,6 +255,13 @@
                 </div>
 
                 {{-- 3. Breadcrumb Path Bar --}}
+                @if(trim($this->searchDoc) !== '')
+                <div class="cde-breadcrumb-bar">
+                    <span class="cde-breadcrumb-current">Search results from the whole project</span>
+                    <span style="flex:1;"></span>
+                    <button type="button" class="cde-breadcrumb-item" wire:click="$set('searchDoc', '')">Clear search</button>
+                </div>
+                @else
                 <nav class="cde-breadcrumb-bar" aria-label="Breadcrumb">
                     <button type="button" class="cde-breadcrumb-item" wire:click="selectFolder(null)">Root</button>
                     @if($this->currentFolderId)
@@ -269,9 +276,10 @@
                     @endif
                     <span style="flex:1;"></span>
                 </nav>
+                @endif
 
                 {{-- Folder Comments & Purpose Guidelines Banner (Clean Design) --}}
-                @if($this->currentFolderId)
+                @if($this->currentFolderId && trim($this->searchDoc) === '')
                     @php
                         $currFolder = $this->getCurrentFolder();
                         $folderCommentTotal = $currFolder ? $currFolder->comments()->whereNull('parent_id')->count() : 0;
@@ -382,14 +390,14 @@
                                     @endif
                                 </th>
 
-                                {{-- My Tasks --}}
+                                {{-- Next step --}}
                                 <th style="width: 140px;">
-                                    My Tasks
+                                    Next step
                                 </th>
 
-                                {{-- Task Time --}}
+                                {{-- Due --}}
                                 <th style="width: 120px;">
-                                    Task Time
+                                    Due
                                 </th>
 
                                 {{-- Drawer trigger icon --}}
@@ -399,6 +407,7 @@
                             </tr>
                         </thead>
 
+                        @php $matches = $this->searchMatches($docs); @endphp
                         <tbody>
                             @forelse($docs as $doc)
                                 @php
@@ -467,6 +476,11 @@
                                                 @endif
                                                 <span style="margin-left:4px;">{{ $doc->title }}</span>
                                             </div>
+                                            @if($match = $matches[$doc->id] ?? null)
+                                                <a href="{{ static::getUrl(['record' => $this->record, 'doc' => $doc->id, 'page' => $match['page']]) }}" class="cde-match">
+                                                    <strong>Page {{ $match['page'] }}:</strong> {{ $match['excerpt'] }}
+                                                </a>
+                                            @endif
                                         </div>
                                     </td>
 
@@ -475,7 +489,7 @@
                                         {{ $doc->created_at->format('d-M-Y') }}
                                     </td>
 
-                                    {{-- My Tasks --}}
+                                    {{-- Next step --}}
                                     <td>
                                         @if(in_array($doc->status, ['S3', 'under_review']))
                                             <span style="color:#d97706;font-weight:600;">For Review</span>
@@ -488,7 +502,7 @@
                                         @endif
                                     </td>
 
-                                    {{-- Task Time --}}
+                                    {{-- Due --}}
                                     <td>
                                         @if($doc->due_date)
                                             @if($doc->due_date->isPast())
@@ -518,9 +532,9 @@
                             @empty
                                 <tr>
                                     <td colspan="8" style="padding: 40px; text-align: center; color: var(--cde-text-muted);">
-                                        <div style="font-size: 14px; font-weight: 600; margin-bottom: 6px;">No documents in this folder</div>
-                                        <div style="font-size: 12px; margin-bottom: 14px;">{{ $this->canOnProject('upload_document') ? 'Upload documents or switch' : 'Switch' }} folders using the folder tree on the left.</div>
-@if($this->canOnProject('upload_document'))
+                                        <div style="font-size: 14px; font-weight: 600; margin-bottom: 6px;">{{ trim($this->searchDoc) !== '' ? 'Nothing found in this project' : 'No documents in this folder' }}</div>
+                                        <div style="font-size: 12px; margin-bottom: 14px;">@if(trim($this->searchDoc) !== '') Try fewer or other words, or check the filters. Scanned files can only be found by title or number. @else {{ $this->canOnProject('upload_document') ? 'Upload documents or switch' : 'Switch' }} folders using the folder tree on the left. @endif</div>
+@if(trim($this->searchDoc) === '' && $this->canOnProject('upload_document'))
                                         <button type="button" wire:click="mountAction('uploadDocument')" class="cde-btn-primary">
                                             Upload Document
                                         </button>
@@ -1015,7 +1029,7 @@
                  aria-label="Document details"
                  @keydown.escape.window="$wire.closeDrawer()"
                  wire:click.self="closeDrawer">
-                <div class="cde-drawer-panel">
+                <div class="cde-drawer-panel" style="{{ $this->drawerTab === 'preview' ? 'max-width:min(960px,100%);' : 'max-width:min(640px,100%);' }}">
                     {{-- Header --}}
                     <div class="cde-drawer-header">
                         <div>
@@ -1023,6 +1037,11 @@
                             <div style="font-size:12px;color:var(--cde-text-muted);margin-top:2px;">{{ $selectedDoc->title }}</div>
                         </div>
                         <div style="display:flex;align-items:center;gap:6px;">
+                            @if($this->canOnProject('upload_document'))
+                                <button type="button" wire:click="mountAction('uploadVersion', { doc: {{ $selectedDoc->id }} })" class="cde-btn-secondary" style="padding:4px 10px;font-size:11px;">
+                                    New version
+                                </button>
+                            @endif
                             <button type="button" wire:click="downloadDocument({{ $selectedDoc->id }})" class="cde-btn-primary" style="padding:4px 10px;font-size:11px;">
                                 Download
                             </button>
@@ -1033,9 +1052,20 @@
                     </div>
 
                     {{-- Drawer Subtabs --}}
+                    @php
+                        $hasFile = \App\Services\DocumentStorage::exists($selectedDoc->file_path);
+                        $viewable = isset(\App\Http\Controllers\CdeFileController::VIEWABLE[strtolower((string) $selectedDoc->file_type)]);
+                        $seesVersions = \App\Http\Controllers\CdeFileController::seesVersions(auth()->user(), $selectedDoc);
+                    @endphp
                     <div class="cde-drawer-tabs">
+                        <button type="button" wire:click="$set('drawerTab', 'preview')" class="cde-drawer-tab-btn {{ $this->drawerTab === 'preview' ? 'is-active' : '' }}">
+                            Preview
+                        </button>
                         <button type="button" wire:click="$set('drawerTab', 'attributes')" class="cde-drawer-tab-btn {{ $this->drawerTab === 'attributes' ? 'is-active' : '' }}">
-                            Attributes
+                            Details
+                        </button>
+                        <button type="button" wire:click="$set('drawerTab', 'ai')" class="cde-drawer-tab-btn {{ $this->drawerTab === 'ai' ? 'is-active' : '' }}">
+                            Ask AI
                         </button>
                         <button type="button" wire:click="$set('drawerTab', 'versions')" class="cde-drawer-tab-btn {{ $this->drawerTab === 'versions' ? 'is-active' : '' }}">
                             Versions ({{ $selectedDoc->versions->count() + 1 }})
@@ -1050,7 +1080,60 @@
 
                     {{-- Drawer Body --}}
                     <div class="cde-drawer-body">
-                        @if($this->drawerTab === 'attributes')
+                        @if($this->drawerTab === 'preview')
+                            @if(! $hasFile)
+                                <p class="cde-empty">This document has no file yet.{{ $this->canOnProject('upload_document') ? ' Choose "New version" to add one.' : '' }}</p>
+                            @elseif(! $viewable)
+                                <p class="cde-empty">{{ strtoupper((string) $selectedDoc->file_type) }} files cannot be shown in the browser. Download it to open it.</p>
+                            @elseif(in_array(strtolower($selectedDoc->file_type), ['pdf', 'txt'], true))
+                                <iframe wire:key="preview-{{ $selectedDoc->id }}-{{ $selectedDoc->revision }}-{{ $this->previewPage }}" title="{{ $selectedDoc->title }}" class="cde-preview"
+                                        src="{{ route('cde-files.show', $selectedDoc->id) }}#page={{ $this->previewPage }}"></iframe>
+                            @else
+                                <img src="{{ route('cde-files.show', $selectedDoc->id) }}" alt="{{ $selectedDoc->title }}" style="max-width:100%;border-radius:6px;" />
+                            @endif
+
+                        @elseif($this->drawerTab === 'ai')
+                            @php $index = $this->documentIndex(); $insight = $index?->insight; @endphp
+                            @if(! $this->aiReadsDocuments())
+                                <p class="cde-empty">Your company has not allowed the AI to read documents. A company administrator can switch it on on the AI page.</p>
+                            @elseif($index?->status !== 'ready')
+                                <p class="cde-empty">{{ $index ? \App\Models\CdeDocumentIndex::LABELS[$index->status].'.' : ($hasFile ? 'The text of this file is still being read. Try again in a minute.' : 'This document has no file yet.') }}</p>
+                            @else
+                                <form wire:submit="askDocument" style="display:flex;gap:8px;margin-bottom:14px;">
+                                    <input type="text" wire:model="documentQuestion" class="cde-form-input" maxlength="2000" aria-label="Question about this document" placeholder="Ask about this document…" />
+                                    <button type="submit" class="cde-btn-primary" wire:loading.attr="disabled" wire:target="askDocument">Ask</button>
+                                </form>
+                                <p wire:loading wire:target="askDocument, summariseDocument" class="cde-form-hint">Reading the document…</p>
+                                @if($this->documentAnswer !== '')
+                                    <div class="ai-answer" style="margin-bottom:18px;">{{ \App\Services\Ai\AnswerFormatter::html($this->documentAnswer) }}</div>
+                                @endif
+                                @if($insight)
+                                    <div class="ai-answer">
+                                        <h4>Summary</h4>
+                                        <ul>@foreach($insight['summary'] as $line)<li>{{ $line }}</li>@endforeach</ul>
+                                        @foreach(['dates' => 'Dates', 'obligations' => 'Who must do what', 'watch' => 'Worth checking'] as $key => $heading)
+                                            @if(! empty($insight[$key]))
+                                                <h4>{{ $heading }}</h4>
+                                                <ul>
+                                                    @foreach($insight[$key] as $row)
+                                                        <li>
+                                                            @if($lead = $row['date'] ?? $row['who'] ?? null)<strong>{{ $lead }}:</strong>@endif
+                                                            {{ $row['what'] }}
+                                                            @if($row['page'])<button type="button" class="ai-cite" wire:click="$set('previewPage', {{ $row['page'] }}); $set('drawerTab', 'preview')">p.{{ $row['page'] }}</button>@endif
+                                                        </li>
+                                                    @endforeach
+                                                </ul>
+                                            @endif
+                                        @endforeach
+                                    </div>
+                                    @if($insight['read_to_page'])<p class="cde-form-hint">Long document: summarised up to page {{ $insight['read_to_page'] }}.</p>@endif
+                                    <p class="cde-form-hint">Written by AI. Check the page before you act on it.</p>
+                                @else
+                                    <button type="button" wire:click="summariseDocument" wire:loading.attr="disabled" wire:target="summariseDocument" class="cde-btn-secondary">Summarise, with dates and duties</button>
+                                @endif
+                            @endif
+
+                        @elseif($this->drawerTab === 'attributes')
                             <div class="cde-meta-grid">
                                 <span class="cde-meta-label">Doc Reference:</span>
                                 <span class="cde-meta-val" style="font-weight:700;color:#1a73e8;">{{ $selectedDoc->document_number }}</span>
@@ -1118,6 +1201,9 @@
                                                 <span style="font-weight:700;font-size:12px;">Rev {{ $v->version_number }}</span>
                                                 <span style="font-size:11px;color:var(--cde-text-muted);">{{ $v->created_at->format('d-M-Y') }}</span>
                                             </div>
+                                            @if($seesVersions && \App\Services\DocumentStorage::exists($v->file_path))
+                                                <a href="{{ route('cde-files.show', [$selectedDoc->id, $v->id]) }}" target="_blank" rel="noopener" class="cde-doc-link" style="font-size:11px;">Open this version</a>
+                                            @endif
                                             @if($v->change_description)
                                                 <div style="font-size:11px;color:var(--cde-text-muted);margin-top:4px;">{{ $v->change_description }}</div>
                                             @endif

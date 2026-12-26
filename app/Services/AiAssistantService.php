@@ -2,230 +2,42 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
+use App\Services\Ai\AiClient;
+use App\Services\Ai\AiUnavailable;
+use App\Services\Ai\ProjectAssistant;
 
 /**
- * AiAssistantService
- *
- * Central AI integration layer for Infrahub using Google Gemini Flash (free tier).
- * All module-specific AI features route through this service.
- *
- * Setup:
- *   1. Add GEMINI_API_KEY to your .env
- *   2. Get a free key at https://aistudio.google.com/app/apikey
+ * Ready-made writing help for the modules (incidents, tasks, BOQ, reports, tenders, diaries).
+ * Questions about projects and documents are answered by Ai\ProjectAssistant.
  */
 class AiAssistantService
 {
-    protected string $apiKey;
+    public function __construct(protected AiClient $client) {}
 
-    protected string $model;
-
-    protected string $baseUrl = 'https://generativelanguage.googleapis.com/v1beta/models';
-
-    public function __construct()
-    {
-        $this->apiKey = config('services.gemini.key', '');
-        $this->model = config('services.gemini.model', 'gemini-2.5-flash');
-    }
-
-    /**
-     * Returns true if the service is configured and ready.
-     */
     public function isAvailable(): bool
     {
-        return ! empty($this->apiKey);
+        return $this->client->isAvailable();
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // Core method
-    // ─────────────────────────────────────────────────────────────────────────
-
-    /**
-     * Ordered list of models to try. First available and non-rate-limited wins.
-     * Configured via GEMINI_MODEL in .env; fallbacks are hardcoded by stability.
-     */
-    protected function modelChain(): array
+    /** One question, one answer; a problem comes back as a message the person can read. */
+    public function ask(string $prompt, string $systemContext = '', int $maxTokens = 1024, float $temperature = 0.3, bool $jsonMode = false): string
     {
-        $primary = $this->model;
-
-        $fallbacks = [
-            'gemini-flash-latest',
-            'gemini-2.0-flash-lite',
-            'gemini-2.0-flash',
-            'gemini-2.5-flash',
-        ];
-
-        // Put primary first, then the rest (deduped)
-        return array_values(array_unique(array_merge([$primary], $fallbacks)));
-    }
-
-    /**
-     * Send a prompt to Gemini with automatic model fallback on 429/503 errors.
-     *
-     * @param  string  $prompt  The user prompt / question.
-     * @param  string  $systemContext  Optional system-level instruction for the AI role.
-     * @param  int  $maxTokens  Max output tokens (default 1024).
-     * @param  float  $temperature  Creativity 0.0–1.0 (lower = more deterministic).
-     * @param  bool  $jsonMode  Request JSON response mode (Gemini native).
-     */
-    public function ask(
-        string $prompt,
-        string $systemContext = '',
-        int $maxTokens = 1024,
-        float $temperature = 0.3,
-        bool $jsonMode = false
-    ): string {
-        if (! $this->isAvailable()) {
-            return '⚠️ AI is not configured. Add GEMINI_API_KEY to your .env file.';
-        }
-
-        $parts = [];
-        if ($systemContext) {
-            $parts[] = ['text' => "SYSTEM: {$systemContext}\n\n"];
-        }
-        $parts[] = ['text' => $prompt];
-
-        $payload = [
-            'contents' => [['parts' => $parts]],
-            'generationConfig' => [
-                'temperature' => $temperature,
-                'maxOutputTokens' => $maxTokens,
-            ],
-        ];
-
-        if ($jsonMode) {
-            $payload['generationConfig']['responseMimeType'] = 'application/json';
-        }
-
-        $lastError = '⚠️ AI is temporarily unavailable. Please try again.';
-
-        foreach ($this->modelChain() as $model) {
-            try {
-                $response = Http::timeout(45)->post(
-                    "{$this->baseUrl}/{$model}:generateContent?key={$this->apiKey}",
-                    $payload
-                );
-
-                $status = $response->status();
-
-                // Retryable errors — try next model
-                if (in_array($status, [429, 503, 500, 502, 504])) {
-                    Log::warning("Gemini model [{$model}] returned {$status}, trying fallback.");
-                    $lastError = match ($status) {
-                        429 => '⚠️ AI rate limit reached. Please try again in a moment.',
-                        503 => '⚠️ AI service overloaded. Please try again shortly.',
-                        default => '⚠️ AI service error. Please try again.',
-                    };
-
-                    continue;
-                }
-
-                if ($response->failed()) {
-                    Log::error('Gemini API error', ['model' => $model, 'status' => $status, 'body' => $response->body()]);
-                    $lastError = '⚠️ AI service returned an error. Please try again in a moment.';
-
-                    continue;
-                }
-
-                return data_get(
-                    $response->json(),
-                    'candidates.0.content.parts.0.text',
-                    'No response generated.'
-                );
-
-            } catch (\Throwable $e) {
-                Log::error('Gemini API exception', ['model' => $model, 'message' => $e->getMessage()]);
-                $lastError = '⚠️ AI is temporarily unavailable. Please try again.';
+        try {
+            if ($user = auth()->user()) {
+                ProjectAssistant::countQuestion($user);
             }
-        }
 
-        return $lastError;
+            return $this->client->text($prompt, $systemContext, $maxTokens, $temperature, $jsonMode);
+        } catch (AiUnavailable $e) {
+            return '⚠️ '.$e->getMessage();
+        }
     }
 
-    /**
-     * Robustly extract and decode JSON from a Gemini response.
-     * Handles markdown code fences (```json ... ```) that Gemini 2.5 always adds.
-     */
     private function parseJson(string $raw): ?array
     {
-        // Try direct decode first
-        $decoded = json_decode(trim($raw), true);
-        if (json_last_error() === JSON_ERROR_NONE) {
-            return $decoded;
-        }
+        $data = json_decode(trim(preg_replace('/^```(?:json)?|```$/m', '', $raw)), true);
 
-        // Extract from code fence: ```json ... ``` or ``` ... ```
-        if (preg_match('/```(?:json)?\s*([\s\S]*?)\s*```/i', $raw, $matches)) {
-            $decoded = json_decode(trim($matches[1]), true);
-            if (json_last_error() === JSON_ERROR_NONE) {
-                return $decoded;
-            }
-        }
-
-        // Last resort: find first { or [ and extract to matching closer
-        if (preg_match('/(\{[\s\S]*\}|\[[\s\S]*\])/s', $raw, $matches)) {
-            $decoded = json_decode(trim($matches[1]), true);
-            if (json_last_error() === JSON_ERROR_NONE) {
-                return $decoded;
-            }
-        }
-
-        return null;
-    }
-
-    // ─────────────────────────────────────────────────────────────────────────
-    // CDE — Document Intelligence
-    // ─────────────────────────────────────────────────────────────────────────
-
-    /**
-     * Summarise a document title + description into concise bullet points.
-     * Used in the CDE Document Management module.
-     */
-    public function summariseDocument(string $title, string $description = '', string $discipline = ''): string
-    {
-        $context = $discipline ? "This is a {$discipline} document." : '';
-
-        $prompt = <<<PROMPT
-Summarise the following construction project document in 4–6 clear, professional bullet points.
-Focus on what the document covers, its purpose, and any key actions or decisions it represents.
-
-Document Title: {$title}
-{$context}
-Description: {$description}
-
-Format your response as bullet points starting with "•".
-PROMPT;
-
-        return $this->ask(
-            $prompt,
-            'You are an expert construction project document controller with ISO 19650 knowledge. Be concise and professional.',
-            512,
-            0.2
-        );
-    }
-
-    /**
-     * Suggest the most appropriate CDE discipline and status for a document
-     * based on its title and description.
-     */
-    public function classifyDocument(string $title, string $description = ''): array
-    {
-        $prompt = <<<PROMPT
-Based on this construction document title and description, suggest the best values for:
-- discipline: one of [architecture, structural, mechanical, electrical, plumbing, civil, landscape, other]
-- status: one of [S0, S1, S2, S3, S4, S6, S7] where S0=WIP, S3=For Review, S4=For Approval, S7=Published
-- document_type: a short label e.g. "Drawing", "Specification", "Report", "Contract", "Method Statement"
-
-Title: {$title}
-Description: {$description}
-
-Return ONLY valid JSON like: {"discipline":"structural","status":"S0","document_type":"Drawing"}
-PROMPT;
-
-        $raw = $this->ask($prompt, 'You are a construction document management expert.', 128, 0.1, true);
-
-        return $this->parseJson($raw) ?? [];
+        return is_array($data) ? $data : null;
     }
 
     // ─────────────────────────────────────────────────────────────────────────

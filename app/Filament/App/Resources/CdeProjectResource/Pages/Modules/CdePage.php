@@ -8,6 +8,7 @@ use App\Filament\App\Support\GovernanceUiHelper;
 use App\Models\CdeActivityLog;
 use App\Models\CdeDocument;
 use App\Models\CdeDocumentComment;
+use App\Models\CdeDocumentIndex;
 use App\Models\CdeDocumentVersion;
 use App\Models\CdeFolder;
 use App\Models\DocumentShare;
@@ -16,7 +17,11 @@ use App\Models\Rfi;
 use App\Models\Transmittal;
 use App\Models\TransmittalItem;
 use App\Models\User;
+use App\Services\Ai\AiUnavailable;
+use App\Services\Ai\DocumentInsight;
+use App\Services\Ai\ProjectAssistant;
 use App\Services\CdeFolderTemplateService;
+use App\Services\Documents\DocumentSearch;
 use App\Services\DocumentStorage;
 use App\Support\StoragePath;
 use Filament\Actions\Action;
@@ -100,7 +105,13 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
     public ?int $selectedDocId = null;
 
-    public string $drawerTab = 'attributes'; // 'attributes', 'versions', 'comments', 'audit'
+    public string $drawerTab = 'attributes'; // 'preview', 'attributes', 'ai', 'versions', 'comments', 'audit'
+
+    public int $previewPage = 1;
+
+    public string $documentQuestion = '';
+
+    public string $documentAnswer = '';
 
     public string $newCommentText = '';
 
@@ -148,7 +159,8 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
         // Auto-initialize standard infrastructure project structure if project has 0 folders
         if ($this->record->folders()->count() === 0) {
-            CdeFolderTemplateService::initialize($this->record, 'infrastructure', true);
+            // Folders only: a real project must not start with documents that do not exist.
+            CdeFolderTemplateService::initialize($this->record, 'infrastructure', false);
         }
 
         // If no folder specified in query, pick folder with documents or first folder
@@ -161,6 +173,13 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
             if ($folderWithDocs) {
                 $this->currentFolderId = $folderWithDocs->id;
             }
+        }
+
+        // A link to one document (from the assistant, an email…) opens it at that page.
+        if ($document = $this->projectDocumentQuery()->find((int) request()->query('doc'))) {
+            $this->currentFolderId = $document->cde_folder_id;
+            $this->openDrawer($document->id, request()->query('page') ? 'preview' : 'attributes');
+            $this->previewPage = max(1, (int) request()->query('page', 1));
         }
 
         $this->updateFolderPath();
@@ -251,7 +270,11 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
                 ->modalWidth('2xl')
                 ->schema([
                     Forms\Components\FileUpload::make('file')
-                        ->label('Select File')
+                        ->label('Files')
+                        ->multiple()
+                        ->maxFiles(20)
+                        ->storeFileNamesIn('file_names')
+                        ->helperText('Choose one file, or up to 20 at once.')
                         ->disk(DocumentStorage::DISK)
                         ->directory(StoragePath::documents($this->record))
                         ->maxSize(102400) // 100MB
@@ -262,17 +285,19 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
                             'max' => 'The file is too large. Maximum size is 100MB.',
                         ]),
                     Forms\Components\TextInput::make('document_number')
-                        ->label('Document Reference / Code')
-                        ->default(function () {
-                            $projCode = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $this->record->code ?: 'PRJ'));
-
-                            return \App\Support\RecordNumber::next(CdeDocument::class, 'document_number', "{$projCode}-GEN-DOC-", (int) $this->record->company_id, $this->record->id, 3);
-                        })
-                        ->placeholder('e.g. PRJ-ENG-DWG-001')
-                        ->required(),
+                        ->label('Document number')
+                        ->maxLength(255)
+                        ->placeholder(fn () => $this->nextDocumentNumber())
+                        ->helperText('Leave empty to number automatically. With several files the number and title are always automatic.')
+                        // The same document again is a new version, not a second document.
+                        ->rule(fn () => function (string $attribute, mixed $value, \Closure $fail): void {
+                            if (CdeDocument::withoutGlobalScope('visibility')->where('cde_project_id', $this->record->id)->where('document_number', trim((string) $value))->exists()) {
+                                $fail('This number is already used on the project. To replace that file, open the document and choose "New version".');
+                            }
+                        }),
                     Forms\Components\TextInput::make('title')
-                        ->required()->maxLength(255)
-                        ->placeholder('Document title'),
+                        ->maxLength(255)
+                        ->placeholder('Leave empty to use the file name'),
                     Forms\Components\Select::make('cde_folder_id')
                         ->label('Target Folder')
                         ->options(fn () => CdeFolder::where('cde_project_id', $this->record->id)
@@ -315,30 +340,32 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
                     Forms\Components\Textarea::make('description')->rows(2)->columnSpanFull(),
                 ])
                 ->action(function (array $data): void {
-                    $filePath = $data['file'];
-                    $fileSize = DocumentStorage::size($filePath) ?? 0;
-                    $fileType = strtolower(pathinfo($filePath, PATHINFO_EXTENSION));
+                    $files = array_map($this->justUploaded(...), array_values((array) $data['file']));
+                    $single = count($files) === 1;
 
-                    $targetFolder = $data['cde_folder_id'] ?? $this->currentFolderId;
+                    \Illuminate\Support\Facades\DB::transaction(function () use ($data, $files, $single): void {
+                        foreach ($files as $path) {
+                            $name = pathinfo((string) ($data['file_names'][$path] ?? ''), PATHINFO_FILENAME);
+                            CdeDocument::create([
+                                'company_id' => $this->record->company_id,
+                                'cde_project_id' => $this->record->id,
+                                'cde_folder_id' => $data['cde_folder_id'] ?? $this->currentFolderId,
+                                'title' => ($single ? trim((string) ($data['title'] ?? '')) : '') ?: mb_substr(trim(str_replace('_', ' ', $name)), 0, 255) ?: 'Untitled document',
+                                'document_number' => ($single ? trim((string) ($data['document_number'] ?? '')) : '') ?: $this->nextDocumentNumber(),
+                                'discipline' => $data['discipline'] ?? 'other',
+                                'revision' => $data['revision'] ?? 'P01',
+                                'status' => $data['status'] ?? 'wip',
+                                'due_date' => $data['due_date'] ?? null,
+                                'description' => $data['description'] ?? null,
+                                'file_path' => $path,
+                                'file_size' => DocumentStorage::size($path) ?? 0,
+                                'file_type' => strtolower(pathinfo($path, PATHINFO_EXTENSION)),
+                                'uploaded_by' => auth()->id(),
+                            ]);
+                        }
+                    });
 
-                    CdeDocument::create([
-                        'company_id' => $this->record->company_id,
-                        'cde_project_id' => $this->record->id,
-                        'cde_folder_id' => $targetFolder,
-                        'title' => $data['title'],
-                        'document_number' => $data['document_number'],
-                        'discipline' => $data['discipline'] ?? 'other',
-                        'revision' => $data['revision'] ?? 'P01',
-                        'status' => $data['status'] ?? 'wip',
-                        'due_date' => $data['due_date'] ?? null,
-                        'description' => $data['description'] ?? null,
-                        'file_path' => $filePath,
-                        'file_size' => $fileSize,
-                        'file_type' => $fileType,
-                        'uploaded_by' => auth()->id(),
-                    ]);
-
-                    Notification::make()->title('Document uploaded successfully')->success()->send();
+                    Notification::make()->title($single ? 'Document uploaded' : count($files).' documents uploaded')->success()->send();
                 }),
 
             Action::make('createFolder')
@@ -708,6 +735,8 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
 
         $this->selectedDocId = $docId;
         $this->drawerTab = $tab;
+        $this->previewPage = 1;
+        $this->documentQuestion = $this->documentAnswer = '';
         $this->drawerOpen = true;
     }
 
@@ -828,7 +857,65 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
             ->whereIn('project_party_id', $parties)->pluck('id')->all() : [];
     }
 
+    /** A new revision label without a new file. */
     public function addDocumentRevision(int $docId, string $newRevision, ?string $changeDescription = null): void
+    {
+        $this->saveRevision($docId, $newRevision, $changeDescription);
+    }
+
+    public function uploadVersionAction(): Action
+    {
+        $document = fn (array $arguments) => $this->projectDocumentQuery()->find((int) ($arguments['doc'] ?? 0));
+
+        return Action::make('uploadVersion')
+            ->modalHeading(fn (array $arguments) => 'New version of '.$document($arguments)?->document_number)
+            ->modalDescription(fn (array $arguments) => $document($arguments)?->isLocked()
+                ? 'This document is approved. The new version has to be reviewed and approved again; the approved version is kept.'
+                : 'The present file is kept under Versions.')
+            ->modalSubmitActionLabel('Save new version')
+            ->visible(fn () => $this->canOnProject('upload_document'))
+            ->schema(fn (array $arguments) => [
+                Forms\Components\FileUpload::make('file')->disk(DocumentStorage::DISK)->directory(StoragePath::documents($this->record))
+                    ->maxSize(102400)->required(),
+                Forms\Components\TextInput::make('revision')->required()->maxLength(20)
+                    ->default($this->nextRevision((string) $document($arguments)?->revision))
+                    ->notIn(array_filter([$document($arguments)?->revision]))
+                    ->validationMessages(['not_in' => 'The present version already has this revision.']),
+                Forms\Components\Textarea::make('notes')->label('What changed?')->required()->rows(2)->maxLength(1000),
+            ])
+            ->action(function (array $data, array $arguments): void {
+                $this->saveRevision((int) ($arguments['doc'] ?? 0), $data['revision'], $data['notes'], $this->justUploaded($data['file']));
+            });
+    }
+
+    private function nextRevision(string $revision): string
+    {
+        return match (true) {
+            (bool) preg_match('/^(.*?)(\d+)$/', $revision, $m) => $m[1].str_pad((string) ((int) $m[2] + 1), strlen($m[2]), '0', STR_PAD_LEFT),
+            (bool) preg_match('/^[A-Y]$/', $revision) => chr(ord($revision) + 1),
+            default => 'P01',
+        };
+    }
+
+    /** A form can be sent with the path of any stored file; accept only a new one in this project's folder. */
+    private function justUploaded(string $path): string
+    {
+        abort_unless(DocumentStorage::guard($path) === $path && str_starts_with($path, rtrim(StoragePath::documents($this->record), '/').'/')
+            && ! CdeDocument::withoutGlobalScopes()->where('file_path', $path)->exists()
+            && ! CdeDocumentVersion::withoutGlobalScopes()->where('file_path', $path)->exists(), 422, 'Please choose the file again.');
+
+        return $path;
+    }
+
+    private function nextDocumentNumber(): string
+    {
+        $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $this->record->code ?: 'PRJ'));
+
+        return \App\Support\RecordNumber::next(CdeDocument::class, 'document_number', "{$code}-GEN-DOC-", (int) $this->record->company_id, $this->record->id, 3);
+    }
+
+    /** $file is a path this page has just stored; never take it from the browser. */
+    private function saveRevision(int $docId, string $newRevision, ?string $changeDescription = null, ?string $file = null): void
     {
         if ($this->denied('upload_document')) {
             return;
@@ -864,6 +951,14 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
         if ($locked) {
             // Formal revision: snapshots the approved state, unlocks and returns it for review.
             $doc->revise($changeDescription);
+            // The old approval stays with the snapshot; this version needs its own.
+            $doc->approved_at = $doc->approved_by = null;
+        }
+
+        if ($file) {
+            $doc->file_path = $file;
+            $doc->file_size = DocumentStorage::size($file) ?? 0;
+            $doc->file_type = strtolower(pathinfo($file, PATHINFO_EXTENSION));
         }
 
         $doc->revision = $newRevision;
@@ -1425,6 +1520,49 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
             ->paginate($this->perPage, ['*'], 'page', $this->currentPage);
     }
 
+    /** Where the searched words are inside the files on this page of the list. */
+    public function searchMatches($docs): array
+    {
+        return trim($this->searchDoc) === '' ? [] : DocumentSearch::best($docs->pluck('id')->all(), $this->searchDoc, $docs->count(), 160);
+    }
+
+    /** Text status and AI summary of the open document. */
+    public function documentIndex(): ?CdeDocumentIndex
+    {
+        return $this->selectedDocId && $this->documentBelongsToProject($this->selectedDocId)
+            ? CdeDocumentIndex::withoutGlobalScopes()->where('cde_document_id', $this->selectedDocId)->first() : null;
+    }
+
+    public function aiReadsDocuments(): bool
+    {
+        return (bool) auth()->user()->company?->ai_reads_documents;
+    }
+
+    public function summariseDocument(): void
+    {
+        if ($document = $this->projectDocumentQuery()->find($this->selectedDocId)) {
+            try {
+                app(DocumentInsight::class)->make(auth()->user(), $document);
+            } catch (AiUnavailable $e) {
+                Notification::make()->warning()->title('No summary')->body($e->getMessage())->send();
+            }
+        }
+    }
+
+    public function askDocument(): void
+    {
+        $document = $this->projectDocumentQuery()->find($this->selectedDocId);
+        $question = trim(mb_substr($this->documentQuestion, 0, 2000));
+        if (! $document || $question === '') {
+            return;
+        }
+        try {
+            $this->documentAnswer = app(ProjectAssistant::class)->ask(auth()->user(), $question, [], $this->record, $document)['text'];
+        } catch (AiUnavailable $e) {
+            $this->documentAnswer = $e->getMessage();
+        }
+    }
+
     /**
      * Query builder carrying all active filters + sorting, without eager
      * loads or pagination. Reused by getDocuments(), the batch selection
@@ -1434,8 +1572,8 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
     {
         $query = CdeDocument::where('cde_project_id', $this->record->id);
 
-        // Folder filter
-        if ($this->currentFolderId !== null) {
+        // Folder filter; a search looks in the whole project
+        if ($this->currentFolderId !== null && trim($this->searchDoc) === '') {
             $query->where('cde_folder_id', $this->currentFolderId);
         }
 
@@ -1457,7 +1595,8 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
             $query->where(function ($q) use ($s) {
                 $q->where('document_number', 'like', $s)
                     ->orWhere('title', 'like', $s)
-                    ->orWhere('description', 'like', $s);
+                    ->orWhere('description', 'like', $s)
+                    ->orWhereIn('id', DocumentSearch::documentsWithAll($this->searchDoc, $this->record->id));
             });
         }
 
@@ -1577,20 +1716,8 @@ class CdePage extends BaseModulePage implements HasForms, HasTable
             );
         }
 
-        // If sample file without disk content, generate manifest file
-        $content = "InfraHub CDE Document\n".
-            "Doc Ref: {$doc->document_number}\n".
-            "Title: {$doc->title}\n".
-            "Revision: {$doc->revision}\n".
-            "Status: {$doc->status}\n".
-            "Discipline: {$doc->discipline}\n".
-            "Date: {$doc->created_at}\n";
-
-        return response()->streamDownload(
-            fn () => print ($content),
-            ($doc->document_number ?: 'DOC').'.txt',
-            ['Content-Type' => 'text/plain']
-        );
+        Notification::make()->warning()->title('No file here')
+            ->body("{$doc->document_number} has no file yet. Open it and choose \"New version\" to add one.")->send();
     }
 
     public function openShareModal(int $docId): void

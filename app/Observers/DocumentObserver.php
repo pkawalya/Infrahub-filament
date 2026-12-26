@@ -25,6 +25,14 @@ class DocumentObserver
         ], \App\Support\RecordUrl::for($document), auth()->id());
     }
 
+    /** A new or replaced file is read in the background, so its text can be searched. */
+    public function saved(CdeDocument $document): void
+    {
+        if ($document->file_path && ($document->wasRecentlyCreated || $document->wasChanged('file_path'))) {
+            \App\Jobs\IndexDocumentText::dispatch($document->id)->afterCommit();
+        }
+    }
+
     public function updated(CdeDocument $document): void
     {
         if (! $document->isDirty('status')) {

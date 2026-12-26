@@ -54,6 +54,9 @@ return [
         'permissions', 'modules', 'subscriptions', 'companies', 'blocked_ips',
         'model_has_permissions', 'company_backups',
 
+        // Read again from the files by documents:index
+        'cde_document_indexes', 'cde_document_pages',
+
         // Identity & access — users are handled separately (insert-only)
         'users', 'password_history', 'login_activities', 'company_user',
         'user_invitations', 'project_invitations', 'document_shares',

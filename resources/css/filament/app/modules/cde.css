@@ -1153,3 +1153,9 @@ button.cde-doc-link:focus-visible,
         transition-duration: 0.01ms !important;
     }
 }
+
+/* ── Search matches, preview, empty notes ── */
+.cde-match { display: block; margin-top: 4px; font-size: 12px; line-height: 1.45; color: var(--cde-text-muted); }
+.cde-match:hover { color: var(--cde-text); text-decoration: underline; }
+.cde-preview { width: 100%; height: calc(100vh - 170px); min-height: 420px; border: 1px solid var(--cde-border); border-radius: 6px; background: #fff; }
+.cde-empty { padding: 24px; text-align: center; font-size: 13px; color: var(--cde-text-muted); background: var(--cde-surface); border-radius: 6px; }

@@ -155,6 +155,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/app/schedule/{record}/export-msp', [\App\Http\Controllers\ScheduleExportController::class, 'exportMsProject'])
         ->name('filament.app.schedule.export-msp');
 
+    // Project documents: open in the browser, or ?download=1
+    Route::get('/app/project-files/{document}/{version?}', \App\Http\Controllers\CdeFileController::class)
+        ->whereNumber(['document', 'version'])
+        ->name('cde-files.show');
+
     // Files attached to RFI / submittal discussions
     Route::get('/app/record-files/{message}/{index}', \App\Http\Controllers\RecordFileController::class)
         ->whereNumber(['message', 'index'])
