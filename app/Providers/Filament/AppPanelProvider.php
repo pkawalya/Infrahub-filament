@@ -157,8 +157,8 @@ class AppPanelProvider extends PanelProvider
             ->renderHook(
                 \Filament\View\PanelsRenderHook::BODY_END,
                 fn () => new \Illuminate\Support\HtmlString('
-                    <script data-navigate-once src="/js/offline-db.js"></script>
-                    <script src="/js/offline-ui.js"></script>
+                    <script data-navigate-once src="/js/offline-db.js?v=3"></script>
+                    <script data-navigate-once src="/js/offline-ui.js?v=3"></script>
                     <script>
                         if ("serviceWorker" in navigator) {
                             window.addEventListener("load", () => {

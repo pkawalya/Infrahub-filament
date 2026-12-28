@@ -11,6 +11,11 @@
 (function () {
     'use strict';
 
+    // Pages change without a reload (wire:navigate), which can run this file
+    // again. Installing twice would sync every saved form twice.
+    if (window.__infrahubOfflineUi) return;
+    window.__infrahubOfflineUi = true;
+
     // ── State ──────────────────────────────────────────────────
     let isOnline = navigator.onLine;
     let syncInProgress = false;
@@ -133,7 +138,13 @@
     }
 
     // ── 4. Generic Sync Engine ────────────────────────────────
+    // One sync at a time, across every open tab of this browser.
     async function triggerSync() {
+        if (!navigator.locks) return runSync();
+        return navigator.locks.request('infrahub-offline-sync', { ifAvailable: true }, (lock) => lock ? runSync() : undefined);
+    }
+
+    async function runSync() {
         if (syncInProgress || typeof InfraDB === 'undefined') return;
         syncInProgress = true;
         updateQueueBadge();
@@ -158,6 +169,8 @@
                                 'Accept': 'application/json',
                                 'X-CSRF-TOKEN': csrfToken || '',
                                 'X-Requested-With': 'XMLHttpRequest',
+                                // Lets the server recognise a repeat and not save it twice.
+                                'X-Idempotency-Key': record._offlineId,
                             },
                             credentials: 'same-origin',
                             body: JSON.stringify({
@@ -211,6 +224,7 @@
                                 'Accept': 'application/json',
                                 'X-CSRF-TOKEN': csrfToken || '',
                                 'X-Requested-With': 'XMLHttpRequest',
+                                'X-Idempotency-Key': record._offlineId,
                             },
                             credentials: 'same-origin',
                             body: JSON.stringify(payload),
@@ -244,58 +258,113 @@
     }
 
     // ── 5. Livewire/Filament Request Interceptor ──────────────
-    // Intercepts Livewire XHR requests when offline to prevent errors
-    // and capture form data for offline queuing.
+    // Offline: keeps a copy of a form the person submitted. The request itself
+    // still fails, so Livewire releases the form instead of waiting on it.
+
+    // Only these calls mean "save this form"; typing in a field does not.
+    const SAVE_CALLS = ['create', 'createAnother', 'save'];
+    let queuedFromPage = null; // the copy kept for the page now open
+    let lastOfflineToast = 0;
+
+    function isFormSubmit(init) {
+        try {
+            return JSON.parse(init.body).components
+                .some((component) => component.calls.some((call) => SAVE_CALLS.includes(call.method)));
+        } catch {
+            return false;
+        }
+    }
+
+    async function keepSubmittedForm() {
+        const resourceInfo = detectCurrentResource();
+        const formData = resourceInfo ? extractFilamentFormData() : {};
+        if (Object.keys(formData).length === 0) return false;
+
+        try {
+            const record = await InfraDB.queueForm(
+                resourceInfo.slug,
+                resourceInfo.action,
+                formData,
+                resourceInfo.recordId,
+                `${resourceInfo.action === 'create' ? 'New' : 'Update'} ${resourceInfo.label}`
+            );
+            // Pressing save again replaces the first copy rather than adding one.
+            const previous = queuedFromPage;
+            queuedFromPage = record._offlineId;
+            if (previous) await InfraDB.remove('form-queue', previous);
+            updateQueueBadge();
+            showToast(
+                'Saved offline ☁️',
+                `${resourceInfo.label} saved on this device. It will sync when you're back online.`,
+                'info'
+            );
+            return true;
+        } catch (e) {
+            console.error('Failed to queue form data:', e);
+            return false;
+        }
+    }
+
+    // Livewire never retries a page it failed to load: its link stays dead
+    // until a reload. Remember those pages and open them the ordinary way.
+    const failedPages = new Set();
+    let wantedPage = null;
+    const pageKey = (url) => {
+        const u = new URL(url, window.location.href);
+        return u.pathname + u.search + u.hash;
+    };
+
+    function installNavigationRecovery() {
+        document.addEventListener('alpine:navigate', (event) => {
+            if (event.detail?.cached || !event.detail?.url) return; // back/forward from memory
+            wantedPage = pageKey(event.detail.url);
+            if (failedPages.has(wantedPage)) {
+                event.preventDefault();
+                window.location.assign(wantedPage);
+            }
+        });
+        document.addEventListener('livewire:navigated', () => {
+            wantedPage = null;
+            queuedFromPage = null;
+            // The new page came with a new <body>.
+            createBanner();
+            createQueueBadge();
+            if (!navigator.onLine) showOfflineBanner();
+            updateQueueBadge();
+        });
+    }
+
     function installLivewireInterceptor() {
-        // Patch fetch to intercept Livewire calls
         const originalFetch = window.fetch;
         window.fetch = async function (...args) {
             const [input, init] = args;
             const url = typeof input === 'string' ? input : input?.url || '';
 
-            // Only intercept Livewire update calls when offline
+            if (init?.headers && 'X-Livewire-Navigate' in init.headers) {
+                try {
+                    return await originalFetch.apply(this, args);
+                } catch (e) {
+                    const page = pageKey(url);
+                    failedPages.add(page);
+                    if (wantedPage === page) window.location.assign(page);
+                    // Dealt with here; Livewire has no handling of its own.
+                    return new Promise(() => {});
+                }
+            }
+
             if (!navigator.onLine && url.includes('/livewire/update')) {
-                console.log('[Offline] Livewire request intercepted');
-
-                // Try to extract form data from the current page
-                const formData = extractFilamentFormData();
-                const resourceInfo = detectCurrentResource();
-
-                if (formData && resourceInfo && Object.keys(formData).length > 0) {
-                    // Queue the form data
-                    try {
-                        await InfraDB.queueForm(
-                            resourceInfo.slug,
-                            resourceInfo.action,
-                            formData,
-                            resourceInfo.recordId,
-                            `${resourceInfo.action === 'create' ? 'New' : 'Update'} ${resourceInfo.label}`
-                        );
-                        updateQueueBadge();
-                        showToast(
-                            'Saved offline ☁️',
-                            `${resourceInfo.label} saved locally. It will sync when you're back online.`,
-                            'info'
-                        );
-                    } catch (e) {
-                        console.error('Failed to queue form data:', e);
-                    }
-                } else {
+                const kept = isFormSubmit(init) && await keepSubmittedForm();
+                if (!kept && Date.now() - lastOfflineToast > 10000) {
                     showToast(
                         'You are offline',
                         'This action requires an internet connection. Data you\'ve entered is safe in the form.',
                         'info'
                     );
                 }
-
-                // Return a fake "success" response so Livewire doesn't show an error modal
-                return new Response(JSON.stringify({ effects: { html: null } }), {
-                    status: 200,
-                    headers: { 'Content-Type': 'application/json' },
-                });
+                lastOfflineToast = Date.now();
+                throw new TypeError('Offline');
             }
 
-            // Online or non-Livewire request: proceed normally
             return originalFetch.apply(this, args);
         };
     }
@@ -463,6 +532,7 @@
 
         // Install Livewire interceptor
         installLivewireInterceptor();
+        installNavigationRecovery();
 
         // Update badge on load
         updateQueueBadge();
