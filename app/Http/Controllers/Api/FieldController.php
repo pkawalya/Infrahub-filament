@@ -193,7 +193,8 @@ class FieldController extends BaseApiController
         $data = $request->validate([
             'project_id' => 'required|integer', 'user_id' => 'required|integer',
             'direction' => 'required|in:in,out',
-            'date' => 'required|date|before_or_equal:tomorrow', 'time' => 'required|date_format:H:i',
+            // Two weeks back is enough for a phone that was offline; older days are corrected on the website.
+            'date' => 'required|date|before_or_equal:tomorrow|after_or_equal:-14 days', 'time' => 'required|date_format:H:i',
         ]);
         $project = $this->findProject($request, (int) $data['project_id']);
         $this->requireOnProject($request, $project, 'create_record');
@@ -202,7 +203,7 @@ class FieldController extends BaseApiController
         }
         $day = Carbon::parse($data['date'])->toDateString();
 
-        return DB::transaction(function () use ($data, $project, $day): JsonResponse {
+        return DB::transaction(function () use ($request, $data, $project, $day): JsonResponse {
             User::whereKey($data['user_id'])->lockForUpdate()->value('id'); // two phones, one record per day
             $record = CrewAttendance::where('company_id', $project->company_id)->where('user_id', $data['user_id'])->whereDate('attendance_date', $day)->first();
 
@@ -212,6 +213,9 @@ class FieldController extends BaseApiController
             if ($data['direction'] === 'in') {
                 // Sent twice, or by two people: the first time stands.
                 if (! $record?->clock_in) {
+                    if ($record && ($record->approved_by || (in_array($record->status, ['absent', 'leave'], true) && ! $request->user()->canModule('crew', 'update')))) {
+                        return $this->error('This day is already recorded as '.strtolower(CrewAttendance::$statuses[$record->status] ?? $record->status).'. Ask someone who may change attendance.', 422);
+                    }
                     $record ??= new CrewAttendance(['company_id' => $project->company_id, 'cde_project_id' => $project->id, 'user_id' => $data['user_id'], 'attendance_date' => $day]);
                     $record->fill(['clock_in' => $data['time'], 'status' => $record->status === 'late' ? 'late' : 'present'])->save();
                 }
@@ -219,8 +223,14 @@ class FieldController extends BaseApiController
                 if (! $record?->clock_in) {
                     return $this->error('Check in first.', 422);
                 }
-                $minutes = Carbon::parse($record->clock_in)->diffInMinutes(Carbon::parse($data['time']), false);
-                $record->update(['clock_out' => $data['time'], 'hours_worked' => round(($minutes < 0 ? $minutes + 1440 : $minutes) / 60, 2)]);
+                // The first check-out stands too: this route only adds, corrections are made on the website.
+                if (! $record->clock_out) {
+                    if ($record->approved_by) {
+                        return $this->error('This day is already approved.', 422);
+                    }
+                    $minutes = Carbon::parse($record->clock_in)->diffInMinutes(Carbon::parse($data['time']), false);
+                    $record->update(['clock_out' => $data['time'], 'hours_worked' => round(($minutes < 0 ? $minutes + 1440 : $minutes) / 60, 2)]);
+                }
             }
 
             return $this->success([
@@ -294,14 +304,19 @@ class FieldController extends BaseApiController
         });
     }
 
-    /** The link itself is the permission: signed, for a week, and only given to people who may read the report. */
-    public function photo(int $report, int $index): StreamedResponse
+    /**
+     * The link itself is the permission: signed, for a day, and only given to people who
+     * may read the report. It opens that one photo, and nothing once the report is deleted.
+     */
+    public function photo(Request $request, int $report, int $index): StreamedResponse
     {
-        $path = array_values(DailySiteDiary::withoutGlobalScopes()->findOrFail($report)->photos ?? [])[$index] ?? null;
+        // No one is signed in here, so the company and party filters cannot apply; deleted stays deleted.
+        $path = array_values(DailySiteDiary::withoutGlobalScopes()->whereNull('deleted_at')->findOrFail($report)->photos ?? [])[$index] ?? null;
+        abort_unless($path && hash_equals($this->photoKey($path), (string) $request->query('photo')), 404);
         $disk = Storage::disk(config('filament.default_filesystem_disk'));
-        abort_unless($path && $disk->exists($path) && str_starts_with((string) $disk->mimeType($path), 'image/') && $disk->mimeType($path) !== 'image/svg+xml', 404);
+        abort_unless($disk->exists($path) && str_starts_with((string) $disk->mimeType($path), 'image/') && $disk->mimeType($path) !== 'image/svg+xml', 404);
 
-        return $disk->response($path, headers: ['Cache-Control' => 'private, max-age=604800', 'X-Content-Type-Options' => 'nosniff']);
+        return $disk->response($path, headers: ['Cache-Control' => 'private, max-age=86400', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     // ─── Materials ──────────────────────────────────────────────────
@@ -309,8 +324,9 @@ class FieldController extends BaseApiController
     public function materials(Request $request): JsonResponse
     {
         $user = $request->user();
+        abort_unless($this->sees($user, 'see_stock'), 403, 'Stock is only open to your own site staff.');
         $products = $this->products($user);
-        $costs = $user->canModule('financials');
+        $costs = $user->canModule('financials') && $this->sees($user, 'see_costs');
         $money = fn (float $amount) => $user->company->formatCurrency($amount, 0);
 
         return $this->success([
@@ -340,6 +356,7 @@ class FieldController extends BaseApiController
             $user = $request->user();
             $project = $this->findProject($request, (int) $data['project_id']);
             $this->requireOnProject($request, $project, 'create_record');
+            $this->requireOnProject($request, $project, 'see_stock');
 
             $requisition = DB::transaction(function () use ($data, $project, $user) {
                 $requisition = MaterialRequisition::create([
@@ -382,14 +399,29 @@ class FieldController extends BaseApiController
     /** What this person sees and may do, so the phone only offers what will work. */
     private function abilities(User $user): array
     {
+        $stock = $user->canModule('inventory') && $this->sees($user, 'see_stock');
+
         return [
             'projects' => $user->canModule('projects'),
             'tasks' => $user->canModule('tasks'), 'update_tasks' => $user->canModule('tasks', 'update'),
             'attendance' => $user->canModule('crew'), 'clock' => $user->canModule('crew', 'create'),
             'reports' => $user->canModule('field_logs'), 'send_report' => $user->canModule('field_logs', 'create'),
             'safety' => $user->canModule('safety'), 'report_safety' => $user->canModule('safety', 'create'),
-            'materials' => $user->canModule('inventory'), 'request_material' => $user->canModule('inventory', 'create'),
+            'materials' => $stock, 'request_material' => $stock && $user->canModule('inventory', 'create'),
         ];
+    }
+
+    /** Stock belongs to the company, not to one project: it opens when any of their projects opens it, as on the web. */
+    private function sees(User $user, string $capability): bool
+    {
+        $matrix = app(ProjectResponsibilityMatrix::class);
+
+        return $user->canManageCompany() || $this->projectsOf($user)->get()->contains(fn (CdeProject $p) => $matrix->allows($user, $p, $capability));
+    }
+
+    private function photoKey(string $path): string
+    {
+        return substr(hash('sha256', $path), 0, 16);
     }
 
     private function projectsOf(User $user)
@@ -460,8 +492,8 @@ class FieldController extends BaseApiController
             'notes' => $report->work_performed, 'issue' => $report->delays,
             'approved' => $report->isApproved(),
             'photos' => array_map(
-                fn (int $i) => URL::temporarySignedRoute('field.photo', now()->addWeek(), ['report' => $report->id, 'index' => $i]),
-                array_keys(array_values($report->photos ?? [])),
+                fn (string $path, int $i) => URL::temporarySignedRoute('field.photo', now()->addDay(), ['report' => $report->id, 'index' => $i, 'photo' => $this->photoKey($path)]),
+                array_values($report->photos ?? []), array_keys(array_values($report->photos ?? [])),
             ),
         ];
     }

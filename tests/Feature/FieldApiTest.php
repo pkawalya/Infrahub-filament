@@ -8,10 +8,12 @@ use App\Models\CrewAttendance;
 use App\Models\DailySiteDiary;
 use App\Models\MaterialRequisition;
 use App\Models\Product;
+use App\Models\ProjectParty;
 use App\Models\Task;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Permission;
@@ -93,7 +95,18 @@ class FieldApiTest extends TestCase
         $member->givePermissionTo(['projects.view', 'inventory.view', 'crew.view']);
         Product::create(['company_id' => $this->company->id, 'name' => 'Cement', 'sku' => uniqid(), 'cost_price' => 10, 'is_active' => true]);
         $this->getJson("/api/v1/field/projects/{$this->project->id}")->assertNotFound();
+        $this->getJson('/api/v1/field/materials')->assertForbidden();
+
+        // On the project for the company: stock without costs. For the client or as an outsider: no stock.
+        $place = fn (User $user, string $role) => DB::table('cde_project_members')->updateOrInsert(['cde_project_id' => $this->project->id, 'user_id' => $user->id], [
+            'role' => 'member', 'created_at' => now(), 'updated_at' => now(),
+            'project_party_id' => ProjectParty::create(['company_id' => $this->company->id, 'cde_project_id' => $this->project->id, 'name' => $role.uniqid(), 'role' => $role])->id,
+        ]);
+        $place($member, 'main_contractor');
         $this->getJson('/api/v1/field/materials')->assertOk()->assertJsonPath('data.total_value', null)->assertJsonPath('data.items.0.unit_cost', null);
+        $place($member, 'client');
+        $this->getJson('/api/v1/field/materials')->assertForbidden();
+        $this->getJson('/api/v1/field/home')->assertJsonPath('data.can.materials', false);
     }
 
     public function test_tasks_filter_and_progress_is_saved(): void
@@ -126,10 +139,26 @@ class FieldApiTest extends TestCase
             ->assertOk()->assertJsonPath('data.id', $worker->id)->assertJsonPath('data.clock_in', '07:30');
         $send('in', '09:00')->assertJsonPath('data.clock_in', '07:30');
         $send('out', '16:00')->assertJsonPath('data.clock_out', '16:00');
+        $send('out', '18:00')->assertJsonPath('data.clock_out', '16:00'); // the first one stands
         $this->assertSame(8.5, (float) CrewAttendance::where('user_id', $worker->id)->sole()->hours_worked);
 
         $list = $this->getJson("/api/v1/field/attendance?project_id={$this->project->id}")->assertOk()->assertJsonPath('data.present', 1)->assertJsonPath('data.absent', 1)->assertJsonPath('data.rate', 50);
         $this->assertCount(2, $list->json('data.people'));
+
+        // Only someone who may change attendance turns a recorded absence into a presence, and no one an approved day.
+        $clerk = $this->person('member');
+        Permission::findOrCreate('crew.create', 'web');
+        $clerk->givePermissionTo('crew.create');
+        $this->project->update(['manager_id' => $clerk->id]);
+        $record = CrewAttendance::where('user_id', $worker->id)->sole();
+        $record->update(['clock_in' => null, 'clock_out' => null, 'status' => 'absent']);
+        Sanctum::actingAs($clerk->fresh());
+        $send('in', '08:00')->assertStatus(422);
+        Sanctum::actingAs($this->admin);
+        $record->update(['approved_by' => $this->admin->id]);
+        $send('in', '08:00')->assertStatus(422);
+        $this->assertNull($record->fresh()->clock_in);
+        $this->postJson('/api/v1/field/attendance/clock', ['project_id' => $this->project->id, 'user_id' => $worker->id, 'direction' => 'in', 'date' => today()->subDays(20)->toDateString(), 'time' => '08:00'])->assertStatus(422);
 
         $stranger = $this->person('member');
         $this->postJson('/api/v1/field/attendance/clock', ['project_id' => $this->project->id, 'user_id' => $stranger->id, 'direction' => 'in', 'date' => today()->toDateString(), 'time' => '08:00'])->assertStatus(422);
@@ -149,8 +178,12 @@ class FieldApiTest extends TestCase
         $this->travel(8)->days();
         $this->get($links[1])->assertForbidden();
         $this->travelBack();
-
         $report = DailySiteDiary::where('cde_project_id', $this->project->id)->sole();
+        $report->update(['photos' => array_reverse($report->photos)]);
+        $this->get($links[1])->assertNotFound(); // the link was for the other photo
+        $report->update(['photos' => array_reverse($report->photos)]);
+        $this->get($links[1])->assertOk();
+
         $this->assertSame("Morning\n\nAfternoon", $report->work_performed);
         $disk = Storage::disk(config('filament.default_filesystem_disk'));
         foreach ($report->photos as $path) {
@@ -161,6 +194,9 @@ class FieldApiTest extends TestCase
         $report->update(['approved_by' => $this->admin->id, 'approved_at' => now()]);
         $send('k3', 'Late')->assertStatus(422);
         $this->withHeaders(['X-Idempotency-Key' => 'k4', 'Accept' => 'application/json'])->post('/api/v1/field/reports', ['project_id' => $this->project->id, 'date' => today()->toDateString(), 'notes' => 'x', 'photos' => [UploadedFile::fake()->create('a.php', 5)]])->assertStatus(422);
+
+        $report->delete();
+        $this->get($links[1])->assertNotFound();
     }
 
     public function test_materials_and_requisitions(): void
