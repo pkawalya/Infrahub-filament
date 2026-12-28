@@ -2,9 +2,11 @@ name: CI / CD
 
 on:
   push:
-    branches: [main]
+    branches: [main, staging]
   pull_request:
     branches: [main]
+  # Live is only ever deployed by hand, after the change was tried on test.
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -87,10 +89,13 @@ jobs:
         run: php artisan route:list > /dev/null
 
   deploy:
-    name: Deploy to production
+    name: Deploy (staging → test, main by hand → live)
     needs: qa
-    # Deploys run ONLY from main AND only when the whole quality gate is green.
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    # A push to staging deploys to test. Live needs someone to start this
+    # workflow on main; deploy.sh also refuses commits test has not run.
+    if: >-
+      (github.ref == 'refs/heads/staging' && github.event_name == 'push') ||
+      (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
 
     steps:
@@ -105,4 +110,4 @@ jobs:
           script: |
             set -e
             echo "🚀 CI green — deploying..."
-            bash /var/www/infrahub.click/deploy.sh
+            bash /var/www/${{ github.ref == 'refs/heads/main' && 'infrahub.click' || 'test.infrahub.click' }}/deploy.sh

@@ -1,7 +1,13 @@
 #!/bin/bash
 # ─────────────────────────────────────────────────────────────────────
-# InfraHub deployment — run on the production VPS.
-#   ./deploy.sh            deploy newest main (CI must be green)
+# InfraHub deployment — run on the VPS, from the site being deployed.
+#
+#   1. Test first:  bash /var/www/test.infrahub.click/deploy.sh   (branch staging)
+#   2. Then live:   bash /var/www/infrahub.click/deploy.sh        (branch main)
+#
+# Live refuses any commit that is not the one last deployed to test.
+# In an emergency only: ALLOW_UNTESTED=1 bash deploy.sh
+#
 #   ./deploy.sh rollback   revert to the previously deployed commit
 #
 # Safety:
@@ -11,7 +17,17 @@
 # ─────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
-APP_DIR="/var/www/infrahub.click"
+LIVE_DIR="/var/www/infrahub.click"
+TEST_DIR="/var/www/test.infrahub.click"
+
+# The site is the folder this script sits in, unless APP_DIR says otherwise.
+APP_DIR="${APP_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
+case "$APP_DIR" in
+    "$LIVE_DIR") SITE=live; BRANCH=main;                 APP_HOST=infrahub.click ;;
+    "$TEST_DIR") SITE=test; BRANCH="${BRANCH:-staging}"; APP_HOST=test.infrahub.click ;;
+    *) echo "❌ $APP_DIR is not an InfraHub site this script knows." >&2; exit 1 ;;
+esac
+
 LOG_FILE="$APP_DIR/storage/logs/deploy.log"
 BACKUP_DIR="$APP_DIR/storage/backups"
 STATE_FILE="$APP_DIR/.last-deployed-commit"
@@ -37,9 +53,7 @@ rollback_code() {
 
 # This server hosts several sites: a bare 127.0.0.1 request reaches the
 # default vhost (another app), so ask for InfraHub by name, over HTTPS,
-# resolved to this machine.
-APP_HOST="${APP_HOST:-infrahub.click}"
-
+# resolved to this machine (APP_HOST, set above).
 health_check() {
     for i in 1 2 3 4 5; do
         if curl -fsSk -m 10 --resolve "$APP_HOST:443:127.0.0.1" "https://$APP_HOST/health" | grep -q '"status":"ok"'; then
@@ -67,13 +81,21 @@ flock -n 9 || fail "Another deploy is already running."
 mkdir -p "$(dirname "$LOG_FILE")" "$BACKUP_DIR"
 
 hr
-log "🚀 Deployment started"
+log "🚀 Deployment to $SITE started (branch $BRANCH)"
 hr
 
 cd "$APP_DIR"
 
 # ── 0. Remember the code state we are leaving ─────────────────────────
 PREV_HEAD=$(git rev-parse HEAD)
+
+# Fetch first: live only takes the exact commit that test is known to run.
+git fetch origin "$BRANCH" >> "$LOG_FILE" 2>&1 || fail "Could not fetch $BRANCH."
+TARGET=$(git rev-parse FETCH_HEAD)
+if [ "$SITE" = live ] && [ "${ALLOW_UNTESTED:-0}" != 1 ]; then
+    TESTED=$(cat "$TEST_DIR/.last-deployed-commit" 2>/dev/null || true)
+    [ "$TARGET" = "$TESTED" ] || fail "Not deployed: $TARGET has not been deployed to test (test has ${TESTED:-nothing}). Deploy it to test first."
+fi
 
 # ── 1. Pre-deploy database backup (mandatory) ──────────────────────────
 DB_NAME=$(grep -E '^DB_DATABASE=' .env | cut -d= -f2-  | tr -d ' \t\r\n')
@@ -92,7 +114,12 @@ ls -1t "$BACKUP_DIR"/pre-deploy-*.sql.gz 2>/dev/null | tail -n +11 | xargs -r rm
 
 # ── 2. Pull latest code ───────────────────────────────────────────────
 log "📥 Pulling latest code..."
-git pull origin main 2>&1 >> "$LOG_FILE"
+if [ "$SITE" = live ]; then
+    git merge --ff-only "$TARGET" >> "$LOG_FILE" 2>&1 || fail "Live has commits that are not on main."
+else
+    # Test follows its branch exactly, even when that branch was rewritten.
+    git checkout --force -B "$BRANCH" "$TARGET" >> "$LOG_FILE" 2>&1 || fail "Could not check out $BRANCH."
+fi
 NEW_HEAD=$(git rev-parse HEAD)
 
 # ── 3. Deploy with rollback on failure ──────────────────────────────────
