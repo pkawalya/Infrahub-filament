@@ -40,7 +40,10 @@ class CrewAttendanceController extends BaseApiController
 
         $this->requireOnProject($request, CdeProject::find($data['cde_project_id']), 'create_record');
         $data['company_id'] = $request->user()->company_id;
-        $data['recorded_by'] = $request->user()->id;
+        // The API calls these check_in and check_out; the columns are clock_in and clock_out.
+        $data['clock_in'] = $data['check_in'] ?? null;
+        $data['clock_out'] = $data['check_out'] ?? null;
+        unset($data['check_in'], $data['check_out']);
         $record = CrewAttendance::create($data);
 
         return $this->success($record->load('worker:id,name'), 'Attendance recorded', 201);

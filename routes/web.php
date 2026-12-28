@@ -202,29 +202,20 @@ Route::prefix('mobile')->group(function () {
     Route::get('/login', [MobileController::class, 'login'])->name('mobile.login');
     Route::get('/', [MobileController::class, 'home'])->name('mobile.home');
     Route::get('/projects', [MobileController::class, 'projects'])->name('mobile.projects');
-    Route::get('/projects/{id}', [MobileController::class, 'projectShow'])->name('mobile.projects.show');
+    Route::get('/projects/{id}', [MobileController::class, 'projectShow'])->whereNumber('id')->name('mobile.projects.show');
     Route::get('/tasks', [MobileController::class, 'tasks'])->name('mobile.tasks');
-    Route::get('/forms', [MobileController::class, 'forms'])->name('mobile.forms');
-    Route::get('/profile', [MobileController::class, 'profile'])->name('mobile.profile');
-    Route::get('/notifications', [MobileController::class, 'notifications'])->name('mobile.notifications');
-
-    // Enterprise Field Modules
-    Route::get('/diaries', [MobileController::class, 'diaries'])->name('mobile.diaries');
+    Route::get('/report', [MobileController::class, 'report'])->name('mobile.report');
+    Route::redirect('/forms', '/mobile/report');
+    Route::get('/reports', [MobileController::class, 'reports'])->name('mobile.reports');
+    Route::redirect('/diaries', '/mobile/reports');
     Route::get('/attendance', [MobileController::class, 'attendance'])->name('mobile.attendance');
-    Route::get('/safety', [MobileController::class, 'safety'])->name('mobile.safety');
-    Route::get('/equipment', [MobileController::class, 'equipment'])->name('mobile.equipment');
-    Route::get('/drawings', [MobileController::class, 'drawings'])->name('mobile.drawings');
-    Route::get('/financials', [MobileController::class, 'financials'])->name('mobile.financials');
-    Route::get('/subcontractors', [MobileController::class, 'subcontractors'])->name('mobile.subcontractors');
-    Route::get('/tenders', [MobileController::class, 'tenders'])->name('mobile.tenders');
-    Route::get('/rfis', [MobileController::class, 'rfis'])->name('mobile.rfis');
     Route::get('/materials', [MobileController::class, 'materials'])->name('mobile.materials');
-    Route::get('/change-orders', [MobileController::class, 'changeOrders'])->name('mobile.change-orders');
-    Route::get('/work-orders', [MobileController::class, 'workOrders'])->name('mobile.work-orders');
-    Route::get('/quality', [MobileController::class, 'quality'])->name('mobile.quality');
-    Route::get('/approvals', [MobileController::class, 'approvals'])->name('mobile.approvals');
-    Route::get('/boq', [MobileController::class, 'boq'])->name('mobile.boq');
-    Route::get('/planning', [MobileController::class, 'planning'])->name('mobile.planning');
-    Route::get('/suggestions', [MobileController::class, 'suggestions'])->name('mobile.suggestions');
-    Route::get('/reporting', [MobileController::class, 'reporting'])->name('mobile.reporting');
+    Route::get('/safety', [MobileController::class, 'safety'])->name('mobile.safety');
+    Route::get('/notifications', [MobileController::class, 'notifications'])->name('mobile.notifications');
+    Route::get('/profile', [MobileController::class, 'profile'])->name('mobile.profile');
+
+    // These only ever showed empty lists here; the full site has the real ones.
+    foreach (['equipment', 'drawings', 'documents', 'financials', 'subcontractors', 'tenders', 'rfis', 'change-orders', 'work-orders', 'quality', 'approvals', 'boq', 'planning', 'suggestions', 'reporting'] as $page) {
+        Route::redirect("/{$page}", '/app');
+    }
 });

@@ -37,6 +37,7 @@ class ApiTenantIsolationTest extends TestCase
         'workOrder' => 'work_orders',
         'task' => 'tasks',
         'diary' => 'daily_site_diaries',
+        'report' => 'daily_site_diaries',
         'attendance' => 'crew_attendance',
         'ncr' => 'ncrs',
         'incident' => 'safety_incidents',
@@ -160,6 +161,9 @@ class ApiTenantIsolationTest extends TestCase
             $param = $m[1];
             if ($ownProject && $param === 'project') {
                 return (string) $this->projectA;
+            }
+            if ($param === 'index') {
+                return '0'; // position in a list, not a record
             }
             $this->assertArrayHasKey($param, self::PARAMS, "Route {$uri}: map parameter {{$param}} in ApiTenantIsolationTest::PARAMS");
 

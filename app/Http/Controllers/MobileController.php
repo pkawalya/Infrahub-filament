@@ -2,144 +2,68 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Contracts\View\View;
+
+/** The phone web. Pages are shells: public/js/field.js fills them from /api/v1/field. */
 class MobileController extends Controller
 {
-    /**
-     * Mobile PWA Suite Gate Controller
-     * Client-side hydrated Blade views for field operations.
-     */
-    public function home()
-    {
-        return view('mobile.home', ['active' => 'home']);
-    }
-
-    public function login()
+    public function login(): View
     {
         return view('mobile.login');
     }
 
-    public function projects()
+    public function home(): View
     {
-        return view('mobile.projects.index', ['active' => 'projects']);
+        return view('mobile.home');
     }
 
-    public function projectShow(int $id)
+    public function projects(): View
     {
-        return view('mobile.projects.show', ['active' => 'projects', 'id' => $id]);
+        return view('mobile.projects.index');
     }
 
-    public function tasks()
+    public function projectShow(int $id): View
     {
-        return view('mobile.tasks', ['active' => 'tasks']);
+        return view('mobile.projects.show', ['id' => $id]);
     }
 
-    public function forms()
+    public function tasks(): View
     {
-        return view('mobile.forms', ['active' => 'forms']);
+        return view('mobile.tasks');
     }
 
-    public function profile()
+    public function report(): View
     {
-        return view('mobile.profile', ['active' => 'profile']);
+        return view('mobile.forms');
     }
 
-    public function notifications()
+    public function reports(): View
     {
-        return view('mobile.notifications', ['active' => 'notifications']);
+        return view('mobile.modules.diaries');
     }
 
-    public function diaries()
+    public function attendance(): View
     {
-        return view('mobile.modules.diaries', ['active' => 'diaries']);
+        return view('mobile.modules.attendance');
     }
 
-    public function attendance()
+    public function materials(): View
     {
-        return view('mobile.modules.attendance', ['active' => 'attendance']);
+        return view('mobile.modules.materials');
     }
 
-    public function safety()
+    public function safety(): View
     {
-        return view('mobile.modules.safety', ['active' => 'safety']);
+        return view('mobile.modules.safety');
     }
 
-    public function equipment()
+    public function notifications(): View
     {
-        return view('mobile.modules.equipment', ['active' => 'equipment']);
+        return view('mobile.notifications');
     }
 
-    public function drawings()
+    public function profile(): View
     {
-        return view('mobile.modules.drawings', ['active' => 'drawings']);
-    }
-
-    public function documents()
-    {
-        return view('mobile.modules.drawings', ['active' => 'drawings']);
-    }
-
-    public function financials()
-    {
-        return view('mobile.modules.financials', ['active' => 'financials']);
-    }
-
-    public function subcontractors()
-    {
-        return view('mobile.modules.subcontractors', ['active' => 'subcontractors']);
-    }
-
-    public function tenders()
-    {
-        return view('mobile.modules.tenders', ['active' => 'tenders']);
-    }
-
-    public function rfis()
-    {
-        return view('mobile.modules.rfis', ['active' => 'rfis']);
-    }
-
-    public function materials()
-    {
-        return view('mobile.modules.materials', ['active' => 'materials']);
-    }
-
-    public function changeOrders()
-    {
-        return view('mobile.modules.change-orders', ['active' => 'change-orders']);
-    }
-
-    public function workOrders()
-    {
-        return view('mobile.modules.work-orders', ['active' => 'work-orders']);
-    }
-
-    public function quality()
-    {
-        return view('mobile.modules.quality', ['active' => 'quality']);
-    }
-
-    public function approvals()
-    {
-        return view('mobile.modules.approvals', ['active' => 'approvals']);
-    }
-
-    public function boq()
-    {
-        return view('mobile.modules.boq', ['active' => 'boq']);
-    }
-
-    public function planning()
-    {
-        return view('mobile.modules.planning', ['active' => 'planning']);
-    }
-
-    public function suggestions()
-    {
-        return view('mobile.modules.suggestions', ['active' => 'suggestions']);
-    }
-
-    public function reporting()
-    {
-        return view('mobile.modules.reporting', ['active' => 'reporting']);
+        return view('mobile.profile');
     }
 }

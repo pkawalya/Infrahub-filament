@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\HandlesRepeatedRequests;
 use App\Http\Controllers\Controller;
 use App\Models\CdeProject;
 use App\Models\CrewAttendance;
@@ -14,7 +15,6 @@ use App\Support\RecordNumber;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
@@ -26,6 +26,8 @@ use Illuminate\Validation\Rule;
  */
 class OfflineSyncController extends Controller
 {
+    use HandlesRepeatedRequests;
+
     /**
      * Return list of workers for offline attendance dropdown cache.
      */
@@ -72,62 +74,6 @@ class OfflineSyncController extends Controller
         'safety-incidents' => 'safety',
         'snag-items' => 'quality',
     ];
-
-    private const IDEMPOTENCY_TTL_HOURS = 24;
-
-    private function extractIdempotencyKey(Request $request): ?string
-    {
-        $key = $request->header('X-Idempotency-Key')
-            ?? $request->input('idempotency_key')
-            ?? $request->input('client_id')
-            ?? data_get($request->input('data'), 'idempotency_key')
-            ?? data_get($request->input('data'), 'client_id');
-
-        if (! is_string($key) && ! is_int($key)) {
-            return null;
-        }
-
-        $key = trim((string) $key);
-
-        return $key !== '' ? mb_substr($key, 0, 128) : null;
-    }
-
-    private function idempotencyCacheKey(int $userId, string $resource, string $idempotencyKey): string
-    {
-        return sprintf('offline_sync:idempotency:%d:%s:%s', $userId, $resource, hash('sha256', $idempotencyKey));
-    }
-
-    /**
-     * Deduplicate flaky field retries using a 24h cache-backed idempotency key
-     * scoped per authenticated user and resource.
-     */
-    private function withIdempotency(Request $request, User $user, string $resource, callable $callback): JsonResponse
-    {
-        $idempotencyKey = $this->extractIdempotencyKey($request);
-        if ($idempotencyKey === null) {
-            return $callback();
-        }
-
-        $cacheKey = $this->idempotencyCacheKey((int) $user->id, $resource, $idempotencyKey);
-        $cached = Cache::get($cacheKey);
-        if (is_array($cached) && array_key_exists('body', $cached) && isset($cached['status'])) {
-            return response()
-                ->json($cached['body'], (int) $cached['status'])
-                ->header('X-Idempotency-Replayed', 'true');
-        }
-
-        /** @var JsonResponse $response */
-        $response = $callback();
-
-        if ($response->getStatusCode() >= 200 && $response->getStatusCode() < 300) {
-            Cache::put($cacheKey, [
-                'status' => $response->getStatusCode(),
-                'body' => json_decode($response->getContent(), true),
-            ], now()->addHours(self::IDEMPOTENCY_TTL_HOURS));
-        }
-
-        return $response;
-    }
 
     /**
      * The only fields each resource accepts from an offline device. Anything

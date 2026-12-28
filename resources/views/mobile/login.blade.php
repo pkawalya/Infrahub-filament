@@ -1,125 +1,58 @@
-<!DOCTYPE html>
-<html lang="en">
+@extends('mobile.layout')
+@section('title', 'Sign in')
 
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" id="m-theme-color" content="#020617">
-    <script>
-        (function () {
-            try {
-                if (localStorage.getItem('m_theme') === 'light') {
-                    document.documentElement.setAttribute('data-theme', 'light');
-                    var meta = document.getElementById('m-theme-color');
-                    if (meta) meta.setAttribute('content', '#f1f5f9');
-                }
-            } catch (e) {}
-        })();
-    </script>
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <link rel="manifest" href="/manifest.json?v=4">
-    <link rel="icon" href="/favicon.png?v=4" type="image/png">
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4">
-    <title>Login — InfraHub</title>
-    <link rel="stylesheet" href="/css/mobile.css?v={{ filemtime(public_path('css/mobile.css')) }}">
-</head>
-
-<body>
-    <div class="m-login-container">
-        <div class="m-login-card">
-            <div class="m-login-brand">
-                <img src="/logo/infrahub-logo-dark.png" alt="InfraHub" style="height:48px;object-fit:contain;margin:0 auto 1.25rem;display:block;">
-                <p>Sign in to your mobile workspace</p>
-            </div>
-
-            <div id="login-error" class="m-login-error" style="display:none"></div>
-
-            <form id="login-form" onsubmit="return doLogin(event)">
-                @csrf
-                <div class="m-form-group">
-                    <label class="m-label" for="email">Email</label>
-                    <input type="email" id="email" class="m-input" placeholder="you@company.com" required autofocus
-                        autocomplete="email">
-                </div>
-                <div class="m-form-group">
-                    <label class="m-label" for="password">Password</label>
-                    <input type="password" id="password" class="m-input" placeholder="••••••••" required
-                        autocomplete="current-password">
-                </div>
-                <button type="submit" class="m-btn m-btn-primary" id="login-btn" style="margin-top:0.5rem">
-                    <span id="login-text">Sign In</span>
-                </button>
-            </form>
-
-            <div style="text-align:center; margin-top:1.5rem;">
-                <a href="/app/login" style="color:var(--text-dim); font-size:0.78rem; text-decoration:none;">
-                    Use desktop version →
-                </a>
-            </div>
-        </div>
-
-        <div style="text-align:center; margin-top:2rem; font-size:0.7rem; color:var(--text-dim);">
-            <p>Install InfraHub on your device for the best experience</p>
-            <p style="margin-top:0.25rem;">📱 Add to Home Screen from your browser menu</p>
-        </div>
+@section('bare')
+<main class="welcome">
+    <img src="/logo/infrahub-logo-dark.png" alt="InfraHub" height="56" style="align-self:center;margin-top:12px">
+    <div id="welcome" class="grow" style="display:flex;flex-direction:column;justify-content:flex-end">
+        <img class="hero" style="flex:1;min-height:0;max-height:none" src="/images/site.svg" alt="">
+        <h1 style="font-size:32px;text-align:center;flex:none">Welcome</h1>
+        <p class="soft" style="text-align:center;margin:8px 24px 26px;font-size:15px">Manage projects, track progress and report from site, with or without a connection.</p>
+        <button class="btn go" id="show-login">Login</button>
+        <button class="btn dark" id="show-help" style="margin-top:10px">First time here</button>
     </div>
+    <form id="login" hidden style="margin:auto 0">
+        <h1 style="font-size:28px">Login</h1>
+        <p id="problem" class="note" role="alert" hidden style="margin-top:14px"></p>
+        <label for="email">Email</label>
+        <input class="input" id="email" type="email" autocomplete="username" required>
+        <label for="password">Password</label>
+        <input class="input" id="password" type="password" autocomplete="current-password" required>
+        <button class="btn go" style="margin-top:22px">Login</button>
+        <p style="text-align:center;margin-top:18px"><a href="/app/password-reset/request" style="text-decoration:underline">Forgot your password?</a></p>
+    </form>
+    <dialog class="sheet" id="help">
+        <h2 style="margin-top:0">First time here</h2>
+        <p>Your company's administrator adds you to InfraHub. You then get an email with a link to choose your password. After that, log in here with your email.</p>
+        <form method="dialog" style="margin-top:18px"><button class="btn go">OK</button></form>
+    </dialog>
+</main>
+@endsection
 
-    <script>
-        // If already logged in, redirect
-        if (localStorage.getItem('m_token')) {
-            window.location.href = '/mobile';
-        }
-
-        async function doLogin(e) {
-            e.preventDefault();
-            const btn = document.getElementById('login-btn');
-            const text = document.getElementById('login-text');
-            const errDiv = document.getElementById('login-error');
-            errDiv.style.display = 'none';
-
-            btn.disabled = true;
-            text.textContent = 'Signing in...';
-
-            const csrfMeta = document.querySelector('meta[name="csrf-token"]')?.content;
-            const headers = { 
-                'Accept': 'application/json', 
-                'Content-Type': 'application/json' 
-            };
-            if (csrfMeta) {
-                headers['X-CSRF-TOKEN'] = csrfMeta;
+@push('scripts')
+<script>
+(() => {
+    if (localStorage.getItem('m_token')) { location.replace('/mobile'); return; }
+    const $ = (id) => document.getElementById(id);
+    $('show-login').onclick = () => { $('welcome').hidden = true; $('welcome').style.display = 'none'; $('login').hidden = false; $('email').focus(); };
+    $('show-help').onclick = () => $('help').showModal();
+    $('login').onsubmit = async (e) => {
+        e.preventDefault();
+        const button = e.target.querySelector('button'), problem = $('problem');
+        button.disabled = true; problem.hidden = true;
+        try {
+            const res = await fetch('/api/v1/auth/login', { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ email: $('email').value.trim(), password: $('password').value, device_name: 'phone web' }) });
+            const body = await res.json().catch(() => ({}));
+            if (res.ok && body.data?.token) {
+                localStorage.setItem('m_token', body.data.token);
+                localStorage.setItem('m_user', JSON.stringify(body.data.user));
+                location.replace('/mobile');
+                return;
             }
-
-            try {
-                const resp = await fetch('/api/v1/auth/login', {
-                    method: 'POST',
-                    headers: headers,
-                    body: JSON.stringify({
-                        email: document.getElementById('email').value,
-                        password: document.getElementById('password').value,
-                        device_name: 'mobile-pwa',
-                    }),
-                });
-
-                const data = await resp.json();
-
-                if (resp.ok && data.success && data.data?.token) {
-                    localStorage.setItem('m_token', data.data.token);
-                    localStorage.setItem('m_user', JSON.stringify(data.data.user));
-                    window.location.href = '/mobile';
-                } else {
-                    errDiv.textContent = data.message || 'Invalid email or password';
-                    errDiv.style.display = 'block';
-                }
-            } catch (err) {
-                errDiv.textContent = 'Connection failed. Check your internet.';
-                errDiv.style.display = 'block';
-            }
-
-            btn.disabled = false;
-            text.textContent = 'Sign In';
-            return false;
-        }
-    </script>
-</body>
-
-</html>
+            problem.textContent = res.status === 422 ? 'Wrong email or password.' : (body.message || 'Login failed. Try again.');
+        } catch { problem.textContent = 'No connection. Check your internet and try again.'; }
+        problem.hidden = false; button.disabled = false;
+    };
+})();
+</script>
+@endpush

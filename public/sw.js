@@ -1,13 +1,14 @@
-const CACHE_NAME = 'infrahub-pwa-v5';
+const CACHE_NAME = 'infrahub-pwa-v6';
 const CORE_SHELL_ASSETS = [
     '/mobile',
     '/offline.html',
     '/manifest.json?v=5',
-    '/css/mobile.css',
-    '/js/mobile-api.js',
-    '/js/mobile-ui.js',
-    '/js/mobile-actions.js',
-    '/js/pwa-manager.js',
+    '/mobile/tasks',
+    '/mobile/report',
+    '/mobile/attendance',
+    '/images/site.svg',
+    '/fonts/outfit.woff2',
+    '/logo/infrahub-logo-dark.png',
     '/logo/infrahub-icon.png',
     '/images/icons/icon-192x192.png?v=5',
     '/images/icons/icon-512x512.png?v=5',
@@ -26,7 +27,7 @@ self.addEventListener('install', (event) => {
     );
 });
 
-// Activate Event - Instantly purge all stale caches (v1, v2, v3, v4)
+// Activate Event - Instantly purge all stale caches (any older version)
 self.addEventListener('activate', (event) => {
     event.waitUntil(
         caches.keys().then((keys) => {
@@ -37,11 +38,16 @@ self.addEventListener('activate', (event) => {
     );
 });
 
+// Signed-in pages: never cached, never answered from the cache.
+function isPanelPath(pathname) {
+    return /^\/(app|admin|client|livewire)(\/|$)/.test(pathname) || pathname.includes('/login');
+}
+
 // Helper to safely cache 200 OK basic responses (excluding dynamic HTML pages)
 function safeCachePut(request, response) {
     const url = new URL(request.url);
     // Do not cache dynamic HTML pages or panel routes
-    if (url.pathname.startsWith('/app') || url.pathname.startsWith('/admin') || url.pathname.startsWith('/client') || url.pathname.includes('/login')) {
+    if (isPanelPath(url.pathname)) {
         return;
     }
 
@@ -64,11 +70,11 @@ self.addEventListener('fetch', (event) => {
     // HTML Navigation Requests (App opening & page switches)
     if (request.mode === 'navigate') {
         // Never serve cached HTML for Filament panels or login pages to avoid stale CSRF tokens (419 Page Expired)
-        if (url.pathname.startsWith('/app') || url.pathname.startsWith('/admin') || url.pathname.startsWith('/client') || url.pathname.includes('/login')) {
+        if (isPanelPath(url.pathname)) {
             event.respondWith(
                 fetch(request).catch(async () => {
                     const cached = await caches.match('/offline.html');
-                    return cached || fetch(request);
+                    return cached || Response.error();
                 })
             );
             return;
@@ -81,10 +87,16 @@ self.addEventListener('fetch', (event) => {
                 }
                 return networkResponse;
             }).catch(async () => {
-                const cached = await caches.match(request) || await caches.match('/mobile') || await caches.match('/offline.html');
-                return cached;
+                const cached = await caches.match(request, { ignoreSearch: true }) || await caches.match('/mobile') || await caches.match('/offline.html');
+                return cached || Response.error();
             })
         );
+        return;
+    }
+
+    // Panel pages loaded by script (Livewire preloads a link on hover): leave
+    // them to the browser, so a dropped connection is an ordinary failed fetch.
+    if (url.origin === self.location.origin && isPanelPath(url.pathname)) {
         return;
     }
 
@@ -94,7 +106,7 @@ self.addEventListener('fetch', (event) => {
             const fetchPromise = fetch(request).then((networkResponse) => {
                 safeCachePut(request, networkResponse);
                 return networkResponse;
-            }).catch(() => {});
+            }).catch(() => Response.error()); // respondWith() must always get a Response
 
             return cachedResponse || fetchPromise;
         })

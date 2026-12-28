@@ -71,7 +71,7 @@ class TaskController extends BaseApiController
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
             'priority' => 'nullable|string|in:low,medium,high,urgent',
-            'status' => 'nullable|string|in:todo,in_progress,review,done,cancelled',
+            'status' => 'nullable|string|in:todo,'.implode(',', array_keys(Task::$statuses)),
             'assigned_to' => ['nullable', 'integer', $this->onProject($project)],
             'due_date' => 'nullable|date',
             'start_date' => 'nullable|date',
@@ -80,13 +80,12 @@ class TaskController extends BaseApiController
         ]);
 
         $task = Task::create([
-            ...$data,
+            ...$this->columns($data),
             'company_id' => $request->user()->company_id,
             'cde_project_id' => $project->id,
             'created_by' => $request->user()->id,
-            'status' => $data['status'] ?? 'todo',
+            'status' => $this->columns($data)['status'] ?? 'to_do',
             'priority' => $data['priority'] ?? 'medium',
-            'progress' => $data['progress'] ?? 0,
         ]);
 
         return $this->success($task, 'Task created', 201);
@@ -110,7 +109,7 @@ class TaskController extends BaseApiController
             'title' => 'sometimes|string|max:255',
             'description' => 'nullable|string',
             'priority' => 'nullable|string|in:low,medium,high,urgent',
-            'status' => 'nullable|string|in:todo,in_progress,review,done,cancelled',
+            'status' => 'nullable|string|in:todo,'.implode(',', array_keys(Task::$statuses)),
             'assigned_to' => ['nullable', 'integer', $this->onProject($project, $task->assigned_to)],
             'due_date' => 'nullable|date',
             'start_date' => 'nullable|date',
@@ -119,7 +118,7 @@ class TaskController extends BaseApiController
             'progress' => 'nullable|integer|between:0,100',
         ]);
 
-        $task->update($data);
+        $task->update($this->columns($data));
 
         return $this->success($task->fresh(), 'Task updated');
     }
@@ -149,18 +148,32 @@ class TaskController extends BaseApiController
             'progress' => 'required|integer|between:0,100',
         ]);
 
-        $updates = ['progress' => $data['progress']];
+        $updates = ['progress_percent' => $data['progress']];
 
         // Auto-transition status based on progress
-        if ($data['progress'] === 100 && $task->status !== 'done') {
+        if ((int) $data['progress'] === 100 && $task->status !== 'done') {
             $updates['status'] = 'done';
-        } elseif ($data['progress'] > 0 && $task->status === 'todo') {
+        } elseif ($data['progress'] > 0 && (in_array($task->status, ['todo', 'to_do'], true) || ($task->status === 'done' && $data['progress'] < 100))) {
             $updates['status'] = 'in_progress';
         }
 
         $task->update($updates);
 
         return $this->success($task->fresh(), 'Progress updated');
+    }
+
+    /** The API's own names for two columns: "progress" and the status "todo". */
+    private function columns(array $data): array
+    {
+        if (array_key_exists('progress', $data)) {
+            $data['progress_percent'] = $data['progress'] ?? 0;
+            unset($data['progress']);
+        }
+        if (($data['status'] ?? null) === 'todo') {
+            $data['status'] = 'to_do';
+        }
+
+        return $data;
     }
 
     private function authorizeProject(Request $request, CdeProject $project): void

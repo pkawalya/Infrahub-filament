@@ -44,7 +44,7 @@ class DailySiteDiaryController extends BaseApiController
         $data['company_id'] = $request->user()->company_id;
         $data['prepared_by'] = $request->user()->id;
         $this->requireOnProject($request, \App\Models\CdeProject::find($data['cde_project_id']), 'create_record');
-        $diary = DailySiteDiary::create($data);
+        $diary = DailySiteDiary::create($this->columns($data));
 
         return $this->success($diary->load('project:id,name'), 'Site diary created', 201);
     }
@@ -75,9 +75,22 @@ class DailySiteDiaryController extends BaseApiController
             'safety_notes' => 'nullable|string',
         ]);
 
-        $diary->update($data);
+        $diary->update($this->columns($data));
 
         return $this->success($diary->fresh());
+    }
+
+    /** The API's names for these columns. */
+    private function columns(array $data): array
+    {
+        foreach (['workforce_own' => 'workers_on_site', 'workforce_sub' => 'subcontractor_workers', 'issues_delays' => 'delays', 'safety_notes' => 'safety_observations'] as $name => $column) {
+            if (array_key_exists($name, $data)) {
+                $data[$column] = $data[$name] ?? (str_starts_with($name, 'workforce') ? 0 : null);
+                unset($data[$name]);
+            }
+        }
+
+        return $data;
     }
 
     public function approve(Request $request, DailySiteDiary $diary): JsonResponse

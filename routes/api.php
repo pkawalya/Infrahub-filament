@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\DailySiteDiaryController;
 use App\Http\Controllers\Api\DocumentController;
 use App\Http\Controllers\Api\DocumentSubmissionController;
 use App\Http\Controllers\Api\EquipmentController;
+use App\Http\Controllers\Api\FieldController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\NcrController;
 use App\Http\Controllers\Api\OfflineSyncController;
@@ -42,6 +43,8 @@ Route::get('/health', HealthController::class)->middleware('throttle:30,1');
 Route::prefix('v1')->group(function () {
     Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
     Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:3,1');
+    Route::get('/field/photos/{report}/{index}', [FieldController::class, 'photo'])
+        ->whereNumber(['report', 'index'])->middleware(['signed', 'throttle:300,1'])->name('field.photo');
 });
 
 // ── Authenticated Routes ───────────────────────────────────
@@ -210,6 +213,22 @@ Route::prefix('v1')
         });
         Route::middleware('module:safety.create')->post('safety-incidents', [SafetyController::class, 'store']);
         Route::middleware('module:safety.update')->put('safety-incidents/{incident}', [SafetyController::class, 'update']);
+
+        // ─ Field screens: the phone app (mobile/) and the phone web (/mobile) ─
+        Route::prefix('field')->controller(FieldController::class)->group(function () {
+            Route::get('home', 'home');
+            Route::get('notifications', 'notifications');
+            Route::post('notifications/read', 'readNotifications');
+            Route::middleware('module:projects.view')->get('projects/{project}', 'project')->whereNumber('project');
+            Route::middleware('module:tasks.view')->get('tasks', 'tasks');
+            Route::middleware('module:tasks.update')->post('tasks/{task}/progress', 'taskProgress')->whereNumber('task');
+            Route::middleware('module:crew.view')->get('attendance', 'attendance');
+            Route::middleware('module:crew.create')->post('attendance/clock', 'clock');
+            Route::middleware('module:field_logs.view')->get('reports', 'reports');
+            Route::middleware('module:field_logs.create')->post('reports', 'storeReport');
+            Route::middleware('module:inventory.view')->get('materials', 'materials');
+            Route::middleware('module:inventory.create')->post('requisitions', 'storeRequisition');
+        });
 
         // ─ Offline Sync (field workers) ───────────────────
         Route::prefix('offline-sync')->group(function () {

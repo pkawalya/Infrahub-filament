@@ -1,182 +1,54 @@
-@extends('mobile.layout')
-@section('title', 'Crew Attendance — InfraHub Mobile')
-
+@extends('mobile.layout', ['active' => 'team'])
+@section('title', 'Daily Attendance')
 @section('content')
-    <div class="m-page-title" style="display:flex;align-items:center;gap:0.5rem;">
-        <x-mobile.icon name="attendance" size="24" class="text-emerald-400" /> Crew Attendance
-    </div>
-    <div class="m-page-subtitle">Field staff roster & clock-in tracking</div>
-
-    <div class="m-category-tabs">
-        <button type="button" class="m-category-tab active" onclick="switchView('log')" id="tab-log">Today's Log</button>
-        <button type="button" class="m-category-tab" onclick="switchView('clock')" id="tab-clock">Clock-in Worker</button>
-    </div>
-
-    {{-- Attendance Log View --}}
-    <div id="view-log">
-        <div id="attendance-container">
-            <div class="m-card"><div class="m-skeleton" style="height:60px;"></div></div>
-            <div class="m-card"><div class="m-skeleton" style="height:60px;"></div></div>
-        </div>
-    </div>
-
-    {{-- Clock-in View --}}
-    <div id="view-clock" style="display:none;">
-        <form id="attendance-form" class="m-card" style="display:flex;flex-direction:column;gap:0.8rem;" onsubmit="handleAttendanceSubmit(event)">
-            <div class="m-form-group">
-                <label class="m-label">Worker Name / ID *</label>
-                <input type="text" id="att-worker-name" placeholder="Worker Full Name or ID..." class="m-input" required>
-            </div>
-            <div class="m-form-group">
-                <label class="m-label">Trade / Role *</label>
-                <select id="att-trade" class="m-select" required>
-                    <option value="General Mason">General Mason</option>
-                    <option value="Steel Fixer">Steel Fixer</option>
-                    <option value="Carpenter">Carpenter</option>
-                    <option value="Electrician">Electrician</option>
-                    <option value="Plumber">Plumber</option>
-                    <option value="Heavy Operator">Heavy Machinery Operator</option>
-                    <option value="Safety Officer">Safety Inspector</option>
-                    <option value="Site Engineer">Site Engineer</option>
-                </select>
-            </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;">
-                <div class="m-form-group">
-                    <label class="m-label">Shift</label>
-                    <select id="att-shift" class="m-select">
-                        <option value="Day">Day Shift</option>
-                        <option value="Night">Night Shift</option>
-                        <option value="Overtime">Overtime</option>
-                    </select>
-                </div>
-                <div class="m-form-group">
-                    <label class="m-label">Hours Worked</label>
-                    <input type="number" id="att-hours" value="8" step="0.5" class="m-input" required>
-                </div>
-            </div>
-            <div class="m-form-group">
-                <button type="button" onclick="captureGPS()" class="m-btn m-btn-outline" id="gps-btn">
-                    Capture Geolocation GPS
-                </button>
-                <input type="hidden" id="att-lat">
-                <input type="hidden" id="att-lng">
-            </div>
-            <button type="submit" class="m-btn m-btn-primary">
-                Clock-In Crew Member
-            </button>
-        </form>
-    </div>
+    <select class="input" id="project" aria-label="Project" style="margin-bottom:12px"></select>
+    <div id="summary"></div>
+    <div class="chips" id="roles"></div>
+    <div id="view"><div class="empty">Loading…</div></div>
 @endsection
-
 @push('scripts')
-    <script>
-        let attendanceLogs = [];
-
-        document.addEventListener('DOMContentLoaded', async () => {
-            if (!MobileAPI.isLoggedIn()) { window.location.href = '/mobile/login'; return; }
-            fetchAttendance();
-        });
-
-        async function fetchAttendance() {
-            try {
-                const res = await MobileAPI.get('/crew-attendances?per_page=30');
-                if (res?.data) {
-                    attendanceLogs = res.data;
-                    localStorage.setItem('m_attendance', JSON.stringify(attendanceLogs));
-                }
-            } catch {
-                const cached = localStorage.getItem('m_attendance');
-                if (cached) attendanceLogs = JSON.parse(cached);
-            }
-            renderAttendance();
-        }
-
-        function switchView(v) {
-            document.getElementById('view-log').style.display = v === 'log' ? 'block' : 'none';
-            document.getElementById('view-clock').style.display = v === 'clock' ? 'block' : 'none';
-            document.querySelectorAll('.m-category-tabs button').forEach(b => b.classList.remove('active'));
-            document.getElementById('tab-' + v).classList.add('active');
-        }
-
-        function captureGPS() {
-            const btn = document.getElementById('gps-btn');
-            if ('geolocation' in navigator) {
-                btn.textContent = 'Locating GPS...';
-                navigator.geolocation.getCurrentPosition(
-                    (pos) => {
-                        document.getElementById('att-lat').value = pos.coords.latitude;
-                        document.getElementById('att-lng').value = pos.coords.longitude;
-                        btn.textContent = `GPS Verified (${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}) ✓`;
-                        btn.style.color = '#10b981';
-                        btn.style.borderColor = 'rgba(16,185,129,0.3)';
-                    },
-                    () => {
-                        btn.textContent = 'GPS location position estimated';
-                    }
-                );
-            }
-        }
-
-        function renderAttendance() {
-            const container = document.getElementById('attendance-container');
-            if (!attendanceLogs || attendanceLogs.length === 0) {
-                container.innerHTML = `
-                    <div class="m-empty">
-                        <div class="m-empty-icon"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg></div>
-                        <div class="m-empty-title">No Attendance Recorded Today</div>
-                    </div>`;
-                return;
-            }
-
-            container.innerHTML = attendanceLogs.map(a => `
-                <div class="m-card">
-                    <div class="m-card-header">
-                        <div>
-                            <div class="m-card-title">${esc(a.worker_name || a.worker?.name || 'Site Crew Member')}</div>
-                            <div class="m-card-subtitle">${esc(a.trade || a.role || 'Construction Trade')}</div>
-                        </div>
-                        <span class="m-pill active"><span class="m-pill-dot"></span><span class="m-pill-text">${esc(a.shift_type || a.shift || 'Day')} (${a.hours_worked || 8}h)</span></span>
-                    </div>
-                    <div class="m-card-footer" style="margin-top:0.4rem;">
-                        Date: ${esc(a.date || new Date().toISOString().slice(0,10))}
-                        ${a.latitude ? ` · GPS Verified` : ''}
-                    </div>
-                </div>`).join('');
-        }
-
-        async function handleAttendanceSubmit(e) {
-            e.preventDefault();
-            const payload = {
-                worker_name: document.getElementById('att-worker-name').value,
-                trade: document.getElementById('att-trade').value,
-                shift_type: document.getElementById('att-shift').value,
-                hours_worked: parseFloat(document.getElementById('att-hours').value),
-                date: new Date().toISOString().slice(0, 10),
-                latitude: document.getElementById('att-lat').value || null,
-                longitude: document.getElementById('att-lng').value || null,
-            };
-
-            if (!navigator.onLine && typeof window.saveFormOffline === 'function') {
-                await window.saveFormOffline('attendance', payload);
-                switchView('log');
-                return;
-            }
-
-            try {
-                const res = await MobileAPI.post('/crew-attendances', payload);
-                if (res) {
-                    MobileUI.toast('Worker Clocked-in ✓');
-                    switchView('log');
-                    fetchAttendance();
-                }
-            } catch {
-                if (typeof window.saveFormOffline === 'function') {
-                    await window.saveFormOffline('attendance', payload);
-                    switchView('log');
-                }
-            }
-        }
-
-        function esc(s) { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
-    </script>
+<script>
+Field.start(() => {
+    const { esc } = Field, view = document.getElementById('view'), select = document.getElementById('project');
+    let d = null, role = '', can = {};
+    const label = (p) => p.clock_out ? 'Checked out' : p.clock_in ? 'Present' : p.status ? p.status.replace('_', ' ') : 'Not arrived';
+    const paint = () => {
+        const angle = Math.PI * (1 - d.rate / 100), x = 60 + 50 * Math.cos(angle), y = 60 - 50 * Math.sin(angle);
+        document.getElementById('summary').innerHTML = `<div class="card row"><div><div>${new Date(d.date + 'T12:00').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })}</div><div class="soft" style="margin-top:12px">Not here</div><div class="big">${d.absent}</div></div>
+            <div style="text-align:center"><svg width="150" viewBox="0 0 120 66" role="img" aria-label="${d.rate}% here"><path d="M10 60A50 50 0 01110 60" fill="none" stroke="#ffffff55" stroke-width="6"/>${d.rate ? `<path d="M10 60A50 50 0 01${x} ${y}" fill="none" stroke="#d9e08f" stroke-width="6"/>` : ''}<text x="60" y="54" text-anchor="middle" fill="#fff" font-size="20">${d.rate}%</text></svg><div class="soft">Attendance</div></div>
+            <div style="text-align:right"><div class="soft">On site</div><div class="big">${d.present}</div></div></div>`;
+        view.innerHTML = d.people.filter((p) => !role || p.job_title === role).map((p) => `<div class="card">
+            <div class="row"><span class="avatar">${Field.initials(p.name)}</span><span class="grow">${esc(p.name)}<br><span class="soft">${esc(p.job_title)}</span></span><span class="tag">${esc(label(p))}</span></div>
+            <div class="two" style="margin-top:12px">
+                ${p.clock_in ? `<button class="btn go" disabled style="opacity:1">In ${p.clock_in}</button>` : `<button class="btn outline" data-id="${p.id}" data-way="in" ${can.clock ? '' : 'disabled'}>Check in</button>`}
+                ${p.clock_out ? `<button class="btn go" disabled style="opacity:1">Out ${p.clock_out}</button>` : `<button class="btn" data-id="${p.id}" data-way="out" ${can.clock && p.clock_in ? '' : 'disabled'}>Check out</button>`}
+            </div></div>`).join('') || '<div class="empty">No one is on this project yet.</div>';
+    };
+    const fetchDay = () => Field.load('view', async () => {
+        d = (await Field.get(`/field/attendance?project_id=${select.value}&date=${Field.today()}`)).data;
+        const roles = [...new Set(d.people.map((p) => p.job_title))].sort(); role = '';
+        Field.chips(document.getElementById('roles'), [['', 'Everyone'], ...roles.map((r) => [r, r])], (v) => { role = v; paint(); });
+        paint();
+    });
+    view.onclick = async (e) => {
+        const b = e.target.closest('[data-way]');
+        if (!b) return;
+        b.disabled = true;
+        const p = d.people.find((x) => x.id === Number(b.dataset.id)), way = b.dataset.way, time = Field.now();
+        try {
+            const r = await Field.send('/field/attendance/clock', { project_id: select.value, user_id: p.id, direction: way, date: d.date, time }, { label: `Check-${way} of ${p.name}` });
+            const was = !!p.clock_in;
+            Object.assign(p, r.sent ? r.body.data : { [way === 'in' ? 'clock_in' : 'clock_out']: time, status: p.status ?? 'present' }, { id: p.id });
+            if (!was && p.clock_in) { d.present++; d.absent = Math.max(0, d.absent - 1); d.rate = Math.round(d.present / Math.max(1, d.present + d.absent) * 100); }
+            Field.toast(r.sent ? `${p.name} checked ${way} at ${way === 'in' ? p.clock_in : p.clock_out}.` : 'No connection: kept on this phone.');
+        } catch (err) { Field.toast(err.message, true); }
+        paint();
+    };
+    Field.load('view', async (el) => {
+        can = (await Field.get('/field/home')).data.can;
+        if (!can.attendance) { el.innerHTML = '<div class="empty">Attendance is not open to you. Your administrator can change that.</div>'; select.hidden = true; return; }
+        if (!(await Field.projects(select, fetchDay)).length) { el.innerHTML = '<div class="empty">You are not on an open project yet.</div>'; select.hidden = true; }
+    });
+});
+</script>
 @endpush

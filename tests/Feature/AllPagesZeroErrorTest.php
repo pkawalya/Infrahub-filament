@@ -549,26 +549,12 @@ class AllPagesZeroErrorTest extends TestCase
             "/mobile/projects/{$this->project->id}",
             '/mobile/safety',
             '/mobile/tasks',
-            '/mobile/diaries',
             '/mobile/attendance',
-            '/mobile/forms',
             '/mobile/profile',
             '/mobile/notifications',
-            '/mobile/equipment',
-            '/mobile/drawings',
-            '/mobile/financials',
-            '/mobile/subcontractors',
-            '/mobile/tenders',
-            '/mobile/rfis',
             '/mobile/materials',
-            '/mobile/change-orders',
-            '/mobile/work-orders',
-            '/mobile/quality',
-            '/mobile/approvals',
-            '/mobile/boq',
-            '/mobile/planning',
-            '/mobile/suggestions',
-            '/mobile/reporting',
+            '/mobile/report',
+            '/mobile/reports',
         ];
 
         $failures = [];
@@ -581,6 +567,21 @@ class AllPagesZeroErrorTest extends TestCase
                 }
             } catch (\Throwable $e) {
                 $failures[] = "{$uri} -> EXCEPTION: ".strtok($e->getMessage(), "\n");
+            }
+        }
+
+        // Moved pages: old links must still end on a page that works.
+        $moved = ['/mobile/forms' => '/mobile/report', '/mobile/diaries' => '/mobile/reports'];
+        foreach (['equipment', 'drawings', 'documents', 'financials', 'subcontractors', 'tenders', 'rfis', 'change-orders', 'work-orders', 'quality', 'approvals', 'boq', 'planning', 'suggestions', 'reporting'] as $page) {
+            $moved["/mobile/{$page}"] = '/app';
+        }
+        foreach ($moved as $uri => $target) {
+            $this->get($uri)->assertRedirect($target);
+        }
+        foreach (array_unique($moved) as $target) {
+            $status = $this->followingRedirects()->get($target)->getStatusCode();
+            if ($status !== 200) {
+                $failures[] = "{$target} -> HTTP {$status}";
             }
         }
 
